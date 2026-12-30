@@ -216,4 +216,128 @@ class ClassicalMachineContractAdapter:
 
 
 
-__all__ = ["ClassicalMachineContractAdapter"]
+
+
+
+class ClassicalSynchronousMachineFactory:
+    """Exact-version factory for the contract-backed classical machine."""
+
+    model_id = "gridforge.classical_synchronous_machine"
+    model_version = "1"
+    _required = frozenset({
+        "bus_id", "H", "Xd_prime", "D", "Efd", "initial_delta",
+        "initial_omega", "mechanical_power_pu", "power_base_mva",
+        "phase_sequence", "equilibrium_tolerance",
+    })
+
+    def validate_configuration(self, configuration) -> None:
+        if set(configuration) != self._required:
+            missing = sorted(self._required - set(configuration))
+            extra = sorted(set(configuration) - self._required)
+            raise ValueError(
+                f"Classical machine configuration must contain exactly the declared fields; "
+                f"missing={missing!r}, extra={extra!r}."
+            )
+        if not isinstance(configuration["bus_id"], str) or not configuration["bus_id"].strip():
+            raise ValueError("Classical machine bus_id must be an exact non-empty Bus identity.")
+        if configuration["phase_sequence"] not in {"ABC", "ACB"}:
+            raise ValueError("Classical machine phase_sequence must be explicitly ABC or ACB.")
+        for key in self._required - {"bus_id", "phase_sequence"}:
+            value = configuration[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
+                raise ValueError(f"Classical machine configuration {key!r} must be finite numeric.")
+        for key in ("H", "Xd_prime", "power_base_mva", "equilibrium_tolerance"):
+            if float(configuration[key]) <= 0.0:
+                raise ValueError(f"Classical machine configuration {key!r} must be positive.")
+        if float(configuration["D"]) < 0.0 or float(configuration["Efd"]) < 0.0:
+            raise ValueError("Classical machine D and Efd must be non-negative.")
+
+    def create_component(self, association):
+        from core.base.per_unit import PerUnitSystem
+
+        configuration = association.configuration
+        self.validate_configuration(configuration)
+        machine = ClassicalSynchronousMachine(
+            association.component_id,
+            configuration["bus_id"],
+            H=float(configuration["H"]),
+            Xd_prime=float(configuration["Xd_prime"]),
+            D=float(configuration["D"]),
+            Efd=float(configuration["Efd"]),
+            initial_delta=float(configuration["initial_delta"]),
+            initial_omega=float(configuration["initial_omega"]),
+        )
+        power_base = float(configuration["power_base_mva"])
+        voltage_base = None
+        # The exact Core rated voltage is bound into the initialization context;
+        # factory construction itself cannot substitute a guessed voltage base.
+        return _ClassicalSynchronousMachineFactoryComponent(
+            machine=machine,
+            association=association,
+            power_base_mva=power_base,
+            phase_sequence=configuration["phase_sequence"],
+            equilibrium_tolerance=float(configuration["equilibrium_tolerance"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _ClassicalSynchronousMachineFactoryComponent:
+    machine: ClassicalSynchronousMachine
+    association: object
+    power_base_mva: float
+    phase_sequence: str
+    equilibrium_tolerance: float
+
+    def __post_init__(self) -> None:
+        from core.base.per_unit import PerUnitSystem
+        if self.phase_sequence not in {"ABC", "ACB"}:
+            raise ValueError("Classical machine phase sequence must be explicitly ABC or ACB.")
+        if not np.isfinite(self.power_base_mva) or self.power_base_mva <= 0.0:
+            raise ValueError("Classical machine power base must be positive and finite.")
+        if not np.isfinite(self.equilibrium_tolerance) or self.equilibrium_tolerance <= 0.0:
+            raise ValueError("Classical machine equilibrium tolerance must be positive and finite.")
+
+    @property
+    def identity(self):
+        return ClassicalMachineContractAdapter(
+            self.machine, "terminal", 1.0, self.power_base_mva,
+            self.equilibrium_tolerance, self.association.model_version,
+            self.phase_sequence,
+        ).identity
+
+    @property
+    def state_descriptors(self):
+        return ClassicalMachineContractAdapter(
+            self.machine, "terminal", 1.0, self.power_base_mva,
+            self.equilibrium_tolerance, self.association.model_version,
+            self.phase_sequence,
+        ).state_descriptors
+
+    def _adapter(self, context):
+        from core.base.per_unit import PerUnitSystem
+        voltage_base = float(context.provenance.get("bus_voltage_base_kv", context.provenance.get("voltage_base_kv", "0")))
+        if voltage_base <= 0.0:
+            raise ValueError("Classical machine factory requires the captured Core terminal voltage base.")
+        if context.provenance.get("bus_id") != self.machine.bus_id:
+            raise ValueError("Classical machine configured Bus does not match the captured Core terminal binding.")
+        if context.provenance.get("phase_sequence") != self.phase_sequence:
+            raise ValueError("Classical machine phase sequence does not match its persisted configuration.")
+        expected_power_base = float(context.provenance.get("equipment_rated_power_mva", "0"))
+        if not np.isclose(self.power_base_mva, expected_power_base, rtol=1e-9, atol=1e-9):
+            raise ValueError("Classical machine power base does not match the captured Core nameplate MVA.")
+        current_base = PerUnitSystem(self.power_base_mva).i_base(voltage_base) * 1000.0
+        return ClassicalMachineContractAdapter(
+            self.machine, "terminal", current_base, self.power_base_mva,
+            self.equilibrium_tolerance, self.association.model_version,
+            self.phase_sequence,
+        )
+
+    def initialize(self, context):
+        return self._adapter(context).initialize(context)
+
+    def evaluate(self, context, state):
+        return self._adapter(context).evaluate(context, state)
+
+
+__all__ = ["ClassicalMachineContractAdapter", "ClassicalSynchronousMachineFactory"]
+
