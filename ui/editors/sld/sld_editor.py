@@ -444,6 +444,11 @@ class SLDEditor(QWidget):
 
     def clear_project_state(self) -> None:
         """Clear SLD presentation state after an actual project transition."""
+        # Project replacement is a lifecycle boundary for the mounted canvas,
+        # but splitter dimensions and panel visibility belong to the reusable
+        # workbench workspace. Rebind generation-scoped move callbacks without
+        # discarding its pending geometry or engineer-adjusted layout state.
+        self._advance_workspace_splitter_generation()
         canvas_region = self._region_widgets.get("canvas")
         canvas_surface = canvas_region.contained_widget if canvas_region is not None else None
         clear = getattr(canvas_surface, "clear_project_state", None)
