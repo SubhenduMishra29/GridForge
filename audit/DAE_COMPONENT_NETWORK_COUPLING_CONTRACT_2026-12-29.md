@@ -157,3 +157,15 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - Added serialization/deserialization methods and public Analysis exports. This is the authored association boundary only: it is not yet wired into `.gridforge` persistence, project activation/snapshotting, model factory dispatch, study preparation, component initialization or bootstrap registration.
 - No concrete component physics or model version has been invented. No component is instantiated from an unrecognized model ID/version.
 - Verification: GitHub source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-30 — Seventh implementation slice: canonical package persistence and activation snapshot
+
+- Added optional canonical `dynamic_component_models` collection to `.gridforge/project.json`; old packages normalize to an empty collection through project migration.
+- Load validates association records and resets their activation-generation fence to the new project's initial generation. Save validates type, project scope, single-generation scope, unique component identity and existence of the referenced Core equipment identity before serialization.
+- Canonical project validation rejects malformed collections and invalid association payloads. Clone/fork duplication rebinds project identity and resets activation generation to 1; authored model identity/configuration and equipment references are retained.
+- `LoadedProject` now exposes the collection. The composition root owns a project-scoped `DynamicComponentModelRegistry`, activates it with the current lifecycle generation, clears it on close and restores it during lifecycle rollback. Project save passes its authoritative registry snapshot.
+- `ProjectSnapshot` carries immutable dynamic component associations. Application snapshot capture and draft study snapshot derivation preserve the exact project and activation scope.
+- Migration defaults missing `dynamic_component_models` to an empty array for legacy and current-schema packages.
+- This does not yet provide model factory dispatch, model-specific configuration validation, initial-state/equilibrium construction, solver registration or network current coupling.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
