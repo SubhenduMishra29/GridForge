@@ -61,8 +61,8 @@ class DynamicMachineModelAssociation:
     project_id: str = ""
     activation_generation: int = 0
     machine_base_mva: float | None = None
-    mechanical_power_basis: str | None = None
     conductor_roles: tuple[str, ...] = ()
+    mechanical_power_basis: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.machine_id, str) or not self.machine_id.strip():
