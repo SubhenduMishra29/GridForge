@@ -12,9 +12,11 @@ from typing import Any
 from uuid import uuid4
 
 from core.application.commissioning_authorization import (
+    CommissioningAuthorization,
     CommissioningAuthorizationRequest,
     OrganisationalCommissioningIdentityProvider,
     require_commissioning_authorization,
+    verify_persisted_commissioning_authorization,
 )
 from core.application.errors import DomainError, ResourceError
 from core.application.results import ApplicationResult
@@ -247,7 +249,39 @@ class TransformerDifferentialCommissioningService:
             snapshot = self._live_snapshot_provider(scheme.scheme_id)
         except Exception:
             return "UNQUALIFIED"
-        return project_scheme_commissioning_approval_status(scheme, snapshot)
+        status = project_scheme_commissioning_approval_status(scheme, snapshot)
+        if status not in {"APPROVED", "REVOKED"}:
+            return status
+        history = read_scheme_approval_history(scheme)
+        if not history:
+            return "MISSING"
+        latest = history[-1]
+        authorization = CommissioningAuthorization(
+            authorization_id=latest.authorization_id,
+            action=(
+                "APPROVE"
+                if latest.action is TransformerDifferentialCommissioningAction.APPROVED
+                else "REVOKE"
+            ),
+            project_id=latest.project_id,
+            activation_generation=latest.activation_generation,
+            scope_type="transformer_87t",
+            scope_id=latest.scheme_id,
+            evidence_revision=latest.evidence_revision,
+            evidence_fingerprint=latest.evidence_fingerprint,
+            policy_id=latest.policy_id,
+            authenticated_principal_id=latest.authenticated_principal_id,
+            prepared_by=latest.prepared_by,
+            verified_by=latest.verified_by,
+            approved_by=latest.approved_by,
+            issued_at=latest.recorded_at,
+            provider_reference=latest.provider_reference,
+        )
+        if not verify_persisted_commissioning_authorization(
+            self._authorization_provider, authorization
+        ):
+            return "UNQUALIFIED"
+        return status
 
 
 __all__ = ["TransformerDifferentialCommissioningService"]
