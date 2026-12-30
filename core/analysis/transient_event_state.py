@@ -263,6 +263,8 @@ class TransientEventState:
             source_revision=self.snapshot.source_revision,
             active_fault=self.active_fault,
             topology_revision=self.topology_revision,
+            component_terminal_bindings=self.snapshot.component_terminal_bindings,
+            component_conductor_bindings=self.snapshot.component_conductor_bindings,
         )
 
     def _advance_revision(self) -> None:
