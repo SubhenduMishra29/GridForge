@@ -323,8 +323,6 @@ def _shutdown_components(
     if application is not None:
         operations.append(("Application.shutdown", application.shutdown))
 
-    revision_provider = owner.get("_gridforge_shutdown_diagnostics_revision_provider")
-    source_revision = revision_provider() if callable(revision_provider) else None
     errors = _run_cleanup_queue(
         owner,
         key="_gridforge_shutdown_cleanup_pending",
@@ -335,6 +333,8 @@ def _shutdown_components(
     publisher = owner.get("_gridforge_shutdown_diagnostics_publisher")
     if callable(progress_provider) and callable(publisher):
         try:
+            revision_provider = owner.get("_gridforge_shutdown_diagnostics_revision_provider")
+            source_revision = revision_provider() if callable(revision_provider) else None
             snapshot = progress_provider()
             if source_revision is None:
                 raise RuntimeError("Shutdown diagnostics source revision provider is unavailable.")
