@@ -802,7 +802,8 @@ class TransientStabilitySolver:
                 cause_type=type(cause).__name__ if cause is not None else None,
             )
 
-        if not (should_cancel is not None and should_cancel()):
+        cancelled_at_entry = should_cancel is not None and should_cancel()
+        if not cancelled_at_entry:
             try:
                 due_executions = self._process_due_events()
             except TransientStabilityError as exc:
@@ -819,6 +820,20 @@ class TransientStabilitySolver:
             if record_initial or self._last_due_post_solution is not None:
                 initial = self._last_due_post_solution or self.dae_solver.evaluate(self._state, self._time)
                 self._record_boundary_solution(initial, times, states, voltages, powers, algebraic_quality)
+        elif record_initial:
+            # Cancellation before dispatch must still return the last accepted
+            # initial operating point; pending current-time events remain pending.
+            try:
+                initial = self.dae_solver.evaluate(self._state, self._time)
+                self._refresh_component_coupling_seed(initial)
+                self._record_boundary_solution(initial, times, states, voltages, powers, algebraic_quality)
+            except Exception as exc:
+                raise failure(
+                    "Unable to preserve the accepted initial boundary after cancellation.",
+                    stage="cancelled_initial_boundary_evaluation",
+                    cause=exc,
+                    failing_time=self._time,
+                ) from exc
 
         while self._time < self.end_time - self.event_manager.tolerance:
             if should_cancel is not None and should_cancel():
@@ -930,9 +945,12 @@ class TransientStabilitySolver:
             self._record(solution, times, states, voltages, powers, algebraic_quality)
 
         cancelled = (
-            should_cancel is not None
-            and should_cancel()
-            and self._time < self.end_time - self.event_manager.tolerance
+            cancelled_at_entry
+            or (
+                should_cancel is not None
+                and should_cancel()
+                and self._time < self.end_time - self.event_manager.tolerance
+            )
         )
         if not cancelled and self._time < self.end_time - self.event_manager.tolerance:
             raise failure(
