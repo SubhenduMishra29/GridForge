@@ -25735,3 +25735,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Does not re-run component.initialize(), preserving the exact retained equilibrium evidence and avoiding a second potentially different initialization.
 - The transient network solver remains fail-closed for generic components. No simulation/network coupling is claimed; current-output consumption, iterative DAE coupling and accepted-step integration remain open.
 - Source fetch-back/static inspection only; no executable or numerical verification.
+
+- Provenance follow-through: the transient study manifest now records the combined machine/component state layout, global state size, deterministic slices and exact combined initial state. Component slice offsets are expressed in global-vector coordinates.
