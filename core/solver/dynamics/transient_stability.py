@@ -1361,11 +1361,25 @@ class TransientStabilitySolver:
                 observation_status=observation_status,
             )
         except Exception as exc:
+            statuses = {item.post_status for item in discontinuities}
+            if statuses.intersection({
+                "dispatch_failed_partial_commit",
+                "post_evaluation_failed_partial_commit",
+            }):
+                runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+            elif statuses.intersection({
+                "dispatch_failed_rollback_failed",
+                "post_evaluation_rollback_failed",
+            }):
+                runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+            else:
+                runtime_status = "CAPTURE_FAILED"
             return MappingProxyType({
+                "event_runtime_state_schema_version": 1,
                 "final_detached_network_revision": None,
                 "final_switch_states": MappingProxyType({}),
                 "switch_availability_states": MappingProxyType({}),
-                "final_event_runtime_state_status": "CAPTURE_FAILED",
+                "final_event_runtime_state_status": runtime_status,
                 "event_runtime_state_capture_status": "FAILED",
                 "event_runtime_state_unavailable_reason": (
                     "Runtime-state provenance projection failed: " + type(exc).__name__
@@ -1460,6 +1474,7 @@ class TransientStabilitySolver:
                 capture_status = "CAPTURED" if not failures else "PARTIAL"
                 reason = None if not failures else "; ".join(failures)
         return MappingProxyType({
+            "event_runtime_state_schema_version": 1,
             "final_detached_network_revision": revision,
             "final_switch_states": breaker_states,
             "switch_availability_states": availability_states,
@@ -1680,7 +1695,7 @@ class TransientStabilitySolver:
         # The caller captures runtime provenance at the solver boundary. Preserve
         # that exact evidence; only synthesize it for direct builder callers that
         # did not supply a capture record.
-        if "event_runtime_state_capture_status" not in result_provenance:
+        if result_provenance.get("event_runtime_state_schema_version") != 1:
             result_provenance.update(self._safe_event_runtime_state_provenance(
                 discontinuities,
                 observation_status=(
