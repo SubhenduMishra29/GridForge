@@ -4299,24 +4299,27 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ### 2026-12-30 — Studies / STD-08 first implementation slice
 - [x] Added solver-neutral immutable physical-conductor binding identity contract and strict scope/uniqueness validation in the existing dynamic component contract.
 - [x] Capture the binding from the canonical Core PhaseDomainConductorNetwork and exact Bus attachment references, using explicit dynamic-model conductor inventory.
-- [ ] Define explicit component/network current-base and phase/line conversion.
-- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [x] Define explicit component/network current-base and phase/line conversion for the supported balanced three-phase positive-sequence convention.
+- [x] Add typed physical conductor-current injection records with exact conductor and lifecycle provenance.
+- [ ] Add coupled algebraic solve convergence, rejection and source/island quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
 - **Disposition:** source groundwork only; Transient Stability remains PARTIAL and is not enabled for heterogeneous component network coupling.
 - **Verification:** source fetch-back only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
 
 - [x] Persist explicit conductor inventory on dynamic-machine associations and carry resolved conductor bindings into the detached transient snapshot/provenance.
-- [ ] Define explicit component/network current-base and phase/line conversion.
-- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [x] Define explicit component/network current-base and phase/line conversion for the supported balanced three-phase positive-sequence convention.
+- [x] Add typed physical conductor-current injection records with exact conductor and lifecycle provenance.
+- [ ] Add coupled algebraic solve convergence, rejection and source/island quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
 
 - [x] Define explicit component/system current-base conversion for the supported balanced three-phase positive-sequence terminal convention, reusing PerUnitSystem.
-- [ ] Define explicit sequence-to-physical-conductor current mapping; do not infer A/B/C phase allocation from the conductor graph.
-- [ ] Add typed conductor-current injections and coupled algebraic solve quality evidence.
+- [x] Define explicit sequence-to-physical-conductor current mapping; A/B/C allocation uses the declared sequence and exact captured conductor bindings.
+- [x] Add typed physical conductor-current injection records with exact conductor and lifecycle provenance.
+- [ ] Add coupled algebraic solve convergence, rejection and source/island quality evidence.
 - [ ] Integrate the coupled solve with DAE stage evaluation and accepted-step semantics.
 
 - [x] Add typed physical ABC conductor-current injection records from explicitly declared balanced positive-sequence outputs and captured A/B/C bindings.
-- [ ] Define and validate reduction of the explicit ABC injection records into the existing positive-sequence algebraic network representation, preserving current sign and system base.
+- [x] Define and validate reduction of explicit ABC/ACB injection records into the supported positive-sequence representation, preserving current sign, system base and phase-sequence convention.
 - [ ] Integrate component evaluation and current injection into an iterative DAE algebraic solve with convergence/quality evidence.
 - [ ] Preserve cancellation, stage evaluation and accepted-step semantics through coupled DAE execution.
 
