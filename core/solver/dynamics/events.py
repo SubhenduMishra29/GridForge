@@ -899,10 +899,37 @@ class EventManager:
         dispatch_time: float,
     ) -> tuple[EventExecution, ...]:
         """Execute one study-owned batch with snapshot/restore rollback semantics."""
-        snapshot = owner.snapshot_event_state()
         history_start = len(self._history)
         self._transaction_sequence += 1
         transaction_batch_id = f"event-transaction-{self._transaction_sequence:08d}"
+        try:
+            snapshot = owner.snapshot_event_state()
+        except Exception as snapshot_error:
+            # No event action has run and no state mutation has been attempted.
+            # Preserve explicit evidence while leaving the due set pending for
+            # a later dispatch attempt after the owner becomes snapshot-capable.
+            for event in batch:
+                revision = self._read_revision(event)
+                self._history.append(EventExecution(
+                    event_id=event.event_id,
+                    event_type=event.event_type,
+                    time=event.time,
+                    scheduled_time=event.time,
+                    dispatch_time=dispatch_time,
+                    priority=event.priority,
+                    description=event.description,
+                    metadata=event.metadata,
+                    status="not_attempted",
+                    transaction_status="not_applicable",
+                    transaction_batch_id=transaction_batch_id,
+                    failure_type=type(snapshot_error).__name__,
+                    failure_message=f"Atomic event batch snapshot acquisition failed before dispatch: {snapshot_error}",
+                    pre_event_revision=revision,
+                    post_event_revision=revision,
+                ))
+            raise EventError(
+                "Transient event batch was not dispatched because its transaction owner could not capture a pre-batch snapshot."
+            ) from snapshot_error
         try:
             for event in batch:
                 self._execute_event(event, dispatch_time=dispatch_time)
