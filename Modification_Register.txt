@@ -25743,3 +25743,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - If the prepared system contains generic dynamic components, Application now refuses the study with a specific explanation because the transient network algebraic solver does not yet consume their terminal-current injections. This prevents silent omission and false machine-only completion.
 - DAESolver/MultiMachineSystem already support component context/evaluation contracts, but the production stage-context provider that resolves exact Core terminal bindings to stage Bus phasors and lifecycle provenance remains unimplemented.
 - No heterogeneous component execution is enabled. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+[A3.42 — Transformer 87T CT evidence snapshot | 2026-12-30]
+- Added immutable Core CT evidence snapshots for exact transformer differential binding sets. Captures transformer/CT incarnation identities, CT primary and secondary nameplate ratings, ratio, physical polarity, service state, explicit P1/P2 association, primary-component topology fingerprint, source endpoint, current CT commissioning record and retained commissioning history.
+- Resolves each binding only against the supplied authoritative live CT registry; missing/replaced/wrong-type CTs fail closed. Compares commissioning identity, ratio, ratings and polarity with live Core CT values; schema-v1 commissioning remains legacy-unqualified.
+- Produces deterministic SHA-256 fingerprint from canonical JSON over the complete ordered snapshot. Read-only; no commissioning or equipment mutation.
+- Snapshot primitive is not yet wired into persisted A3.41 lifecycle/readiness. A3.30 transformer winding/HV-LV association remains a separate required integration. No compensation, ANSI 87T execution, trip or breaker authorization.
+- Source-only contribution based on canonical #2022 SHA 62019ce756e845199106a2423e6765a836c8aece; no tests/imports/compilation/CI/runtime/GUI/persistence round-trip/numerical/protection execution checks.
