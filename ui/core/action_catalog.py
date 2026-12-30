@@ -65,6 +65,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("view.map", "Map", "Show persisted SLD geometry.", category="workspace"),
     ActionDefinition("view.reports", "Reports", "Show published study results.", category="workspace"),
     ActionDefinition("view.maximize_editor", "Maximize Editor", "Maximize or restore the active workspace editor.", shortcut="Ctrl+Space", category="view"),
+    ActionDefinition("window.reset_workspace_layout", "Reset Workspace Layout", "Restore the active workspace to its canonical layout and clear its saved presentation overrides.", category="window", scope="workspace"),
     ActionDefinition("view.toggle_explorer", "Explorer", "Show or hide the explorer when available in the active workspace.", category="view", checkable=True),
     ActionDefinition("view.toggle_tool_shelf", "Tool Shelf", "Show or hide the engineering tool shelf in the active workspace.", category="view", checkable=True),
     ActionDefinition("view.toggle_elements", "Elements", "Show or hide the SLD element list at the bottom of the drawing workspace.", category="view", checkable=True),
