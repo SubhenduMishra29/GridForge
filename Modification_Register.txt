@@ -25833,3 +25833,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Corrected PreparedTransientStability.from_power_flow(): each validated DynamicMachineModelAssociation now contributes exactly one DynamicMachineModelDefinition. The prior implementation appended the same definition twice, which duplicated subsequent initial-state preparation and solver-machine construction for one physical Core machine.
 - Retained the exact A3.56 equipment-level P/Q initialization, Core nameplate MVA/kV checks, explicit machine-per-unit mechanical-power basis, equilibrium residual validation and Power Flow provenance; no numerical or sign/base assumptions were changed.
 - Source-level correction only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical acceptance remain pending.
+
+[A3.58 — STD-08 Power Flow/classical-machine electrical equilibrium compatibility | SOURCE CORRECTED | 2026-12-30]
+- Strengthened DynamicInitialStatePreparation.prepare_equipment_operating_point(): the authored classical-model Efd magnitude must reproduce the internal-EMF magnitude derived from the exact Core synchronous-machine P/Q operating point on the declared machine base.
+- Reconstructed the classical model terminal current and complex power from its actual fixed-Efd equation and reject preparation when the resulting P/Q differs from the exact Power Flow equipment operating point beyond the declared equilibrium tolerance.
+- Retained the existing explicit machine MVA/rated line-to-line kV bases, machine-per-unit mechanical-power basis, Power Flow snapshot identity, and mechanical/electrical equilibrium residual. No Efd values are inferred, overwritten, or defaulted.
+- Source-level correction only. Tests, imports, compilation, CI/workflows, startup, runtime, GUI and numerical acceptance remain pending.
