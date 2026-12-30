@@ -128,6 +128,8 @@ class DynamicTerminalOutput:
     power_base_mva: float
     sign_convention: str = "positive_into_network"
     terminal_identity: DynamicTerminalIdentity | None = None
+    voltage_base_kv: float | None = None
+    base_convention: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.terminal_id, str) or not self.terminal_id.strip():
@@ -150,6 +152,16 @@ class DynamicTerminalOutput:
         if self.sign_convention != "positive_into_network":
             raise DynamicComponentContractError(
                 "Unsupported terminal current sign convention."
+            )
+        if self.voltage_base_kv is not None:
+            voltage_base = _finite(self.voltage_base_kv, "voltage_base_kv")
+            if voltage_base <= 0.0:
+                raise DynamicComponentContractError("voltage_base_kv must be positive when supplied.")
+            object.__setattr__(self, "voltage_base_kv", voltage_base)
+        if self.base_convention is not None and self.base_convention != "three_phase_line_to_line_rms":
+            raise DynamicComponentContractError(
+                "Unsupported dynamic terminal base convention; expected explicit "
+                "'three_phase_line_to_line_rms'."
             )
 
 
@@ -458,7 +470,101 @@ __all__ = [
     "DynamicStateDescriptor",
     "DynamicStageContext",
     "DynamicTerminalIdentity",
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicCurrentBaseConversion:
+    """Auditable conversion of one balanced three-phase terminal current base.
+
+    This record is terminal/positive-sequence scoped. It is not a mapping of
+    phase currents onto individual physical conductor nodes.
+    """
+
+    terminal_identity: DynamicTerminalIdentity
+    component_current_pu: complex
+    physical_current_a: complex
+    system_current_pu: complex
+    component_power_base_mva: float
+    component_voltage_base_kv: float
+    system_power_base_mva: float
+    system_voltage_base_kv: float
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.terminal_identity, DynamicTerminalIdentity):
+            raise DynamicComponentContractError("Current-base conversion requires canonical terminal identity.")
+        for field in ("component_current_pu", "physical_current_a", "system_current_pu"):
+            value = complex(getattr(self, field))
+            if not isfinite(value.real) or not isfinite(value.imag):
+                raise DynamicComponentContractError(f"{field} must be finite.")
+            object.__setattr__(self, field, value)
+        for field in (
+            "component_power_base_mva", "component_voltage_base_kv",
+            "system_power_base_mva", "system_voltage_base_kv",
+        ):
+            value = _finite(getattr(self, field), field)
+            if value <= 0.0:
+                raise DynamicComponentContractError(f"{field} must be positive.")
+            object.__setattr__(self, field, value)
+
+
+def convert_dynamic_terminal_current_to_system_pu(
+    output: DynamicTerminalOutput,
+    *,
+    system_power_base_mva: float,
+    system_voltage_base_kv: float,
+) -> DynamicCurrentBaseConversion:
+    """Convert a declared balanced three-phase terminal current to system pu.
+
+    Both voltage bases are line-to-line RMS kV. Power bases are three-phase
+    MVA. The current bases are line-current RMS amperes. No phase/sequence
+    transformation or conductor allocation is performed here.
+    """
+    if not isinstance(output, DynamicTerminalOutput):
+        raise DynamicComponentContractError("output must be DynamicTerminalOutput.")
+    if output.terminal_identity is None:
+        raise DynamicComponentContractError("Current-base conversion requires canonical Core terminal identity.")
+    if output.base_convention != "three_phase_line_to_line_rms" or output.voltage_base_kv is None:
+        raise DynamicComponentContractError(
+            "Current-base conversion requires explicit three_phase_line_to_line_rms "
+            "convention and component voltage base."
+        )
+    from core.base.per_unit import PerUnitSystem
+
+    component_power = _finite(output.power_base_mva, "component power base")
+    component_voltage = _finite(output.voltage_base_kv, "component voltage base")
+    system_power = _finite(system_power_base_mva, "system power base")
+    system_voltage = _finite(system_voltage_base_kv, "system voltage base")
+    if min(component_power, component_voltage, system_power, system_voltage) <= 0.0:
+        raise DynamicComponentContractError("All component and system electrical bases must be positive.")
+
+    component_base_current_a = PerUnitSystem(component_power).i_base(component_voltage) * 1000.0
+    if not math.isclose(
+        output.current_base_a,
+        component_base_current_a,
+        rel_tol=1e-6,
+        abs_tol=1e-6,
+    ):
+        raise DynamicComponentContractError(
+            "Declared component current base is inconsistent with its three-phase "
+            "MVA and line-to-line RMS voltage bases."
+        )
+    system_base_current_a = PerUnitSystem(system_power).i_base(system_voltage) * 1000.0
+    physical_current_a = output.current_injection_pu * output.current_base_a
+    system_current_pu = physical_current_a / system_base_current_a
+    return DynamicCurrentBaseConversion(
+        terminal_identity=output.terminal_identity,
+        component_current_pu=output.current_injection_pu,
+        physical_current_a=physical_current_a,
+        system_current_pu=system_current_pu,
+        component_power_base_mva=component_power,
+        component_voltage_base_kv=component_voltage,
+        system_power_base_mva=system_power,
+        system_voltage_base_kv=system_voltage,
+    )
+
     "DynamicTerminalOutput",
+    "DynamicCurrentBaseConversion",
+    "convert_dynamic_terminal_current_to_system_pu",
     "DynamicComponentTerminalBinding",
     "DynamicComponentConductorBinding",
     "validate_component_conductor_bindings",
