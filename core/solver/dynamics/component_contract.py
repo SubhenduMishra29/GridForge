@@ -70,6 +70,8 @@ class DynamicStageContext:
     external_inputs_pu: Mapping[str, float]
     topology_revision: int
     provenance: Mapping[str, str]
+    terminal_bus_ids: Mapping[str, str] = field(default_factory=dict)
+    terminal_voltage_bases_kv: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -91,9 +93,22 @@ class DynamicStageContext:
                 raise DynamicComponentContractError("External input identity cannot be empty.")
             inputs[str(key)] = _finite(value, f"external input {key}")
         provenance = {str(k): str(v) for k, v in self.provenance.items()}
+        terminal_bus_ids = {str(k): str(v).strip() for k, v in self.terminal_bus_ids.items()}
+        terminal_bases = {str(k): _finite(v, f"terminal voltage base {k}") for k, v in self.terminal_voltage_bases_kv.items()}
+        if any(not key.strip() or not value for key, value in terminal_bus_ids.items()):
+            raise DynamicComponentContractError("Terminal-to-Bus bindings require non-empty exact identities.")
+        if any(not key.strip() or value <= 0.0 for key, value in terminal_bases.items()):
+            raise DynamicComponentContractError("Terminal voltage bases must be positive and keyed by exact terminal identity.")
+        if set(terminal_bus_ids) != set(terminal_bases):
+            if terminal_bus_ids or terminal_bases:
+                raise DynamicComponentContractError("Terminal Bus bindings and voltage bases must cover identical terminal identities.")
+        if any(bus_id not in voltages for bus_id in terminal_bus_ids.values()):
+            raise DynamicComponentContractError("Every bound terminal Bus must have a stage voltage in terminal_voltages_pu.")
         object.__setattr__(self, "terminal_voltages_pu", MappingProxyType(voltages))
         object.__setattr__(self, "external_inputs_pu", MappingProxyType(inputs))
         object.__setattr__(self, "provenance", MappingProxyType(provenance))
+        object.__setattr__(self, "terminal_bus_ids", MappingProxyType(terminal_bus_ids))
+        object.__setattr__(self, "terminal_voltage_bases_kv", MappingProxyType(terminal_bases))
 
 
 @dataclass(frozen=True, slots=True)
