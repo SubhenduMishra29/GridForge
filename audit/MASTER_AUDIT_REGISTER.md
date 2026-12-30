@@ -3265,3 +3265,9 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Added a typed, provenance-bearing reduction from explicitly mapped physical ABC/ACB terminal currents to the supported balanced positive-sequence current representation.
 - Exact phase completeness and conductor/Bus-attachment uniqueness are required. Zero/negative sequence, neutral/earth return and phase-domain fault response are not inferred.
 - The reduced injection is not yet connected to the transient Y-bus or DAE execution. Dynamic component evaluator construction and bootstrap registration are also still missing. Source fetch-back only.
+
+
+### 2026-12-30 — Studies STD-08 dynamic-component model association
+- Source correction: generic component registration/state layout and DAE stage-context provider already exist in solver code. The project-owned association/factory/preparation/bootstrap path is absent.
+- Added immutable project-scoped dynamic-component model associations and registry with explicit model ID/version and deterministic JSON-compatible configuration. Public Analysis exports added.
+- Canonical package persistence, activation/snapshot propagation, factory dispatch, component initialization, MultiMachineSystem registration and network-current coupling remain open. No concrete component model was invented. Source fetch-back only.
