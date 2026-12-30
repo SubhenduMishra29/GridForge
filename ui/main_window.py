@@ -71,6 +71,7 @@ from ui.plugins.plugin_registry import PluginRegistry
 
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
+from threading import Lock
 
 
 def _freeze_diagnostic_value(value: object) -> object:
@@ -126,6 +127,8 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_snapshot: dict[str, object] = {}
         self._shutdown_diagnostics_history: list[dict[str, object]] = []
         self._shutdown_diagnostics_attempt = 0
+        self._shutdown_diagnostics_publish_lock = Lock()
+        self._shutdown_diagnostics_publish_in_progress = False
         self._workspace_activation_handler: Callable[[str], None] | None = None
         self._contextual_toolbar: QToolBar | None = None
         self._contextual_action_router: Any | None = None
@@ -992,6 +995,24 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def publish_shutdown_diagnostics(self, snapshot: Mapping[str, object]) -> None:
+        """Serialize diagnostics publication and reject overlapping attempts."""
+        if not self._shutdown_diagnostics_publish_lock.acquire(blocking=False):
+            raise RuntimeError(
+                "Shutdown diagnostics publication is already in progress."
+            )
+        self._shutdown_diagnostics_publish_in_progress = True
+        try:
+            self._publish_shutdown_diagnostics(snapshot)
+        finally:
+            self._shutdown_diagnostics_publish_in_progress = False
+            self._shutdown_diagnostics_publish_lock.release()
+
+    @property
+    def shutdown_diagnostics_publish_in_progress(self) -> bool:
+        """Return whether this window is currently publishing diagnostics."""
+        return self._shutdown_diagnostics_publish_in_progress
+
+    def _publish_shutdown_diagnostics(self, snapshot: Mapping[str, object]) -> None:
         """Validate and publish a complete, immutable shutdown diagnostics report."""
         if not isinstance(snapshot, Mapping):
             raise TypeError("shutdown diagnostics snapshot must be a mapping.")
