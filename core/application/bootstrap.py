@@ -2683,14 +2683,6 @@ def create_application(
         if token.cancelled:
             return None
         machine_system = prepared.dynamic_system
-        if machine_system.component_count:
-            raise ValueError(
-                "Transient Stability execution is not enabled for contract-backed dynamic components: "
-                "the DAE coordinator does not yet construct same-stage component-current inputs from "
-                "component evaluations and iterate them with the algebraic network solution to a "
-                "convergence-qualified stage result. The prepared component instances and initial states "
-                "are retained, but the study is refused rather than silently omitting those components."
-            )
         event_state = TransientEventState.from_snapshot(prepared.network)
         network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
         event_manager = EventManager()
@@ -2737,7 +2729,37 @@ def create_application(
                 event_scenario, simulation_window
             ),
         )
-        dae_solver = DAESolver(machine_system, network_runtime.solve, prepared.mechanical_powers, integrator=Integrator("RK4"))
+        initial_bus_voltages_pu = {
+            str(bus_id): complex(
+                float(magnitude) * math.cos(float(angle)),
+                float(magnitude) * math.sin(float(angle)),
+            )
+            for bus_id, magnitude, angle in zip(
+                power_flow_result.bus_ids,
+                power_flow_result.voltage_magnitudes,
+                power_flow_result.voltage_angles,
+            )
+        }
+        if set(initial_bus_voltages_pu) != set(prepared.network.bus_ids):
+            raise ValueError(
+                "Transient DAE coupling seed must cover the exact prepared network Bus identities "
+                "from the validated initial Power Flow operating point."
+            )
+        dae_solver = DAESolver(
+            machine_system,
+            network_runtime.solve,
+            prepared.mechanical_powers,
+            integrator=Integrator("RK4"),
+            component_context_provider=(
+                prepared.component_stage_context if machine_system.component_count else None
+            ),
+            component_injection_provider=(
+                prepared.build_component_algebraic_injection_input if machine_system.component_count else None
+            ),
+            initial_bus_voltages_pu=(
+                initial_bus_voltages_pu if machine_system.component_count else None
+            ),
+        )
         solver = TransientStabilitySolver(dae_solver, start_time=configuration.start_time, end_time=configuration.end_time, dt=configuration.dt, event_manager=event_manager)
         analysis = TransientStabilityAnalysis(
             solver,
