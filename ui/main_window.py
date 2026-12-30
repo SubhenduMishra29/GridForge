@@ -382,7 +382,14 @@ class MainWindow(QMainWindow):
                 button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             actions[action_id] = action
 
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
+        # Keep project-level commands at the leading edge of the first
+        # workbench row, regardless of whether navigation or project actions
+        # were configured first by the composition root. Workspace navigation
+        # remains a separate, immediately adjacent group.
+        if self._workspace_navigation_toolbar is not None:
+            self.insertToolBar(self._workspace_navigation_toolbar, toolbar)
+        else:
+            self.addToolBar(Qt.ToolBarArea.TopToolBarArea, toolbar)
         self._project_command_toolbar = toolbar
         self._project_command_actions = actions
         self.refresh_project_command_toolbar(action_router)
