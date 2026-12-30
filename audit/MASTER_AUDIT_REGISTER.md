@@ -3322,3 +3322,10 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Generic-component studies are explicitly refused until terminal-current injection is consumed by the transient network algebraic solver. No incomplete machine-only simulation is presented as a successful heterogeneous study.
 - Production stage-context provider, exact terminal-to-stage-phasor resolution, current injection and iterative DAE/network coupling remain open.
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## GF-MASTER-0225 — STD-08 detached DAE stage-context provider — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- PreparedTransientStability now constructs component-specific DAE stage contexts from exact captured Core terminal-to-Bus bindings and the complete stage Bus-voltage map.
+- Contexts preserve exact terminal identity, Bus ID, explicit Bus voltage base, project ID, activation generation, topology revision and four-part source revision. DynamicStageContext stores the new terminal Bus/base channels immutably.
+- Stale or ambiguous bindings, missing Bus voltages/bases and non-finite stage values fail closed. The provider uses no live Network lookup.
+- Generic-component execution remains blocked until component terminal outputs are mapped to physical conductor currents and consumed by a same-stage iterative algebraic solve. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
