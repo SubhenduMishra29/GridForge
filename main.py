@@ -50,11 +50,12 @@ from ui.core.action_router import UIActionRouter
 from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
 from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
+from ui.dialogs.new_project_dialog import NewProjectDialog
 from ui.dialogs.project_merge_head_selection import ProjectMergeHeadSelectionDialog
 from ui.dialogs.project_merge_sld_comparison import ProjectMergeSLDComparisonWidget
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
-from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer, Qt
+from ui.core.qt import QApplication, QDialog, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer, Qt
 from ui.events.sld_update_coordinator import SLDUpdateCoordinator
 from ui.events.update_boundary import UIUpdateBoundary
 from ui.lifecycle import UILifecycle
@@ -930,7 +931,10 @@ def _build_application_impl(
             status_plugin.refresh_authoritative_state()
 
     def _new_project() -> None:
-        project_workspace_adapter.new_project(name="Untitled Project")
+        dialog = NewProjectDialog(parent=window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        project_workspace_adapter.new_project(name=dialog.project_name)
         _refresh_status()
 
     def _open_project() -> None:
