@@ -32,6 +32,12 @@ Canonical baseline: PR #2022, branch `balance/engineering-workbench-continuation
 6. Publish semantic invalidation events and refresh the Instrumentation projection.
 7. Add source regressions later when testing is authorised; save/reopen, undo/redo, project-switch and engineer acceptance remain pending.
 
+## Additional lifecycle protection
+
+- Generic `SetTemperatureInstrumentInventoryCommand` replacement now rejects any change to `commissioning_records`. Ordinary instrument/interface/calibration edits cannot rewrite or erase commissioning history through this generic command.
+- Temperature inventory semantic events now recognize `commissioning_records` as a changed collection for the dedicated lifecycle path.
+- This deliberately leaves approval/revocation/recommissioning unavailable until a dedicated Application command can authenticate the principal, evaluate organisational policy and append exactly one valid record. A persisted record or actor-name string alone is not treated as proof of authorization.
+
 ## Qualification boundary
 
 The new record type and persistence codec do not yet make a temperature MeasurementChannel QUALIFIED. A3.26 remains fail-closed until a complete, current, explicitly approved record is created through the trusted Application workflow and its evidence fingerprint still matches current project state.
