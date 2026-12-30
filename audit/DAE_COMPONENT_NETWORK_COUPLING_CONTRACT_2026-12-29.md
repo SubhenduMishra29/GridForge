@@ -169,3 +169,13 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - Migration defaults missing `dynamic_component_models` to an empty array for legacy and current-schema packages.
 - This does not yet provide model factory dispatch, model-specific configuration validation, initial-state/equilibrium construction, solver registration or network current coupling.
 - Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2026-12-30 — Eighth implementation slice: exact model/version factory dispatch
+
+- Added `DynamicComponentModelFactory` protocol and Application-owned `DynamicComponentModelFactoryRegistry` in the solver dynamics public API. Registration is explicit and keyed by exact `(model_id, model_version)`; duplicate keys are rejected and no version fallback or model aliasing is permitted.
+- Factory configuration validation receives the persisted immutable configuration through a read-only mapping and must validate in place (returning no replacement). Validation exceptions are contextualized with component/model identity.
+- `StudyPreparationService.prepare_transient_stability()` now validates every persisted generic component association against the exact factory version, project/activation provenance and canonical detached Core equipment identity before transient preparation continues.
+- The composition root creates and exposes the registry on Application and supplies it to study preparation. There are currently no production dynamic-component factories registered. A persisted association with an unknown/unavailable model therefore fails closed; no component is silently skipped or substituted.
+- This slice does not instantiate component physics, derive equilibrium states, register components with `MultiMachineSystem`, or couple current injections into the DAE/network solver.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
