@@ -1085,9 +1085,31 @@ class PreparedTransientStability:
         if component_associations:
             if model_factories is None:
                 raise ValueError("Generic dynamic components require the exact Application model factory registry.")
+            component_ids = {item.component_id for item in component_associations}
             binding_index: dict[str, list[DynamicComponentTerminalBinding]] = {}
             for binding in component_terminal_bindings:
                 binding_index.setdefault(binding.component_id, []).append(binding)
+            if set(binding_index) != component_ids:
+                raise ValueError(
+                    "Dynamic component terminal bindings must cover exactly the persisted component "
+                    f"identities; missing={sorted(component_ids - set(binding_index))!r}, "
+                    f"orphaned={sorted(set(binding_index) - component_ids)!r}."
+                )
+            conductor_component_ids = {
+                item.component_id for item in component_conductor_bindings
+            }
+            if conductor_component_ids != component_ids:
+                raise ValueError(
+                    "Dynamic component physical-conductor bindings must cover exactly the persisted "
+                    f"component identities; missing={sorted(component_ids - conductor_component_ids)!r}, "
+                    f"orphaned={sorted(conductor_component_ids - component_ids)!r}."
+                )
+            # Resolve and validate every exact model/version and immutable
+            # configuration before invoking any component constructor. A
+            # missing later factory must not leave earlier plugin objects
+            # partially constructed during preparation.
+            for association in component_associations:
+                model_factories.validate_association(association)
             constructed = []
             for association in component_associations:
                 matches = binding_index.get(association.component_id, ())
@@ -1096,6 +1118,23 @@ class PreparedTransientStability:
                         f"Dynamic component {association.component_id!r} requires exactly one captured Core terminal binding."
                     )
                 binding = matches[0]
+                component_conductors = tuple(
+                    item for item in component_conductor_bindings
+                    if item.component_id == association.component_id
+                )
+                if any(
+                    item.equipment_id != association.equipment_id
+                    or item.terminal_identity != binding.terminal_identity
+                    or item.bus_id != binding.bus_id
+                    or item.project_id != project_id
+                    or item.activation_generation != activation_generation
+                    or item.topology_revision != prepared_power_flow.topology_revision
+                    for item in component_conductors
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} physical-conductor bindings "
+                        "do not match its exact Core equipment terminal, Bus and lifecycle binding."
+                    )
                 if (
                     binding.equipment_id != association.equipment_id
                     or binding.project_id != project_id
