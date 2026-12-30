@@ -60,6 +60,7 @@ from .integrator import Integrator
 from .multimachine import MultiMachineSystem
 from .component_contract import (
     DynamicAlgebraicInjectionInput,
+    DynamicComponentStageEvaluation,
     DynamicStageContext,
     DynamicAlgebraicInjectionResult,
 )
@@ -217,7 +218,7 @@ NetworkSolver = Callable[..., Mapping[str, complex] | AlgebraicNetworkSolution]
 
 ComponentInjectionProvider = Callable[
     [np.ndarray, float, Mapping[str, complex]],
-    DynamicAlgebraicInjectionInput,
+    DynamicComponentStageEvaluation,
 ]
 
 MechanicalPowerMap = Mapping[
@@ -557,11 +558,11 @@ class DAESolver:
         self._validate_required_buses(dict(solution.bus_voltages))
         return solution
 
-    def _solve_coupled_algebraic_result(
+    def _solve_coupled_stage(
         self,
         state: np.ndarray,
         time: float,
-    ) -> AlgebraicNetworkSolution:
+    ) -> tuple[AlgebraicNetworkSolution, DynamicComponentStageEvaluation]:
         """Solve component currents and Bus voltages to a bounded fixed-point tolerance.
 
         Every iteration evaluates components at the current complete Bus-voltage
@@ -577,15 +578,20 @@ class DAESolver:
             raise DAEConfigurationError("Component coupling has no Power Flow voltage seed.")
         for iteration in range(1, self.coupling_max_iterations + 1):
             try:
-                injection_input = self.component_injection_provider(
+                stage_evaluation = self.component_injection_provider(
                     state.copy(),
                     time,
                     MappingProxyType(dict(guess)),
                 )
-                if not isinstance(injection_input, DynamicAlgebraicInjectionInput):
-                    raise TypeError("Component injection provider returned an invalid typed input.")
+                if not isinstance(stage_evaluation, DynamicComponentStageEvaluation):
+                    raise TypeError("Component provider returned an invalid unified stage evaluation.")
+                injection_input = stage_evaluation.injection_input
                 if not np.isclose(injection_input.simulation_time, time, rtol=0.0, atol=1e-12):
                     raise ValueError("Component injection input time does not match the DAE stage.")
+                if set(stage_evaluation.component_evaluations) != {
+                    component.identity.component_id for component in self.machine_system.components
+                }:
+                    raise ValueError("Unified component stage evaluation does not cover the exact registered component identities.")
                 raw_result = self.network_solver(state, time, injection_input)
             except Exception as exc:
                 raise DAEAlgebraicError(
@@ -616,12 +622,13 @@ class DAESolver:
             if not np.isfinite(residual):
                 raise DAEAlgebraicError("Coupled algebraic voltage residual is non-finite.")
             if residual <= self.coupling_tolerance:
-                return replace(
+                accepted_solution = replace(
                     solution,
                     coupling_iterations=iteration,
                     coupling_residual=float(residual),
                     coupling_tolerance=self.coupling_tolerance,
                 )
+                return accepted_solution, stage_evaluation
             relaxation = self.coupling_relaxation
             guess = {
                 bus_id: (1.0 - relaxation) * guess[bus_id] + relaxation * solved[bus_id]
@@ -633,6 +640,14 @@ class DAESolver:
             f"(tolerance={self.coupling_tolerance:.6g}, last_residual={residual:.6g}). "
             "The integrator step is not accepted."
         )
+
+    def _solve_coupled_algebraic_result(
+        self,
+        state: np.ndarray,
+        time: float,
+    ) -> AlgebraicNetworkSolution:
+        """Compatibility boundary returning only the converged algebraic record."""
+        return self._solve_coupled_stage(state, time)[0]
 
     def solve_algebraic(
         self,
@@ -668,7 +683,23 @@ class DAESolver:
 
         time = self._validate_time(time)
 
-        algebraic_solution = self.solve_algebraic_result(state, time)
+        algebraic_solution, derivatives = self._evaluate_stage(state, time)
+        return derivatives
+
+    def _evaluate_stage(
+        self,
+        state: np.ndarray,
+        time: float,
+    ) -> tuple[AlgebraicNetworkSolution, np.ndarray]:
+        """Evaluate algebraic and differential equations from one shared component-stage bundle."""
+        if self.component_injection_provider is not None:
+            algebraic_solution, component_stage = self._solve_coupled_stage(state, time)
+            component_contexts = component_stage.component_contexts
+            component_evaluations = component_stage.component_evaluations
+        else:
+            algebraic_solution = self.solve_algebraic_result(state, time)
+            component_contexts = None
+            component_evaluations = None
         voltages = dict(algebraic_solution.bus_voltages)
 
         try:
@@ -676,11 +707,10 @@ class DAESolver:
                 self.machine_system.derivatives(
                     state=state,
                     terminal_voltages=voltages,
-                    mechanical_powers=(
-                        self.mechanical_powers
-                    ),
+                    mechanical_powers=self.mechanical_powers,
                     machine_connection_states=self._machine_connection_states(),
-                    component_contexts=self._component_stage_contexts(state, time, voltages),
+                    component_contexts=component_contexts,
+                    component_evaluations=component_evaluations,
                     time=time,
                 )
             )
@@ -710,7 +740,7 @@ class DAESolver:
                 "non-finite values."
             )
 
-        return derivatives
+        return algebraic_solution, derivatives
 
     def _component_stage_contexts(self, state: np.ndarray, time: float, voltages: Mapping[str, complex]) -> Mapping[str, DynamicStageContext] | None:
         if not self.machine_system.component_count:
@@ -764,22 +794,11 @@ class DAESolver:
 
         time = self._validate_time(time)
 
-        algebraic_solution = self.solve_algebraic_result(state, time)
+        algebraic_solution, derivatives = self._evaluate_stage(state, time)
         voltages = dict(algebraic_solution.bus_voltages)
 
         try:
-            derivatives = (
-                self.machine_system.derivatives(
-                    state=state,
-                    terminal_voltages=voltages,
-                    mechanical_powers=(
-                        self.mechanical_powers
-                    ),
-                    machine_connection_states=self._machine_connection_states(),
-                    component_contexts=self._component_stage_contexts(state, time, voltages),
-                    time=time,
-                )
-            )
+            pass
 
         except Exception as exc:
             raise DAENumericalError(
