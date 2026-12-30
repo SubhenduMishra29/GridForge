@@ -533,6 +533,22 @@ class PreparedTransientStability:
             [binding.equipment_id, binding.terminal_role],
             separators=(",", ":"),
         )
+        initialization = self.dynamic_component_initializations.get(identity)
+        if initialization is None:
+            raise ValueError(
+                f"Dynamic component {identity!r} has no captured Power Flow initialization provenance."
+            )
+        rated_voltage_text = initialization.provenance.get("equipment_rated_voltage_kv", "")
+        try:
+            equipment_rated_voltage_kv = float(rated_voltage_text)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Dynamic component {identity!r} lacks its exact Core equipment rated-voltage provenance."
+            ) from exc
+        if not np.isfinite(equipment_rated_voltage_kv) or equipment_rated_voltage_kv <= 0.0:
+            raise ValueError(
+                f"Dynamic component {identity!r} has invalid Core equipment rated-voltage provenance."
+            )
         provenance = {
             "project_id": self.project_id,
             "activation_generation": str(self.activation_generation),
@@ -544,6 +560,7 @@ class PreparedTransientStability:
             "terminal_role": binding.terminal_role,
             "bus_id": binding.bus_id,
             "voltage_base_kv": format(voltage_base, ".17g"),
+            "equipment_rated_voltage_kv": format(equipment_rated_voltage_kv, ".17g"),
         }
         association = next(
             (item for item in self.dynamic_component_associations if item.component_id == identity),
