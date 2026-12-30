@@ -176,6 +176,7 @@ class DynamicInitialStatePreparation:
         *,
         machine_base_mva: float,
         machine_rated_voltage_kv: float,
+        system_base_mva: float,
         mechanical_power_basis: str,
         equilibrium_tolerance_pu: float = 1e-6,
     ) -> DynamicInitialState:
@@ -213,8 +214,8 @@ class DynamicInitialStatePreparation:
             raise ValueError("Equipment P/Q and Power Flow voltage/base evidence must be finite.")
         if system_base <= 0.0 or bus_base_kv <= 0.0 or vm_pu <= 0.0:
             raise ValueError("Power Flow system MVA, Bus kV and solved voltage magnitude must be positive.")
-        if not math.isclose(system_base, float(power_flow_input.base_mva), rel_tol=1e-9, abs_tol=1e-9):
-            raise ValueError("Equipment operating-point system base differs from the exact Power Flow input base.")
+        if not math.isfinite(float(system_base_mva)) or float(system_base_mva) <= 0.0 or not math.isclose(system_base, float(system_base_mva), rel_tol=1e-9, abs_tol=1e-9):
+            raise ValueError("Equipment operating-point system base differs from the prepared Power Flow study base.")
         bus_index = power_flow_input.bus_ids.index(machine.bus_id)
         if not math.isclose(vm_pu, float(power_flow_result.voltage_magnitudes[bus_index]), rel_tol=1e-9, abs_tol=1e-9) or not math.isclose(va_rad, float(power_flow_result.voltage_angles[bus_index]), rel_tol=1e-9, abs_tol=1e-9):
             raise ValueError("Equipment terminal voltage does not match the exact solved Power Flow Bus phasor.")
