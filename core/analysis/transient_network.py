@@ -470,6 +470,82 @@ class PreparedTransientStability:
                     "Prepared transient Transformer applicability must bind the exact Power Flow source revision."
                 )
 
+    def component_stage_context(
+        self,
+        component_id: str,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+    ) -> DynamicStageContext:
+        """Build one DAE-stage context from this prepared snapshot's exact Core bindings.
+
+        The complete Bus-voltage map remains the solver-facing voltage channel;
+        exact equipment-terminal-to-Bus identity and its voltage base are carried
+        separately so a component cannot infer a connection from labels or order.
+        """
+        identity = str(component_id).strip()
+        if not identity:
+            raise ValueError("Dynamic component stage context requires an exact component identity.")
+        if identity not in {item.identity.component_id for item in self.dynamic_components}:
+            raise ValueError(f"Dynamic component {identity!r} is not part of this prepared study.")
+        state_vector = self.dynamic_system.validate_global_state(state)
+        if state_vector.ndim != 1 or state_vector.size != self.dynamic_system.state_size or not np.all(np.isfinite(state_vector)):
+            raise ValueError("Dynamic component stage state does not match the prepared global state layout.")
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time):
+            raise ValueError("Dynamic component stage time must be finite.")
+        voltages = {str(bus_id): complex(value) for bus_id, value in bus_voltages_pu.items()}
+        if set(voltages) != set(self.network.bus_ids):
+            raise ValueError("Dynamic component stage voltages must cover the exact detached Network Bus identities.")
+        if any(not np.isfinite(value.real) or not np.isfinite(value.imag) for value in voltages.values()):
+            raise ValueError("Dynamic component stage contains a non-finite Bus voltage.")
+        bindings = tuple(
+            item for item in self.network.component_terminal_bindings
+            if item.component_id == identity
+        )
+        if len(bindings) != 1:
+            raise ValueError(
+                f"Dynamic component {identity!r} requires exactly one captured canonical Core terminal-to-Bus binding; found {len(bindings)}."
+            )
+        binding = bindings[0]
+        if (
+            binding.project_id != self.project_id
+            or binding.activation_generation != self.activation_generation
+            or binding.topology_revision != self.source_revision[1]
+            or binding.bus_id not in self.network.bus_ids
+        ):
+            raise ValueError("Dynamic component terminal binding is stale or outside the prepared project/topology scope.")
+        if binding.bus_id not in voltages:
+            raise ValueError("Dynamic component terminal Bus has no voltage in this DAE stage.")
+        voltage_base = self.bus_voltage_bases_kv.get(binding.bus_id)
+        if voltage_base is None or not np.isfinite(voltage_base) or voltage_base <= 0.0:
+            raise ValueError("Dynamic component terminal Bus has no explicit positive voltage base in the prepared snapshot.")
+        terminal_key = json.dumps(
+            [binding.equipment_id, binding.terminal_role],
+            separators=(",", ":"),
+        )
+        provenance = {
+            "project_id": self.project_id,
+            "activation_generation": str(self.activation_generation),
+            "topology_revision": str(self.source_revision[1]),
+            "source_revision": json.dumps(self.source_revision, separators=(",", ":")),
+            "component_id": identity,
+            "equipment_id": binding.equipment_id,
+            "equipment_type": binding.equipment_type,
+            "terminal_role": binding.terminal_role,
+            "bus_id": binding.bus_id,
+            "voltage_base_kv": format(voltage_base, ".17g"),
+        }
+        return DynamicStageContext(
+            simulation_time=stage_time,
+            terminal_voltages_pu=voltages,
+            external_inputs_pu={},
+            topology_revision=self.source_revision[1],
+            provenance=provenance,
+            terminal_bus_ids={terminal_key: binding.bus_id},
+            terminal_voltage_bases_kv={terminal_key: voltage_base},
+        )
+
     @property
     def provenance(self) -> Mapping[str, object]:
         """Return the canonical, detached identity and model manifest for this run."""
