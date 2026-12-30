@@ -466,22 +466,11 @@ def validate_initialization(
         )
 
 
-__all__ = [
-    "DYNAMIC_COMPONENT_CONTRACT_VERSION",
-    "DynamicComponentContractError",
-    "DynamicComponentIdentity",
-    "DynamicStateDescriptor",
-    "DynamicStageContext",
-    "DynamicTerminalIdentity",
 
 
 @dataclass(frozen=True, slots=True)
 class DynamicCurrentBaseConversion:
-    """Auditable conversion of one balanced three-phase terminal current base.
-
-    This record is terminal/positive-sequence scoped. It is not a mapping of
-    phase currents onto individual physical conductor nodes.
-    """
+    """Auditable conversion of one balanced three-phase terminal current base."""
 
     terminal_identity: DynamicTerminalIdentity
     component_current_pu: complex
@@ -516,12 +505,7 @@ def convert_dynamic_terminal_current_to_system_pu(
     system_power_base_mva: float,
     system_voltage_base_kv: float,
 ) -> DynamicCurrentBaseConversion:
-    """Convert a declared balanced three-phase terminal current to system pu.
-
-    Both voltage bases are line-to-line RMS kV. Power bases are three-phase
-    MVA. The current bases are line-current RMS amperes. No phase/sequence
-    transformation or conductor allocation is performed here.
-    """
+    """Convert current using explicit three-phase MVA and line-line RMS kV bases."""
     if not isinstance(output, DynamicTerminalOutput):
         raise DynamicComponentContractError("output must be DynamicTerminalOutput.")
     if output.terminal_identity is None:
@@ -539,14 +523,8 @@ def convert_dynamic_terminal_current_to_system_pu(
     system_voltage = _finite(system_voltage_base_kv, "system voltage base")
     if min(component_power, component_voltage, system_power, system_voltage) <= 0.0:
         raise DynamicComponentContractError("All component and system electrical bases must be positive.")
-
     component_base_current_a = PerUnitSystem(component_power).i_base(component_voltage) * 1000.0
-    if not isclose(
-        output.current_base_a,
-        component_base_current_a,
-        rel_tol=1e-6,
-        abs_tol=1e-6,
-    ):
+    if not isclose(output.current_base_a, component_base_current_a, rel_tol=1e-6, abs_tol=1e-6):
         raise DynamicComponentContractError(
             "Declared component current base is inconsistent with its three-phase "
             "MVA and line-to-line RMS voltage bases."
@@ -565,11 +543,132 @@ def convert_dynamic_terminal_current_to_system_pu(
         system_voltage_base_kv=system_voltage,
     )
 
+
+@dataclass(frozen=True, slots=True)
+class DynamicConductorCurrentInjection:
+    """One phase-current injection bound to an exact physical conductor."""
+
+    component_id: str
+    equipment_id: str
+    terminal_role: str
+    conductor_id: str
+    conductor_role: str
+    equipment_conductor_node_id: str
+    bus_conductor_node_id: str
+    bus_attachment_id: str
+    bus_id: str
+    current_a: complex
+    current_system_pu: complex
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+
+    def __post_init__(self) -> None:
+        for field in (
+            "component_id", "equipment_id", "terminal_role", "conductor_id",
+            "conductor_role", "equipment_conductor_node_id", "bus_conductor_node_id",
+            "bus_attachment_id", "bus_id", "project_id",
+        ):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+            object.__setattr__(self, field, value.strip())
+        role = self.conductor_role.upper()
+        if role not in {"A", "B", "C"}:
+            raise DynamicComponentContractError("Positive-sequence phase injection supports only A/B/C conductors.")
+        object.__setattr__(self, "conductor_role", role)
+        for field in ("current_a", "current_system_pu"):
+            value = complex(getattr(self, field))
+            if not isfinite(value.real) or not isfinite(value.imag):
+                raise DynamicComponentContractError(f"{field} must be finite.")
+            object.__setattr__(self, field, value)
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("activation_generation must be positive.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision must be non-negative.")
+
+
+def map_positive_sequence_current_to_conductors(
+    component_id: str,
+    output: DynamicTerminalOutput,
+    conversion: DynamicCurrentBaseConversion,
+    bindings: Sequence[DynamicComponentConductorBinding],
+) -> tuple[DynamicConductorCurrentInjection, ...]:
+    """Map a declared balanced positive-sequence current onto exact ABC bindings.
+
+    This creates physical-conductor records only. It does not collapse them
+    back into the positive-sequence Y-bus or inject them into a DAE solve.
+    """
+    identity = str(component_id).strip()
+    if not identity or not isinstance(output, DynamicTerminalOutput):
+        raise DynamicComponentContractError("A component identity and typed terminal output are required.")
+    if not isinstance(conversion, DynamicCurrentBaseConversion):
+        raise DynamicComponentContractError("A validated current-base conversion is required.")
+    if output.terminal_identity is None or output.terminal_identity != conversion.terminal_identity:
+        raise DynamicComponentContractError("Current conversion and output terminal identities must match exactly.")
+    if output.phase_sequence not in {"ABC", "ACB"}:
+        raise DynamicComponentContractError("Positive-sequence mapping requires explicit ABC/ACB phase sequence.")
+    raw_bindings = tuple(bindings)
+    if not raw_bindings or any(not isinstance(item, DynamicComponentConductorBinding) for item in raw_bindings):
+        raise DynamicComponentContractError("Typed physical-conductor bindings are required.")
+    items = validate_component_conductor_bindings(
+        identity,
+        raw_bindings,
+        project_id=raw_bindings[0].project_id,
+        activation_generation=raw_bindings[0].activation_generation,
+        topology_revision=raw_bindings[0].topology_revision,
+    )
+    if any(item.terminal_identity != conversion.terminal_identity.key for item in items):
+        raise DynamicComponentContractError("Conductor bindings do not match the exact Core terminal.")
+    if len({item.bus_id for item in items}) != 1 or len({item.equipment_id for item in items}) != 1:
+        raise DynamicComponentContractError("ABC conductor bindings must belong to one equipment terminal and one Bus.")
+    by_role = {item.conductor_role: item for item in items}
+    if set(by_role) != {"A", "B", "C"} or len(items) != 3:
+        raise DynamicComponentContractError(
+            "Balanced positive-sequence mapping requires exactly one A, B and C conductor; "
+            "neutral/earth/auxiliary current paths require a separate model."
+        )
+    rotation = complex(-0.5, sqrt(3.0) / 2.0)
+    factors = (
+        {"A": 1.0 + 0.0j, "B": rotation.conjugate(), "C": rotation}
+        if output.phase_sequence == "ABC"
+        else {"A": 1.0 + 0.0j, "B": rotation, "C": rotation.conjugate()}
+    )
+    result = []
+    for role in ("A", "B", "C"):
+        binding = by_role[role]
+        factor = factors[role]
+        result.append(DynamicConductorCurrentInjection(
+            component_id=identity,
+            equipment_id=binding.equipment_id,
+            terminal_role=binding.terminal_role,
+            conductor_id=binding.conductor_id,
+            conductor_role=role,
+            equipment_conductor_node_id=binding.equipment_conductor_node_id,
+            bus_conductor_node_id=binding.bus_conductor_node_id,
+            bus_attachment_id=binding.bus_attachment_id,
+            bus_id=binding.bus_id,
+            current_a=conversion.physical_current_a * factor,
+            current_system_pu=conversion.system_current_pu * factor,
+            project_id=binding.project_id,
+            activation_generation=binding.activation_generation,
+            topology_revision=binding.topology_revision,
+        ))
+    return tuple(result)
+
+
+__all__ = [
+    "DYNAMIC_COMPONENT_CONTRACT_VERSION",
+    "DynamicComponentContractError",
+    "DynamicComponentIdentity",
+    "DynamicStateDescriptor",
+    "DynamicStageContext",
+    "DynamicTerminalIdentity",
     "DynamicTerminalOutput",
     "DynamicCurrentBaseConversion",
     "DynamicConductorCurrentInjection",
-    "map_positive_sequence_current_to_conductors",
     "convert_dynamic_terminal_current_to_system_pu",
+    "map_positive_sequence_current_to_conductors",
     "DynamicComponentTerminalBinding",
     "DynamicComponentConductorBinding",
     "validate_component_conductor_bindings",
