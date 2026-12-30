@@ -3305,3 +3305,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
 
 - Follow-up source hardening retains the exact persisted generic association/configuration in the prepared study manifest, rejects duplicate equipment/component ownership across the machine and generic registries, and requires the exact terminal key plus complete Power Flow provenance at the factory boundary.
+
+## GF-MASTER-0223 — STD-08 prepared MultiMachineSystem registration — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+
+- PreparedTransientStability now owns a deterministic MultiMachineSystem containing its prepared synchronous machines and exact-version generic component instances.
+- Its combined initial state is assembled from the existing synchronous-machine state vector and retained equilibrium-validated generic component initialization records. Public state-layout contracts are used; dimensions and finite values are checked. Component initialization is not repeated during registration.
+- The TransientNetworkSolver still refuses systems with generic components. This source change is registration/state-layout completion only, not heterogeneous transient simulation.
+- Generic component stage evaluation, exact terminal output resolution, current injection, iterative DAE/network coupling and accepted-step semantics remain open.
+- Verification: source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
