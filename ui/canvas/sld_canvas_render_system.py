@@ -1101,7 +1101,14 @@ class SLDCanvasRenderSystem:
                 message = f"{type(exc).__name__}: {exc}"
                 code = self._node_failure_code(node, exc)
                 self._unsupported_presentations[node.node_id] = message
-                semantic_value = node.properties.get("element_type")
+                # Match the authoritative semantic identity used by realization.
+                # Persisted SLD properties are only a compatibility fallback when
+                # the Application read model is unavailable.
+                semantic_value = (
+                    node.read_model.element_type
+                    if node.read_model is not None
+                    else node.properties.get("element_type")
+                )
                 semantic_value_text = None if semantic_value is None else str(semantic_value)
                 try:
                     canonical_semantic = semantic_type(semantic_value_text) if semantic_value_text else None
