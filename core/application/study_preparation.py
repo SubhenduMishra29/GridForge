@@ -308,6 +308,64 @@ class StudyPreparationService:
                 and not bool(getattr(switch, "blown", False))
             )
 
+        for association in component_associations:
+            equipment_id = association.equipment_id
+            try:
+                equipment = registry.get_by_identity(equipment_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} references missing "
+                    f"Core equipment {equipment_id!r}."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != equipment_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} did not resolve to "
+                    "its exact canonical Core equipment identity."
+                )
+            terminals = tuple(getattr(equipment, "terminals", ()) or ())
+            owned_terminals = tuple(
+                terminal for terminal in terminals
+                if getattr(terminal, "owner", None) is equipment
+                and isinstance(getattr(terminal, "role", None), str)
+                and terminal.role.strip()
+            )
+            if len(owned_terminals) != 1:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} requires exactly "
+                    f"one canonical owned Core terminal; found {len(owned_terminals)}."
+                )
+            terminal_role = owned_terminals[0].role
+            matching = attachment_records.get((equipment_id, terminal_role), ())
+            if len(matching) != 1 or matching[0].bus_id is None:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} requires exactly "
+                    "one canonical Bus attachment for its Core terminal."
+                )
+            attachment = matching[0]
+            if attachment.bus_id not in canonical_buses:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} resolves to a Bus "
+                    "outside the captured canonical topology."
+                )
+            equipment_type = str(getattr(equipment, "TYPE", "")).strip().lower()
+            if not equipment_type or attachment.equipment_type != equipment_type:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} equipment type "
+                    "does not match its canonical topology attachment."
+                )
+            component_terminal_bindings.append(
+                DynamicComponentTerminalBinding(
+                    component_id=association.component_id,
+                    equipment_id=equipment_id,
+                    equipment_type=equipment_type,
+                    terminal_role=terminal_role,
+                    bus_id=attachment.bus_id,
+                    project_id=self._execution_context.project_id,
+                    activation_generation=self._execution_context.activation_generation,
+                    topology_revision=self.topology.topology_revision,
+                )
+            )
+
         for association in associations:
             machine_id = str(association.machine_id)
             bus_id = str(association.bus_id)
@@ -492,6 +550,8 @@ class StudyPreparationService:
             prepared_power_flow,
             power_flow_result,
             dynamic_models,
+            dynamic_component_models=dynamic_component_models,
+            model_factories=model_factories,
             project_id=self._execution_context.project_id,
             activation_generation=self._execution_context.activation_generation,
             source_revision=(
