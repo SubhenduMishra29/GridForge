@@ -565,7 +565,7 @@ class PreparedTransientStability:
         ).hexdigest()
         manifest = {
             "schema_version": 1,
-            "model_family": "multi_machine_with_contract_components",
+            "model_family": ("multi_machine_with_contract_components" if self.dynamic_components else "synchronous_machine"),
             "machine_models": tuple(machine_models),
             "dynamic_system_layout": {
                 "machine_count": self.dynamic_system.machine_count,
