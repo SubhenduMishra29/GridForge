@@ -941,14 +941,17 @@ class DAESolver:
         evaluate derivatives at intermediate times.
         """
 
-        state = (
-            self.machine_system.validate_global_state(
-                state
-            )
-        )
+        # Keep an immutable-by-convention caller snapshot. A supplied
+        # integrator implementation must not be able to mutate the caller's
+        # accepted state while attempting a step that may later be rejected.
+        state = self.machine_system.validate_global_state(state).copy()
+        accepted_state_snapshot = state.copy()
 
         time = self._validate_time(time)
         dt = self._validate_dt(dt)
+        new_time = time + dt
+        if not np.isfinite(new_time):
+            raise DAEConfigurationError("Integration endpoint time must remain finite.")
 
         # --------------------------------------------------------------
         # Full derivative callback.
@@ -974,7 +977,7 @@ class DAESolver:
 
         try:
             new_state = self.integrator.step(
-                x=state,
+                x=accepted_state_snapshot.copy(),
                 derivative=derivative,
                 t=time,
                 dt=dt,
@@ -994,10 +997,9 @@ class DAESolver:
             )
         ).copy()
 
-        new_time = time + dt
-
         # --------------------------------------------------------------
-        # Evaluate the algebraic system at the NEW state.
+        # Evaluate the algebraic system at the NEW state. The accepted
+        # snapshot remains untouched until this complete evaluation succeeds.
         # --------------------------------------------------------------
 
         return self.evaluate(
