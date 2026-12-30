@@ -215,10 +215,10 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if isinstance(workspace_controller, WorkspaceController):
             operations.append(("WorkspaceController.close", workspace_controller.close))
 
+    _append_owned_subscription_cleanup(operations, resources)
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
-        _append_owned_subscription_cleanup(operations, resources)
-    operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
+        operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
