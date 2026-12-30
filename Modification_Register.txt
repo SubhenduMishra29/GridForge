@@ -25934,3 +25934,9 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 - Corrected TransientStabilitySolver.initialize(): candidate time is now computed and range/finite-validated locally; the candidate DAE operating point is evaluated and its component-coupling seed refreshed before publishing the new coordinator state/time pair. Invalid time, failed algebraic evaluation or failed coupling-seed validation therefore cannot pair the previous accepted state with a newly assigned time during re-initialization.
 - DAE component-coupling seed refresh validates the complete candidate mapping before replacing the stored mapping, so its assignment is itself all-or-nothing. Existing initialization boundary evidence is cleared only after successful candidate preparation and commit.
 - Source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Numerical and engineering acceptance remain pending.
+
+
+[A3.73 — STD-08 incremental step validates integrator boundary before commit | SOURCE CORRECTED | 2026-12-30]
+- Aligned TransientStabilitySolver.step() with run(): after DAESolver.step() returns, incremental stepping now rejects a non-finite solution time, a non-advancing time, or an advance beyond the requested event/end-time boundary (including the configured tolerance) before assigning coordinator state or time.
+- Invalid integrator output therefore cannot become the coordinator's accepted boundary. The prior accepted state/time pair remains intact and a specific TransientStabilityError identifies the violated boundary condition. This guards the returned solution time; no additional assumptions are made about solver internals or numerical validity.
+- Source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Numerical and engineering acceptance remain pending.
