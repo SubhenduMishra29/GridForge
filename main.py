@@ -217,8 +217,8 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
 
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
-        operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
-    _append_owned_subscription_cleanup(operations, resources)
+        _append_owned_subscription_cleanup(operations, resources)
+    operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
@@ -291,21 +291,24 @@ def _shutdown_components(
     sld_controller: SLDController | None = None,
     cleanup_state: dict[str, object] | None = None,
 ) -> None:
+    """Run the dependency-ordered, resumable application shutdown transaction."""
     owner = cleanup_state if cleanup_state is not None else {}
     operations: list[tuple[str, Cleanup]] = []
+
     for registry_key in ("ui_timer_registry", "workspace_sync_retry_registry"):
         registry = owner.get(registry_key)
         stop_all = getattr(registry, "stop_all", None)
         if callable(stop_all):
             operations.append((f"{registry_key}.stop_all", stop_all))
 
-    # UILifecycle owns document close, workspace teardown and editor cleanup.
-    # It must succeed before dependent workspace services are disposed.
-    # WorkspaceController.close is not queued separately because it is already
-    # the UILifecycle workspace_teardown callback.
+    # UILifecycle owns document close, workspace teardown and editor disposal.
+    # No dependent service is disposed until this entire phase succeeds.
     operations.append(("UILifecycle.close", ui_lifecycle.close))
-    operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
+
+    # Detach observers before disposing the event/update boundary they target.
     _append_owned_subscription_cleanup(operations, owner)
+    operations.append(("UIUpdateBoundary.dispose", ui_update_boundary.dispose))
+
     if control_workspace is not None:
         operations.append(("ControlWorkspace.dispose", control_workspace.dispose))
     if protection_workspace is not None:
@@ -329,29 +332,75 @@ def _shutdown_components(
         operations=operations,
         stop_on_error=True,
     )
+
     progress_provider = owner.get("_gridforge_shutdown_progress_provider")
     publisher = owner.get("_gridforge_shutdown_diagnostics_publisher")
-    if callable(progress_provider) and callable(publisher):
+    revision_provider = owner.get("_gridforge_shutdown_diagnostics_revision_provider")
+    if not callable(progress_provider) or not callable(publisher) or not callable(revision_provider):
+        missing = [
+            name for name, value in (
+                ("progress provider", progress_provider),
+                ("diagnostics publisher", publisher),
+                ("source-revision provider", revision_provider),
+            )
+            if not callable(value)
+        ]
+        errors.append((
+            "Shutdown diagnostics wiring",
+            RuntimeError("Required shutdown diagnostics wiring is unavailable: " + ", ".join(missing)),
+        ))
+    else:
         try:
-            revision_provider = owner.get("_gridforge_shutdown_diagnostics_revision_provider")
-            source_revision = revision_provider() if callable(revision_provider) else None
+            # Reserve only after the cleanup queue has reached a stable boundary.
+            # Failed snapshot construction/publication consumes a token but cannot
+            # make an older committed report appear newer.
+            source_revision = revision_provider()
             snapshot = progress_provider()
-            if source_revision is None:
-                raise RuntimeError("Shutdown diagnostics source revision provider is unavailable.")
+            if not isinstance(snapshot, dict):
+                raise TypeError("Shutdown progress provider must return a mutable dictionary.")
             snapshot["source_revision"] = source_revision
             snapshot["status"] = "incomplete" if errors else "complete"
             snapshot["failed_operations"] = tuple(context for context, _error in errors)
             publisher(snapshot)
-        except BaseException:
-            logging.getLogger(__name__).exception("Unable to publish application shutdown diagnostics.")
+        except BaseException as exc:
+            try:
+                exc.add_note("Shutdown diagnostics could not be published; cleanup progress remains retained for retry.")
+            except BaseException:
+                pass
+            errors.append(("Shutdown diagnostics publication", exc))
+
     if errors:
         failed_contexts = ", ".join(context for context, _error in errors)
         raise BaseExceptionGroup(
-            "Application shell shutdown failed in: "
-            f"{failed_contexts}. Failed operations remain retryable.",
+            "Application shell shutdown remains incomplete in: "
+            f"{failed_contexts}. Failed operations remain owned and retryable.",
             [error for _context, error in errors],
         )
 
+
+def _shutdown_components_with_retries(max_attempts: int = 3, **shutdown_arguments) -> None:
+    """Retry only retained incomplete shutdown phases, preserving all failures."""
+    if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer.")
+    failures: list[BaseException] = []
+    for attempt in range(1, max_attempts + 1):
+        try:
+            _shutdown_components(**shutdown_arguments)
+            return
+        except BaseException as exc:
+            failures.append(exc)
+            try:
+                logging.getLogger(__name__).exception(
+                    "Application shutdown attempt %s/%s remains incomplete.",
+                    attempt,
+                    max_attempts,
+                )
+            except BaseException:
+                pass
+    raise BaseExceptionGroup(
+        f"Application shutdown remains incomplete after {max_attempts} retryable attempts.",
+        failures,
+    )
 
 def _build_application_impl(
     resources: dict[str, object],
