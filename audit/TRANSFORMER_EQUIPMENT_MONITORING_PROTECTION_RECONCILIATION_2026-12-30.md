@@ -102,3 +102,12 @@ This does not yet constitute a complete commissioning workflow. Dedicated append
 
 SOURCE AUDIT COMPLETE — IMPLEMENTATION OPEN.
 No new monitoring/protection function is represented as implemented or operationally accepted by this audit. Next source tranche: canonical equipment association/incarnation contract and projection, followed by function-specific Protection contracts. Commissioning authorisation and acceptance remain blocked pending a trusted identity/policy provider and approved functional evidence model.
+
+
+## A3.28.2 — Explicit transformer winding-to-CT association contract
+
+- Added immutable typed records for exactly one HV and one LV winding association. Each record requires a distinct measurement binding, physical CT identity, explicit CT primary side (P1/P2) and explicit current direction. The contract also requires the declared transformer vector-group configuration.
+- Added identity validation against the active Core Transformer and an authoritative binding-to-CT identity mapping. The declared vector group must match the transformer's persisted nameplate configuration and its HV/LV winding connections.
+- The contract deliberately does not infer CT location from labels, infer polarity/direction, calculate phase compensation, or claim CT commissioning/topology validation. The existing transformer ANSI 87 evaluation safety gate remains active.
+- Persistence integration, topology-side validation and the equipment-specific numerical adapter remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
