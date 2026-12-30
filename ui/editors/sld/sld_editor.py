@@ -442,6 +442,11 @@ class SLDEditor(QWidget):
         """
         return
 
+    @property
+    def is_disposed(self) -> bool:
+        """Whether this editor has completed its terminal disposal transition."""
+        return bool(self._workspace_splitter_callbacks_disposed)
+
     def clear_project_state(self) -> None:
         """Clear SLD presentation state after an actual project transition."""
         # Disposal is terminal for this editor instance. A late project-change
