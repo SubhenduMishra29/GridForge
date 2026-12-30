@@ -151,6 +151,145 @@ class DynamicMachineModelAssociation:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class DynamicComponentModelAssociation:
+    """Persistable project-owned identity/configuration for one generic dynamic component.
+
+    This record intentionally does not instantiate solver physics. A registered
+    solver factory must later resolve the exact model_id/model_version pair and
+    validate the model-specific configuration before execution.
+    """
+
+    component_id: str
+    equipment_id: str
+    model_id: str
+    model_version: str
+    configuration: Mapping[str, Any]
+    project_id: str
+    activation_generation: int
+
+    def __post_init__(self) -> None:
+        for field in ("component_id", "equipment_id", "model_id", "model_version", "project_id"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be a non-empty string.")
+            object.__setattr__(self, field, value.strip())
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(self.configuration, Mapping):
+            raise TypeError("Dynamic component configuration must be a mapping.")
+        object.__setattr__(self, "configuration", _freeze_metadata_value(self.configuration))
+
+    @property
+    def identity(self):
+        from core.solver.dynamics.component_contract import DynamicComponentIdentity
+        return DynamicComponentIdentity(
+            component_id=self.component_id,
+            model_id=self.model_id,
+            model_version=self.model_version,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        def thaw(value: Any) -> Any:
+            if isinstance(value, Mapping):
+                return {str(key): thaw(item) for key, item in value.items()}
+            if isinstance(value, tuple):
+                return [thaw(item) for item in value]
+            if isinstance(value, frozenset):
+                return sorted(thaw(item) for item in value)
+            return value
+        return {
+            "component_id": self.component_id,
+            "equipment_id": self.equipment_id,
+            "model_id": self.model_id,
+            "model_version": self.model_version,
+            "configuration": thaw(self.configuration),
+            "project_id": self.project_id,
+            "activation_generation": self.activation_generation,
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: Mapping[str, Any],
+        *,
+        project_id: str | None = None,
+        activation_generation: int | None = None,
+    ) -> "DynamicComponentModelAssociation":
+        if not isinstance(data, Mapping):
+            raise TypeError("Dynamic component model association must be a mapping.")
+        configuration = data.get("configuration", {})
+        if not isinstance(configuration, Mapping):
+            raise ValueError("Dynamic component model configuration must be a mapping.")
+        return cls(
+            component_id=str(data.get("component_id", "")),
+            equipment_id=str(data.get("equipment_id", "")),
+            model_id=str(data.get("model_id", "")),
+            model_version=str(data.get("model_version", "")),
+            configuration=configuration,
+            project_id=str(project_id if project_id is not None else data.get("project_id", "")),
+            activation_generation=int(
+                activation_generation if activation_generation is not None
+                else data.get("activation_generation", 0)
+            ),
+        )
+
+
+class DynamicComponentModelRegistry:
+    """Project/activation-scoped registry of persisted generic component models."""
+
+    def __init__(self, associations: tuple[DynamicComponentModelAssociation, ...] = ()) -> None:
+        self._associations: dict[str, DynamicComponentModelAssociation] = {}
+        self.replace(tuple(associations))
+
+    def replace(self, associations: tuple[DynamicComponentModelAssociation, ...]) -> None:
+        values = tuple(associations)
+        if any(not isinstance(item, DynamicComponentModelAssociation) for item in values):
+            raise TypeError("associations contains an invalid dynamic component model association.")
+        scopes = {(item.project_id, item.activation_generation) for item in values}
+        if len(scopes) > 1:
+            raise ValueError("Dynamic component associations cannot mix project IDs or activation generations.")
+        identities = tuple(item.component_id for item in values)
+        if len(identities) != len(set(identities)):
+            raise ValueError("Dynamic component association identities must be unique.")
+        equipment_pairs = tuple((item.equipment_id, item.component_id) for item in values)
+        if len(equipment_pairs) != len(set(equipment_pairs)):
+            raise ValueError("Dynamic component equipment/component associations must be unique.")
+        self._associations = {item.component_id: item for item in values}
+
+    def bind(self, association: DynamicComponentModelAssociation) -> None:
+        if not isinstance(association, DynamicComponentModelAssociation):
+            raise TypeError("association must be DynamicComponentModelAssociation.")
+        if self._associations:
+            current = next(iter(self._associations.values()))
+            if (association.project_id, association.activation_generation) != (
+                current.project_id, current.activation_generation
+            ):
+                raise ValueError("Dynamic component association scope does not match the active registry.")
+        if association.component_id in self._associations:
+            raise ValueError(f"Dynamic component '{association.component_id}' is already registered.")
+        self._associations[association.component_id] = association
+
+    def get(self, component_id: str) -> DynamicComponentModelAssociation | None:
+        return self._associations.get(str(component_id))
+
+    def all(self) -> tuple[DynamicComponentModelAssociation, ...]:
+        return tuple(self._associations[key] for key in sorted(self._associations))
+
+    def snapshot(self) -> tuple[DynamicComponentModelAssociation, ...]:
+        return self.all()
+
+    @property
+    def project_id(self) -> str | None:
+        values = self.all()
+        return values[0].project_id if values else None
+
+    @property
+    def activation_generation(self) -> int | None:
+        values = self.all()
+        return values[0].activation_generation if values else None
+
+
 class DynamicMachineModelRegistry:
     """Project-scoped binding store; never part of Network topology."""
 
@@ -465,6 +604,8 @@ def resolve_dynamic_component_conductor_bindings(
 
 __all__ = [
     "DynamicMachineModelAssociation",
+    "DynamicComponentModelAssociation",
+    "DynamicComponentModelRegistry",
     "DynamicMachineModelRegistry",
     "resolve_dynamic_component_conductor_bindings",
 ]
