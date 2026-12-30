@@ -106,6 +106,8 @@ class MainWindow(QMainWindow):
         self._workspace_navigation_group: QActionGroup | None = None
         self._workspace_navigation_toolbar: QToolBar | None = None
         self._project_state_label: QLabel | None = None
+        self._shutdown_diagnostics_label: QLabel | None = None
+        self._shutdown_diagnostics_snapshot: dict[str, object] = {}
         self._workspace_activation_handler: Callable[[str], None] | None = None
         self._contextual_toolbar: QToolBar | None = None
         self._contextual_action_router: Any | None = None
@@ -970,6 +972,41 @@ class MainWindow(QMainWindow):
             event.accept()
         else:
             event.ignore()
+
+    def publish_shutdown_diagnostics(self, snapshot: dict[str, object]) -> None:
+        """Publish a detached shutdown summary in the persistent shell status area."""
+        if not isinstance(snapshot, dict):
+            raise TypeError("shutdown diagnostics snapshot must be a dictionary.")
+        self._shutdown_diagnostics_snapshot = dict(snapshot)
+        lifecycle = snapshot.get("lifecycle")
+        editor_host = snapshot.get("editor_host")
+        lifecycle_phase = str(lifecycle.get("phase", "unknown")) if isinstance(lifecycle, dict) else "unavailable"
+        pending_editors = tuple(editor_host.get("registered_editor_ids", ())) if isinstance(editor_host, dict) else ()
+        editor_states = tuple(editor_host.get("editor_teardown_status", ())) if isinstance(editor_host, dict) else ()
+        failures = tuple(f"{editor_id} ({status or 'pending'})" for editor_id, status in editor_states)
+        if self._shutdown_diagnostics_label is None:
+            label = QLabel(self)
+            label.setObjectName("GridForgeShutdownDiagnostics")
+            label.setAccessibleName("Application shutdown diagnostics")
+            label.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.statusBar().addPermanentWidget(label, 1)
+            self._shutdown_diagnostics_label = label
+        summary = f"Shutdown incomplete — lifecycle: {lifecycle_phase}; editors pending: {len(pending_editors)}"
+        if failures:
+            summary += "; " + ", ".join(failures)
+        self._shutdown_diagnostics_label.setText(summary)
+        self._shutdown_diagnostics_label.setAccessibleDescription(
+            "Application shutdown remains incomplete. "
+            f"Lifecycle state: {lifecycle_phase}. "
+            f"Registered editors awaiting teardown: {', '.join(map(str, pending_editors)) or 'none'}. "
+            f"Editor teardown states: {', '.join(failures) or 'none reported'}."
+        )
+        self._shutdown_diagnostics_label.setVisible(True)
+
+    @property
+    def shutdown_diagnostics(self) -> dict[str, object]:
+        """Return a detached snapshot of the last published shutdown diagnostics."""
+        return dict(self._shutdown_diagnostics_snapshot)
 
     def _initialize_window(self) -> None:
         """Initialize basic Qt window properties."""
