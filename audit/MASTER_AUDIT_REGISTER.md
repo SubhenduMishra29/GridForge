@@ -3208,3 +3208,15 @@ Reviewed CT secondary-channel and transient-model editors, Transformer staged co
 ## 2026-12-29 — SH-11 A3.22: sensor acquisition and consumer dependency invalidation
 
 **Status: SOURCE IMPLEMENTED — ENGINEER ACCEPTANCE OPEN.** Preserved canonical A3.21 read-only sensor-to-MeasurementChannel and Control/Protection reconciliation. Added project/activation-scoped AcquisitionProfileChanged publication for profile upsert/removal and atomic temperature-channel/profile command history. Instrumentation workspace now refreshes on physical wiring, Protection, Control component/connection/dependency/program and existing sensor/channel/adapter/project events. Refresh invalidates presentation only; no engineering records are changed.
+
+## GF-MASTER-0219 — A3.27 persistent temperature commissioning record
+- **Status:** PARTIAL SOURCE IMPLEMENTATION — POSITIVE APPROVAL WORKFLOW OPEN.
+- **Finding:** A3.26 correctly fails closed, but no persistent, revision-bound TemperatureInstrument commissioning record existed.
+- **Correction:** Added immutable APPROVED/REVOKED commissioning record model, explicit role identities (same person or multiple people), evidence snapshot JSON, SHA-256 fingerprint, policy/principal identity, timestamp, revision fields and revocation reason. Added optional inventory persistence and schema-1 backward-compatible codec support.
+- **Policy:** A single authorised engineer may prepare, verify and approve when organisation policy allows; multi-person separation of duties is also supported. Recorded identities are not authentication; a trusted identity/policy provider must authorize the action.
+- **Remaining:** Application-owned evidence capture; trusted authorisation; append-only command/revocation/recommissioning lifecycle; automatic evidence invalidation; A3.26 qualification integration; legacy mapping diagnostics; acceptance.
+- **Verification:** Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+- **Files:** `core/model/temperature_instrument.py`; `core/model/__init__.py`; `core/persistence/temperature_instrument_serializer.py`; `audit/A3_27_TEMPERATURE_INSTRUMENT_COMMISSIONING_RECORD_2026-12-30.md`.
+
+## 2026-12-30 — SH-11 A3.22 contribution integration
+Integrated Madhuri PR #2129 into the #2022 continuation branch at squash commit `96e103b321846ef3ddffd65bdce76b27b34a4e1f`. Project/activation-scoped AcquisitionProfileChanged invalidation now covers profile upsert/removal and atomic temperature-channel/profile command execute/undo/redo; Instrumentation projection refreshes on physical wiring, Protection and Control dependency events. Source-only; worker-thread delivery and engineer acceptance remain open.
