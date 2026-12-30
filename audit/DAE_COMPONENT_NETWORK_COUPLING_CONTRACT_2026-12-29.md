@@ -161,7 +161,7 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 
 ## 2026-12-30 — Seventh implementation slice: canonical package persistence and activation snapshot
 
-- Added optional canonical `dynamic_component_models` collection to `.gridforge/project.json`; old packages normalize to an empty collection through project migration.
+- Added optional canonical `dynamic_component_models` collection to `.gridforge/project.json`; older-schema migration supplies an empty collection, while current-schema packages that omit this optional field load as empty without rewriting the source payload (preserving existing project-history digests).
 - Load validates association records and resets their activation-generation fence to the new project's initial generation. Save validates type, project scope, single-generation scope, unique component identity and existence of the referenced Core equipment identity before serialization.
 - Canonical project validation rejects malformed collections and invalid association payloads. Clone/fork duplication rebinds project identity and resets activation generation to 1; authored model identity/configuration and equipment references are retained.
 - `LoadedProject` now exposes the collection. The composition root owns a project-scoped `DynamicComponentModelRegistry`, activates it with the current lifecycle generation, clears it on close and restores it during lifecycle rollback. Project save passes its authoritative registry snapshot.
