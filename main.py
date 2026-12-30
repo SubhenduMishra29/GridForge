@@ -330,6 +330,13 @@ def _shutdown_components(
         stop_on_error=True,
     )
     if errors:
+        progress_provider = owner.get("_gridforge_shutdown_progress_provider")
+        publisher = owner.get("_gridforge_shutdown_diagnostics_publisher")
+        if callable(progress_provider) and callable(publisher):
+            try:
+                publisher(progress_provider())
+            except BaseException:
+                logging.getLogger(__name__).exception("Unable to publish application shutdown diagnostics.")
         failed_contexts = ", ".join(context for context, _error in errors)
         raise BaseExceptionGroup(
             "Application shell shutdown failed in: "
@@ -3497,6 +3504,15 @@ def _build_application_impl(
         workspace_teardown=workspace_controller.close,
         cleanup=_cleanup_presentation,
     ); resources["ui_lifecycle"] = ui_lifecycle
+
+    def _shutdown_progress_snapshot() -> dict[str, object]:
+        return {
+            "lifecycle": dict(ui_lifecycle.close_progress),
+            "editor_host": dict(workspace_surface_host.editor_host.shutdown_progress),
+        }
+
+    resources["_gridforge_shutdown_progress_provider"] = _shutdown_progress_snapshot
+    resources["_gridforge_shutdown_diagnostics_publisher"] = window.publish_shutdown_diagnostics
 
     def project_transition_decision(context: object) -> object:
         project_name = getattr(context, "name", "the active project")
