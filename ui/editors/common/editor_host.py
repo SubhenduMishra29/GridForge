@@ -157,9 +157,40 @@ class EngineeringEditorHost(QWidget):
             )
         if any(registered is widget for registered in self._editors.values()):
             raise ValueError("The same editor widget cannot be registered under multiple identities.")
-        # Attach to the Qt stack before publishing the registry identity. If
-        # Qt rejects the widget, no partially registered editor is exposed.
-        self._stack.addWidget(widget)
+        # Qt may mutate parent/stack ownership before reporting an insertion
+        # failure. Keep the original parent so a failed registration can be
+        # rolled back without silently transferring widget ownership.
+        original_parent = widget.parent()
+        try:
+            self._stack.addWidget(widget)
+        except BaseException as insertion_error:
+            rollback_error: BaseException | None = None
+            try:
+                self._stack.removeWidget(widget)
+            except BaseException as exc:
+                rollback_error = exc
+                self._editors[editor_id] = widget
+                self._editor_teardown_status[editor_id] = "registration_rollback_failed"
+            else:
+                self._editor_removal_completed_steps.setdefault(editor_id, set()).add(
+                    "remove_from_stack"
+                )
+                try:
+                    widget.setParent(original_parent)
+                except BaseException as exc:
+                    rollback_error = exc
+                    self._editors[editor_id] = widget
+                    self._editor_teardown_status[editor_id] = "registration_rollback_failed"
+            if rollback_error is not None:
+                add_note = getattr(insertion_error, "add_note", None)
+                if callable(add_note):
+                    add_note(
+                        "Editor stack insertion failed and rollback also failed; "
+                        f"the editor remains registered for explicit teardown: {rollback_error!r}"
+                    )
+            else:
+                self._editor_removal_completed_steps.pop(editor_id, None)
+            raise
         self._editors[editor_id] = widget
 
     def activate(
