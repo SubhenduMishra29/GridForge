@@ -11,6 +11,11 @@ from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
+from core.application.command import Command
+from core.application.commands.protection_configuration_commands import (
+    APPROVE_TRANSFORMER_87T_COMMISSIONING,
+    REVOKE_TRANSFORMER_87T_COMMISSIONING,
+)
 from core.application.commissioning_authorization import (
     CommissioningAuthorization,
     CommissioningAuthorizationRequest,
@@ -282,4 +287,57 @@ class TransformerDifferentialCommissioningService:
         return status
 
 
-__all__ = ["TransformerDifferentialCommissioningService"]
+
+
+class TransformerDifferentialCommissioningCommandService:
+    """Create immutable commands; all state changes still enter Application.execute()."""
+
+    def __init__(
+        self,
+        *,
+        execute: Callable[[Command], ApplicationResult],
+        scope_provider: ScopeProvider,
+        live_snapshot_provider: LiveSnapshotProvider,
+    ) -> None:
+        if not callable(execute) or not callable(scope_provider) or not callable(live_snapshot_provider):
+            raise TypeError("execute, scope_provider and live_snapshot_provider must be callable.")
+        self._execute = execute
+        self._scope_provider = scope_provider
+        self._live_snapshot_provider = live_snapshot_provider
+
+    def approve(self, scheme_id: str) -> ApplicationResult:
+        snapshot = self._capture(scheme_id)
+        return self._execute(Command(
+            command_type=APPROVE_TRANSFORMER_87T_COMMISSIONING,
+            payload={"snapshot": snapshot},
+            command_id=uuid4(),
+        ))
+
+    def revoke(self, scheme_id: str, reason: str) -> ApplicationResult:
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("A non-empty revocation reason is required.")
+        snapshot = self._capture(scheme_id)
+        return self._execute(Command(
+            command_type=REVOKE_TRANSFORMER_87T_COMMISSIONING,
+            payload={"snapshot": snapshot, "reason": reason.strip()},
+            command_id=uuid4(),
+        ))
+
+    def _capture(self, scheme_id: str) -> TransformerDifferentialCommissioningSnapshot:
+        if not isinstance(scheme_id, str) or not scheme_id.strip():
+            raise ValueError("scheme_id must be a non-empty string.")
+        snapshot = self._live_snapshot_provider(scheme_id.strip())
+        if not isinstance(snapshot, TransformerDifferentialCommissioningSnapshot):
+            raise RuntimeError("Authoritative live 87T commissioning evidence is unavailable.")
+        if self._scope_provider() != (snapshot.project_id, snapshot.activation_generation):
+            raise RuntimeError("87T commissioning evidence belongs to a stale project activation.")
+        if snapshot.scheme_id != scheme_id.strip():
+            raise ValueError("Live 87T evidence snapshot belongs to a different differential scheme.")
+        return snapshot
+
+
+__all__ = [
+    "TransformerDifferentialCommissioningService",
+    "TransformerDifferentialCommissioningCommandService",
+]
+
