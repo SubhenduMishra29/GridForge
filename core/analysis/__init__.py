@@ -30,6 +30,11 @@ from core.analysis.transformer_flow import TransformerFlowCalculator
 from core.analysis.short_circuit import ShortCircuitAnalysis, ShortCircuitAnalyzer, FaultType
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelAssociation,
+    DynamicMachineModelRegistry,
+    resolve_dynamic_component_conductor_bindings,
+)
 from core.analysis.dynamic_initial_state import (
     CLASSICAL_SYNCHRONOUS_MACHINE_MODEL_TYPE,
     DynamicMachineModelDefinition,
@@ -106,6 +111,9 @@ __all__ = [
     "ShortCircuitAnalyzer",
     "ShortCircuitStudyConfiguration",
     "ShortCircuitPreparation",
+    "DynamicMachineModelAssociation",
+    "DynamicMachineModelRegistry",
+    "resolve_dynamic_component_conductor_bindings",
     "CLASSICAL_SYNCHRONOUS_MACHINE_MODEL_TYPE",
     "DynamicMachineModelDefinition",
     "DynamicInitialState",
