@@ -3406,7 +3406,7 @@ class StudyReadService:
         )
         payload = {
             "format": "GridForgeTransientComparison",
-            "schema_version": 3,
+            "schema_version": 4,
             "provenance_schema": "gridforge.study-execution-provenance",
             "provenance_schema_version": 1,
             "project_id": project_id,
