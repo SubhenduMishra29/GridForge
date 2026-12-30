@@ -1032,6 +1032,7 @@ class TransientStabilitySolver:
         if not math.isfinite(requested_dt) or requested_dt <= 0.0:
             raise ValueError("dt must be a finite number greater than zero.")
         self._last_step_discontinuity = None
+        self._last_step_event_executions = ()
         if self._time >= self.end_time - self.event_manager.tolerance:
             raise TransientStabilityError("Simulation has reached end_time.")
         # Keep incremental stepping consistent with run(): dispatch events
@@ -1080,7 +1081,7 @@ class TransientStabilitySolver:
                         f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s."
                     ) from seed_error
                 attempted = self.event_manager.history[history_start:]
-                self._last_step_event_executions = tuple(attempted)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(attempted)
                 if attempted and any(item.status != "not_attempted" for item in attempted):
                     self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
                 dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
@@ -1095,6 +1096,7 @@ class TransientStabilitySolver:
                 self._refresh_component_coupling_seed(solution)
             except Exception as exc:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
                 if event_batch:
                     rollback_status = (
@@ -1110,6 +1112,7 @@ class TransientStabilitySolver:
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, solution, post_status="succeeded")
         return solution
 
