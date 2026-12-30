@@ -4364,3 +4364,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement iterative DAE algebraic/component stage coupling with convergence, rejection, cancellation and accepted-step evidence.
 - **Disposition:** Power Flow operating-point extraction and initialization are source-implemented. This does not yet enable heterogeneous dynamic simulation; no production generic model factories are registered.
 - **Verification:** source fetch-back/static inspection only; tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks remain deferred.
+
+- [x] Retain the exact persisted dynamic-component association and immutable model configuration with prepared instances and initialization evidence; include them in the transient provenance manifest.
+- [x] Reject duplicate Core equipment/component ownership across synchronous-machine and generic dynamic-component registries.
+- [x] Harden factory initialization against missing Power Flow provenance, terminal-key mismatch and topology/equipment identity mismatch.
