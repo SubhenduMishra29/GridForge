@@ -370,6 +370,18 @@ def resolve_dynamic_component_conductor_bindings(
                     f"found {len(matching_terminal_nodes)}."
                 )
             terminal_node = matching_terminal_nodes[0]
+            terminal_reference = terminal_node.topology_reference
+            if (
+                terminal_reference is None
+                or not terminal_reference.is_terminal
+                or terminal_reference.terminal_reference.object_id != equipment_id
+                or terminal_reference.terminal_reference.equipment_type.value != equipment_type
+                or terminal_reference.terminal_reference.terminal_role != terminal_role
+            ):
+                raise ValueError(
+                    f"Dynamic equipment conductor node {terminal_node.node_id!r} "
+                    "does not retain the exact canonical equipment-terminal reference."
+                )
             incident = phase_domain_network.connections_for_node(terminal_node.node_id)
             bus_edges = tuple(
                 edge for edge in incident
