@@ -11,6 +11,7 @@ from core.solver.dynamics.multimachine import MultiMachineSystem
 
 from .transient_event_state import TransientEventState
 from .transient_network import TransientNetworkSolver
+from core.solver.dynamics.component_contract import DynamicAlgebraicInjectionInput
 
 
 class TransientNetworkRuntime:
@@ -33,9 +34,20 @@ class TransientNetworkRuntime:
         if any(not np.isfinite(v) or v <= 0.0 for v in self.bus_voltage_bases_kv.values()):
             raise ValueError('Transient runtime voltage bases must be positive and finite.')
 
-    def solve(self, state: np.ndarray, time: float):
+    def solve(
+        self,
+        state: np.ndarray,
+        time: float,
+        component_injection_input: DynamicAlgebraicInjectionInput | None = None,
+    ):
         detached = self.event_state.detached_view()
-        return TransientNetworkSolver(detached, self.machine_system).solve(state, time)
+        solver = TransientNetworkSolver(
+            detached,
+            self.machine_system,
+            system_base_mva=self.base_mva,
+            bus_voltage_bases_kv=self.bus_voltage_bases_kv,
+        )
+        return solver.solve(state, time, component_injection_input=component_injection_input)
 
     def is_machine_connected(self, machine_id: str) -> bool:
         """Expose the same detached path state used by Norton-source assembly."""
