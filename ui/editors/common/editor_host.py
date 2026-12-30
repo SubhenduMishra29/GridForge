@@ -139,9 +139,10 @@ class EngineeringEditorHost(QWidget):
             raise RuntimeError(f"Cannot activate disposed editor: {editor_id!r}.")
         pending_teardown = next(
             (
-                (pending_editor_id, status)
-                for pending_editor_id, status in self._editor_teardown_status.items()
-                if status is not None
+                (pending_editor_id, self._editor_teardown_status.get(pending_editor_id) or "deactivation_failed")
+                for pending_editor_id in self._editors
+                if self._editor_teardown_status.get(pending_editor_id) is not None
+                or self._editor_deactivation_retry_steps.get(pending_editor_id)
             ),
             None,
         )
@@ -203,6 +204,9 @@ class EngineeringEditorHost(QWidget):
                     try:
                         restore_presentation(False)
                     except BaseException as rollback_error:
+                        if previous_id is not None:
+                            self._editor_deactivation_retry_steps.setdefault(previous_id, set()).add("presentation")
+                            self._editor_teardown_status[previous_id] = "deactivation_failed"
                         add_note = getattr(presentation_error, "add_note", None)
                         if callable(add_note):
                             add_note(f"Outgoing editor presentation rollback also failed: {rollback_error!r}")
@@ -224,7 +228,10 @@ class EngineeringEditorHost(QWidget):
                     deactivate_workspace()
                 except BaseException:
                     # Teardown may have partially released the outgoing editor.
-                    # Do not advertise it, or the uncommitted candidate, as active.
+                    # Retain an explicit retry phase and block all later activation.
+                    if previous_id is not None:
+                        self._editor_deactivation_retry_steps.setdefault(previous_id, set()).add("workspace")
+                        self._editor_teardown_status[previous_id] = "deactivation_failed"
                     self._stack.setCurrentIndex(-1)
                     self._clear_active_identity()
                     raise
@@ -310,6 +317,8 @@ class EngineeringEditorHost(QWidget):
             self._stack.setCurrentIndex(-1)
             self._clear_active_identity()
         if first_error is not None:
+            if editor_id is not None and retry_steps:
+                self._editor_teardown_status[editor_id] = "deactivation_failed"
             raise first_error
 
     def _retry_editor_deactivation(self, editor_id: str, widget: QWidget) -> None:
@@ -326,6 +335,8 @@ class EngineeringEditorHost(QWidget):
                     pending.discard("presentation")
                 except BaseException as exc:
                     first_error = exc
+            else:
+                pending.discard("presentation")
         if "workspace" in pending:
             deactivate_workspace = getattr(widget, "deactivate_workspace", None)
             if callable(deactivate_workspace):
@@ -343,6 +354,10 @@ class EngineeringEditorHost(QWidget):
                 pending.discard("workspace")
         if not pending:
             self._editor_deactivation_retry_steps.pop(editor_id, None)
+            if self._editor_teardown_status.get(editor_id) == "deactivation_failed":
+                self._editor_teardown_status.pop(editor_id, None)
+        elif first_error is not None:
+            self._editor_teardown_status[editor_id] = "deactivation_failed"
         if first_error is not None:
             raise first_error
 
