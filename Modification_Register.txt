@@ -25711,3 +25711,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Added Application-owned exact (model_id, model_version) factory registry and model-specific immutable configuration validation protocol. Duplicate registrations are rejected; there is no version fallback.
 - StudyPreparationService validates project/activation scope, exact detached Core equipment identity and exact factory/configuration before proceeding. Unknown/unavailable factories fail closed. No production component factory is registered yet.
 - Component construction, equilibrium initialization, MultiMachineSystem registration and DAE/network current coupling remain open. Source fetch-back only; no executable verification.
+
+[A3.40 — Dynamic component construction and equilibrium initialization boundary | 2026-12-30]
+- Extended the exact model/version factory protocol to require create_component(association) in addition to immutable configuration validation.
+- Added DynamicComponentModelFactoryRegistry.create_and_initialize(): validates exact project/activation provenance in a detached DynamicStageContext, constructs only through the registered exact-version factory, checks the returned DynamicComponent identity against the persisted association, and requires a dimensionally valid, equilibrium-verified DynamicInitializationResult.
+- No component state, voltage, base or model behaviour is synthesized. The method requires a caller-supplied stage context and does not yet derive it from the exact successful Power Flow snapshot/terminal bindings.
+- No production generic dynamic-component factory is registered. MultiMachineSystem registration, DAE/network injection and iterative stage coupling remain open.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
