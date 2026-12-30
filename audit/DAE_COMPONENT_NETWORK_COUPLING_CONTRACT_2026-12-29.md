@@ -225,3 +225,11 @@ Source-only inspection and documentation updates only. No tests, imports, compil
 - PreparedTransientStability now builds per-component stage contexts only from its captured Core terminal bindings, exact project/activation/topology/source revision, detached Bus voltage bases and current DAE-stage Bus phasors. It rejects stale/missing/ambiguous bindings, incomplete Bus voltage coverage and missing voltage bases.
 - The provider is a detached-snapshot contract; it does not query live Network objects or infer terminal identities. DAE execution remains blocked for generic components until component terminal outputs are resolved and injected into the same-stage algebraic network solve.
 - Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### 2026-12-30 — Studies STD-08 exact conductor-current mapping
+- Added PreparedTransientStability.component_current_injections(), which resolves typed component terminal outputs only through the exact captured Core terminal binding and physical-conductor binding set.
+- The mapping requires the explicit three-phase ABC/ACB sequence, complete A/B/C conductor identity set, component current/power/voltage bases, prepared system MVA base and bound Bus voltage base. Existing base-conversion logic is reused to calculate physical amperes and system per-unit current.
+- DynamicConductorCurrentInjection now carries explicit positive-into-network direction and all component/system base values alongside equipment terminal, conductor, Core conductor-node, Bus conductor-node, Bus attachment, project, activation and topology identities.
+- Neutral, earth, shield, pilot, unbalanced and incomplete conductor sets remain rejected by this positive-sequence mapper; they require separate physical models. These records are not yet injected into the algebraic network solver.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
