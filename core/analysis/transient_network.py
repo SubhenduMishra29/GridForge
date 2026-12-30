@@ -40,6 +40,8 @@ from core.solver.dynamics.component_contract import (
     DynamicStageContext,
     DynamicComponentEvaluation,
     DynamicConductorCurrentInjection,
+    DynamicAlgebraicInjectionInput,
+    build_dynamic_algebraic_injection_input,
     DynamicInitializationResult,
     convert_dynamic_terminal_current_to_system_pu,
     map_positive_sequence_current_to_conductors,
@@ -615,6 +617,53 @@ class PreparedTransientStability:
         if len(keys) != len(set(keys)):
             raise ValueError("Dynamic component evaluation produced duplicate physical Bus-conductor injections.")
         return tuple(injections)
+
+    def build_algebraic_injection_input(
+        self,
+        injections: tuple[DynamicConductorCurrentInjection, ...],
+        *,
+        simulation_time: float,
+    ) -> DynamicAlgebraicInjectionInput:
+        """Create a provenance-bound, exact-Bus aggregate for one DAE stage.
+
+        This is a typed input artifact only. It is not yet accepted by the
+        TransientNetworkSolver; same-stage algebraic consumption is a later slice.
+        """
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Algebraic injection aggregation requires the prepared system MVA base.")
+        allowed_components = {item.identity.component_id for item in self.dynamic_components}
+        captured = {
+            (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+             item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            for item in self.network.component_conductor_bindings
+        }
+        for item in injections:
+            if not isinstance(item, DynamicConductorCurrentInjection):
+                raise TypeError("Algebraic injection aggregation accepts typed conductor-current records only.")
+            if item.component_id not in allowed_components:
+                raise ValueError(f"Injection component {item.component_id!r} is not part of this prepared study.")
+            if (item.project_id, item.activation_generation, item.topology_revision) != (
+                self.project_id, self.activation_generation, self.source_revision[1]
+            ):
+                raise ValueError("Injection lifecycle provenance does not match the prepared study snapshot.")
+            if item.bus_id not in self.network.bus_ids:
+                raise ValueError(f"Injection references Bus {item.bus_id!r} outside the prepared network.")
+            key = (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+                   item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            if key not in captured:
+                raise ValueError("Injection does not match an exact captured Core physical-conductor binding.")
+            expected_base = self.bus_voltage_bases_kv.get(item.bus_id)
+            if expected_base is None or not np.isclose(item.system_voltage_base_kv, expected_base, rtol=1e-9, atol=1e-12):
+                raise ValueError("Injection voltage base does not match the exact prepared Bus base.")
+        return build_dynamic_algebraic_injection_input(
+            injections,
+            simulation_time=simulation_time,
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.source_revision[1],
+            source_revision=self.source_revision,
+            system_power_base_mva=self.base_mva,
+        )
 
     @property
     def provenance(self) -> Mapping[str, object]:
