@@ -946,15 +946,7 @@ class TransientStabilitySolver:
                     # recovery itself may fail, but must not erase the event history.
                     attempted = tuple(self.event_manager.history[history_start:])
                     executions.extend(attempted)
-                    dispatch_status = (
-                        "dispatch_failed_rolled_back"
-                        if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
-                        else (
-                            "dispatch_failed_rollback_failed"
-                            if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
-                            else "dispatch_failed"
-                        )
-                    )
+                    dispatch_status = self._dispatch_failure_status(attempted)
                     dispatch_discontinuity = (
                         self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
                         if attempted and any(item.status != "not_attempted" for item in attempted)
@@ -1109,15 +1101,7 @@ class TransientStabilitySolver:
                 # fail independently of the event transaction.
                 attempted = tuple(self.event_manager.history[history_start:])
                 self._last_step_event_executions = self._last_step_event_executions + attempted
-                dispatch_status = (
-                    "dispatch_failed_rolled_back"
-                    if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
-                    else (
-                        "dispatch_failed_rollback_failed"
-                        if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
-                        else "dispatch_failed"
-                    )
-                )
+                dispatch_status = self._dispatch_failure_status(attempted)
                 dispatch_discontinuity = (
                     self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
                     if attempted and any(item.status != "not_attempted" for item in attempted)
@@ -1210,15 +1194,7 @@ class TransientStabilitySolver:
             attempted = tuple(self.event_manager.history[history_start:])
             self._last_due_event_executions = attempted
             action_attempted = tuple(item for item in attempted if item.status != "not_attempted")
-            dispatch_status = (
-                "dispatch_failed_rolled_back"
-                if attempted and all(item.transaction_status == "rolled_back" for item in attempted)
-                else (
-                    "dispatch_failed_rollback_failed"
-                    if attempted and any(item.transaction_status == "rollback_failed" for item in attempted)
-                    else "dispatch_failed"
-                )
-            )
+            dispatch_status = self._dispatch_failure_status(attempted)
             if action_attempted:
                 self._last_due_discontinuity = self._make_discontinuity(
                     pre_solution, attempted, None, post_status=dispatch_status
