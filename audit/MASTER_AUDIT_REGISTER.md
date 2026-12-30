@@ -3278,10 +3278,18 @@ Generic temperature inventory replacement now rejects any modification to `commi
 - Propagated records through LoadedProject, composition-root activation/rollback/save and detached ProjectSnapshot capture (including draft-study snapshot derivation).
 - Factory dispatch, component configuration validation, equilibrium initialization, solver registration and DAE coupling remain incomplete. Source fetch-back only; no executable verification.
 
-## GF-MASTER-0190 — STD-08 exact dynamic component model/version dispatch — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+## GF-MASTER-0221 — STD-08 exact dynamic component model/version dispatch — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
 
 - Added an explicit Application-owned factory catalogue keyed by exact model ID and version, with duplicate rejection, immutable model-specific configuration validation and no fallback to another version.
 - Transient study preparation validates each persisted component association against project/activation provenance, exact detached Core equipment identity and the matching factory. Missing factories fail closed.
 - The composition root owns and exposes the registry. No production dynamic component factory is registered; this is a dispatch/configuration boundary, not an executable heterogeneous model implementation.
 - Component construction, equilibrium initialization, MultiMachineSystem registration and DAE/network current coupling remain open.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+### 2026-12-30 — Studies STD-08 component construction and equilibrium initialization boundary
+
+- Reconciled the master-register identifier collision: GF-MASTER-0190 is already assigned to the CAD multi-page orientation finding; the STD-08 factory-dispatch entry is now GF-MASTER-0221. No existing CAD finding was renumbered.
+- Extended the exact model/version factory contract to require component construction as well as immutable configuration validation.
+- Added a fail-closed create-and-initialize path. It requires exact project/activation provenance in a detached DynamicStageContext, a non-empty terminal-voltage operating point, exact DynamicComponentIdentity equality with the persisted association, and a dimensionally valid DynamicInitializationResult with verified equilibrium residual within tolerance.
+- This is an initialization boundary, not Power Flow extraction: the caller-supplied context is not yet derived by StudyPreparationService from the exact successful PF result, canonical terminal-to-Bus bindings and source revision. No production generic component factory is registered.
+- MultiMachineSystem registration, DAE/network current injection, iterative algebraic coupling and accepted-step semantics remain open. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
