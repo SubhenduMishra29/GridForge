@@ -50,7 +50,10 @@ from core.application.control_runtime_state import (
 )
 from core.application.control_signal_mapping import ControlSignalMapping
 from core.protection.runtime import ProtectionRuntime
-from core.solver.dynamics import DAESolver, EventManager, Integrator, MultiMachineSystem, TransientStabilitySolver
+from core.solver.dynamics import (
+    DAESolver, EventManager, Integrator, MultiMachineSystem, TransientStabilitySolver,
+    DynamicComponentModelFactoryRegistry,
+)
 from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
@@ -1302,6 +1305,7 @@ def create_application(
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
     dynamic_component_models = DynamicComponentModelRegistry()
+    dynamic_component_model_factories = DynamicComponentModelFactoryRegistry()
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
@@ -2054,6 +2058,7 @@ def create_application(
 
     application.dynamic_models = dynamic_models
     application.dynamic_component_models = dynamic_component_models
+    application.dynamic_component_model_factories = dynamic_component_model_factories
     # The mutable manager remains private to the composition root; consumers
     # author changes through ct_transient_model_service and its command history.
     application.upsert_acquisition_profile = upsert_acquisition_profile
@@ -2672,6 +2677,8 @@ def create_application(
         prepared = StudyPreparationService(execution_context).prepare_transient_stability(
             configuration, prepared_power_flow, power_flow_result,
             DynamicMachineModelRegistry(execution_context.project_snapshot.dynamic_models),
+            DynamicComponentModelRegistry(execution_context.project_snapshot.dynamic_component_models),
+            dynamic_component_model_factories,
         )
         if token.cancelled:
             return None
