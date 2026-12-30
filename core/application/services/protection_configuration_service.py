@@ -1810,6 +1810,38 @@ class ProtectionConfigurationService:
                 details={"scheme_id": scheme.scheme_id, "diagnostic": str(exc)},
             ) from exc
 
+    def project_transformer_differential_association_readiness(self, scheme_id: str):
+        """Return read-only 87T association readiness from live resolver and persisted evidence."""
+        from core.protection.transformer_differential_association_readiness import (
+            project_transformer_differential_association_readiness,
+        )
+        if not isinstance(scheme_id, str) or not scheme_id.strip():
+            raise ValueError("scheme_id must be a non-empty string.")
+        active = self._require_configuration()
+        try:
+            scheme = active.get_differential_scheme(scheme_id.strip())
+        except KeyError as exc:
+            raise ResourceError(
+                code="PROTECTION_DIFFERENTIAL_SCHEME_NOT_FOUND",
+                message=f"Differential protection scheme not found: {scheme_id}",
+                details={"scheme_id": scheme_id},
+            ) from exc
+        associations = self.resolve_transformer_differential_ct_associations(scheme.scheme_id)
+        bindings = {}
+        for binding_id in scheme.measurement_binding_ids:
+            try:
+                bindings[binding_id] = active.get_measurement_binding(binding_id)
+            except KeyError:
+                # The projection owns the MISSING state; no binding is fabricated.
+                continue
+        return project_transformer_differential_association_readiness(
+            scheme_id=scheme.scheme_id,
+            required_binding_ids=scheme.measurement_binding_ids,
+            associations=associations,
+            bindings=bindings,
+            current_directions=scheme.current_directions,
+        )
+
     def evaluate_differential_scheme(
         self, *, scheme_id: str, samples: Mapping[str, DifferentialCurrentSample]
     ) -> DifferentialProtectionEvaluationReport:
