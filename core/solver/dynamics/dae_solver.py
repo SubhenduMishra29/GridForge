@@ -156,8 +156,9 @@ class AlgebraicNetworkSolution:
                 raise TypeError("component_injection_result must use DynamicAlgebraicInjectionResult.")
             if self.simulation_time is None or not np.isclose(result.simulation_time, float(self.simulation_time), rtol=0.0, atol=1e-12):
                 raise ValueError("Component injection result time must match the algebraic solution time.")
-            if self.topology_revision is None or result.topology_revision != self.topology_revision:
-                raise ValueError("Component injection result topology revision must match the algebraic solution.")
+            source_revision = self.study_provenance.get("source_revision") if isinstance(self.study_provenance, Mapping) else None
+            if source_revision is None or len(tuple(source_revision)) != 4 or result.source_revision != tuple(source_revision) or result.topology_revision != tuple(source_revision)[1]:
+                raise ValueError("Component injection result source/topology revision must match the algebraic solution provenance.")
             if result.accepted != self.accepted or dict(result.bus_voltages) != voltages:
                 raise ValueError("Component injection result acceptance and Bus voltages must match the algebraic solution.")
         object.__setattr__(self, "bus_voltages", MappingProxyType(voltages))
