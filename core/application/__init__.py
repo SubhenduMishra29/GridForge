@@ -10,6 +10,12 @@ from __future__ import annotations
 
 from .application import Application
 from .events import TemperatureInstrumentInventoryChanged
+from .commissioning_authorization import (
+    CommissioningAuthorizationRequest,
+    CommissioningAuthorization,
+    OrganisationalCommissioningIdentityProvider,
+    CommissioningAuthorizationDenied,
+)
 from .read_models import TemperatureInstrumentReadModel
 
 from .protection_audit_checkpoint import (
@@ -213,6 +219,10 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "CommissioningAuthorizationRequest",
+    "CommissioningAuthorization",
+    "OrganisationalCommissioningIdentityProvider",
+    "CommissioningAuthorizationDenied",
     "ProjectMergeChange", "ProjectMergeChangeKind", "ProjectMergeComparison",
     "ProjectMergeConflict", "ProjectMergeConflictKind", "ProjectMergePreview",
     "ProjectMergeResolutionChoice", "ProjectMergeResolutionDecision", "ProjectMergeResolvedCandidate",
