@@ -111,3 +111,24 @@ No new monitoring/protection function is represented as implemented or operation
 - The contract deliberately does not infer CT location from labels, infer polarity/direction, calculate phase compensation, or claim CT commissioning/topology validation. The existing transformer ANSI 87 evaluation safety gate remains active.
 - Persistence integration, topology-side validation and the equipment-specific numerical adapter remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
 
+
+
+## A3.28.3 — Live transformer winding-to-CT topology reconciliation
+
+Implemented an explicit, read-only live topology validator on
+`TransformerDifferentialWindingContract`. For each HV/LV association it
+requires the declared binding to resolve to the declared physical CT, the CT
+to remain registered and in service, and the configured transformer winding
+terminal to belong to the explicitly declared CT P1 or P2 primary component.
+It also compares the live primary-component fingerprint and side with the
+persisted binding association. Missing bindings, missing winding terminal
+roles, disconnected/mismatched topology, replaced identities, out-of-service
+CTs, and stale P1/P2 fingerprints produce diagnostics and fail closed.
+
+The validator does not infer CT polarity, ratio, current direction, winding
+connection, phase shift, commissioning validity, or differential compensation.
+It is not yet wired into scheme persistence or the differential evaluation
+path; the A3.28.1 transformer evaluation block remains authoritative.
+
+Verification: source fetch-back only. No tests, imports, compilation, CI,
+workflows, startup, runtime, GUI, or numerical checks were run.
