@@ -659,13 +659,15 @@ class SLDEditor(QWidget):
                 child = splitter.widget(index)
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
                 normalized_sizes.append(0 if value == 0 else max(value, minimum))
-            if self._splitters_have_geometry():
+            if splitter.width() > 0 and splitter.height() > 0:
                 splitter.setSizes(normalized_sizes)
             else:
-                # The editor can be activated before its parent layout assigns
-                # usable splitter geometry. Keep persisted sizes until the
-                # canonical editor layout has completed its first realization.
+                # Nested splitters can become usable independently. Queue each
+                # saved record until its own geometry is available rather than
+                # waiting for unrelated visible panes or applying to zero-size
+                # hidden splitters.
                 self._pending_workspace_splitter_sizes[splitter_id] = normalized_sizes
+                self._initial_sizes_pending = True
 
         # Seed restoration history from the just-applied workspace geometry.
         # This keeps later hide/show operations consistent with its saved sizes.
