@@ -396,6 +396,7 @@ class SLDEditor(QWidget):
         self._last_visible_region_sizes: dict[str, int] = {}
         self._editor_definition_applied = False
         self._initial_sizes_pending = True
+        self._canonical_initial_sizes_applied = False
         self._pending_workspace_splitter_sizes: dict[str, list[int]] = {}
         # Nested splitters can receive their first usable geometry after the
         # parent editor's show/resize events. Observe their resize events so
@@ -559,6 +560,7 @@ class SLDEditor(QWidget):
         # geometry can survive a preference-free workspace transition.
         self._editor_definition_applied = False
         self._initial_sizes_pending = True
+        self._canonical_initial_sizes_applied = False
         self.apply_editor_definition(definition)
 
     def apply_workspace_preferences(self, *, region_visibility: object = None, splitter_sizes: object = None) -> None:
@@ -784,17 +786,36 @@ class SLDEditor(QWidget):
         # initial-layout state is established.
         if not getattr(self, "_initial_sizes_pending", False):
             return
-        if not self._splitters_have_geometry():
-            return
-        # Clear before setSizes(), since Qt may synchronously deliver resize
-        # events while splitter geometry is being recalculated.
-        self._initial_sizes_pending = False
-        self._apply_splitter_sizes(self._region_preferred_sizes)
+
+        # The outer body and central canvas establish the usable workbench
+        # geometry. Apply canonical defaults once they are ready; nested
+        # splitters may receive geometry later and must not block this step.
+        required = (
+            self._region_splitters["body"],
+            self._region_splitters["center"],
+        )
+        if not self._canonical_initial_sizes_applied:
+            if not all(splitter.width() > 0 and splitter.height() > 0 for splitter in required):
+                return
+            # Mark before setSizes(), since Qt may synchronously deliver resize
+            # events while splitter geometry is being recalculated.
+            self._canonical_initial_sizes_applied = True
+            self._apply_splitter_sizes(self._region_preferred_sizes)
+
+        # Detach only splitter records whose own geometry is usable. Keep the
+        # rest queued so a later nested-splitter resize can realize them without
+        # reapplying canonical defaults or overwriting an already restored pane.
         pending = self._pending_workspace_splitter_sizes
-        self._pending_workspace_splitter_sizes = {}
+        remaining: dict[str, list[int]] = {}
         for splitter_id, sizes in pending.items():
             splitter = self._region_splitters.get(splitter_id)
-            if splitter is None or len(sizes) != splitter.count():
+            if (
+                splitter is None
+                or len(sizes) != splitter.count()
+                or splitter.width() <= 0
+                or splitter.height() <= 0
+            ):
+                remaining[splitter_id] = sizes
                 continue
             horizontal = splitter.orientation() == Qt.Orientation.Horizontal
             normalized = []
@@ -803,7 +824,10 @@ class SLDEditor(QWidget):
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
                 normalized.append(0 if value == 0 else max(int(value), minimum))
             splitter.setSizes(normalized)
-        self._capture_last_visible_splitter_sizes()
+        self._pending_workspace_splitter_sizes = remaining
+        self._initial_sizes_pending = bool(remaining)
+        if self._canonical_initial_sizes_applied and not remaining:
+            self._capture_last_visible_splitter_sizes()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
