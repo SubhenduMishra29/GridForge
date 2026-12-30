@@ -1438,6 +1438,15 @@ class ProtectionConfigurationService:
             raise TypeError("scheme must be DifferentialProtectionSchemeConfiguration.")
         active = self._require_configuration()
         self._validate_differential_scheme_ownership(active, scheme)
+        if scheme.protected_object_type == "transformer":
+            raise DomainError(
+                code="PROTECTION_87T_ADAPTER_UNAVAILABLE",
+                message=(
+                    "Transformer differential protection (ANSI 87T) is unavailable until "
+                    "a verified transformer-specific compensation and supervision adapter exists."
+                ),
+                details={"scheme_id": scheme.scheme_id, "protected_object_id": scheme.protected_object_id},
+            )
         network = self._network_provider() if self._network_provider is not None else None
         if network is not None:
             try:
