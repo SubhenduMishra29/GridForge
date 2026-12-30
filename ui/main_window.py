@@ -908,8 +908,12 @@ class MainWindow(QMainWindow):
             identity = project_id.strip() if isinstance(project_id, str) and project_id.strip() else None
             identity_text = f"ID: {identity[:8]}" if identity else "ID: —"
             revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
-            save_text = "Unsaved changes" if dirty else "Saved"
-            self._project_state_label.setText(f"{name}  •  {save_text}")
+            save_text = (
+                "No project"
+                if name.casefold() == "no project" and identity is None
+                else "Unsaved changes" if dirty else "Saved"
+            )
+            self._project_state_label.setText(f"{name}  •  {revision_text}  •  {save_text}")
             state = (
                 "inactive"
                 if name.casefold() == "no project" and identity is None
