@@ -991,18 +991,114 @@ class MainWindow(QMainWindow):
         else:
             event.ignore()
 
-    def publish_shutdown_diagnostics(self, snapshot: dict[str, object]) -> None:
-        """Publish a detached shutdown summary in the persistent shell status area."""
-        if not isinstance(snapshot, dict):
-            raise TypeError("shutdown diagnostics snapshot must be a dictionary.")
+    def publish_shutdown_diagnostics(self, snapshot: Mapping[str, object]) -> None:
+        """Validate and publish a complete, immutable shutdown diagnostics report."""
+        if not isinstance(snapshot, Mapping):
+            raise TypeError("shutdown diagnostics snapshot must be a mapping.")
+
+        required = {"status", "lifecycle", "editor_host", "failed_operations"}
+        missing = required.difference(snapshot)
+        if missing:
+            raise ValueError(
+                f"shutdown diagnostics snapshot is missing required fields: {tuple(sorted(missing))!r}"
+            )
+
+        status = snapshot["status"]
+        if status not in {"incomplete", "complete"}:
+            raise ValueError("shutdown diagnostics status must be 'incomplete' or 'complete'.")
+
+        def require_mapping(value: object, name: str, fields: set[str]) -> Mapping:
+            if not isinstance(value, Mapping):
+                raise TypeError(f"shutdown diagnostics {name} must be a mapping.")
+            absent = fields.difference(value)
+            if absent:
+                raise ValueError(
+                    f"shutdown diagnostics {name} is missing fields: {tuple(sorted(absent))!r}"
+                )
+            return value
+
+        def require_bool(value: object, name: str) -> None:
+            if not isinstance(value, bool):
+                raise TypeError(f"shutdown diagnostics {name} must be a boolean.")
+
+        def require_string(value: object, name: str) -> None:
+            if not isinstance(value, str) or not value.strip():
+                raise TypeError(f"shutdown diagnostics {name} must be a non-empty string.")
+
+        def require_sequence(value: object, name: str) -> tuple:
+            if not isinstance(value, (list, tuple)):
+                raise TypeError(f"shutdown diagnostics {name} must be a list or tuple.")
+            return tuple(value)
+
+        lifecycle = require_mapping(
+            snapshot["lifecycle"],
+            "lifecycle",
+            {
+                "phase", "in_progress", "document_close_pending",
+                "workspace_teardown_complete", "cleanup_complete", "complete",
+            },
+        )
+        require_string(lifecycle["phase"], "lifecycle.phase")
+        for field in (
+            "in_progress", "document_close_pending", "workspace_teardown_complete",
+            "cleanup_complete", "complete",
+        ):
+            require_bool(lifecycle[field], f"lifecycle.{field}")
+
+        editor_host = require_mapping(
+            snapshot["editor_host"],
+            "editor_host",
+            {
+                "started", "in_progress", "complete", "registered_editor_ids",
+                "editor_teardown_status", "deactivation_retry_steps",
+                "removal_completed_steps",
+            },
+        )
+        for field in ("started", "in_progress", "complete"):
+            require_bool(editor_host[field], f"editor_host.{field}")
+
+        registered_ids = require_sequence(
+            editor_host["registered_editor_ids"], "editor_host.registered_editor_ids"
+        )
+        for index, editor_id in enumerate(registered_ids):
+            require_string(editor_id, f"editor_host.registered_editor_ids[{index}]")
+
+        teardown_status = require_sequence(
+            editor_host["editor_teardown_status"], "editor_host.editor_teardown_status"
+        )
+        for index, item in enumerate(teardown_status):
+            pair = require_sequence(item, f"editor_host.editor_teardown_status[{index}]")
+            if len(pair) != 2:
+                raise ValueError("Each editor teardown status must be an (editor_id, status) pair.")
+            require_string(pair[0], f"editor_host.editor_teardown_status[{index}].editor_id")
+            if pair[1] is not None and (not isinstance(pair[1], str) or not pair[1].strip()):
+                raise TypeError("Editor teardown status values must be non-empty strings or None.")
+
+        for field in ("deactivation_retry_steps", "removal_completed_steps"):
+            entries = require_sequence(editor_host[field], f"editor_host.{field}")
+            for index, item in enumerate(entries):
+                pair = require_sequence(item, f"editor_host.{field}[{index}]")
+                if len(pair) != 2:
+                    raise ValueError(f"Each {field} entry must be an (editor_id, steps) pair.")
+                require_string(pair[0], f"editor_host.{field}[{index}].editor_id")
+                steps = require_sequence(pair[1], f"editor_host.{field}[{index}].steps")
+                for step_index, step in enumerate(steps):
+                    require_string(step, f"editor_host.{field}[{index}].steps[{step_index}]")
+
+        failed_operations = require_sequence(snapshot["failed_operations"], "failed_operations")
+        for index, operation in enumerate(failed_operations):
+            require_string(operation, f"failed_operations[{index}]")
+
+        # Normalize only after the entire incoming structure has passed validation.
         detached_snapshot = {
-            key: dict(value) if isinstance(value, dict) else value
+            key: dict(value) if isinstance(value, Mapping) else value
             for key, value in snapshot.items()
         }
+        detached_snapshot["failed_operations"] = failed_operations
         self._shutdown_diagnostics_snapshot = _freeze_diagnostic_value(detached_snapshot)
         self._shutdown_diagnostics_attempt += 1
         attempt = self._shutdown_diagnostics_attempt
-        outcome = str(detached_snapshot.get("status", "incomplete"))
+        outcome = status
         previous_unresolved = [
             entry for entry in self._shutdown_diagnostics_history
             if entry.get("status") == "incomplete" and not entry.get("recovered", False)
@@ -1042,12 +1138,13 @@ class MainWindow(QMainWindow):
         excess = len(self._shutdown_diagnostics_history) - self.SHUTDOWN_DIAGNOSTICS_HISTORY_LIMIT
         if excess > 0:
             del self._shutdown_diagnostics_history[:excess]
-        lifecycle = snapshot.get("lifecycle")
-        editor_host = snapshot.get("editor_host")
-        lifecycle_phase = str(lifecycle.get("phase", "unknown")) if isinstance(lifecycle, dict) else "unavailable"
-        pending_editors = tuple(editor_host.get("registered_editor_ids", ())) if isinstance(editor_host, dict) else ()
-        editor_states = tuple(editor_host.get("editor_teardown_status", ())) if isinstance(editor_host, dict) else ()
-        failures = tuple(f"{editor_id} ({status or 'pending'})" for editor_id, status in editor_states)
+
+        lifecycle_phase = lifecycle["phase"]
+        pending_editors = registered_ids
+        failures = tuple(
+            f"{editor_id} ({editor_status or 'pending'})"
+            for editor_id, editor_status in teardown_status
+        )
         if self._shutdown_diagnostics_label is None:
             label = QLabel(self)
             label.setObjectName("GridForgeShutdownDiagnostics")
@@ -1055,7 +1152,6 @@ class MainWindow(QMainWindow):
             label.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.statusBar().addPermanentWidget(label, 1)
             self._shutdown_diagnostics_label = label
-        failed_operations = tuple(map(str, snapshot.get("failed_operations", ())))
         if outcome == "complete":
             summary = f"Shutdown complete — attempt {attempt}"
             if any(entry.get("recovered_by_attempt") == attempt for entry in self._shutdown_diagnostics_history):
@@ -1072,7 +1168,7 @@ class MainWindow(QMainWindow):
         self._shutdown_diagnostics_label.setAccessibleDescription(
             description
             + f"Lifecycle state: {lifecycle_phase}. "
-            + f"Registered editors awaiting teardown: {', '.join(map(str, pending_editors)) or 'none'}. "
+            + f"Registered editors awaiting teardown: {', '.join(pending_editors) or 'none'}. "
             + f"Failed operations: {', '.join(failed_operations) or 'none'}. "
             + f"Editor teardown states: {', '.join(failures) or 'none reported'}."
         )
