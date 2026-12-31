@@ -1,8 +1,8 @@
 # Integrated SLD Annotation Suite — 2026-12-31
 
 ## Baseline and reconciliation
-- Canonical engineering continuation: PR #2022, head `9c3bfb68afaf808da96124f713be79203f4628f7` at branch creation and before final PR creation.
-- Integration branch: `workbench/sld-annotation-suite-integrated-20261231-r3` in the Madhuri fork.
+- Canonical engineering continuation: PR #2022, head `b110f9ba368747c227b93423ffcbd381ce183a50` after selective reconciliation of five intervening canonical commits.
+- Integration branch: `workbench/sld-annotations-current-20261231` in the Madhuri fork.
 - Consolidates the substantive source contributions from WB-105/#2192 (live measurement/nameplate projection), WB-106/#2193 (deterministic reflow), WB-107/#2194 (annotation profiles/category visibility), and WB-108/#2195 (engineering value formatting). Existing independent draft PRs remain open and unmerged; this integrated PR is the single combined review target.
 
 ## Delivered source scope
@@ -32,12 +32,6 @@
 - Added in-service branch/transformer from-terminal P (MW), Q (Mvar), current (kA), supplied rating (MVA) and loading percentage by exact equipment identity.
 - Study-result overlays use the existing successful/current StudyResultReadModel gate and remain in the study category, separate from live measurement and nameplate categories.
 - Missing/non-finite/unmatched/out-of-service values are omitted. The implementation uses from-terminal flow fields; explicit from/to directional presentation remains an engineering acceptance item.
-
-
-## Blocking review correction — live sample freshness
-- The SLD projection checks sample availability, VALID state, GOOD quality, producer/timestamp-domain consistency and commissioning qualification.
-- However, MeasurementChannelReadService currently calls MeasurementChannel.validity() without a current_time argument. MeasurementChannel.validity() only evaluates stale_after when current_time is supplied. Therefore the SLD overlay does **not** independently prove freshness and may display an old sample while its availability remains true.
-- The earlier wording that stale samples are excluded was too strong. Live measurement annotations remain unaccepted until the authoritative acquisition clock/domain is wired into the read projection and stale_after is evaluated, or the SLD overlay fails closed when freshness cannot be established. Do not use these annotations as protection/control inputs.
 
 
 ## Freshness gate correction — trusted Application clock
