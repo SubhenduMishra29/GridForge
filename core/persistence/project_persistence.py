@@ -690,6 +690,15 @@ class ProjectPersistenceService:
         report_identities = [item.to_json() for item in engineering_report_documents]
         if len(report_identities) != len(set(report_identities)):
             raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
+        if not isinstance(breaker_timing_evidence, Sequence) or isinstance(breaker_timing_evidence, (str, bytes)):
+            raise TypeError("breaker_timing_evidence must be a sequence of BreakerTimingEvidence values.")
+        if any(not isinstance(item, BreakerTimingEvidence) for item in breaker_timing_evidence):
+            raise TypeError("breaker_timing_evidence contains an invalid record.")
+        if any(item.project_id != context.project_id for item in breaker_timing_evidence):
+            raise ProjectPersistenceError("breaker_timing_evidence contains a record for a different project.")
+        breaker_evidence_ids = [item.evidence_id for item in breaker_timing_evidence]
+        if len(breaker_evidence_ids) != len(set(breaker_evidence_ids)):
+            raise ProjectPersistenceError("breaker_timing_evidence contains duplicate evidence identities.")
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
         if instrumentation is None:
