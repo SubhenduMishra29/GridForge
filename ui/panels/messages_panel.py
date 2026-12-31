@@ -304,13 +304,11 @@ class MessagesPanelWidget(QWidget):
         )
         if any(value is not None and value is not actual for value, actual in zip(expected, current)):
             return False
-        if all(value is None for value in expected) or any(value is not None for value in expected):
-            self._selection_manager = None
-            self._diagnostic_locator = None
-            self._diagnostic_document_activator = None
-            self._update_navigation_action_state()
-            return True
-        return False
+        self._selection_manager = None
+        self._diagnostic_locator = None
+        self._diagnostic_document_activator = None
+        self._update_navigation_action_state()
+        return True
 
     def unbind_diagnostic_navigation_router(self, router: Any | None = None) -> bool:
         """Release the current router only when the optional identity still matches."""
@@ -360,6 +358,7 @@ class MessagesPanelWidget(QWidget):
         self._navigation_feedback.setText("Messages panel disposed; diagnostic navigation is unavailable.")
 
     def set_routed_diagnostics(self, source: str, entries: Iterable[dict[str, Any]]) -> None:
+        self._require_active()
         if not isinstance(source, str) or not source.strip():
             raise ValueError("diagnostic source must be non-empty.")
         normalized = []
