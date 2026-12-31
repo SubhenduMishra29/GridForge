@@ -34,6 +34,7 @@ def _accessible(
 from ui.core.qt import (
     QChart,
     QChartView,
+    QCheckBox,
     QGroupBox,
     QLabel,
     QLineSeries,
@@ -169,6 +170,24 @@ class ProtectionTCCPanel(QGroupBox):
         )
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
+        self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
+        self._phase_checkbox.setChecked(True)
+        self._phase_checkbox.setAccessibleName("Show phase overcurrent TCC curves")
+        self._phase_checkbox.setAccessibleDescription("Include or exclude ANSI 51 phase inverse-time characteristics from the TCC plot and sample table.")
+        self._ground_checkbox = QCheckBox("Ground overcurrent (51N)", self)
+        self._ground_checkbox.setChecked(True)
+        self._ground_checkbox.setAccessibleName("Show ground overcurrent TCC curves")
+        self._ground_checkbox.setAccessibleDescription("Include or exclude ANSI 51N ground inverse-time characteristics from the TCC plot and sample table.")
+        self._grid_checkbox = QCheckBox("Logarithmic grid", self)
+        self._grid_checkbox.setChecked(True)
+        self._grid_checkbox.setAccessibleName("Show TCC logarithmic grid")
+        self._grid_checkbox.setAccessibleDescription("Show or hide major and minor logarithmic grid lines on both TCC axes.")
+        layout.addWidget(self._phase_checkbox)
+        layout.addWidget(self._ground_checkbox)
+        layout.addWidget(self._grid_checkbox)
+        self._phase_checkbox.toggled.connect(self.refresh)
+        self._ground_checkbox.toggled.connect(self.refresh)
+        self._grid_checkbox.toggled.connect(self._set_grid_visible)
         self._analysis_splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._analysis_splitter.setObjectName("ProtectionTCCAnalysisSplitter")
         self._analysis_splitter.setChildrenCollapsible(False)
@@ -186,6 +205,14 @@ class ProtectionTCCPanel(QGroupBox):
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
+
+    def _set_grid_visible(self, visible: bool) -> None:
+        if self._disposed:
+            return
+        self._chart_x_axis.setGridLineVisible(bool(visible))
+        self._chart_y_axis.setGridLineVisible(bool(visible))
+        self._chart_x_axis.setMinorGridLineVisible(bool(visible))
+        self._chart_y_axis.setMinorGridLineVisible(bool(visible))
 
     def dispose(self) -> None:
         if self._disposed:
@@ -259,7 +286,11 @@ class ProtectionTCCPanel(QGroupBox):
         curve_labels: dict[str, str] = {}
         notices: list[str] = []
         for relay_id, curve_read_model in curve_read_models:
-            code = curve_read_model.function_code
+            code = str(curve_read_model.function_code).strip().upper()
+            if code == "51" and not self._phase_checkbox.isChecked():
+                continue
+            if code == "51N" and not self._ground_checkbox.isChecked():
+                continue
             if curve_read_model.curve is None:
                 if curve_read_model.diagnostic:
                     notices.append(
