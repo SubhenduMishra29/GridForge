@@ -3399,3 +3399,17 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** disposal now sets a persistent requested state before invoking callbacks, rejects new guarded tool operations while teardown is pending, rejects recursive dispose() entry, and releases the in-progress marker in finally. Partial cleanup remains retryable: successfully disposed tool instances are removed, while failed instances remain owned for the next explicit pass. The public state snapshot reports requested/in-progress/completed state without triggering active-only accessors.
 
 **Verification boundary:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or re-entrancy/failure-injection checks. Acceptance pending.
+
+## 2026-12-31 — WB-99: ToolEventBus / ToolDispatcher shutdown ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.**
+
+**ToolEventBus:** Added terminal close. Closing clears exact/wildcard subscriber references, rejects later subscriptions, exposes lifecycle state and stops the remainder of a publication snapshot after re-entrant close.
+
+**ToolDispatcher:** Added a DISPOSED dispatch outcome and terminal disposal. Configuration is rejected after disposal; provider/policy/tool callbacks that re-enter disposal are fenced before subsequent tool/event work; result events are suppressed after disposal. Provider and borrowed event-bus references are released. The dispatcher does not close ToolEventBus or dispose ToolManager because neither is owned by it.
+
+**CanvasComposition:** Added a disposal-requested ingress fence, re-entrancy guard and in-progress state. Refresh/project-clear ingress stops when teardown begins. Failed cleanup steps remain retryable. Existing order releases InteractionManager/ToolManager before renderer, projection, navigation and view resources.
+
+**Ownership boundary:** Source search did not establish a canonical ToolDispatcher constructor/owner in the inspected composition root. No speculative event-bus ownership or global close was added. The ToolEventBus owner must invoke close() at its terminal boundary.
+
+**Verification:** Exact source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, callback fault-injection or re-entrancy acceptance. Acceptance pending.
