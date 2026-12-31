@@ -832,3 +832,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Extended the integrated annotation renderer's deterministic collision search with a bounded second ring of positions derived from each label's rendered footprint. Candidate placement remains constrained by non-owner equipment, visible wires, placed annotations, viewport clearance and existing scale/zoom/density rules.
 - Preserved independent category visibility and legend synchronization from the integrated annotation suite. Selectable terminal-block labels remain anchored to authored positions to protect drag-to-commit semantics; transient layout never persists geometry.
 - Source-level consolidation only. Dense multi-channel, long-label, narrow-viewport, zoom-transition and terminal-drag GUI acceptance remain pending.
+
+
+## 2026-12-31 — WB-110 editor signal ownership
+
+- Control, Protection and Study editors now retain exact splitterMoved signal/callback pairs and selectively disconnect their own callbacks through the existing EditorHost dispose_editor() lifecycle. Study disconnects before disposing its owned surface; Control and Protection expose idempotent editor disposal. SLD's existing exact callback registry remains unchanged. Properties Inspector, Study Cases and UIUpdateBoundary exact-owner cleanup paths were audited and preserved. Source-only verification; Qt event-loop and full dynamic panel/editor callback inventory remain pending.
