@@ -51,3 +51,14 @@
 - The first-row project-command toolbar retains its existing conditional icon-provider behavior; artwork coverage still needs an action-by-action inventory.
 - Second-row contextual toolbar remains wired through the same resolver; action-by-action coverage remains open.
 - No tests/imports/compilation/CI/startup/runtime/GUI/DPI checks were run. All visual acceptance remains pending.
+
+
+## Semantic icon coverage pass — 2026-12-31
+
+- Added stable semantic glyph IDs to the existing GENERIC_TOOL_GLYPHS catalogue for application commands, project lifecycle, edit/history, panels, navigation, reporting, workspace modes and help actions. This keeps the existing ToolIconAdapter resolver as the sole presentation path and does not borrow unrelated equipment symbols.
+- Added explicit ActionDefinition.icon_id metadata for the surface actions used by the native menus. Existing _COMMON actions retain their declared icon IDs (Select/Move/Pan/Zoom/Fit/Copy/Paste/Delete/Undo/Redo); project-level undo/redo now also declare explicit icon IDs.
+- Static inventory of default_menus() found 49 routed menu leaf actions across the 14 top-level menus. The routed menu leaves now resolve through either explicit surface icon_id metadata or existing common action icon metadata. Disabled provider-unavailable placeholders intentionally remain iconless and disabled; no artwork is fabricated for unavailable functions.
+- The MainWindow-owned Edit Mode and Study Mode actions now request semantic glyphs through the same navigation icon provider. The first-row navigation provider now supplies Project, Instrumentation, Libraries and Reports icons; the SLD/Control/Protection/Studies mode entries also receive their respective icons. The toolbar retains readable labels beside icons.
+- First-row project commands (New/Open/Save/Save As/Undo Project/Redo Project) already use the shared _action_icon resolver and now have semantic glyphs for every listed action.
+- Second-row SLD common actions resolve from existing common action icon IDs; discipline-specific tool actions continue to resolve from ToolDefinition metadata and exact SymbolRegistry identities. Missing or unresolvable equipment artwork must still be reviewed against the actual reference pack; fallback glyph presence is not visual acceptance.
+- Static source inventory only. No tests/imports/compilation/CI/startup/runtime/GUI/DPI checks. Visual consistency, icon legibility and reference-pack comparison remain OPEN.
