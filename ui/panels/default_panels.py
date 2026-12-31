@@ -1073,9 +1073,13 @@ class PropertiesPanelWidget(QWidget):
         if callable(provider):
             try:
                 diagnostics = tuple(provider() or ())
-            except Exception as exc:
+            except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
                 diagnostics = ()
-                layout.addRow(QLabel(f"Render diagnostics unavailable: {exc}", self))
+                layout.addRow(
+                    QLabel(
+                        f"Render diagnostics unavailable: {type(exc).__name__}: {exc}", self
+                    )
+                )
             matching = tuple(
                 diagnostic for diagnostic in diagnostics
                 if (
