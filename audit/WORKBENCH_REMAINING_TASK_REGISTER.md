@@ -4456,7 +4456,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Give ToolDispatcher a terminal disposed state/result; block configuration and event publication after disposal and release provider/borrowed bus references.
 - [x] Preserve dependency ownership: ToolDispatcher does not close the shared ToolEventBus or dispose ToolManager.
 - [x] Fence CanvasComposition refresh/project-clear ingress immediately on disposal request; reject re-entrant disposal and retain failed cleanup steps for retry.
-- [ ] Locate and reconcile the canonical ToolDispatcher/ToolEventBus composition owner before wiring terminal bus close into application teardown; source search did not establish an owner in the audited composition files.
+- [x] Resolve the ToolDispatcher/ToolEventBus ownership question by tracing the active #2022 composition: ToolDispatcher is dependency-injected and explicitly borrows the bus; ToolManager and the scanned presentation/canvas composition files do not construct or retain a ToolEventBus. No canonical runtime bus instance/owner is currently wired. Do not add ToolEventBus.close() to Application/MainWindow teardown or create a second bus. If this legacy dispatch path is reactivated, assign one composition-root owner and close only after all borrowers/subscribers are detached.
 - [ ] Continue the remaining workspace/panel timer, asynchronous worker, signal subscription and callback ownership audit before declaring coordinated shutdown source-complete.
 - **Disposition:** WB-99 source implemented in ui/tools/tool_events.py, ui/tools/tool_dispatcher.py and ui/canvas/canvas_composition.py. No runtime or event-delivery acceptance performed.
 
@@ -4817,3 +4817,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete SLD↔TCC identity mapping/cross-highlighting, coordination grading, breaker clearing-time treatment and report/export.
 - [ ] Perform authorized parser/import, GUI, numerical and engineering acceptance.
 - **Status:** source correction committed; TCC programme remains PARTIAL / OPEN.
+
+
+### 2026-12-31 — WB-99/WB-100 ToolEventBus ownership disposition
+
+- [x] Inspect the ToolEventBus lifecycle contract: close() is terminal and clears all exact and wildcard subscriptions.
+- [x] Confirm ToolDispatcher receives the bus by injection, exposes it as a borrowed dependency, and dispose() only drops its reference; it never closes the bus or disposes ToolManager.
+- [x] Confirm ToolManager owns tool instances and their disposal, but does not own or close ToolEventBus.
+- [x] Trace the active #2022 startup/presentation/canvas composition files; no ToolEventBus construction or ToolDispatcher wiring is present in the scanned runtime composition.
+- [x] Resolve the safe disposition: treat ToolEventBus/ToolDispatcher as an uninstantiated legacy dispatch subsystem in the current composition. Do not introduce a new bus, duplicate ApplicationEventBus, or terminal close hook merely to satisfy shutdown ordering.
+- [ ] If ToolDispatcher is reintroduced, establish exactly one composition-root ToolEventBus owner, retain its identity, detach all subscribers/borrowers, then close it as the final bus-lifecycle step.
+- [ ] Continue the remaining dynamic workspace/panel/editor timer, asynchronous worker, external signal and callback-retention inventory.
+- **Disposition:** ownership ambiguity resolved for the current composition; no runtime instance exists to close. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
