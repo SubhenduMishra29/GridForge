@@ -14,6 +14,7 @@ SLD document or the Core network.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from time import perf_counter
 from math import isfinite
 from types import MappingProxyType
@@ -38,6 +39,30 @@ def _freeze_projection_value(value: Any) -> Any:
     if isinstance(value, (set, frozenset)):
         return frozenset(_freeze_projection_value(item) for item in value)
     return value
+
+def format_engineering_display_value(value: Any) -> str:
+    """Format numeric read-model values for SLD labels without rounding them.
+
+    Grouping improves scanability while Decimal(str(value)) preserves the
+    source-provided decimal precision. Non-numeric and non-finite values are
+    represented as supplied; this helper never performs unit conversion.
+    """
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        if not isfinite(value):
+            return str(value)
+        try:
+            return format(Decimal(str(value)), ",f")
+        except InvalidOperation:
+            return str(value)
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return str(value)
+        return format(value, ",f")
+    return str(value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,12 +432,14 @@ class SLDCanvasProjection:
                         None,
                     )
                     value = None if parameter is None else parameter.value
+                    if value is not None:
+                        value = format_engineering_display_value(value)
                     if parameter is not None and parameter.unit and value is not None:
-                        value = f"{value} {parameter.unit}"
+                        value = f"{value} {parameter.unit.strip()}"
                 else:
                     continue
                 if value is not None:
-                    lines.append(f"{label}: {value}")
+                    lines.append(f"{label}: {format_engineering_display_value(value)}")
         return SLDCanvasAnnotation(
             block_id=block.block_id,
             node_id=block.node_id,
