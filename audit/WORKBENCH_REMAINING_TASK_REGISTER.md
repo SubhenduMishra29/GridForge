@@ -4699,3 +4699,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify project-command and second-row contextual toolbar icon coverage action-by-action.
 - [ ] Perform normal/high-DPI visual acceptance for menu and both toolbar rows.
 - Status remains PARTIAL / OPEN; source fetch-back only, no tests or GUI checks.
+
+
+### GF-MASTER-0244 semantic icon mapping — 2026-12-31
+
+- [x] Add semantic glyph IDs for project, edit/history, panel, navigation, workspace-mode and help actions to the existing generic icon catalogue.
+- [x] Assign canonical surface ActionDefinition icon IDs for native menu actions.
+- [x] Cover the 49 routed native menu leaf actions across 14 top-level menus using explicit or existing common-action icon metadata.
+- [x] Apply icons to MainWindow-owned Edit Mode and Study Mode actions.
+- [x] Supply first-row Project, Instrumentation, Libraries and Reports navigation icons; retain text beside icons.
+- [x] Ensure first-row New/Open/Save/Save As/Undo Project/Redo Project commands resolve semantic icons.
+- [ ] Verify second-row discipline/equipment artwork against the 57-image reference pack and identify unresolved or visually incorrect symbols.
+- [ ] Perform visual acceptance at normal and high DPI, including menu sizing, toolbar density, disabled/checked states and separators.
+- Status: PARTIAL / OPEN — source mapping completed for native menus and first-row actions; second-row visual coverage and GUI acceptance pending.
