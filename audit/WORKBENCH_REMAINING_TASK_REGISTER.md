@@ -4561,3 +4561,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Search open contributions for matching async commit guard-release retry work; no matching open PR found.
 - [ ] Perform authorized Qt event-loop, injected completion/abort failure, shutdown retry and worker-race acceptance.
 - **Disposition:** WB-108 source correction implemented in ui/events/async_commit_completion_dispatcher.py. Exact source fetch-back/static ownership inspection only; runtime acceptance pending.
+
+### 2026-12-31 — Common workbench asynchronous ownership / WB-109
+
+- [x] Identify the independent main-shell network.commit_draft toolbar Future/polling path outside WB-105's Inspector dispatcher.
+- [x] Drain the accepted toolbar Future after shutdown ingress fencing and before UILifecycle workspace/editor teardown.
+- [x] Finalize successful worker results through Application on the UI thread; explicitly/idempotently release the guard after worker/pre-finalization failure.
+- [x] Preserve Future and scope references when guard release fails so shutdown cleanup can retry without losing ownership.
+- [x] Reject new toolbar commits after shutdown ingress closes.
+- [x] Reconcile startup-failure and normal shutdown ordering; no matching open contribution PR found.
+- [ ] Perform authorized worker-completion, project/document-switch, startup-failure, shutdown-retry and Qt event-loop acceptance.
+- **Disposition:** WB-109 source correction implemented in main.py. Exact fetch-back/static cleanup-order inspection only; runtime acceptance pending.
