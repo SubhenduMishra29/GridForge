@@ -1,0 +1,219 @@
+"""Application-owned discovery and lifecycle for plugin TCC providers.
+
+Provider implementations remain in plugins. This registry stores explicit
+plugin registrations, validates provider provenance and performs no curve
+physics, persistence, or UI work.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from threading import RLock
+from typing import Callable
+
+from core.protection.tcc_provider_contract import (
+    TCCCharacteristicProvider,
+    TCCCharacteristicRequest,
+    TCCCharacteristicResult,
+    TCCDeviceFamily,
+)
+
+
+class TCCProviderRegistryError(RuntimeError):
+    """Base error for TCC provider registration and resolution."""
+
+
+class TCCProviderRegistrationError(TCCProviderRegistryError):
+    """A provider registration is invalid, duplicated, or no longer owned."""
+
+
+class TCCProviderResolutionError(TCCProviderRegistryError):
+    """No registered provider can satisfy a characteristic request."""
+
+
+@dataclass(frozen=True, slots=True)
+class TCCProviderDescriptor:
+    """Stable plugin/provider identity and declared family capability."""
+
+    provider_id: str
+    provider_version: str
+    plugin_id: str
+    supported_families: frozenset[TCCDeviceFamily]
+    contract_version: str = "1.0.0"
+    available: bool = True
+
+    def __post_init__(self) -> None:
+        for name in ("provider_id", "provider_version", "plugin_id", "contract_version"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        parts = self.provider_version.split(".")
+        contract_parts = self.contract_version.split(".")
+        for label, values in (("provider_version", parts), ("contract_version", contract_parts)):
+            if len(values) != 3 or any(not item.isdigit() for item in values):
+                raise ValueError(f"{label} must use MAJOR.MINOR.PATCH versioning.")
+        if int(contract_parts[0]) != 1:
+            raise ValueError("Unsupported TCC provider contract major version.")
+        families = frozenset(self.supported_families)
+        if not families or any(not isinstance(item, TCCDeviceFamily) for item in families):
+            raise ValueError("supported_families must contain TCCDeviceFamily values.")
+        object.__setattr__(self, "supported_families", families)
+        if type(self.available) is not bool:
+            raise TypeError("available must be bool.")
+
+
+TCCProviderFactory = Callable[[], TCCCharacteristicProvider]
+
+
+@dataclass(frozen=True, slots=True)
+class _Registration:
+    descriptor: TCCProviderDescriptor
+    factory: TCCProviderFactory
+    provider: TCCCharacteristicProvider
+
+
+class TCCProviderRegistry:
+    """Thread-safe registry owned by one Application instance.
+
+    Plugins register explicitly during their lifecycle. Unregistration is
+    identity-checked so teardown cannot remove a replacement registration.
+    """
+
+    def __init__(self) -> None:
+        self._registrations: dict[str, _Registration] = {}
+        self._lock = RLock()
+
+    def register(
+        self, descriptor: TCCProviderDescriptor, factory: TCCProviderFactory
+    ) -> None:
+        if not isinstance(descriptor, TCCProviderDescriptor):
+            raise TypeError("descriptor must be a TCCProviderDescriptor.")
+        if not callable(factory):
+            raise TypeError("provider factory must be callable.")
+        try:
+            provider = factory()
+        except Exception as exc:
+            raise TCCProviderRegistrationError(
+                f"Provider {descriptor.provider_id!r} could not be created: {exc}"
+            ) from exc
+        if not isinstance(provider, TCCCharacteristicProvider):
+            raise TCCProviderRegistrationError(
+                "Provider must implement provider_id, provider_version, "
+                "supported_families and calculate(request)."
+            )
+        if provider.provider_id != descriptor.provider_id:
+            raise TCCProviderRegistrationError("Provider instance identity does not match its descriptor.")
+        if provider.provider_version != descriptor.provider_version:
+            raise TCCProviderRegistrationError("Provider instance version does not match its descriptor.")
+        if frozenset(provider.supported_families) != descriptor.supported_families:
+            raise TCCProviderRegistrationError("Provider family capabilities do not match its descriptor.")
+        with self._lock:
+            if descriptor.provider_id in self._registrations:
+                raise TCCProviderRegistrationError(
+                    f"TCC provider {descriptor.provider_id!r} is already registered."
+                )
+            self._registrations[descriptor.provider_id] = _Registration(
+                descriptor, factory, provider
+            )
+
+    def unregister(
+        self, provider_id: str, *, expected_factory: TCCProviderFactory | None = None
+    ) -> None:
+        with self._lock:
+            registration = self._registrations.get(provider_id)
+            if registration is None:
+                raise TCCProviderRegistrationError(f"Unknown TCC provider {provider_id!r}.")
+            if expected_factory is not None and registration.factory is not expected_factory:
+                raise TCCProviderRegistrationError(
+                    f"TCC provider {provider_id!r} is owned by a different factory."
+                )
+            del self._registrations[provider_id]
+
+    def descriptors(
+        self, plugin_id: str | None = None
+    ) -> tuple[TCCProviderDescriptor, ...]:
+        if plugin_id is not None and (
+            not isinstance(plugin_id, str) or not plugin_id.strip()
+        ):
+            raise ValueError("plugin_id must be a non-empty string or None.")
+        normalized_plugin_id = plugin_id.strip() if plugin_id is not None else None
+        with self._lock:
+            values = [
+                item.descriptor for item in self._registrations.values()
+                if normalized_plugin_id is None or item.descriptor.plugin_id == normalized_plugin_id
+            ]
+        return tuple(sorted(values, key=lambda item: (item.plugin_id, item.provider_id)))
+
+    def descriptor(self, provider_id: str) -> TCCProviderDescriptor:
+        with self._lock:
+            try:
+                return self._registrations[provider_id].descriptor
+            except KeyError as exc:
+                raise TCCProviderResolutionError(
+                    f"Unknown TCC provider {provider_id!r}."
+                ) from exc
+
+    def resolve(
+        self, request: TCCCharacteristicRequest, *, provider_id: str | None = None
+    ) -> TCCCharacteristicProvider:
+        if not isinstance(request, TCCCharacteristicRequest):
+            raise TypeError("request must be a TCCCharacteristicRequest.")
+        if provider_id is not None and (
+            not isinstance(provider_id, str) or not provider_id.strip()
+        ):
+            raise ValueError("provider_id must be a non-empty string or None.")
+        if provider_id is not None:
+            provider_id = provider_id.strip()
+        with self._lock:
+            if provider_id is not None:
+                registration = self._registrations.get(provider_id)
+                candidates = () if registration is None else (registration,)
+            else:
+                candidates = tuple(
+                    item for item in self._registrations.values()
+                    if item.descriptor.available
+                )
+            matches = [
+                item for item in candidates
+                if item.descriptor.available
+                and request.device_family in item.descriptor.supported_families
+            ]
+        if not matches:
+            requested = provider_id or "any registered provider"
+            raise TCCProviderResolutionError(
+                f"No available TCC provider for family {request.device_family.value!r} "
+                f"from {requested}."
+            )
+        if provider_id is None and len(matches) > 1:
+            raise TCCProviderResolutionError(
+                "Multiple TCC providers support this family; select an explicit provider "
+                "to avoid nondeterministic resolution: "
+                + ", ".join(sorted(item.descriptor.provider_id for item in matches))
+            )
+        return matches[0].provider
+
+    def calculate(
+        self, request: TCCCharacteristicRequest, *, provider_id: str | None = None
+    ) -> TCCCharacteristicResult:
+        provider = self.resolve(request, provider_id=provider_id)
+        result = provider.calculate(request)
+        if not isinstance(result, TCCCharacteristicResult):
+            raise TCCProviderResolutionError(
+                "TCC provider returned an unsupported characteristic result."
+            )
+        if (
+            result.provider_id != provider.provider_id
+            or result.provider_version != provider.provider_version
+        ):
+            raise TCCProviderResolutionError(
+                "TCC result provider identity/version does not match the registered provider."
+            )
+        return result
+
+
+__all__ = [
+    "TCCProviderRegistryError",
+    "TCCProviderRegistrationError",
+    "TCCProviderResolutionError",
+    "TCCProviderDescriptor",
+    "TCCProviderRegistry",
+]
