@@ -850,3 +850,9 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Verified source presence for Engineering/Operational/Study/Nameplate profiles, independent authored/study/live/nameplate/terminal visibility, density controls, category styling, viewport legend and renderer-only collision reflow.
 - Closed the live-sample freshness blocker by evaluating stale_after with the existing Application MeasurementChannelService.trusted_time() authority, requiring matching timestamp domain and explicit freshness metadata, and suppressing unqualified/future samples.
 - This remains source-level integration. No tests, imports, compilation, CI, runtime, GUI, accessibility, numerical or engineering acceptance checks were run.
+
+
+## 2026-12-31 — WB-36 Power Flow SLD evidence and terminal direction
+- Tightened study annotation eligibility to require the Application StudyResultReadModel's explicit evidence_eligible gate, alongside completed/current Power Flow and solver success.
+- Added both from- and to-terminal P/Q/current values for branch and transformer study overlays, labelled with the structured result's from/to bus identities. Source signs and explicit units are preserved without reinterpretation.
+- Source inspection only. Numerical terminal sign/direction validation, supported-viewport GUI review, dense-layout collision acceptance and tests/CI/runtime remain pending.
