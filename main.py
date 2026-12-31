@@ -281,6 +281,11 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     if callable(dispose_action_router):
         operations.append(("UIActionRouter.dispose", dispose_action_router))
 
+    element_list_projection = resources.get("element_list_projection")
+    dispose_element_list_projection = getattr(element_list_projection, "dispose", None)
+    if callable(dispose_element_list_projection):
+        operations.append(("ElementListProjection.dispose", dispose_element_list_projection))
+
     element_list_panel = resources.get("element_list_panel")
     dispose_element_list_panel = getattr(element_list_panel, "dispose", None)
     if callable(dispose_element_list_panel):
@@ -3723,7 +3728,9 @@ def _build_application_impl(
     bind_element_document_activator = getattr(element_list_panel, "bind_document_activator", None)
     if callable(bind_element_document_activator):
         bind_element_document_activator(_activate_diagnostic_document)
-    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(
+    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel)
+    resources["element_list_projection"] = element_list_projection
+    event_messages_projection = ApplicationEventMessagesProjection(
         panel=messages_panel,
         project_id_provider=lambda: getattr(
             getattr(gridforge_application.project_lifecycle, "context", None),
@@ -3770,6 +3777,7 @@ def _build_application_impl(
     # and accidentally prompt/save a dirty project a second time.
     presentation_cleanup_progress = {
         "action_router": False,
+        "element_list_projection": False,
         "element_list_panel": False,
         "playback_overlay": False,
         "editor_host": False,
@@ -3781,6 +3789,9 @@ def _build_application_impl(
         if not presentation_cleanup_progress["action_router"]:
             action_router.dispose()
             presentation_cleanup_progress["action_router"] = True
+        if not presentation_cleanup_progress["element_list_projection"]:
+            element_list_projection.dispose()
+            presentation_cleanup_progress["element_list_projection"] = True
         if not presentation_cleanup_progress["element_list_panel"]:
             element_list_panel.dispose()
             presentation_cleanup_progress["element_list_panel"] = True
