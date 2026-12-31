@@ -59,6 +59,7 @@ from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
 from ui.core.qt import QApplication, QDialog, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer, Qt
 from ui.events.sld_update_coordinator import SLDUpdateCoordinator
 from ui.events.update_boundary import UIUpdateBoundary
+from ui.events.async_commit_completion_dispatcher import AsyncCommitCompletionDispatcher
 from ui.lifecycle import UILifecycle
 from ui.lifecycle.owned_timer_registry import OwnedTimerRegistry
 from ui.lifecycle.project_close_controller import ProjectCloseController
@@ -335,6 +336,9 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
         operations.append(("EngineeringPluginHost.shutdown_all", engineering_plugin_host.shutdown_all))
     application = resources.get("application")
+    dispatcher = resources.get("async_commit_completion_dispatcher")
+    if isinstance(dispatcher, AsyncCommitCompletionDispatcher):
+        operations.append(("AsyncCommitCompletionDispatcher.close", dispatcher.close))
     if isinstance(application, Application):
         operations.append(("Application.shutdown", application.shutdown))
 
@@ -433,6 +437,9 @@ def _shutdown_components(
     operations.append(("PluginManager.shutdown_all", plugin_manager.shutdown_all))
     if engineering_plugin_host is not None:
         operations.append(("EngineeringPluginHost.shutdown_all", engineering_plugin_host.shutdown_all))
+    dispatcher = owner.get("async_commit_completion_dispatcher")
+    if isinstance(dispatcher, AsyncCommitCompletionDispatcher):
+        operations.append(("AsyncCommitCompletionDispatcher.close", dispatcher.close))
     if application is not None:
         operations.append(("Application.shutdown", application.shutdown))
 
@@ -3129,6 +3136,9 @@ def _build_application_impl(
     _refresh_action_presentations(engineering_context.current)
     status_plugin = plugin_registry.get_entry("status").plugin if plugin_registry.get_entry("status") is not None else None
     properties_panel = panels_plugin.get_panel("properties"); project_panel = panels_plugin.get_panel("project"); equipment_panel = panels_plugin.get_panel("equipment"); element_list_panel = panels_plugin.get_panel("element_list"); messages_panel = panels_plugin.get_panel("messages"); study_cases_panel = panels_plugin.get_panel("study_cases")
+    async_commit_completion_dispatcher = AsyncCommitCompletionDispatcher(parent=window)
+    resources["async_commit_completion_dispatcher"] = async_commit_completion_dispatcher
+    properties_panel.bind_async_commit_dispatcher(async_commit_completion_dispatcher)
     for panel_id, panel in (("properties", properties_panel), ("project", project_panel), ("equipment", equipment_panel), ("element_list", element_list_panel), ("messages", messages_panel), ("study_cases", study_cases_panel)):
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
      properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
