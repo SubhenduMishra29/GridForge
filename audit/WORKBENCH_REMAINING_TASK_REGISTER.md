@@ -4550,3 +4550,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Search open contributions for overlapping Study/Control Future lifecycle work; no matching open PR found.
 - [ ] Perform authorized Qt event-loop, Future completion, teardown retry and worker-race acceptance.
 - **Disposition:** WB-107 source correction implemented in `ui/panels/study_cases_panel.py`; related paths reviewed without duplicate rewrites. Exact fetch-back/static inspection only; runtime acceptance pending.
+
+### 2026-12-31 — Common workbench asynchronous ownership / WB-108
+
+- [x] Trace the dispatcher completion path and composition shutdown cleanup ordering.
+- [x] Retain accepted Future/Application/scope ownership if both semantic completion and fallback guard release fail.
+- [x] Record the original completion failure and retry only Application abort; never replay a completion that may have partially executed.
+- [x] Require the Application abort contract before accepting a completion registration.
+- [x] Make dispatcher drain fail closed while any completion guard remains owned, preserving the existing shell cleanup retry boundary before Application shutdown.
+- [x] Search open contributions for matching async commit guard-release retry work; no matching open PR found.
+- [ ] Perform authorized Qt event-loop, injected completion/abort failure, shutdown retry and worker-race acceptance.
+- **Disposition:** WB-108 source correction implemented in ui/events/async_commit_completion_dispatcher.py. Exact source fetch-back/static ownership inspection only; runtime acceptance pending.
