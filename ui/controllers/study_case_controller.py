@@ -14,6 +14,7 @@ import math
 from uuid import UUID
 from threading import RLock
 from typing import Any
+from weakref import ref as weak_ref
 
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
@@ -148,12 +149,7 @@ class StudyCaseController:
                         self._active_scopes.pop(study_id, None)
                 raise
 
-            def _release_scope(_completed: object) -> None:
-                with self._scope_lock:
-                    if self._active_scopes.get(study_id) == scope:
-                        self._active_scopes.pop(study_id, None)
-
-            future.add_done_callback(_release_scope)
+            self._release_scope_when_future_completes(future, study_id, scope)
             return future
         except Exception as exc:
             return self._handle_error(exc)
@@ -186,15 +182,36 @@ class StudyCaseController:
                         self._active_scopes.pop(study_id, None)
                 raise
 
-            def _release_scope(_completed: object) -> None:
-                with self._scope_lock:
-                    if self._active_scopes.get(study_id) == scope:
-                        self._active_scopes.pop(study_id, None)
-
-            future.add_done_callback(_release_scope)
+            self._release_scope_when_future_completes(future, study_id, scope)
             return future
         except Exception as exc:
             return self._handle_error(exc)
+
+    def _release_scope_when_future_completes(
+        self,
+        future: object,
+        study_id: UUID,
+        scope: tuple[str, int, object],
+    ) -> None:
+        """Release the controller's active-scope marker without retaining the controller.
+
+        Study execution and result publication remain Application-owned. This
+        callback performs only local bookkeeping and may run on a worker thread.
+        """
+        controller_ref = weak_ref(self)
+
+        def release_scope(_completed: object) -> None:
+            controller = controller_ref()
+            if controller is None:
+                return
+            with controller._scope_lock:
+                if controller._active_scopes.get(study_id) == scope:
+                    controller._active_scopes.pop(study_id, None)
+
+        add_done_callback = getattr(future, "add_done_callback", None)
+        if not callable(add_done_callback):
+            raise TypeError("Study execution must return a Future-like completion handle.")
+        add_done_callback(release_scope)
 
     def cancel_study(self, study_id: UUID) -> bool:
         """Cancel using the exact project activation captured at submission."""
