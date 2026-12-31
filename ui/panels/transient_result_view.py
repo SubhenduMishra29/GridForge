@@ -56,6 +56,9 @@ class TransientResultViewWidget(QWidget):
         self._playback_timer.setInterval(33)
         self._playback_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._playback_timer.timeout.connect(self._advance_playback)
+        self._dispose_requested = False
+        self._disposed = False
+        self._dispose_pending_steps: list[tuple[str, Any]] | None = None
         self._play = QPushButton("Play", self)
         self._pause = QPushButton("Pause", self)
         self._stop = QPushButton("Stop", self)
@@ -332,6 +335,9 @@ class TransientResultViewWidget(QWidget):
             self._clear_playback()
 
     def _advance_playback(self) -> None:
+        if self._dispose_requested:
+            self._stop_playback_scheduler()
+            return
         session = self._playback_session
         if session is None:
             self._stop_playback_scheduler()
@@ -361,9 +367,63 @@ class TransientResultViewWidget(QWidget):
 
     def clear_result(self) -> None:
         """Detach the current result and stop all playback resources."""
+        if self._dispose_requested:
+            return
         self._clear_playback()
         self._model = None
         self.setVisible(False)
+
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def dispose(self) -> None:
+        """Release playback timer, session and external frame callback retryably."""
+        if self._disposed:
+            return
+        self._dispose_requested = True
+
+        if self._dispose_pending_steps is None:
+            def invalidate_playback_session() -> None:
+                session = self._playback_session
+                if session is not None and session.state != "invalidated":
+                    session.invalidate("Transient result view is shutting down.")
+                self._playback_session = None
+
+            def release_frame_callback() -> None:
+                handler = self._playback_frame_handler
+                if callable(handler):
+                    handler(None)
+                self._playback_frame_handler = None
+
+            def clear_presentation_state() -> None:
+                self._model = None
+                self._playback_marker = None
+                self._playback_x_axis = None
+                self.setVisible(False)
+
+            self._dispose_pending_steps = [
+                ("transient playback timer", self._playback_timer.stop),
+                ("transient playback session", invalidate_playback_session),
+                ("transient playback frame callback", release_frame_callback),
+                ("transient result presentation state", clear_presentation_state),
+            ]
+
+        failures: list[BaseException] = []
+        remaining: list[tuple[str, Any]] = []
+        for label, operation in self._dispose_pending_steps:
+            try:
+                operation()
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((label, operation))
+        self._dispose_pending_steps = remaining
+        if failures:
+            raise BaseExceptionGroup(
+                "Transient result view disposal incomplete; failed cleanup steps remain retryable.",
+                failures,
+            )
+        self._disposed = True
 
     def closeEvent(self, event) -> None:
         self.clear_result()
