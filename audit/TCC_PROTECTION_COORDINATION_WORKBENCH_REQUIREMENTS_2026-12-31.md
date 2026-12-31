@@ -120,7 +120,8 @@ Source fetch-back/static inspection only. No tests, imports, compilation, lint/t
 - TCC curve selection through the plot series or sample table selects the same canonical identity in both SLD `NODE` and Protection selection domains; SLD/Protection selections feed the TCC projection. No second device registry is created. The bridge assumes the selected SLD node and Protection relay expose the same canonical identity; non-identical equipment-to-relay associations are not inferred.
 - Added per-curve visibility controls, pickup-current reference lines, selectable annotations, fit-to-data, logarithmic zoom-in/zoom-out, and major/minor logarithmic grid visibility.
 - Added a fault-scenario selector populated only from active-project, matching-activation Protection Study results. Selected study-supplied coordination operating points are plotted only when both current and time are finite and positive. No fault current or operating time is calculated by the UI.
-- Added CSV export of the immutable curve sample schedule, with project ID and activation generation in the exported header. Export is refused if the active project/activation changed.
+- Added CSV export of the immutable curve sample schedule, with project ID and activation generation in the exported header, plus an HTML report containing curve samples and available study coordination grades with study ID/source revision. Both exports are refused if the active project/activation changed.
+- Added chart pan controls alongside fit and logarithmic zoom-in/zoom-out.
 - Preserved Application read-model authority and IEC/IEEE Core calculation authority.
 
 ### Explicit coverage limits and blocked acceptance
