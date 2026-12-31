@@ -566,6 +566,7 @@ class ProtectionExplorer(QListWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._application = application
         self._selection_manager = selection_manager
+        self._selection_changed_signal = selection_manager.selection_state_changed
         self.currentRowChanged.connect(self._selection_changed)
         self._selection_bound = False
         self._disposed = False
@@ -574,19 +575,30 @@ class ProtectionExplorer(QListWidget):
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
             return
-        self._selection_manager.selection_state_changed.connect(self._selection_changed_from_manager)
+        self._selection_changed_signal.connect(self._selection_changed_from_manager)
         self._selection_bound = True
 
     def dispose(self) -> None:
-        if self._disposed:
+        """Release this explorer's exact borrowed selection subscription."""
+        if (
+            self._disposed
+            and not self._selection_bound
+            and self._selection_changed_signal is None
+            and self._selection_manager is None
+            and self._application is None
+        ):
             return
         self._disposed = True
         if self._selection_bound:
             try:
-                self._selection_manager.selection_state_changed.disconnect(self._selection_changed_from_manager)
+                self._selection_changed_signal.disconnect(self._selection_changed_from_manager)
             except (RuntimeError, TypeError):
+                # The Qt sender or exact connection is already gone.
                 pass
             self._selection_bound = False
+        self._selection_changed_signal = None
+        self._selection_manager = None
+        self._application = None
 
     def refresh(self) -> None:
         if self._disposed:
@@ -1027,6 +1039,8 @@ class ProtectionInspector(QGroupBox):
         tokens = resolve_style_tokens()
         self._application = application
         self._selection_manager = selection_manager
+        self._selection_changed_signal = selection_manager.selection_state_changed
+        self._disposed = False
         self._editing_enabled = True
         self.setObjectName("ProtectionInspector")
         self.setAccessibleName("Protection relay and function inspector")
@@ -1192,13 +1206,14 @@ class ProtectionInspector(QGroupBox):
         self.refresh()
 
     def bind_selection_manager(self) -> None:
-        if self._selection_bound:
+        if self._disposed or self._selection_bound:
             return
-        self._selection_manager.selection_state_changed.connect(self._on_selection_changed)
+        self._selection_changed_signal.connect(self._on_selection_changed)
         self._selection_bound = True
 
     def _on_selection_changed(self, _ids: Any) -> None:
-        self.refresh()
+        if not self._disposed:
+            self.refresh()
 
     def _create_function_configuration(self) -> None:
         relay_id = self._active_relay_id
@@ -1352,6 +1367,16 @@ class ProtectionInspector(QGroupBox):
         )
 
     def dispose(self) -> None:
+        """Release external navigation and the exact borrowed selection subscription."""
+        if (
+            self._disposed
+            and not self._selection_bound
+            and self._selection_changed_signal is None
+            and self._selection_manager is None
+            and self._application is None
+        ):
+            return
+        self._disposed = True
         self._instrumentation_navigator = None
         self._measurement_binding_navigator = None
         self._visible_element_ids = ()
@@ -1359,10 +1384,13 @@ class ProtectionInspector(QGroupBox):
         self._update_locate_wiring_state()
         if self._selection_bound:
             try:
-                self._selection_manager.selection_state_changed.disconnect(self._on_selection_changed)
+                self._selection_changed_signal.disconnect(self._on_selection_changed)
             except (RuntimeError, TypeError):
                 pass
             self._selection_bound = False
+        self._selection_changed_signal = None
+        self._selection_manager = None
+        self._application = None
 
     def _clear_editor(self) -> None:
         while self._editor_form.count():
