@@ -89,6 +89,18 @@ The #2130 patch explicitly refuses generic differential evaluation for transform
 
 The tree comparisons also confirm that these branches contain many stale baseline files outside their changed-file sets. Never use the whole branch tree as a transplant source; use only the PR's exact changed-file list and compare each changed file's blob/content.
 
+
+### 2.2 Combined 87T contribution #2158 parity
+
+The combined #2158 head was compared by Git blob identity against #2022. Of the 19 product-source paths in that PR's changed-file inventory:
+
+- 16 source paths are byte-identical to #2022 (including the association, lifecycle, readiness, evidence, approval, and live-snapshot modules).
+- Three paths differ: `core/application/application.py`, `core/application/bootstrap.py`, and `ui/protection/protection_workspace.py`.
+- The #2158 diffs add Application read methods for transformer commissioning evidence, bootstrap composition for association lifecycle and commissioning services/handlers, and a read-only 87T Inspector status projection.
+- `core/application/commissioning_authorization.py`, `core/application/protection_configuration_handlers.py`, association command/read/service modules, evidence/approval contracts and persistence, and `ui/protection/protection_workbench_status.py` are already byte-identical to #2022.
+
+**Disposition:** #2158 is not a wholesale integration candidate. Its 16 identical source files are already integrated. The three differing files are candidate unique integration deltas and must be reviewed against current Application/bootstrap ownership and project lifecycle wiring. The PR contains no new test files in its changed-file inventory; do not treat it as verified acceptance.
+
 ## 3. TCC source and integration findings
 
 At the latest #2022 tree, the following are present:
