@@ -208,9 +208,25 @@ class TCCCoordinationEngine:
         )
 
 
+class TCCCoordinationApplicationService:
+    """Build a live TCC projection using evidence from the active project register."""
+
+    def __init__(self, breaker_timing_evidence_service) -> None:
+        if not hasattr(breaker_timing_evidence_service, "records"):
+            raise TypeError("A project-scoped breaker timing evidence service is required.")
+        self._evidence_service = breaker_timing_evidence_service
+
+    def build(self, study: ProtectionStudyResult, curves: Iterable[TCCDeviceCurve]) -> TCCCoordinationSnapshot:
+        """Compose validated provider curves with active-project breaker evidence."""
+        return TCCCoordinationEngine.build(
+            study, curves, breaker_timing_evidence=self._evidence_service.records
+        )
+
+
 __all__ = [
     "TCCDeviceCurve",
     "TCCStudyBinding",
     "TCCCoordinationSnapshot",
     "TCCCoordinationEngine",
+    "TCCCoordinationApplicationService",
 ]

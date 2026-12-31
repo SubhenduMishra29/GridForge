@@ -31,6 +31,7 @@ from core.measurement.project_instrumentation import ProjectInstrumentationColle
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import ControlRuntimeStateSnapshot
 from core.application.ct_commissioning import CTCommissioningEvidence
+from core.application.breaker_timing_commissioning import BreakerTimingEvidence
 from core.application.report_document import EngineeringReportDocument
 from core.application.revision import ProjectRevision
 from core.application.study import StudyCaseDefinition
@@ -108,6 +109,7 @@ class LoadedProject:
     sampling_filter_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_models: tuple[CTTransientModel, ...] = ()
     ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
+    breaker_timing_evidence: tuple[BreakerTimingEvidence, ...] = ()
     protection_runtime_state: tuple[Mapping[str, Any], ...] = ()
     engineering_report_documents: tuple[EngineeringReportDocument, ...] = ()
     project_history: ProjectHistoryRecord | None = None
@@ -466,6 +468,9 @@ class ProjectPersistenceService:
             ct_commissioning_evidence=self._deserialize_ct_commissioning_evidence(
                 project.get("ct_commissioning_evidence", []), project_id
             ),
+            breaker_timing_evidence=self._deserialize_breaker_timing_evidence(
+                project.get("breaker_timing_evidence", []), project_id
+            ),
             protection_runtime_state=protection_runtime_state,
             engineering_report_documents=engineering_report_documents,
             drawing_register=drawing_register,
@@ -653,6 +658,7 @@ class ProjectPersistenceService:
              sampling_filter_profiles: Sequence[Mapping[str, Any]] = (),
              ct_transient_models: Sequence[CTTransientModel] = (),
              ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = (),
+             breaker_timing_evidence: Sequence[BreakerTimingEvidence] = (),
              protection_runtime_state: Sequence[Mapping[str, Any]] = (),
              engineering_report_documents: Sequence[EngineeringReportDocument] = (),
              drawing_register: DrawingRegister | Mapping[str, Any] | None = None,
@@ -946,6 +952,9 @@ class ProjectPersistenceService:
             "ct_transient_models": self._serialize_ct_transient_models(ct_transient_models),
             "ct_commissioning_evidence": [
                 item.to_dict() for item in sorted(ct_commissioning_evidence, key=lambda item: item.evidence_id)
+            ],
+            "breaker_timing_evidence": [
+                item.to_dict() for item in sorted(breaker_timing_evidence, key=lambda item: item.evidence_id)
             ],
             "engineering_reports": [
                 item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
@@ -1667,6 +1676,22 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid CT commissioning evidence: {exc}") from exc
 
     @staticmethod
+    def _deserialize_breaker_timing_evidence(data: Any, project_id: str) -> tuple[BreakerTimingEvidence, ...]:
+        """Restore validated breaker timing observations for this exact project."""
+        if not isinstance(data, list) or any(not isinstance(item, Mapping) for item in data):
+            raise ProjectPersistenceError("breaker_timing_evidence must be an array of objects.")
+        try:
+            records = tuple(BreakerTimingEvidence.from_dict(item) for item in data)
+            if any(item.project_id != project_id for item in records):
+                raise ValueError("Breaker timing evidence belongs to a different project.")
+            identities = [item.evidence_id for item in records]
+            if len(identities) != len(set(identities)):
+                raise ValueError("Breaker timing evidence contains duplicate identities.")
+            return tuple(sorted(records, key=lambda item: item.evidence_id))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid breaker timing evidence: {exc}") from exc
+
+    @staticmethod
     def _serialize_ct_transient_models(models: Sequence[CTTransientModel]) -> list[dict[str, Any]]:
         """Serialize engineer-authored CT transient configurations deterministically."""
         if not isinstance(models, Sequence) or isinstance(models, (str, bytes)):
@@ -1752,7 +1777,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "instrumentation",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
-            "ct_transient_models", "ct_commissioning_evidence", "protection_runtime_state",
+            "ct_transient_models", "ct_commissioning_evidence", "breaker_timing_evidence", "protection_runtime_state",
             "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
