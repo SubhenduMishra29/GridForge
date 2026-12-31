@@ -125,10 +125,10 @@ class ElementListPanelWidget(QWidget):
         self._document_activator = None
         self._rows = ()
         self._visible_rows = ()
-        self._disposed = True
         self._table.clearContents()
         self._table.setRowCount(0)
         self._update_empty_state()
+        self._disposed = True
 
     def bind_document_activator(
         self,
@@ -145,6 +145,8 @@ class ElementListPanelWidget(QWidget):
         self._document_activator = None
 
     def set_rows(self, rows: Iterable[Mapping[str, Any]]) -> None:
+        if self._disposed:
+            return
         self._rows = tuple(rows)
         self._apply_filter(self._search.text())
 
@@ -159,6 +161,8 @@ class ElementListPanelWidget(QWidget):
         return tuple(str(value) for value in values)
 
     def _apply_filter(self, query: str = "") -> None:
+        if self._disposed:
+            return
         tokens = tuple(token.casefold() for token in str(query).split() if token)
         if tokens:
             filtered = tuple(
@@ -208,9 +212,13 @@ class ElementListPanelWidget(QWidget):
             self._table.hide()
 
     def _on_selection_changed(self, *_args: Any) -> None:
+        if self._disposed:
+            return
         self._sync_selection_from_manager()
 
     def _sync_selection_from_manager(self) -> None:
+        if self._disposed:
+            return
         manager = self._selection_manager
         if manager is None:
             return
@@ -235,7 +243,7 @@ class ElementListPanelWidget(QWidget):
             self._updating_selection = False
 
     def _on_row_selected(self) -> None:
-        if self._updating_selection or self._selection_manager is None:
+        if self._disposed or self._updating_selection or self._selection_manager is None:
             return
         rows = self._table.selectionModel().selectedRows()
         if not rows:
