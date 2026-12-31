@@ -46,3 +46,8 @@
 ## Status
 
 PARTIAL / OPEN. WB-114/WB-115 TCC source is integrated. SLD diagnostic/mirroring and major transformer 87T source are confirmed present. The lifecycle candidate #2203 has no unique transplant in inspected paths. #2148 is selectively integrated with its older winding contract superseded. The remaining #2130–#2147 staged PRs and other open contributions still require per-PR accounting. No PR merge/close, tests, imports, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
+
+
+## Transformer 87T staged chain follow-up — 2026-12-31
+
+The earlier #2130–#2147 per-PR accounting task is now resolved at source level. Current #2022 contains the canonical fail-closed, association/topology, lifecycle/readiness, typed compensation/supervision, adapter evidence lifecycle, persistence/transaction, exact scheme fingerprint and CT snapshot components through the consolidated #2158 implementation. #2131/#2134 require no separate source transplant. The older #2155–#2157 approval/evidence branches are superseded by #2158. No older branch was replayed. Only engineering acceptance and deferred tests/GUI verification remain open.
