@@ -4829,3 +4829,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] If ToolDispatcher is reintroduced, establish exactly one composition-root ToolEventBus owner, retain its identity, detach all subscribers/borrowers, then close it as the final bus-lifecycle step.
 - [ ] Continue the remaining dynamic workspace/panel/editor timer, asynchronous worker, external signal and callback-retention inventory.
 - **Disposition:** ownership ambiguity resolved for the current composition; no runtime instance exists to close. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### 2026-12-31 — WB-119 Protection TCC panel subscription ownership
+
+- [x] Retain the exact SelectionManager `selection_changed` signal object and bound callback identity at TCC panel construction.
+- [x] Disconnect only that owned callback during panel disposal; do not clear or replace shared SelectionManager subscriptions.
+- [x] Keep the disposed ingress fence active while cleanup is pending.
+- [x] Release SelectionManager and Application references only after the disconnect step completes or Qt confirms the sender/connection is already gone.
+- [x] Allow unexpected disconnect failures to propagate so ProtectionWorkspace's existing retryable child-disposal queue retains this exact cleanup operation.
+- [ ] Complete the remaining Protection child-panel/external observer callback inventory and authorized event-loop/fault-injection acceptance.
+- **Disposition:** WB-119 source correction committed to `ui/protection/protection_engineering_panels.py`; fetch-back and static ownership inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
