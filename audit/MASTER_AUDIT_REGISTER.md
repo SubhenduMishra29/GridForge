@@ -3508,10 +3508,39 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 **Verification boundary:** Exact source fetch-back and static cleanup-order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime acceptance pending.
 
 
-## 2026-12-31 — WB-111 / GF-MASTER-0234: UI action-router shutdown ownership
+## 2026-12-31 — WB-113 / GF-MASTER-0234: UI action-router shutdown ownership
 
 **Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The composition root created a single `UIActionRouter` and supplied it to the canonical workspace surface host, tool shelves, canvas view, menus and plugin context, but no startup-failure or normal-shutdown path called the router's existing `dispose()` method. The router therefore retained registered handler closures and enabled/checked/error-provider callbacks after the explicit UI lifecycle boundary whenever an integration reference remained. `main.py` now retains the router in composition resources, disposes it after the main-shell async commit drain and before workspace/editor teardown on startup failure, and includes router disposal as an independently tracked phase of normal presentation cleanup before `EngineeringEditorHost.shutdown()`. The existing router disposal clears handlers, definitions, aliases and provider/error callback references and is safe to repeat.
 
 **Contribution reconciliation:** Searches for open PRs matching UIActionRouter disposal, action-router lifecycle and workspace action-routing teardown found no matching open contribution. No PR was merged or closed.
 
 **Verification boundary:** Exact source fetch-back and static cleanup-order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop or interaction acceptance checks. Acceptance pending.
+
+
+## 2026-12-31 — GF-MASTER-0235: SLD annotation and render-diagnostic projection
+
+**Status: SOURCE INTEGRATED — ACCEPTANCE DEFERRED.** Consolidated PR #2203's dense SLD annotation suite and WB-35–WB-37 changes with #2149–#2151: failed-node semantic classification now prefers the authoritative SLD read-model element type; Messages diagnostics include equipment type, requested representation, code and realization stage; the existing Properties Inspector can display selected-node renderer failures through a read-only diagnostics provider. The existing approved symbol-variant gate remains authoritative. Source fetch-back and delimiter/string scan only; no Python parser, GUI or engineering acceptance.
+
+## 2026-12-31 — GF-MASTER-0236: Draft symbol mirroring and terminal-anchor evidence
+
+**Status: SOURCE/AUDIT INTEGRATED — ACCEPTANCE DEFERRED.** PR #2152 adds horizontal/vertical mirroring to selected draft equipment through the existing Application draft command and presentation-only mirror flags; malformed non-boolean mirror flags are rejected. PR #2154's terminal-anchor audit is integrated as evidence only: role-set parity is not geometric endpoint coincidence, built-in geometry/anchor review flags remain false, and IEC candidate records remain in_review. No Core terminal identity or topology changed.
+
+## 2026-12-31 — GF-MASTER-0237: Transformer 87T commissioning evidence pipeline
+
+**Status: SOURCE INTEGRATED — PROVIDER CONFIGURATION AND ACCEPTANCE OPEN.** Consolidated PR #2158's typed adapter contract, evidence lifecycle/persistence, CT evidence snapshot, live snapshot provider, provider-authorized approval/revocation, read service and Inspector projection. Source review found missing ProtectionMeasurementBinding lifecycle persistence and four missing command identifiers; both dependencies were corrected on the continuation branch. No trusted transformer revision or commissioning identity/policy provider is wired by the current shell bootstrap, so status remains NOT_CONFIGURED/UNQUALIFIED; no ANSI 87T evaluation is enabled or approved. Runtime acceptance pending.
+
+## 2026-12-31 — GF-MASTER-0238: Transformer ANSI 87 fail-closed and installation provenance
+
+**Status: SOURCE INTEGRATED — ACCEPTANCE DEFERRED.** Selectively integrated #2148 A3.28.1's fail-closed guard in the pure differential kernel and Application evaluation service, and A3.28.4's explicit integral/external/legacy_unqualified MeasurementSourceInstallation classification. Legacy mappings remain legacy_unqualified; no inference from labels/location. The older A3.28.2/3 winding contract was not copied because the newer #2158 association resolver/lifecycle is the selected model. The malformed escaped-newline core/protection/__init__.py patch was excluded.
+
+## 2026-12-31 — GF-MASTER-0239: Element List binding and projection teardown
+
+**Status: SOURCE INTEGRATED — ACCEPTANCE DEFERRED.** PR #2204's ElementListPanelWidget now retains/disconnects its exact selection signal, rejects new bindings after disposal and fences late row/selection callbacks. Main composition explicitly disposes ElementListProjection before the panel and editor host in startup-failure and normal shutdown; projection disposal now releases its Application and panel references. No generic panel-host teardown was invented.
+
+## 2026-12-31 — GF-MASTER-0240: Editor callback ownership
+
+**Status: SOURCE INTEGRATED — ACCEPTANCE DEFERRED.** PR #2203's WB-110/WB-111 callback work is integrated: Control, Protection, Study and Instrumentation editors retain exact splitter callback identities and disconnect through their owner disposal contracts; TransientResultView retains/disconnects its exact playback timer callback through StudyCasesPanel disposal. Qt event-loop and fault-injection acceptance remain pending.
+
+## 2026-12-31 — GF-MASTER-0241: Open contribution reconciliation and syntax sanity
+
+**Status: RECONCILED — ACCEPTANCE DEFERRED.** The 31 open PRs at the latest inventory comprised #2022 and 30 Madhuri contribution drafts. Source changes were selectively ported into the #2022 continuation branch; earlier staged 87T PRs are consolidated by #2158 except the explicit A3.28.1/A3.28.4 parts from #2148. No PR was merged or closed. GitHub reported zero check-runs and zero workflow runs for the current continuation head. A lightweight delimiter/string-balance scan across 36 touched Python files found no mismatched delimiters or unterminated strings; this is not a Python AST/py_compile validation. A main.py indentation defect was corrected; a malformed escaped-newline patch was excluded. Full parser/import/runtime acceptance remains pending.
