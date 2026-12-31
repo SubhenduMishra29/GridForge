@@ -93,6 +93,26 @@ Previously inspected source indicates:
 
 **Required correction:** connect registry-selected provider characteristics to the existing Application/Protection read-model path with exact project/study/device identity; render validated tolerance envelopes; keep Protection Study as grading authority; recover tests; do not fabricate manufacturer curves or settings.
 
+
+### 3.1 Exact TCC source-parity checks against refreshed #2022
+
+A follow-up comparison was performed at #2022 head `8f82daa6996082397d79337d2dbee31df6c019d4`:
+
+| PR | File | Exact blob parity | Disposition |
+|---:|---|---|---|
+| 2216 | `core/application/tcc_coordination.py` | Identical blob SHA | Already present; do not reapply. |
+| 2216 | `core/application/breaker_timing_commissioning.py` | Identical blob SHA | Already present; do not reapply. |
+| 2218 | `tests/core/application/test_tcc_coordination.py` | Absent from #2022 | Unique regression source; inspect/adapt and integrate. |
+| 2218 | `tests/core/application/test_breaker_timing_commissioning.py` | Absent from #2022 | Unique regression source; inspect/adapt and integrate. |
+| 2219 | `ui/protection/protection_engineering_panels.py` | Different blob; PR file 955 lines vs #2022 1,415 lines | Stale whole-file snapshot; do not replace. Extract only genuinely unique method-level behavior after comparing current UI. |
+| 2221 | `core/application/tcc_provider_registry.py` | Different blob | PR snapshot is older than #2022; current baseline has stricter validation. Do not replace. |
+| 2221 | `core/protection/tcc_provider_contract.py` | Different blob | Current #2022 contract has additional evidence/URL validation. Do not replace. |
+| 2222 | `core/protection/tcc_manufacturer_catalog.py` | Different blob | Catalogue source exists in #2022 but current file is a later/different version. Review semantic differences and tests; do not overwrite. |
+
+The #2218 test files were fetched from their PR head and their test names/imports enumerated. They are candidate tests, not verified passing tests. Test compatibility against #2022 must be checked before integration.
+
+The #2219 patch adds a TCC label and a UI adapter, but its adapter directly constructs `TCCCharacteristicResult` with fixed identity `gridforge.protection.iec-ieee` from Application read models. It does not resolve through `Application.tcc_provider_registry`. This confirms that the PR does not solve the provider-registry wiring gap and must not be accepted as the final provider integration.
+
 ## 4. Root integration blockers and governance
 
 1. #2022 is not merged into root main and currently reports dirty/non-mergeable.
