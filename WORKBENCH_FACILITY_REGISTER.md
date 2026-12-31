@@ -874,3 +874,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 | ID | Facility / function | Architectural ownership | Source location / evidence | Implementation status | Dependencies | Outstanding work | Acceptance evidence required | Responsible implementation workstream |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WB-113 | TCC phase/ground visibility and logarithmic grid controls | Core (canonical TCC curve data) + Application (immutable curve projection) + UI (display controls) | `ui/protection/protection_engineering_panels.py`; `audit/TCC_PROTECTION_COORDINATION_WORKBENCH_REQUIREMENTS_2026-12-31.md` | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Existing IEC/IEEE Application TCC read models and Qt logarithmic axes | Add validated device-family characteristic providers, operating bands/annotations, bidirectional SLD synchronization, coordination grading and reporting. | Verify ANSI 51/51N filtering, major/minor grid visibility, curve correctness, project transitions and interaction in the running workbench. | WB-113 TCC presentation |
+
+
+## 2026-12-31 — WB-02/WB-03 — Native menu and two-row toolbar icon completeness
+
+- Native menu hierarchy and routed actions exist, but MenuPlugin does not assign QAction icons or accept an icon provider. Icon placement remains open.
+- First-row project commands support conditional icons through the supplied provider; workspace navigation actions are currently text-only. Complete the canonical workspace/navigation icon mapping and verify project-command artwork.
+- Second-row contextual actions request icons through an icon provider but permit text fallback when artwork is missing. Complete per-workspace icon coverage and verify semantic correctness, order, separators, DPI and state presentation.
+- Reuse existing ToolIconAdapter, SymbolRegistry and PaletteSymbolAdapter; retain UIActionRouter authority and do not create another icon/action registry.
+- Status: PARTIALLY IMPLEMENTED IN SOURCE; ICON PLACEMENT / ARTWORK COVERAGE OPEN; VISUAL ACCEPTANCE PENDING. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`. No GUI or DPI checks were performed.
