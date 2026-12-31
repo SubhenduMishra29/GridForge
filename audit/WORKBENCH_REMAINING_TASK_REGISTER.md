@@ -4666,3 +4666,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete curve bands/annotations, SLD↔TCC synchronization, integrated split workspace, coordination grading and report/export workflows.
 - **Disposition:** source implementation added on the cumulative continuation contribution; interactive/engineering acceptance remains pending.
 - **Verification:** source edits committed through GitHub contents API. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### GF-MASTER-0242 / WB-113 — Protection TCC phase/ground and grid controls
+- [x] Add independent ANSI 51 phase and ANSI 51N ground curve visibility controls.
+- [x] Apply visibility filtering consistently to the plotted curves and corresponding immutable sample rows.
+- [x] Add major/minor logarithmic grid visibility on both TCC axes and accessible names/descriptions.
+- [ ] Add validated fuse, breaker, trip-unit, recloser and motor characteristic providers, operating bands and curve annotations.
+- [ ] Complete SLD↔TCC bidirectional synchronization, fault/scenario binding, coordination grading and report/export.
+- **Disposition:** source integrated from PR #2209; interactive and engineering acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
