@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from uuid import uuid4
 import logging
-import weakref
 from typing import Any
 
 from core.application.errors import ApplicationError, ExecutionError
@@ -548,8 +547,6 @@ class EquipmentPanelWidget(QWidget):
 class PropertiesPanelWidget(QWidget):
     """Qt realization of the canonical PropertiesPanel projection."""
 
-    _commit_future_completed = Signal(object)
-
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgePanel_properties")
@@ -585,8 +582,7 @@ class PropertiesPanelWidget(QWidget):
         self._batch_targets: tuple[ProjectionState, ...] = ()
         self._batch_parameters: tuple[EngineeringParameterState, ...] = ()
         self._batch_apply_button: QPushButton | None = None
-        self._commit_scopes: dict[int, tuple[tuple[str, int, str], Any, Any]] = {}
-        self._commit_future_completed.connect(self._on_commit_future_completed)
+        self._async_commit_dispatcher: Any | None = None
         self._build_controls()
 
     def _build_controls(self) -> None:
@@ -818,6 +814,12 @@ class PropertiesPanelWidget(QWidget):
         for previous, current in zip(ordered, ordered[1:]):
             if previous.window() is current.window():
                 QWidget.setTabOrder(previous, current)
+
+    def bind_async_commit_dispatcher(self, dispatcher: Any) -> None:
+        """Bind the composition-owned async completion authority."""
+        if dispatcher is None or not callable(getattr(dispatcher, "register", None)):
+            raise TypeError("dispatcher must expose register().")
+        self._async_commit_dispatcher = dispatcher
 
     def bind_configuration_runtime(self, application: Any, creation_context: CreationContext | None = None, controller: Any | None = None) -> None:
         if self._application is not None or self._creation_controller is not None or self._configuration_signal_bindings:
@@ -4663,145 +4665,115 @@ class PropertiesPanelWidget(QWidget):
         if self._validation_label is not None:
             self._validation_label.setText("Validating and committing network in the background…")
             self._validation_label.setProperty("role", "validationInfo")
-        self._commit_scopes[id(future)] = (scope, self._application, controller)
-        panel_ref = weakref.ref(self)
-        application_ref = weakref.ref(self._application)
+        dispatcher = self._async_commit_dispatcher
+        if dispatcher is None:
+            self._abort_async_commit()
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    "Async commit completion is unavailable; the Application commit was aborted."
+                )
+                self._validation_label.setProperty("role", "validationError")
+            self._refresh_commit_network_action()
+            return
+        try:
+            dispatcher.register(
+                future=future,
+                application=self._application,
+                scope=scope,
+                presenter=self._present_async_commit_completion,
+                controller=controller,
+            )
+        except BaseException as exc:
+            self._abort_async_commit()
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Could not register commit completion: {exc}")
+                self._validation_label.setProperty("role", "validationError")
+            self._refresh_commit_network_action()
 
-        def deliver_commit_completion(completed_future: Any) -> None:
-            """Notify a live Inspector without letting the Future retain its QWidget."""
-            panel = panel_ref()
-            if panel is not None:
-                try:
-                    panel._commit_future_completed.emit(completed_future)
-                    return
-                except RuntimeError:
-                    # The Python wrapper can outlive its deleted Qt object.
-                    panel = None
-            # The worker has finished but its presentation owner no longer
-            # exists. Release only the Application single-flight guard; never
-            # call semantic completion or mutate projections from this worker.
-            application = application_ref()
-            abort = getattr(application, "abort_async_commit", None) if application is not None else None
-            if callable(abort):
-                try:
-                    abort()
-                except (RuntimeError, TypeError, ValueError):
-                    pass
-
-        future.add_done_callback(deliver_commit_completion)
-
-    def _on_commit_future_completed(self, future: Any) -> None:
-        """Present only completions belonging to the still-active project/document."""
-        submitted = self._commit_scopes.pop(id(future), None)
-        submitted_scope, submitted_application, submitted_controller = (
-            submitted if submitted is not None else (None, None, None)
-        )
+    def _present_async_commit_completion(
+        self,
+        future: Any,
+        result: Any,
+        error: BaseException | None,
+        submitted_scope: tuple[str, int, str],
+        submitted_application: Any,
+    ) -> None:
+        """Render a result already finalized by the composition-owned dispatcher."""
         if (
-            submitted_scope is None
-            or submitted_application is not self._application
+            submitted_application is not self._application
             or self._active_async_commit_scope() != submitted_scope
         ):
-            # The worker may have committed its captured transaction before a
-            # project/document switch, but its completion must not repaint the
-            # newly active Inspector. Ask Application to finalize/reject the
-            # captured completion so its single-flight guard is always released.
-            try:
-                result = future.result()
-            except BaseException:
-                pass
-            else:
-                complete = (
-                    getattr(submitted_application, "complete_async_commit", None)
-                    if submitted_application is not None else None
-                )
-                if callable(complete):
-                    try:
-                        complete(result)
-                    except BaseException:
-                        # A stale activation is expected to be rejected by
-                        # Application; complete_async_commit() releases its
-                        # single-flight guard in its own finally block.
-                        pass
             if self._commit_network_button is not None:
                 self._commit_network_button.setText("Commit Network")
             self._refresh_commit_network_action()
             return
         try:
-            result = future.result()
-        except ExecutionError as exc:
-            cause = exc.cause or exc.__cause__
-            reason = str(cause).strip() if cause is not None else ""
-            normalized_reason = reason.lower()
-            diagnostics = getattr(cause, "diagnostics", ())
-            is_expected_draft_validation = (
-                isinstance(cause, DraftNetworkValidationError)
-                or (
-                    exc.code == "COMMAND_EXECUTION_FAILED"
-                    and isinstance(cause, ValueError)
-                    and (
-                        "draft validation failed:" in normalized_reason
-                        or ("empty" in normalized_reason and ("draft" in normalized_reason or "network" in normalized_reason))
+            if error is not None:
+                if isinstance(error, ExecutionError):
+                    cause = error.cause or error.__cause__
+                    reason = str(cause).strip() if cause is not None else ""
+                    normalized_reason = reason.lower()
+                    diagnostics = getattr(cause, "diagnostics", ())
+                    expected_validation = (
+                        isinstance(cause, DraftNetworkValidationError)
+                        or (
+                            error.code == "COMMAND_EXECUTION_FAILED"
+                            and isinstance(cause, ValueError)
+                            and (
+                                "draft validation failed:" in normalized_reason
+                                or (
+                                    "empty" in normalized_reason
+                                    and ("draft" in normalized_reason or "network" in normalized_reason)
+                                )
+                            )
+                        )
                     )
-                )
-            )
-            if diagnostics:
-                self._last_commit_diagnostics = tuple(diagnostics)
-                self._show_commit_diagnostics(self._last_commit_diagnostics)
-            if not is_expected_draft_validation:
-                logging.getLogger(__name__).error(
-                    "Unexpected DraftNetwork commit execution failure",
-                    exc_info=(type(exc), exc, exc.__traceback__),
-                )
-                message = str(exc)
-            else:
-                message = reason or "Draft network is not ready to commit. Complete the required connections first."
-            if self._validation_label is not None:
-                self._validation_label.setText(message)
-                self._validation_label.setProperty("role", "validationError")
-        except (RuntimeError, TypeError, ValueError) as exc:
-            diagnostics = getattr(exc, "diagnostics", ())
-            if diagnostics:
-                self._last_commit_diagnostics = tuple(diagnostics)
-                self._show_commit_diagnostics(self._last_commit_diagnostics)
-            if self._validation_label is not None:
-                self._validation_label.setText(str(exc))
-                self._validation_label.setProperty("role", "validationError")
-        except BaseException as exc:
-            logging.getLogger(__name__).exception("DraftNetwork background commit failed")
-            if self._validation_label is not None:
-                self._validation_label.setText(f"Network commit failed: {exc}")
-                self._validation_label.setProperty("role", "validationError")
-        else:
-            self._last_commit_diagnostics = ()
-            complete = (
-                getattr(submitted_controller, "complete_network_commit", None)
-                if submitted_controller is not None else None
-            )
-            if callable(complete):
-                try:
-                    complete(result)
-                except BaseException as exc:
-                    self._abort_async_commit()
-                    if self._validation_label is not None:
-                        self._validation_label.setText(f"Network committed, but UI refresh failed: {exc}")
-                        self._validation_label.setProperty("role", "validationError")
-                    return
-            if not bool(getattr(result, "success", False)):
-                diagnostics = getattr(result, "diagnostics", ())
-                if diagnostics:
-                    self._last_commit_diagnostics = tuple(diagnostics)
-                    self._show_commit_diagnostics(self._last_commit_diagnostics)
+                    if diagnostics:
+                        self._last_commit_diagnostics = tuple(diagnostics)
+                        self._show_commit_diagnostics(self._last_commit_diagnostics)
+                    message = (
+                        reason or "Draft network is not ready to commit. Complete the required connections first."
+                    ) if expected_validation else str(error)
+                    if not expected_validation:
+                        logging.getLogger(__name__).error(
+                            "Unexpected DraftNetwork commit execution failure",
+                            exc_info=(type(error), error, error.__traceback__),
+                        )
+                else:
+                    diagnostics = getattr(error, "diagnostics", ())
+                    if diagnostics:
+                        self._last_commit_diagnostics = tuple(diagnostics)
+                        self._show_commit_diagnostics(self._last_commit_diagnostics)
+                    logging.getLogger(__name__).error(
+                        "DraftNetwork background commit finalization failed",
+                        exc_info=(type(error), error, error.__traceback__),
+                    )
+                    message = str(error)
                 if self._validation_label is not None:
-                    message = str(getattr(result, "message", "") or "").strip()
-                    self._validation_label.setText(
-                        message or "Network commit failed. Review the diagnostics and correct the draft."
-                    )
+                    self._validation_label.setText(message)
                     self._validation_label.setProperty("role", "validationError")
-            elif self._validation_label is not None:
-                self._validation_label.setText(
-                    getattr(result, "message", "Network commit completed.")
-                )
-                self._validation_label.setProperty("role", "validationSuccess")
+            elif result is None:
+                if self._validation_label is not None:
+                    self._validation_label.setText("Network commit completed without a result.")
+                    self._validation_label.setProperty("role", "validationError")
+            else:
+                self._last_commit_diagnostics = ()
+                if not bool(getattr(result, "success", False)):
+                    diagnostics = getattr(result, "diagnostics", ())
+                    if diagnostics:
+                        self._last_commit_diagnostics = tuple(diagnostics)
+                        self._show_commit_diagnostics(self._last_commit_diagnostics)
+                    if self._validation_label is not None:
+                        message = str(getattr(result, "message", "") or "").strip()
+                        self._validation_label.setText(
+                            message or "Network commit failed. Review the diagnostics and correct the draft."
+                        )
+                        self._validation_label.setProperty("role", "validationError")
+                elif self._validation_label is not None:
+                    self._validation_label.setText(
+                        getattr(result, "message", "Network commit completed.")
+                    )
+                    self._validation_label.setProperty("role", "validationSuccess")
         finally:
             if self._commit_network_button is not None:
                 self._commit_network_button.setText("Commit Network")
