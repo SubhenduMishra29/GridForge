@@ -131,6 +131,25 @@ def _connect_owned_ui_signal(
     return callback
 
 
+def _disconnect_owned_ui_signal(
+    resources: dict[str, object],
+    signal: object,
+    callback: Callable[..., object],
+) -> None:
+    """Disconnect and forget one exact composition-owned callback identity."""
+    bindings = resources.get("_gridforge_owned_ui_signal_bindings", [])
+    if not isinstance(bindings, list):
+        raise TypeError("Owned UI signal binding registry is malformed.")
+    disconnect = getattr(signal, "disconnect", None)
+    if not callable(disconnect):
+        raise TypeError("Owned UI signal no longer exposes disconnect().")
+    disconnect(callback)
+    resources["_gridforge_owned_ui_signal_bindings"] = [
+        item for item in bindings
+        if not (isinstance(item, tuple) and len(item) == 2 and item[0] is signal and item[1] is callback)
+    ]
+
+
 def _disconnect_owned_ui_signals(resources: dict[str, object]) -> None:
     """Disconnect exact composition-owned callbacks; retain failures for retry."""
     bindings = resources.get("_gridforge_owned_ui_signal_bindings", [])
@@ -377,6 +396,11 @@ def _shutdown_components(
         stop_all = getattr(registry, "stop_all", None)
         if callable(stop_all):
             operations.append((f"{registry_key}.stop_all", stop_all))
+
+    release_retries = owner.get("_gridforge_release_workspace_sync_retry_timers")
+    if callable(release_retries):
+        operations.append(("Workspace sync retry timer release", release_retries))
+    operations.append(("Composition-owned UI signal callbacks", lambda: _disconnect_owned_ui_signals(owner)))
 
     # UILifecycle owns document close, workspace teardown and editor disposal.
     # No dependent service is disposed until this entire phase succeeds.
@@ -2758,6 +2782,31 @@ def _build_application_impl(
     workspace_sync_generation = 0
     workspace_sync_failures: dict[str, str] = {}
     workspace_sync_retry_timers: list[QTimer] = []
+    workspace_sync_retry_bindings: list[tuple[QTimer, Callable[..., object]]] = []
+
+    def _release_workspace_sync_retry_timers() -> None:
+        """Stop, disconnect and schedule deletion of every owned retry timer."""
+        remaining: list[tuple[QTimer, Callable[..., object]]] = []
+        errors: list[BaseException] = []
+        for timer, callback in tuple(workspace_sync_retry_bindings):
+            try:
+                timer.stop()
+                _disconnect_owned_ui_signal(resources, timer.timeout, callback)
+                timer.deleteLater()
+                if timer in workspace_sync_retry_timers:
+                    workspace_sync_retry_timers.remove(timer)
+                ui_timer_registry.discard(timer)
+                workspace_sync_retry_registry.discard(timer)
+            except BaseException as exc:
+                remaining.append((timer, callback))
+                errors.append(exc)
+        workspace_sync_retry_bindings[:] = remaining
+        if errors:
+            raise BaseExceptionGroup(
+                "Workspace retry timers remain owned because release was incomplete.", errors
+            )
+
+    resources["_gridforge_release_workspace_sync_retry_timers"] = _release_workspace_sync_retry_timers
     workspace_sync_max_retries = 3
     workspace_sync_retry_delays_ms = (250, 1000, 3000)
 
@@ -2918,6 +2967,11 @@ def _build_application_impl(
         workspace_sync_retry_registry.register(retry_timer)
 
         def _run_scheduled_retry() -> None:
+            _disconnect_owned_ui_signal(resources, retry_timer.timeout, _run_scheduled_retry)
+            workspace_sync_retry_bindings[:] = [
+                item for item in workspace_sync_retry_bindings
+                if not (item[0] is retry_timer and item[1] is _run_scheduled_retry)
+            ]
             if retry_timer in workspace_sync_retry_timers:
                 workspace_sync_retry_timers.remove(retry_timer)
             ui_timer_registry.discard(retry_timer)
@@ -2925,7 +2979,8 @@ def _build_application_impl(
             retry_timer.deleteLater()
             retry_from_authoritative_state()
 
-        retry_timer.timeout.connect(_run_scheduled_retry)
+        _connect_owned_ui_signal(resources, retry_timer.timeout, _run_scheduled_retry)
+        workspace_sync_retry_bindings.append((retry_timer, _run_scheduled_retry))
         retry_timer.start()
 
     initial_workspace_state = project_workspace_adapter.state
