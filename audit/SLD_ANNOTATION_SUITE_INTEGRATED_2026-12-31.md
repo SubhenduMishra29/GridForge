@@ -40,3 +40,10 @@
 - When the trusted clock and sample metadata are qualified, MeasurementChannel.validity(current_time=trusted_now) evaluates stale_after. STALE and all other non-VALID states remain hidden.
 - No wall-clock fallback, clock-domain coercion, Core mutation, protection/control input, or new freshness authority is introduced.
 - Verification remains source fetch-back/static inspection only; no tests, imports, compilation, CI, runtime, GUI, numerical or engineering acceptance checks were run.
+
+
+## WB-36 — Power Flow evidence eligibility and terminal-direction correction
+- The SLD Study overlay now requires `StudyResultReadModel.evidence_eligible is True` in addition to completed/current Power Flow status and numerical solver success. Results that are stale, discarded, case-provenance-ineligible or otherwise not evidence-eligible are suppressed before projection.
+- Branch and transformer overlays now retain both explicit terminal quantities from the structured engineering result: P/Q/current at the from terminal and P/Q/current at the to terminal. The from/to bus identities are displayed with the values; signs are not normalized, reversed or reinterpreted.
+- The converter's explicit MW, Mvar and kA values are consumed as supplied. Rating and loading remain explicit structured-result fields; no nameplate inference, unit conversion or recalculation is introduced.
+- Source-level review confirms the immutable engineering branch/transformer result contracts expose both terminal values and bus IDs. Runtime, numerical sign-convention, units, GUI, dense-layout and acceptance verification remain pending.
