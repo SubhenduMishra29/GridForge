@@ -4509,7 +4509,20 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Replace the bound QWidget signal emitter passed to `Future.add_done_callback` with a completion function holding only weak references to the Inspector and Application.
 - [x] Preserve the existing Qt signal as the live-widget UI-thread handoff.
 - [x] If the Inspector is already gone at Future completion, release the Application single-flight guard without worker-thread semantic completion or UI mutation.
-- [ ] Introduce a composition/Application-owned UI completion dispatcher so successful worker results are finalized and semantic events published even if the Inspector is destroyed after signal emission but before queued slot delivery.
-- [ ] Define safe panel replacement/disposal ownership for outstanding commit scopes and stale-document completion.
-- [ ] Complete authorized runtime/event-loop acceptance.
-- **Disposition:** WB-104 partial source correction fetched back. The queued-delivery-after-emission race remains open and is not accepted.
+- [x] Introduce a composition-owned queued UI completion dispatcher; finalize successful Future results through Application independently of Inspector lifetime.
+- [x] Preserve Application project/activation-generation/document identity fencing and one-shot semantic completion.
+- [x] Make Inspector presentation-only through weak presenter ownership; panel replacement/destruction no longer owns or loses commit finalization.
+- [x] Drain and close the dispatcher before Application executor shutdown in both startup-failure and normal shutdown.
+- [ ] Complete authorized runtime/event-loop and worker-race acceptance.
+- **Disposition:** WB-104's open owner-contract work is implemented by WB-105. Source fetch-back only; runtime acceptance pending.
+
+### 2026-12-31 — Common workbench shutdown / WB-105
+
+- [x] Add a composition-owned QObject dispatcher with queued Qt delivery for async DraftNetwork commit completion.
+- [x] Ensure Future worker callbacks only enqueue a completion key; they do not touch widgets or publish Application events.
+- [x] Finalize each successful result exactly once through Application on the dispatcher owner thread, preserving Application's stale project/activation/document fence.
+- [x] Abort the Application single-flight guard on worker failure and reconcile exceptional dispatcher-registration failure on the UI thread.
+- [x] Replace Inspector-owned Future callback/signal/scope state with weakly-held presentation-only completion.
+- [x] Drain accepted Futures and close the dispatcher before Application.shutdown() in startup-failure and normal shutdown transactions.
+- [ ] Perform authorized Qt event-loop, panel-destruction, project/document-switch and worker-race acceptance.
+- **Disposition:** WB-105 source implemented in ui/events/async_commit_completion_dispatcher.py, ui/panels/default_panels.py and main.py. Exact fetch-back/static ownership inspection only; acceptance pending.
