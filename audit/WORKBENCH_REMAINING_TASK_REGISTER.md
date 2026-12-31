@@ -4503,3 +4503,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Reconcile Properties Inspector Future handoff under explicit panel destruction while Application remains active; existing widget Qt-signal handoff/stale-scope finalization remains unchanged pending a lifecycle owner contract.
 - [ ] Complete authorized runtime/event-loop acceptance.
 - **Disposition:** WB-103 source corrections fetched back. Future ownership boundary statically audited; no runtime acceptance performed.
+
+### 2026-12-31 — Common workbench shutdown / WB-104
+
+- [x] Replace the bound QWidget signal emitter passed to `Future.add_done_callback` with a completion function holding only weak references to the Inspector and Application.
+- [x] Preserve the existing Qt signal as the live-widget UI-thread handoff.
+- [x] If the Inspector is already gone at Future completion, release the Application single-flight guard without worker-thread semantic completion or UI mutation.
+- [ ] Introduce a composition/Application-owned UI completion dispatcher so successful worker results are finalized and semantic events published even if the Inspector is destroyed after signal emission but before queued slot delivery.
+- [ ] Define safe panel replacement/disposal ownership for outstanding commit scopes and stale-document completion.
+- [ ] Complete authorized runtime/event-loop acceptance.
+- **Disposition:** WB-104 partial source correction fetched back. The queued-delivery-after-emission race remains open and is not accepted.
