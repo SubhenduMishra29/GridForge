@@ -891,3 +891,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - First-row navigation now accepts an icon provider and uses text-beside-icon presentation. Libraries and Reports use their existing canonical routed action definitions. Project and Instrumentation remain text fallback until semantic artwork is mapped.
 - Menu-wide and toolbar-wide icon coverage is still not accepted; absent icon IDs/tool definitions correctly remain without guessed icons.
 - See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`. Static fetch-back only; no GUI/DPI checks.
+
+
+### Semantic menu and toolbar icon mapping — 2026-12-31
+
+- Added semantic icon IDs to canonical surface ActionDefinitions and the existing generic glyph catalogue; native menu actions now resolve their icons through the shared ToolIconAdapter.
+- All 49 routed menu leaves across 14 native menus have icon metadata or existing common-action icon metadata. Disabled placeholder items for unavailable providers remain disabled and iconless by design.
+- MainWindow Edit/Study Mode actions and first-row workspace navigation now receive semantic icons; project commands use their existing canonical action definitions.
+- Discipline toolbar equipment actions continue to use their ToolDefinition icon IDs and exact SymbolRegistry artwork. Visual confirmation against the ETAP reference, all 57 reference images, and high-DPI display remains outstanding.
+- See audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md; status remains OPEN pending visual acceptance.
