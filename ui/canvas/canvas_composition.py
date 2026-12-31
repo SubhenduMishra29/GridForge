@@ -1212,6 +1212,7 @@ class CanvasComposer:
             bind_sld_annotation_runtime(
                 controller=sld_controller,
                 selection_manager=selection_manager,
+                render_diagnostics_provider=lambda renderer=sld_canvas_render_system: renderer.render_diagnostics,
                 tool_manager=tool_manager,
             )
             sld_inspector = properties_panel
@@ -1263,6 +1264,7 @@ class CanvasComposer:
             bind_sld_annotation_runtime(
                 controller=composition.sld_controller,
                 selection_manager=composition.selection_manager,
+                render_diagnostics_provider=lambda renderer=composition.sld_canvas_render_system: renderer.render_diagnostics,
                 tool_manager=getattr(composition.interaction_manager, "tool_manager", None),
             )
             composition.sld_inspector = properties_panel
