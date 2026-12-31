@@ -82,7 +82,6 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
         )
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self._table.cellClicked.connect(self._on_curve_table_cell_clicked)
         _accessible(self._table, "ANSI protection function catalogue", "Read-only catalogue of ANSI function codes, implementation status, input contracts and creation policy.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
@@ -169,6 +168,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._table.setHorizontalHeaderLabels(("Function element", "Curve", "Current multiple", "Current (A)", "Operating time (s)"))
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._table.cellClicked.connect(self._on_curve_table_cell_clicked)
         _accessible(self._table, "Protection TCC sample table", "Read-only IEC or IEEE curve samples by function element, current multiple, current and operating time.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
@@ -298,7 +298,7 @@ class ProtectionTCCPanel(QGroupBox):
 
     def _refresh_scenario_choices(self, project_scope: tuple[str, int]) -> None:
         reader = getattr(self._application, "read_study_results", None)
-        candidates: list[tuple[str, Any]] = []
+        candidates: list[tuple[str, str, Any]] = []
         if callable(reader):
             try:
                 results = tuple(reader())
