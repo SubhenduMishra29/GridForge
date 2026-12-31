@@ -63,3 +63,12 @@ The earlier #2130–#2147 per-PR accounting task is now resolved at source level
 - #2220: provider registry source superseded by #2221.
 - #2221: integrated Application-owned provider registry and detailed TCCSourceEvidence contract onto current #2022; strengthened URI/evidence-ID validation.
 - Remaining: actual plugin providers/manufacturer curves, automatic plugin lifecycle hooks, registry-driven UI provider selection, device-specific bands and acceptance.
+
+
+## WB-118 follow-up — manufacturer TCC catalogue contract
+
+- PR #2222 source is integrated into #2022 as immutable TCCManufacturerCurveProfile and exact-key TCCManufacturerCatalogue.
+- Profiles require exact manufacturer/model/family/catalogue revision/characteristic identity, at least two increasing curve points, aligned one-to-one operating bands, and matching unique detailed source evidence.
+- Exact lookup has no fuzzy fallback. Projection preserves points, operating bands and source evidence in TCCCharacteristicResult.
+- Catalogue is frozen and publicly exported through core.protection.
+- #2222 synthetic tests remain deferred under tests-later. No real manufacturer curves or values were invented. Source authenticity and catalogue ingestion remain open.
