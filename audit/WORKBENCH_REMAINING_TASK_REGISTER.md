@@ -4583,3 +4583,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Continue the complete inventory of dynamically-created panel/editor signal bindings, external observers and callback references.
 - [ ] Perform authorized Qt event-loop, editor unregister/re-register, splitter interaction, teardown fault-injection and memory-retention acceptance.
 - **Disposition:** WB-110 source correction implemented in ControlEditor, ProtectionEditor and StudyEditor. Exact source fetch-back/static ownership inspection only; runtime acceptance pending.
+
+
+### 2026-12-31 — Common workbench shutdown / WB-111
+
+- [x] Replace InstrumentationEditor anonymous splitterMoved lambdas with retained exact signal/callback pairs.
+- [x] Add owner-scoped, retryable InstrumentationEditor callback disconnection before disposing its owned surface.
+- [x] Retain the exact TransientResultView playback timeout callback and disconnect it as a separate retryable disposal step after stopping its timer.
+- [x] Reconcile Properties Inspector, Study Cases, ControlWorkspace, UIUpdateBoundary and composition-root callback cleanup paths without duplicate rewrites.
+- [ ] Define and implement explicit unbind/disposal ownership for remaining external callback/router/selection-manager references in panel/editor widgets where composition teardown is not yet explicit.
+- [ ] Complete the dynamic panel/editor callback inventory and authorized Qt event-loop, replacement, fault-injection and memory-retention acceptance.
+- **Disposition:** WB-111 source corrections implemented in `ui/editors/instrumentation_editor.py` and `ui/panels/transient_result_view.py`. Exact fetch-back/static inspection only; full inventory and runtime acceptance remain open.
