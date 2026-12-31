@@ -827,3 +827,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PR #2123 and PR #2124 have been integrated into the #2022 continuation branch; latest head is `dc7b3868d89c875a716dd1649ecf8c438054c5dc`.
 - Twenty overlapping or superseded contribution drafts were closed with reconciliation notes; their branches/commit histories remain preserved. #2022 is the only remaining open PR and is still Draft against `main`.
 - This is source integration, not acceptance. Runtime, persistence round-trip, undo/redo, GUI, keyboard/accessibility and engineer acceptance remain pending. No tests or runtime checks were run.
+
+## 2026-12-31 — WB-37 dense SLD annotation layout
+- Extended the integrated annotation renderer's deterministic collision search with a bounded second ring of positions derived from each label's rendered footprint. Candidate placement remains constrained by non-owner equipment, visible wires, placed annotations, viewport clearance and existing scale/zoom/density rules.
+- Preserved independent category visibility and legend synchronization from the integrated annotation suite. Selectable terminal-block labels remain anchored to authored positions to protect drag-to-commit semantics; transient layout never persists geometry.
+- Source-level consolidation only. Dense multi-channel, long-label, narrow-viewport, zoom-transition and terminal-drag GUI acceptance remain pending.
