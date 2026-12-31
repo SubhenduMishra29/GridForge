@@ -837,3 +837,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-31 — WB-110 editor signal ownership
 
 - Control, Protection and Study editors now retain exact splitterMoved signal/callback pairs and selectively disconnect their own callbacks through the existing EditorHost dispose_editor() lifecycle. Study disconnects before disposing its owned surface; Control and Protection expose idempotent editor disposal. SLD's existing exact callback registry remains unchanged. Properties Inspector, Study Cases and UIUpdateBoundary exact-owner cleanup paths were audited and preserved. Source-only verification; Qt event-loop and full dynamic panel/editor callback inventory remain pending.
+
+
+## 2026-12-31 — WB-111 panel/editor callback ownership
+
+- InstrumentationEditor now retains exact splitterMoved callback identities and selectively disconnects its own callbacks through retryable dispose_editor() before disposing its owned surface.
+- TransientResultView now retains and explicitly disconnects its exact playback timer timeout callback as a retryable disposal step after stopping the timer.
+- Existing Properties Inspector, Study Cases, ControlWorkspace, UIUpdateBoundary and composition-root callback cleanup paths were reconciled and preserved. External callback/router/selection-manager unbind ownership for remaining panel widgets and full dynamic callback inventory remain open. Source fetch-back/static inspection only; no Qt event-loop/runtime acceptance.
