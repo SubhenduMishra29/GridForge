@@ -114,6 +114,47 @@ from ui.splash_screen import StartupSplash
 Cleanup = Callable[[], None]
 
 
+def _connect_owned_ui_signal(
+    resources: dict[str, object],
+    signal: object,
+    callback: Callable[..., object],
+) -> Callable[..., object]:
+    """Connect a composition-owned callback and retain its exact disconnect identity."""
+    connect = getattr(signal, "connect", None)
+    if not callable(connect):
+        raise TypeError("Owned UI signal must expose connect().")
+    bindings = resources.setdefault("_gridforge_owned_ui_signal_bindings", [])
+    if not isinstance(bindings, list):
+        raise TypeError("Owned UI signal binding registry is malformed.")
+    connect(callback)
+    bindings.append((signal, callback))
+    return callback
+
+
+def _disconnect_owned_ui_signals(resources: dict[str, object]) -> None:
+    """Disconnect exact composition-owned callbacks; retain failures for retry."""
+    bindings = resources.get("_gridforge_owned_ui_signal_bindings", [])
+    if not isinstance(bindings, list):
+        raise TypeError("Owned UI signal binding registry is malformed.")
+    remaining: list[tuple[object, Callable[..., object]]] = []
+    errors: list[BaseException] = []
+    for signal, callback in tuple(bindings):
+        try:
+            disconnect = getattr(signal, "disconnect", None)
+            if not callable(disconnect):
+                raise TypeError("Owned UI signal no longer exposes disconnect().")
+            disconnect(callback)
+        except BaseException as exc:
+            remaining.append((signal, callback))
+            errors.append(exc)
+    resources["_gridforge_owned_ui_signal_bindings"] = remaining
+    if errors:
+        raise BaseExceptionGroup(
+            "One or more composition-owned UI signal callbacks could not be disconnected; failures remain retryable.",
+            errors,
+        )
+
+
 def _append_owned_subscription_cleanup(
     operations: list[tuple[str, Cleanup]],
     resources: dict[str, object],
@@ -129,6 +170,8 @@ def _append_owned_subscription_cleanup(
                 operations.append(("EngineeringContextStore.unsubscribe(toolbar)", lambda observer=toolbar_observer, release=unsubscribe: release(observer)))
             if callable(action_observer):
                 operations.append(("EngineeringContextStore.unsubscribe(actions)", lambda observer=action_observer, release=unsubscribe: release(observer)))
+
+    operations.append(("Composition-owned UI signal callbacks", lambda: _disconnect_owned_ui_signals(resources)))
 
     project_workspace_adapter = resources.get("project_workspace_adapter")
     workspace_observer = resources.get("project_workspace_observer")
@@ -968,12 +1011,8 @@ def _build_application_impl(
     canvas_composition.navigation_controller.add_zoom_changed_listener(
         _persist_viewport_change
     )
-    canvas_composition.view.horizontalScrollBar().valueChanged.connect(
-        _persist_viewport_change
-    )
-    canvas_composition.view.verticalScrollBar().valueChanged.connect(
-        _persist_viewport_change
-    )
+    _connect_owned_ui_signal(resources, canvas_composition.view.horizontalScrollBar().valueChanged, _persist_viewport_change)
+    _connect_owned_ui_signal(resources, canvas_composition.view.verticalScrollBar().valueChanged, _persist_viewport_change)
     project_workspace_adapter.configure_presentation_activation_bridge(
         _activate_sld_presentation
     )
@@ -3020,15 +3059,11 @@ def _build_application_impl(
 
     resources["engineering_context_action_observer"] = _refresh_action_presentations
     engineering_context.subscribe(_refresh_action_presentations)
-    workspace_surface_host.region_visibility_changed.connect(
-        lambda *_: _refresh_action_presentations(engineering_context.current)
-    )
+    _connect_owned_ui_signal(resources, workspace_surface_host.region_visibility_changed, lambda *_: _refresh_action_presentations(engineering_context.current))
     # Command-history availability can change without an engineering-context
     # update (for example, a canvas command). Refresh menu/toolbar QAction state
     # whenever the canonical Controller reports a state transition.
-    controller.state_changed.connect(
-        lambda: _refresh_action_presentations(engineering_context.current)
-    )
+    _connect_owned_ui_signal(resources, controller.state_changed, lambda: _refresh_action_presentations(engineering_context.current))
     _refresh_action_presentations(engineering_context.current)
     status_plugin = plugin_registry.get_entry("status").plugin if plugin_registry.get_entry("status") is not None else None
     properties_panel = panels_plugin.get_panel("properties"); project_panel = panels_plugin.get_panel("project"); equipment_panel = panels_plugin.get_panel("equipment"); element_list_panel = panels_plugin.get_panel("element_list"); messages_panel = panels_plugin.get_panel("messages"); study_cases_panel = panels_plugin.get_panel("study_cases")
@@ -3039,7 +3074,7 @@ def _build_application_impl(
     def _report_engineering_feedback(message: str) -> None:
         messages_panel.append_message(f"Engineering feedback: {message}")
  
-    controller.status_message_reported.connect(_report_engineering_feedback)
+    _connect_owned_ui_signal(resources, controller.status_message_reported, _report_engineering_feedback)
 
     def _report_action_failure(action_id: str, error: Exception) -> None:
         """Surface routed UI/Application failures in the persistent Messages panel."""
@@ -3344,7 +3379,7 @@ def _build_application_impl(
         _activate_workspace(SLD_WORKSPACE_ID, "sld")
         return _focus_draft_diagnostic_target(identity, domain)
 
-     controller.targeted_diagnostic_reported.connect(messages_panel.append_targeted_diagnostic)
+     _connect_owned_ui_signal(resources, controller.targeted_diagnostic_reported, messages_panel.append_targeted_diagnostic)
      workspace_controller.activate_default()
     _refresh_action_presentations(engineering_context.current)
     # Initial workspace activation may not publish a ProjectWorkspaceChanged
@@ -3439,7 +3474,7 @@ def _build_application_impl(
         engineering_context.update(selected_ids=selected_sld_ids)
         workspace_surface_host.refresh_selection_context(selected_sld_ids)
 
-    canvas_composition.selection_manager.selection_state_changed.connect(_on_selection_changed)
+    _connect_owned_ui_signal(resources, canvas_composition.selection_manager.selection_state_changed, _on_selection_changed)
 
     def _on_controller_tool_changed(current: object, previous: object) -> None:
         # This Controller owns SLD tool state. Do not let a hidden SLD tool
@@ -3449,7 +3484,7 @@ def _build_application_impl(
         workspace_surface_host.refresh_tool_shelves()
 
     if callable(getattr(controller, "tool_changed", None).connect if getattr(controller, "tool_changed", None) is not None else None):
-        controller.tool_changed.connect(_on_controller_tool_changed)
+        _connect_owned_ui_signal(resources, controller.tool_changed, _on_controller_tool_changed)
     def _playback_frame_is_current(frame: object) -> bool:
         """Revalidate the complete Application project scope for every UI frame."""
         lifecycle = getattr(gridforge_application, "project_lifecycle", None)
