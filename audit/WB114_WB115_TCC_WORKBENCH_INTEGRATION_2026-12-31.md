@@ -1,0 +1,48 @@
+# WB-114 / WB-115 TCC workbench and settings integration — 2026-12-31
+
+## Contribution sources
+
+- PR #2210 — integrated TCC Protection Coordination Workbench (Madhuri).
+- PR #2211 — editable IEC/IEEE characteristic settings (Subhendu).
+- PR #2212 — WB-115 multi-device coordination projection, breaker timing evidence, Application lifecycle and persistence (Madhuri).
+- PR #2213 — reconciled WB-115 core-only slice (Madhuri).
+- Target: PR #2022 continuation branch `balance/engineering-workbench-continuation-2026-12-25`.
+
+The UI/settings source branches and WB-115 core branches were created against earlier #2022 base commits. Source files were compared with the corresponding baseline files; shared files were patched selectively against the current continuation branch. No whole-branch merge or wholesale shared-file replacement was used.
+
+## WB-114 UI integration
+
+- `ui/protection/protection_workspace.py`: the canonical Protection SLD canvas and TCC chart are placed in one resizable horizontal splitter. This does not create another SLD graphics canvas; the TCC pane is an analysis projection beside the existing canonical canvas.
+- `ui/protection/protection_engineering_panels.py`: integrated Protection Study scenario selection, current-activation/project qualification, study-supplied operating points, independent ANSI 51/51N filters, per-curve visibility, pickup/study annotations, logarithmic grid, fit/zoom/pan, sample CSV and provenance-bearing HTML report export.
+- Linked selection updates canonical NODE and PROTECTION domains. The contribution's append-to-selection behavior was corrected to single-select in both domains so stale relay selections do not accumulate.
+- The contribution's broad `except Exception` around Study result retrieval was narrowed to expected boundary exceptions and an actionable diagnostic is retained for the panel status.
+
+## WB-115 domain and persistence integration
+
+- `core/protection/tcc_provider_contract.py`: immutable provider request/result data contracts and provider protocol. No provider equations, coefficients or unsupported curves are fabricated.
+- `core/application/tcc_coordination.py`: immutable multi-device TCC snapshot bound to exact Protection Study/project/model/topology revisions; uses authoritative Protection coordination grades and typed breaker timing evidence.
+- `core/application/breaker_timing_commissioning.py`: measured breaker timing evidence with breaker/project identity, instrument/calibration provenance, recorded acceptance interval, operator/reviewer disposition, transactional command service and compare-and-swap register.
+- `core/application/bootstrap.py`: Application-owned service/handler registration, project activation installation and rollback compensation; active evidence passed to project save.
+- `core/persistence/project_persistence.py`: typed load field, project-scoped strict deserialization, duplicate identity checks, deterministic serialization, save validation and canonical allowlist.
+
+## WB-115 settings integration
+
+- `ui/protection/tcc_settings_dialog.py`: accessible ANSI 51/51N editor for pickup, IEC 60255 / IEEE C37.112 curve family and TMS/time dial.
+- `ui/protection/protection_engineering_panels.py`: selected configured function selector and edit entry point.
+- `core/application/application.py`: Application TCC read model selects IEC TMS or IEEE time_dial by curve standard, with legacy fallback.
+- The dialog retains IEC TMS and IEEE time dial independently when switching standards; it no longer overwrites both with one value. CT scaling/current basis remains owned by commissioned measurement-binding provenance.
+
+## Remaining gaps and constraints
+
+- No validated provider implementations/manufacturer data are supplied for fuse, breaker/trip-unit, recloser, motor or transformer-specific characteristic families; these remain unavailable rather than approximated.
+- Provider operating bands/tolerance envelopes and device-specific long-/short-time, instantaneous and high-set overlays remain incomplete.
+- Distinct SLD equipment-to-relay identity mapping remains required where canonical IDs differ; the UI does not infer associations.
+- Provider registry/curve acquisition and complete active-workbench binding remain open.
+- Compare against ETAP and all 57 reference images; visual, high-DPI, GUI and engineering acceptance remain open.
+- Tests were not copied or run under the tests-later restriction. No imports, compilation, CI/workflows, startup, runtime, numerical or GUI checks were performed.
+
+## Fetch-back and status
+
+Source files were fetched back from the target branch after writes. PR #2022 remains open Draft. PRs #2210–#2213 remain open Draft; no merge or close action was taken. One settings-dialog file was initially created on the default branch by omitting the branch argument; it was immediately deleted from that branch and then created on the #2022 continuation branch. The file is present only on the continuation branch; the create/delete commits remain in main's history.
+
+**Status: PARTIAL / OPEN.** WB-114 UI and WB-115 core/Application/persistence plus first settings-authoring slice are integrated in source. Device-family coverage, provider acquisition, complete TCC acceptance and verification remain outstanding.
