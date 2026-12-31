@@ -1,22 +1,21 @@
-# WB-115 — Multi-device TCC coordination engine
+# WB-115 — breaker timing evidence and TCC binding checkpoint
 
-## Implemented source boundary
+## New evidence contract
 
-- Application-owned projection composes validated provider-produced device curves with the existing `ProtectionStudyResult` and its `ProtectionCoordinationReport` grades.
-- Every curve retains its canonical device identity, device family, optional exact Protection function identity, optional breaker identity, provider/characteristic identity and source evidence identifiers.
-- The projection is bound to the exact Protection Study UUID, project ID, model revision and topology revision.
-- Multi-device curves are aggregated without duplicating relay characteristic arithmetic or recomputing CTI. The existing Protection coordination grader remains authoritative for pair/scenario outcomes.
-- Missing curves for any graded Protection function fail closed. Measurement-snapshot-only Studies cannot be used as fault TCC coordination evidence.
-- Log-axis bounds are derived from the provider's validated positive current/time samples. No interpolation or extrapolation is performed.
+- Added immutable, project-scoped `BreakerTimingEvidence` with explicit breaker identity, test type, measured seconds, recorded acceptance interval, pole scope, test instrument/calibration identity, operator, timestamp, project revision, optional Protection function and trip-circuit references, and review disposition.
+- Supported observations distinguish opening, closing, trip-to-contact-separation, trip-to-full-clearing and pole synchronism. A configured clearing-time value is never treated as a measured observation.
+- The record exposes only a comparison against the recorded acceptance interval; that comparison does not grant acceptance. `accepted`/`rejected` requires reviewer identity and review timestamp.
+- Added a compare-and-swap evidence manager and Application command-producing service/handler with project activation fencing and undo registration.
 
-## Existing evidence composition
+## TCC composition
 
-- Nominal operating times, available CTI, required CTI and configured breaker clearing-time values are projected from the existing Protection Study coordination grades.
-- Manufacturer/test timing envelopes and their evidence references remain attached to those grades. The projection surfaces an explicit diagnostic when tolerance evidence was not assessed.
-- A configured breaker clearing-time number is not reclassified as a commissioned breaker timing test. No breaker timing test/commissioning evidence authority was found in the current V2 source path during this batch. Binding a commissioned breaker timing record remains blocked until its canonical Application-owned evidence record and lifecycle are identified or implemented; no test record is synthesized here.
-- The Study remains non-operating. TCC projection does not issue trip commands or mutate breaker state.
+- TCC coordination accepts typed breaker timing evidence as a separate input and retains exact matching records in the immutable snapshot.
+- Evidence is matched by project, breaker and (when present) Protection function. Only an accepted `trip_to_full_clearing` record satisfies the breaker timing evidence diagnostic.
+- Missing, wrong-project, wrong-function or unreviewed records remain visible as incomplete evidence; they are not promoted to proof.
+- Existing Protection Study coordination grades remain the sole source of operating-time/CTI results. TCC does not operate breakers or derive measured timing.
 
-## Verification boundary
+## Integration boundary still open
 
-- Added focused source tests for multiple curves, Protection function coverage, measurement-only Study refusal and exact relay function identity.
-- Tests, imports, compilation, CI, runtime, numerical and GUI checks were not run in this batch. Source is committed but remains unaccepted pending those checks and end-to-end workbench wiring.
+- The new service/handler is not yet registered in the Application composition root, and the new record is not yet included in the canonical project-package load/save/clone/history codecs. The TCC builder can consume explicitly supplied records, but no claim is made that records are automatically loaded from an active project or available through a connected UI.
+- Full application wiring and persistence are the next integration tasks. This checkpoint does not create a parallel persistence store or mutate existing CT commissioning evidence.
+- Tests/imports/compilation/CI/runtime/numerical/GUI checks were not run. Source-only, unaccepted.

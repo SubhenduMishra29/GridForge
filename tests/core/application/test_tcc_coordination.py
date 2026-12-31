@@ -3,12 +3,10 @@ from uuid import uuid4
 
 import pytest
 
+from core.application.breaker_timing_commissioning import BreakerTimingEvidence
 from core.application.protection_study import ProtectionStudyResult
 from core.application.tcc_coordination import TCCCoordinationEngine, TCCDeviceCurve
-from core.protection.coordination_grading import (
-    CoordinationGrade,
-    ProtectionCoordinationReport,
-)
+from core.protection.coordination_grading import CoordinationGrade, ProtectionCoordinationReport
 from core.protection.tcc_provider_contract import (
     TCCCharacteristicPoint,
     TCCCharacteristicResult,
@@ -17,23 +15,44 @@ from core.protection.tcc_provider_contract import (
 from core.solver.short_circuit.result import ShortCircuitStatus
 
 
-def _curve(device_id, function_id, family=TCCDeviceFamily.OVERCURRENT_RELAY):
+def _curve(device_id, function_id, breaker_id=None, family=TCCDeviceFamily.OVERCURRENT_RELAY):
     return TCCDeviceCurve(
         device_id=device_id,
         function_id=function_id,
+        breaker_id=breaker_id,
         device_family=family,
         characteristic=TCCCharacteristicResult(
             provider_id="test.provider",
             provider_version="1",
             standard="IEC",
             characteristic_id=f"curve:{device_id}",
-            points=(
-                TCCCharacteristicPoint(100.0, 10.0),
-                TCCCharacteristicPoint(1000.0, 1.0),
-            ),
+            points=(TCCCharacteristicPoint(100.0, 10.0), TCCCharacteristicPoint(1000.0, 1.0)),
             source_evidence_ids=("approved-setting-revision",),
         ),
     )
+
+
+def _breaker_evidence(**overrides):
+    values = {
+        "evidence_id": str(uuid4()),
+        "project_id": "P1",
+        "breaker_id": "CB-1",
+        "test_type": "trip_to_full_clearing",
+        "measured_time_s": 0.085,
+        "acceptance_min_s": 0.060,
+        "acceptance_max_s": 0.110,
+        "pole": "ALL",
+        "test_instrument_id": "BREAKER-ANALYZER-01",
+        "calibration_reference": "CAL-2026-001",
+        "performed_at": "2026-12-31T09:00:00+05:30",
+        "operator_id": "operator-1",
+        "status": "accepted",
+        "reviewer_id": "reviewer-1",
+        "reviewed_at": "2026-12-31T10:00:00+05:30",
+        "protection_function_id": "F1",
+    }
+    values.update(overrides)
+    return BreakerTimingEvidence(**values)
 
 
 def _study(measurement_snapshot=False):
@@ -54,35 +73,19 @@ def _study(measurement_snapshot=False):
         tolerance_status="COORDINATED_WITH_TOLERANCE",
         tolerance_reason="Conservative timing bounds meet the required CTI.",
     )
-    report = ProtectionCoordinationReport(grades=(grade,))
     scenario = SimpleNamespace(
-        success=True,
-        status=ShortCircuitStatus.COMPLETE,
-        measurement_contributions_complete=True,
-        execution=SimpleNamespace(diagnostics=()),
-        coordination_diagnostics=(),
-        coordination_report=report,
-        transient_coordination_diagnostics=(),
-        transient_coordination_report=None,
-        diagnostics=(),
+        coordination_report=ProtectionCoordinationReport(grades=(grade,)),
     )
     study = object.__new__(ProtectionStudyResult)
     values = {
         "study_id": uuid4(),
         "project_id": "P1",
-        "activation_generation": 1,
         "source_revision": SimpleNamespace(model_revision=7),
         "topology_revision": 9,
-        "evaluation_time": 1.0,
-        "scenario_id": None,
-        "configuration_fingerprint": "fingerprint",
-        "execution": SimpleNamespace(diagnostics=(), element_cycle_outcomes=()),
         "fault_scenarios": () if measurement_snapshot else (scenario,),
         "measurement_snapshot_evaluated": measurement_snapshot,
-        "dependency_fingerprints": {},
         "dependency_snapshot_status": "complete",
-        "evaluation_scope": "NON_OPERATING_STUDY",
-        "dependency_diagnostics": (),
+        "status": "evaluated",
     }
     for name, value in values.items():
         object.__setattr__(study, name, value)
@@ -118,3 +121,36 @@ def test_device_curve_requires_protection_function_for_relay():
             device_family=TCCDeviceFamily.OVERCURRENT_RELAY,
             characteristic=_curve("D1", "F1").characteristic,
         )
+
+
+def test_accepted_breaker_timing_evidence_is_bound_to_exact_curve_and_study():
+    evidence = _breaker_evidence()
+    result = TCCCoordinationEngine.build(
+        _study(),
+        (_curve("D1", "F1", "CB-1"), _curve("D2", "F2")),
+        breaker_timing_evidence=(evidence,),
+    )
+    assert result.breaker_timing_evidence == (evidence,)
+    assert not any("no accepted trip-to-full-clearing" in item for item in result.diagnostics)
+
+
+def test_missing_or_unreviewed_breaker_timing_evidence_is_diagnostic_only():
+    evidence = _breaker_evidence(status="recorded", reviewer_id=None, reviewed_at=None)
+    result = TCCCoordinationEngine.build(
+        _study(),
+        (_curve("D1", "F1", "CB-1"), _curve("D2", "F2")),
+        breaker_timing_evidence=(evidence,),
+    )
+    assert result.breaker_timing_evidence == (evidence,)
+    assert any("no accepted trip-to-full-clearing" in item for item in result.diagnostics)
+
+
+def test_breaker_evidence_from_another_project_is_not_bound():
+    evidence = _breaker_evidence(project_id="OTHER")
+    result = TCCCoordinationEngine.build(
+        _study(),
+        (_curve("D1", "F1", "CB-1"), _curve("D2", "F2")),
+        breaker_timing_evidence=(evidence,),
+    )
+    assert result.breaker_timing_evidence == ()
+    assert any("no accepted trip-to-full-clearing" in item for item in result.diagnostics)
