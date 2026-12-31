@@ -974,3 +974,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### WB-114 — IEC/IEEE TCC settings retention — 2026-12-31
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** The settings editor retains IEC TMS and IEEE time dial independently while switching curve standards and writes each value to its own Protection setting key through the Application command path. Legacy single-key configurations remain supported by the existing read-model fallback. Device-family providers, manufacturer-backed curves, SLD synchronization, coordination grading, breaker timing, reporting and interactive/engineering acceptance remain open. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### WB-99/WB-100 — ToolEventBus ownership disposition — 2026-12-31
+
+**Status: SOURCE AUDIT RESOLVED FOR CURRENT COMPOSITION.** ToolDispatcher borrows ToolEventBus and releases only its own reference; ToolManager owns tool instances, not the bus. No ToolEventBus/ToolDispatcher instance is wired by the scanned active #2022 startup/presentation/canvas composition. Do not close a borrowed bus or add a duplicate event bus. If the legacy dispatcher is reintroduced, establish one composition-root bus owner and close it only after borrower/subscriber teardown. Remaining dynamic panel/editor callbacks, timers and async completion ownership are still under review; runtime acceptance is pending.
