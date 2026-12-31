@@ -4763,3 +4763,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete per-PR duplicate/supersession accounting for the remaining #2130–#2147 transformer 87T staged branches.
 - [ ] Complete 87T end-to-end commissioning, topology, evidence and Inspector engineering acceptance; tests/GUI acceptance remain deferred.
 - **Status:** PARTIAL / OPEN — source already integrated or confirmed for the reviewed contributions; older staged PR disposition and acceptance remain outstanding.
+
+
+### Transformer 87T staged PR disposition — 2026-12-31
+
+- [x] Account #2130/#2146 fail-closed gates — present in canonical Protection service/kernel.
+- [x] Account #2131/#2134 — audit/contract checkpoints; no separate source transplant.
+- [x] Account #2132/#2147 — canonical winding-to-CT association and live topology resolver present.
+- [x] Account #2133/#2135/#2136 — association lifecycle/readiness present.
+- [x] Account #2137–#2139/#2141 — typed compensation/supervision evidence contract present.
+- [x] Account #2140 — adapter evidence lifecycle/readiness present.
+- [x] Account #2142/#2143 — evidence persistence and transactional lifecycle present.
+- [x] Account #2144 — exact scheme-configuration fingerprint present.
+- [x] Account #2145 — CT evidence snapshot present.
+- [x] Account #2155–#2157 — earlier overlapping approval/evidence slices superseded by #2158; consolidated source retained.
+- [ ] Complete engineering acceptance and authorized focused tests/GUI verification.
+- **Status:** SOURCE RECONCILIATION COMPLETE / ENGINEERING ACCEPTANCE OPEN. No PR merge/close action taken.
