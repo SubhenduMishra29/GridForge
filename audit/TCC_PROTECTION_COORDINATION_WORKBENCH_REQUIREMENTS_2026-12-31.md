@@ -101,3 +101,12 @@ Each provider must declare supported device family, characteristic standard, inp
 
 ## Verification
 Source fetch-back/static inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, GUI, Qt event-loop, numerical curve validation, CT scaling validation, device-family acceptance, report round-trip or protection execution were run.
+
+
+## 2026-12-31 — WB-113 phase/ground and grid presentation controls
+
+- Added independent Phase overcurrent (ANSI 51) and Ground overcurrent (ANSI 51N) visibility controls to the existing TCC panel. They filter the displayed immutable Application-projected curves and corresponding sample rows; they do not modify protection settings or recompute characteristics.
+- Added a logarithmic grid visibility control for major and minor grid lines on both axes.
+- Controls are accessible by name and description and default to showing both curve families and the logarithmic grid.
+- The existing Application read model remains the sole source of curve data. No fuse, breaker, trip-unit or recloser characteristic provider is claimed by this slice.
+- Source-only change. No imports, compilation, tests, runtime, GUI, chart interaction or numerical checks were run.
