@@ -91,10 +91,13 @@ class InstrumentationEditor(QWidget):
             "right": right,
             "bottom": bottom,
         }
+        self._workspace_preference_callbacks: list[tuple[object, object]] = []
+        self._dispose_requested = False
+        self._disposed = False
         for splitter in self._splitters.values():
-            splitter.splitterMoved.connect(
-                lambda _position, _index: self.workspace_preferences_changed.emit()
-            )
+            callback = self._on_workspace_splitter_moved
+            splitter.splitterMoved.connect(callback)
+            self._workspace_preference_callbacks.append((splitter.splitterMoved, callback))
 
     def _region(self, region_id: str, title: str) -> EditorRegionFrame:
         frame = EditorRegionFrame(title, parent=self)
@@ -168,10 +171,43 @@ class InstrumentationEditor(QWidget):
     def deactivate_workspace(self) -> None:
         """No transient editor mutation exists to commit or cancel."""
 
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def _on_workspace_splitter_moved(self, *_args: object) -> None:
+        if not self._dispose_requested:
+            self.workspace_preferences_changed.emit()
+
+    def _disconnect_workspace_preference_callbacks(self) -> None:
+        remaining: list[tuple[object, object]] = []
+        failures: list[BaseException] = []
+        for signal, callback in reversed(self._workspace_preference_callbacks):
+            try:
+                signal.disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Qt may already have removed the exact connection during QObject teardown.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((signal, callback))
+        self._workspace_preference_callbacks = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Instrumentation editor callback teardown remains incomplete.",
+                failures,
+            )
+
     def dispose_editor(self) -> None:
+        """Disconnect exact editor-owned callbacks before disposing the borrowed surface."""
+        if self._disposed:
+            return
+        self._dispose_requested = True
+        self._disconnect_workspace_preference_callbacks()
         dispose = getattr(self._surface, "dispose", None)
         if callable(dispose):
             dispose()
+        self._disposed = True
 
 
 __all__ = ["InstrumentationEditor"]
