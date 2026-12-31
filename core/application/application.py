@@ -11255,8 +11255,16 @@ class Application:
             settings = {item.key: item.value for item in configuration.settings}
             pickup = settings.get("pickup")
             curve = settings.get("curve")
-            time_dial = settings.get("TMS", settings.get("time_dial"))
             curve_standard = settings.get("curve_standard", "IEC")
+            standard_key = (
+                "time_dial"
+                if isinstance(curve_standard, str) and curve_standard.strip().upper() == "IEEE"
+                else "TMS"
+            )
+            legacy_key = "TMS" if standard_key == "time_dial" else "time_dial"
+            time_dial = settings.get(standard_key)
+            if time_dial is None:
+                time_dial = settings.get(legacy_key)
             missing = [
                 name for name, value in (
                     ("pickup", pickup),
