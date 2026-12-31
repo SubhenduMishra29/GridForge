@@ -4422,3 +4422,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Adds positive-into-network system-pu currents to the exact Bus RHS source index in Y V = I; includes component-only energized islands in source classification; records the exact input fingerprint and contribution provenance in the algebraic result.
 - Preserves source Core conductor bindings through event-state detached views and separates immutable source-topology provenance from event-local switching revision.
 - DAE-stage component output evaluation, same-stage voltage/current iteration and accepted/rejected-step semantics remain open. STD-08 is not complete or accepted.
+
+### 2026-12-31 — Common workbench shutdown / WB-96
+
+- [x] Require the Application-owned Control scheduler to reach an explicit terminal state before ControlWorkspace disposal can complete.
+- [x] Retain retryable teardown while manual or scheduled Control execution Futures remain in flight; do not block the UI waiting for cooperative cancellation.
+- [x] Collect/consume completed futures and clear UI-held Future, activation, session and last-result references.
+- [x] Disable the retained Control widget, stop its timer, disconnect its exact timeout callback, and defer external navigation/diagnostic/controller reference release until all cleanup steps succeed.
+- [ ] Continue the complete ownership audit for every remaining workspace/panel timer, asynchronous worker, signal subscription and callback; reconcile any additional gaps before declaring coordinated shutdown source-complete.
+- **Disposition:** WB-96 source implemented on canonical PR #2022. Application remains the owner of worker-executor shutdown/drain. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/fault-injection or active scheduler cancellation acceptance; shutdown acceptance remains pending.
