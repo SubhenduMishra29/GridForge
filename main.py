@@ -272,6 +272,10 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if callable(stop_all):
             operations.append((f"{registry_key}.stop_all", stop_all))
 
+    drain_legacy_commit = resources.get("_gridforge_drain_legacy_async_commit")
+    if callable(drain_legacy_commit):
+        operations.append(("Main-shell DraftNetwork commit drain", drain_legacy_commit))
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
@@ -405,6 +409,9 @@ def _shutdown_components(
     if callable(release_retries):
         operations.append(("Workspace sync retry timer release", release_retries))
     operations.append(("Composition-owned UI signal callbacks", lambda: _disconnect_owned_ui_signals(owner)))
+    drain_legacy_commit = owner.get("_gridforge_drain_legacy_async_commit")
+    if callable(drain_legacy_commit):
+        operations.append(("Main-shell DraftNetwork commit drain", drain_legacy_commit))
 
     # UILifecycle owns document close, workspace teardown and editor disposal.
     # No dependent service is disposed until this entire phase succeeds.
@@ -1394,6 +1401,8 @@ def _build_application_impl(
     def _commit_network() -> None:
         """Commit DraftNetwork off-thread and publish completion on the UI thread."""
         nonlocal commit_future, commit_scope
+        if resources.get("_gridforge_shutdown_ingress_closed") is True:
+            return
         if commit_future is not None:
             return
         scope = _active_commit_scope()
@@ -1409,6 +1418,48 @@ def _build_application_impl(
             _show_commit_error(exc)
             return
         commit_poll_timer.start()
+
+    def _drain_legacy_async_commit() -> None:
+        """Consume the toolbar-owned Future before workspace/Application teardown."""
+        nonlocal commit_future, commit_scope
+        future = commit_future
+        if future is None:
+            return
+        commit_poll_timer.stop()
+        try:
+            try:
+                result = future.result()
+            except BaseException as worker_error:
+                # The Application worker aborts its guard before propagating;
+                # repeat the idempotent release here as a shutdown invariant.
+                try:
+                    gridforge_application.abort_async_commit()
+                except BaseException as abort_error:
+                    raise BaseExceptionGroup(
+                        "Main-shell DraftNetwork worker failed and its commit guard remains owned.",
+                        [worker_error, abort_error],
+                    )
+            else:
+                try:
+                    gridforge_application.complete_async_commit(result)
+                except BaseException as completion_error:
+                    # complete_async_commit normally releases in finally. Keep
+                    # an explicit idempotent fallback for pre-finalization errors.
+                    try:
+                        gridforge_application.abort_async_commit()
+                    except BaseException as abort_error:
+                        raise BaseExceptionGroup(
+                            "Main-shell DraftNetwork completion failed and its commit guard remains owned.",
+                            [completion_error, abort_error],
+                        )
+        except BaseException:
+            # Preserve Future/scope ownership so the shell cleanup queue can retry.
+            raise
+        else:
+            commit_future = None
+            commit_scope = None
+
+    resources["_gridforge_drain_legacy_async_commit"] = _drain_legacy_async_commit
 
     # Clipboard contains semantic Application read data plus the authored SLD
     # presentation payload. QGraphicsItems are never copied as project truth.
