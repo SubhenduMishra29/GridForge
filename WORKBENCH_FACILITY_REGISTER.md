@@ -848,4 +848,6 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 
 ## 2026-12-31 — WB-112 Element List external binding ownership
 
-- ElementListPanelWidget now initializes its selection domain and document activator explicitly, retains the exact selection signal object used for its callback, and exposes owner-scoped unbind_selection_manager() plus idempotent dispose(). Disposal clears only the panel's external selection/document bindings and read-only row projection; it does not mutate engineering state. New bindings are rejected after disposal. The actual composition/panel-host invocation path still requires reconciliation, and Qt event-loop acceptance remains pending.
+- ElementListPanelWidget initializes its selection domain and document activator explicitly, retains the exact selection signal used for its callback, and exposes owner-scoped unbind_selection_manager() plus idempotent dispose(). Disposed fences prevent late row/selection updates and new bindings.
+- The composition path is now explicit: main.py owns ElementListProjection and ElementListPanelWidget disposal during startup-failure cleanup and normal UILifecycle presentation cleanup, before EngineeringEditorHost shutdown. ElementListProjection.dispose() clears rows and releases its Application/panel references before panel disposal.
+- Source fetch-back and delimiter/string sanity scan only; Python parser, Qt event-loop and runtime acceptance remain pending.
