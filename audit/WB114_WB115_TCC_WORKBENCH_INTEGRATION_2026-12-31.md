@@ -34,10 +34,10 @@ The UI/settings source branches and WB-115 core branches were created against ea
 
 ## Remaining gaps and constraints
 
-- No validated provider implementations/manufacturer data are supplied for fuse, breaker/trip-unit, recloser, motor or transformer-specific characteristic families; these remain unavailable rather than approximated.
+- No validated provider implementations/manufacturer data are supplied for fuse, breaker/trip-unit, recloser, motor or transformer-specific characteristic families; these remain unavailable rather than approximated. TCCSourceEvidence records publication references but does not authenticate them.
 - Provider operating bands/tolerance envelopes and device-specific long-/short-time, instantaneous and high-set overlays remain incomplete.
 - Distinct SLD equipment-to-relay identity mapping remains required where canonical IDs differ; the UI does not infer associations.
-- Provider registry/curve acquisition and complete active-workbench binding remain open.
+- Application-owned TCC provider registry and source-evidence contract are now integrated. Automatic plugin loading, concrete provider curve acquisition and registry-driven UI provider selection remain open.
 - Compare against ETAP and all 57 reference images; visual, high-DPI, GUI and engineering acceptance remain open.
 - Tests were not copied or run under the tests-later restriction. No imports, compilation, CI/workflows, startup, runtime, numerical or GUI checks were performed.
 
@@ -46,3 +46,11 @@ The UI/settings source branches and WB-115 core branches were created against ea
 Source files were fetched back from the target branch after writes. PR #2022 remains open Draft. PRs #2210–#2213 remain open Draft; no merge or close action was taken. One settings-dialog file was initially created on the default branch by omitting the branch argument; it was immediately deleted from that branch and then created on the #2022 continuation branch. The file is present only on the continuation branch; the create/delete commits remain in main's history.
 
 **Status: PARTIAL / OPEN.** WB-114 UI and WB-115 core/Application/persistence plus first settings-authoring slice are integrated in source. Device-family coverage, provider acquisition, complete TCC acceptance and verification remain outstanding.
+
+
+### WB-116/WB-117 follow-up — 2026-12-31
+
+- Added Application-owned provider registry and public API from #2221, with explicit registration, deterministic family resolution, provider identity/version checks and owner-checked unregister.
+- Added immutable TCCSourceEvidence to TCCCharacteristicResult; source URI validation requires absolute HTTP(S) authority and rejects embedded credentials; evidence IDs are unique.
+- Integrated #2219 Study-specific provider-curve overlay into the existing Coordination Study plot. It is an extension of the existing Study view, not a second SLD canvas or grading engine.
+- #2216 core duplicates existing WB-115 source; #2217 superseded by #2219; #2218 tests-only deferred; #2220 superseded by #2221.
