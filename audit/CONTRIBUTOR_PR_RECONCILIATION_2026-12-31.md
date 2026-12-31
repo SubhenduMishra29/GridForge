@@ -1,0 +1,48 @@
+# Contributor PR reconciliation — 2026-12-31
+
+## Baseline and scan
+
+- Canonical working branch: `balance/engineering-workbench-continuation-2026-12-25`, PR #2022 (open Draft).
+- Repository scan observed 36 open PRs total, including #2022; 35 other open contributions were listed at scan time. The #2214 contributor inventory listed 33 additional PRs at its earlier refresh and is therefore a moving snapshot, not the current count.
+- All contributor PRs remain open Draft unless separately changed by their owners. No merge or close action was taken in this reconciliation.
+- Source-only constraints remain active: no tests, imports, compilation, CI/workflows, startup, runtime, numerical or GUI checks.
+
+## Reviewed and integrated / already present
+
+### TCC and Protection workbench
+- #2210 WB-114: integrated linked canonical Protection SLD canvas plus adjacent TCC chart, scenario-bound operating points, curve visibility, ANSI 51/51N filters, annotations, log-axis controls, navigation and provenance-checked CSV/HTML export.
+- #2211: integrated accessible ANSI 51/51N settings editor through canonical Application command; Application TCC read model selects IEC TMS versus IEEE time_dial. The editor preserves separate per-standard dial values.
+- #2212/#2213 WB-115: integrated immutable provider contract, multi-device coordination projection, breaker timing evidence model/service, Application handler/service registration, project activation/rollback and canonical project persistence.
+- Corrected two issues during selective integration: broad exception swallowing during Study scenario retrieval was narrowed; TCC curve selection now single-selects both NODE and PROTECTION domains to avoid stale accumulated selections.
+- Remaining: provider registry/curve acquisition, validated device-family implementations/operating bands, distinct equipment-to-relay identity mapping, active workbench composition and visual/engineering acceptance.
+
+### Workbench lifecycle
+- #2203: #2215's source reconciliation compares the candidate against refreshed #2022. Six key files are blob-identical; differing shared files are older than #2022. No unique code transplant was identified in inspected paths. Do not merge/cherry-pick the broad stale candidate wholesale.
+
+### Transformer ANSI 87 / 87T
+- #2158 A3.43–A3.46: current #2022 already contains the core association, adapter, approval, persistence, CT snapshot and readiness files at matching blob SHAs. The candidate bootstrap is an exact line-subsequence of current bootstrap; current Application includes both commissioning read projections, and Protection Inspector has the read-only 87T status projection. Current source includes newer WB-115 TCC additions on top.
+- #2155–#2157: earlier overlapping approval/evidence slices; consolidated #2158 source is retained. Do not replay older versions over current files.
+- #2148: integral/external/legacy-unqualified installation-mode metadata and fail-closed transformer evaluation gates are present. The older standalone `TransformerDifferentialWindingContract` was not ported because the canonical `TransformerDifferentialCTAssociation` model is richer (equipment incarnation, binding identity, CT identity/ratio/polarity/phase, P1/P2 and live topology evidence). The malformed `core/protection/__init__.py` export hunk was excluded.
+- Remaining #2130–#2147: final individual duplicate/supersession accounting is still open; use the dependency chain and current canonical 87T source, not wholesale staged branch replay.
+
+### SLD diagnostics, symbol transforms and geometry
+- #2149: authoritative read-model semantic classification is present in `ui/canvas/sld_canvas_render_system.py`.
+- #2150: actionable render diagnostic context is present in `main.py`.
+- #2151: render-diagnostic provider binding and selected-equipment Inspector detail are present in `canvas_composition.py` and `default_panels.py`; a broad provider exception was narrowed to expected boundary exceptions.
+- #2152: draft equipment mirror operations are present in `ui/canvas/graphics_view.py`.
+- #2154: terminal-anchor geometry audit document is already present in the canonical branch.
+
+## Source correction in this reconciliation
+
+- `ui/panels/default_panels.py`: changed the Inspector render-diagnostics provider from `except Exception` to expected boundary exceptions (`AttributeError`, `RuntimeError`, `TypeError`, `ValueError`) and retained a visible diagnostic message.
+
+## Remaining review queue
+
+- Individually account for all #2130–#2147 staged 87T PRs, recording whether each unique contract is present, superseded or still missing.
+- Review other remaining open contribution branches from the current GitHub inventory before declaring repository-wide reconciliation complete.
+- Keep #2214/#2215 as source reconciliation/control evidence only; they do not replace code review or acceptance.
+- Continue ETAP/57-image workbench visual comparison and source-only fixes until GUI acceptance is authorized.
+
+## Status
+
+PARTIAL / OPEN. WB-114/WB-115 TCC source is integrated. SLD diagnostic/mirroring and major transformer 87T source are confirmed present. The lifecycle candidate #2203 has no unique transplant in inspected paths. #2148 is selectively integrated with its older winding contract superseded. The remaining #2130–#2147 staged PRs and other open contributions still require per-PR accounting. No PR merge/close, tests, imports, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
