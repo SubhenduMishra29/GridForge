@@ -55,7 +55,8 @@ class TransientResultViewWidget(QWidget):
         self._playback_timer = QTimer(self)
         self._playback_timer.setInterval(33)
         self._playback_timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self._playback_timer.timeout.connect(self._advance_playback)
+        self._playback_timeout_callback = self._advance_playback
+        self._playback_timer.timeout.connect(self._playback_timeout_callback)
         self._dispose_requested = False
         self._disposed = False
         self._dispose_pending_steps: list[tuple[str, Any]] | None = None
@@ -355,6 +356,17 @@ class TransientResultViewWidget(QWidget):
         if self._playback_timer.isActive():
             self._playback_timer.stop()
 
+    def _disconnect_playback_timer_callback(self) -> None:
+        callback = self._playback_timeout_callback
+        if callback is None:
+            return
+        try:
+            self._playback_timer.timeout.disconnect(callback)
+        except (RuntimeError, TypeError):
+            # Qt may already have removed this exact connection during QObject teardown.
+            pass
+        self._playback_timeout_callback = None
+
     def _clear_playback(self) -> None:
         self._stop_playback_scheduler()
         session, self._playback_session = self._playback_session, None
@@ -404,6 +416,7 @@ class TransientResultViewWidget(QWidget):
 
             self._dispose_pending_steps = [
                 ("transient playback timer", self._playback_timer.stop),
+                ("transient playback timer callback", self._disconnect_playback_timer_callback),
                 ("transient playback session", invalidate_playback_session),
                 ("transient playback frame callback", release_frame_callback),
                 ("transient result presentation state", clear_presentation_state),
