@@ -4675,3 +4675,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add validated fuse, breaker, trip-unit, recloser and motor characteristic providers, operating bands and curve annotations.
 - [ ] Complete SLD↔TCC bidirectional synchronization, fault/scenario binding, coordination grading and report/export.
 - **Disposition:** source integrated from PR #2209; interactive and engineering acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+### WB-114 / GF-MASTER-0243 — TCC settings authoring (2026-12-31)
+
+- [x] Add an accessible ANSI 51/51N editor for pickup, IEC/IEEE standard, inverse-time curve family and TMS/time dial.
+- [x] Expose TCC function selection and edit action in ProtectionTCCPanel for selected relays.
+- [x] Commit settings through Application.update_protection_function_settings and the existing canonical command path.
+- [x] Dispatch IEC TMS versus IEEE time_dial by curve standard in the Application TCC read model.
+- [ ] Add per-standard dial retention when switching standards in the editor and complete settings-contract/default/legacy migration coverage.
+- [ ] Add validated fuse, breaker/trip-unit, recloser and motor characteristic providers, operating bands and annotations.
+- [ ] Complete SLD↔TCC bidirectional synchronization, fault/scenario binding, coordination grading, breaker clearing-time treatment and report/export.
+- [ ] Perform authorized parser/import, GUI, numerical and engineering acceptance.
+- **Disposition:** first source implementation slice is in stacked draft PR #2211; no merge or runtime acceptance claimed.
