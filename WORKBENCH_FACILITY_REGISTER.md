@@ -969,3 +969,16 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Provider-result projection preserves curve samples, operating bands and detailed source evidence; public Core exports updated.
 - No real manufacturer curves, ratings, settings or timing values are included. Synthetic test fixtures were not copied under tests-later.
 - Remaining: verify source publication authenticity and revisions; ingest real manufacturer catalogues; implement plugin providers for each family; render manufacturer bands/evidence in the TCC surface; complete engineering acceptance.
+
+
+## 2026-12-31 — Root integration recovery checkpoint
+
+- **Canonical root `main`:** `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`.
+- **Authoritative continuation PR #2022 head at checkpoint:** `8f82daa6996082397d79337d2dbee31df6c019d4`.
+- **Root integration status:** #2022 remains open/draft/unmerged; GitHub reports `mergeable=false`, `mergeable_state=dirty`. Continuation source is not counted as canonical-main integrated.
+- **Open contribution inventory:** 42 additional open PRs were enumerated and changed-file inventories retrieved. Semantic per-file review is in progress; do not count path presence as behavior parity.
+- **TCC:** coordination and breaker-timing source is present in #2022; provider registry and manufacturer catalogue source are present. Dedicated TCC provider/coordination/catalogue tests from #2218/#2221/#2222 are absent from the current #2022 tree. UI provider binding remains incomplete: the inspected UI path constructs a fixed IEC/IEEE result rather than resolving via the Application registry. Manufacturer tolerance envelopes are not rendered. TCC is PARTIALLY IMPLEMENTED; INTEGRATION AND TEST ACCEPTANCE PENDING.
+- **87T:** combined #2158 source parity found 16 of 19 product-source files byte-identical to #2022; three shared composition/projection files differ and need selective review. Earlier #2130 fail-closed evaluator guard and #2132 winding-to-CT association contract are unique candidates. Do not merge any 87T branch wholesale.
+- **Status vocabulary:** SOURCE PRESENT, INTEGRATED INTO CONTINUATION, INTEGRATED INTO ROOT MAIN, TESTS AUTHORED, TESTS EXECUTED, ENGINEERING ACCEPTED and GUI ACCEPTED are separate states. None implies another.
+- **Verification:** GitHub metadata, tree/blob parity and static source inspection only. No test, import, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
+- **Active recovery audit:** `audit/ROOT_INTEGRATION_RECOVERY_AUDIT_2026-12-31.md`; Draft PR #2224. New WB implementation is held until root integration and open-PR reconciliation gates are closed.
