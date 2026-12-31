@@ -4431,3 +4431,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Disable the retained Control widget, stop its timer, disconnect its exact timeout callback, and defer external navigation/diagnostic/controller reference release until all cleanup steps succeed.
 - [ ] Continue the complete ownership audit for every remaining workspace/panel timer, asynchronous worker, signal subscription and callback; reconcile any additional gaps before declaring coordinated shutdown source-complete.
 - **Disposition:** WB-96 source implemented on canonical PR #2022. Application remains the owner of worker-executor shutdown/drain. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/fault-injection or active scheduler cancellation acceptance; shutdown acceptance remains pending.
+
+### 2026-12-31 — Common workbench shutdown / WB-97
+
+- [x] Replace the uncancellable route-preview QTimer.singleShot callback with an explicitly owned single-shot timer.
+- [x] Stop the timer whenever pending route intent is discarded or the tool is deactivated/reset.
+- [x] Disconnect the exact timer callback and release the timer during ToolBase/ToolManager disposal.
+- [ ] Continue the complete ownership audit for every remaining workspace/panel timer, asynchronous worker, signal subscription and callback before declaring coordinated shutdown source-complete.
+- **Disposition:** WB-97 source implemented on canonical PR #2022. Latest-pointer coalescing remains intact; no Qt event-loop acceptance has been performed.
