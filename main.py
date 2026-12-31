@@ -3138,9 +3138,9 @@ def _build_application_impl(
     properties_panel = panels_plugin.get_panel("properties"); project_panel = panels_plugin.get_panel("project"); equipment_panel = panels_plugin.get_panel("equipment"); element_list_panel = panels_plugin.get_panel("element_list"); messages_panel = panels_plugin.get_panel("messages"); study_cases_panel = panels_plugin.get_panel("study_cases")
     async_commit_completion_dispatcher = AsyncCommitCompletionDispatcher(parent=window)
     resources["async_commit_completion_dispatcher"] = async_commit_completion_dispatcher
-    properties_panel.bind_async_commit_dispatcher(async_commit_completion_dispatcher)
     for panel_id, panel in (("properties", properties_panel), ("project", project_panel), ("equipment", equipment_panel), ("element_list", element_list_panel), ("messages", messages_panel), ("study_cases", study_cases_panel)):
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
+    properties_panel.bind_async_commit_dispatcher(async_commit_completion_dispatcher)
      properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
     # Preserve transient tool/status feedback in the persistent engineering diagnostics region.
     def _report_engineering_feedback(message: str) -> None:
