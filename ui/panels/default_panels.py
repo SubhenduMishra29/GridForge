@@ -4647,6 +4647,14 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText("Cannot commit DraftNetwork without an active project and SLD document.")
                 self._validation_label.setProperty("role", "validationError")
             return
+        dispatcher = self._async_commit_dispatcher
+        if dispatcher is None or not bool(getattr(dispatcher, "accepting", False)):
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    "Async commit completion is unavailable; no commit was started."
+                )
+                self._validation_label.setProperty("role", "validationError")
+            return
         try:
             future = commit()
         except (RuntimeError, TypeError, ValueError) as exc:
@@ -4665,16 +4673,6 @@ class PropertiesPanelWidget(QWidget):
         if self._validation_label is not None:
             self._validation_label.setText("Validating and committing network in the background…")
             self._validation_label.setProperty("role", "validationInfo")
-        dispatcher = self._async_commit_dispatcher
-        if dispatcher is None:
-            self._abort_async_commit()
-            if self._validation_label is not None:
-                self._validation_label.setText(
-                    "Async commit completion is unavailable; the Application commit was aborted."
-                )
-                self._validation_label.setProperty("role", "validationError")
-            self._refresh_commit_network_action()
-            return
         try:
             dispatcher.register(
                 future=future,
@@ -4683,12 +4681,34 @@ class PropertiesPanelWidget(QWidget):
                 presenter=self._present_async_commit_completion,
                 controller=controller,
             )
-        except BaseException as exc:
-            self._abort_async_commit()
-            if self._validation_label is not None:
-                self._validation_label.setText(f"Could not register commit completion: {exc}")
-                self._validation_label.setProperty("role", "validationError")
-            self._refresh_commit_network_action()
+        except BaseException as registration_error:
+            # Registration failure is exceptional, but the worker may already
+            # have started. Reconcile it synchronously on this UI thread rather
+            # than releasing the single-flight guard while Core work continues.
+            try:
+                result = future.result()
+            except BaseException as worker_error:
+                self._abort_async_commit()
+                self._present_async_commit_completion(
+                    future, None, worker_error, scope, self._application
+                )
+            else:
+                try:
+                    self._application.complete_async_commit(result)
+                except BaseException as finalization_error:
+                    self._present_async_commit_completion(
+                        future, result, finalization_error, scope, self._application
+                    )
+                else:
+                    state_changed = getattr(controller, "state_changed", None)
+                    emit = getattr(state_changed, "emit", None)
+                    if callable(emit):
+                        emit()
+                    self._present_async_commit_completion(
+                        future, result, None, scope, self._application
+                    )
+            if self._validation_label is not None and registration_error:
+                self._validation_label.setProperty("completionRegistrationFallback", True)
 
     def _present_async_commit_completion(
         self,
