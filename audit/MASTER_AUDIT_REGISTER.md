@@ -3569,3 +3569,8 @@ MenuPlugin now requests icons from the shared `action_icon_provider` in PluginCo
 ## GF-MASTER-0244 update — semantic icon mapping pass
 
 Added semantic glyph IDs to the existing generic icon catalogue and explicit icon metadata to canonical surface actions. Static source inventory covers 49 routed leaves across all 14 native menus; common action aliases resolve to their canonical icon IDs. Edit/Study Mode menu actions and first-row navigation now receive semantic glyphs; six project-command icons use the existing canonical action resolver. Unavailable provider placeholders remain disabled/iconless. Discipline-specific toolbar artwork still requires visual/reference validation. Status remains OPEN; no tests or GUI/DPI checks.
+
+
+## GF-MASTER-0244 update — second-row tool icon identity
+
+Static inventory covers all 27 default tool factories: each has either a generic interaction glyph or an exact built-in SymbolRegistry symbol ID (22 built-in symbol definitions). GENERIC_ACTION_GLYPHS is now separate from GENERIC_TOOL_GLYPHS to preserve tool classification semantics; ToolIconAdapter has distinct tool/action lookup paths. Symbol artwork review and GUI/DPI acceptance remain OPEN.
