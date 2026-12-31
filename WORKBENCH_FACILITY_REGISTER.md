@@ -984,3 +984,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### WB-119 — Protection TCC panel callback ownership — 2026-12-31
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionTCCPanel retains the exact borrowed SelectionManager signal and callback identity. Disposal disconnects only that subscription, keeps its ingress fence, and preserves unexpected disconnection failures for the existing ProtectionWorkspace retry queue. Shared SelectionManager state is not cleared. Remaining child-panel callback inventory and runtime/event-loop acceptance are open.
+
+
+### WB-119 follow-up — Protection child panel teardown
+
+ProtectionExplorer and ProtectionInspector now retain exact SelectionManager signal objects and release only their own callbacks. Unexpected disconnection errors propagate to the ProtectionWorkspace retry queue without dropping the retained owner references. Inspector commands and refresh paths reject work after disposal. Remaining: ProtectionGraphicsSurface callback teardown and other workspace/panel ownership inventory; runtime acceptance remains pending.
