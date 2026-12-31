@@ -928,3 +928,14 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Integrated WB-115 provider contracts, immutable coordination projection, breaker timing evidence service, Application activation/rollback and canonical persistence (see audit/WB115_TCC_CORE_SELECTIVE_INTEGRATION_2026-12-31.md).
 - Remaining: validated device-family/provider acquisition and operating bands; equipment-to-relay identity mapping where IDs differ; provider registry and active-workbench binding; visual comparison against ETAP/57-image pack; runtime/engineering acceptance.
 - Source fetch-back only. Tests, imports, compilation, CI, runtime, numerical and GUI checks remain unperformed.
+
+
+### SLD diagnostics/mirroring and transformer 87T contribution reconciliation — 2026-12-31
+
+- Confirmed SLD render-failure diagnostic source is present: authoritative read-model semantic classification, actionable main-window messages, Inspector diagnostic detail, render-diagnostic provider wiring and draft equipment mirror operations.
+- Confirmed terminal-anchor audit document from #2154 already exists in the canonical branch.
+- Narrowed the Inspector's render-diagnostics provider exception handling to expected boundary exceptions; unexpected failures are no longer silently converted into an empty diagnostic list.
+- Confirmed #2158's A3.43–A3.46 transformer 87T evidence, association, adapter, persistence and readiness source is already represented in #2022. The candidate bootstrap is an exact line-subsequence of the current bootstrap; current Application exposes both transformer commissioning read projections and the Inspector carries the read-only 87T status label.
+- Confirmed #2155–#2157 are earlier overlapping approval/evidence slices; #2158 is the consolidated source candidate. No older branch was replayed over the consolidated source.
+- #2148 integral/external installation mode and transformer fail-closed gates are present. The older standalone winding contract was not ported because the current association model is stronger and carries equipment-incarnation, measurement-binding, CT identity/ratio/polarity/phase, P1/P2 and live-topology evidence. The malformed export hunk was excluded.
+- Remaining: finish individual duplicate/supersession accounting for #2130–#2147; perform engineering review and later tests/GUI acceptance. No tests/imports/compilation/CI/runtime/numerical/GUI checks.
