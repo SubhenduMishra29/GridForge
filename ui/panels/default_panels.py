@@ -4696,6 +4696,7 @@ class PropertiesPanelWidget(QWidget):
                 try:
                     self._application.complete_async_commit(result)
                 except BaseException as finalization_error:
+                    self._abort_async_commit()
                     self._present_async_commit_completion(
                         future, result, finalization_error, scope, self._application
                     )
