@@ -267,7 +267,6 @@ class ToolDispatcher:
 
         self._active_tool_id: Optional[str] = None
         self._disposed = False
-        self._dispatch_in_progress = 0
 
     # ========================================================
     # CONFIGURATION
@@ -727,7 +726,6 @@ class ToolDispatcher:
 
         return {
             "disposed": self._disposed,
-            "dispatch_in_progress": self._dispatch_in_progress,
             "active_tool_id": self._active_tool_id,
             "has_tool_provider": self.has_tool_provider(),
             "has_event_bus": self._event_bus is not None,
