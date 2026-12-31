@@ -36,6 +36,7 @@ from ui.core.qt import (
     QChartView,
     QCheckBox,
     QComboBox,
+    QDialog,
     QGroupBox,
     QLabel,
     QLineSeries,
