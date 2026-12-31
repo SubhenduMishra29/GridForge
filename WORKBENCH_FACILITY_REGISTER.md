@@ -900,3 +900,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - MainWindow Edit/Study Mode actions and first-row workspace navigation now receive semantic icons; project commands use their existing canonical action definitions.
 - Discipline toolbar equipment actions continue to use their ToolDefinition icon IDs and exact SymbolRegistry artwork. Visual confirmation against the ETAP reference, all 57 reference images, and high-DPI display remains outstanding.
 - See audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md; status remains OPEN pending visual acceptance.
+
+
+### Second-row default tool icon coverage — 2026-12-31
+
+- Static inventory confirms 27 default tools have a source identity for their toolbar icon: generic interaction glyphs or exact built-in SymbolRegistry IDs (22 built-in equipment symbols).
+- Application action glyphs are isolated in GENERIC_ACTION_GLYPHS so they do not affect contextual_tool_definitions tool classification. ToolIconAdapter separates tool glyph resolution from routed-action glyph resolution.
+- Artwork review/approval and normal/high-DPI visual acceptance remain pending; source identity coverage is not equivalent to approved or visually accepted artwork.
