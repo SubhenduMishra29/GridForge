@@ -240,6 +240,12 @@ def evaluate_differential_scheme(
         raise TypeError("settings must be DifferentialProtectionSettings or None.")
     if not scheme.enabled:
         raise ValueError("A disabled differential scheme cannot be evaluated.")
+    if scheme.protected_object_type == "transformer":
+        raise NotImplementedError(
+            "Transformer ANSI 87 requires an equipment-specific winding, CT association, "
+            "and vector-group/phase compensation contract; the generic differential "
+            "kernel cannot evaluate transformer schemes."
+        )
     if not isinstance(samples, Mapping):
         raise TypeError("samples must be a mapping keyed by measurement binding ID.")
 
