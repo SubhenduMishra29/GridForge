@@ -4572,3 +4572,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile startup-failure and normal shutdown ordering; no matching open contribution PR found.
 - [ ] Perform authorized worker-completion, project/document-switch, startup-failure, shutdown-retry and Qt event-loop acceptance.
 - **Disposition:** WB-109 source correction implemented in main.py. Exact fetch-back/static cleanup-order inspection only; runtime acceptance pending.
+
+
+### 2026-12-31 — Common workbench shutdown / WB-110
+
+- [x] Audit canonical SLD, Control, Protection and Study editor splitter preference callbacks against EditorHost unregistration and disposal.
+- [x] Retain exact signal/callback identities for Control, Protection and Study editor splitter notifications.
+- [x] Add selective, idempotent editor callback disconnection at the existing `dispose_editor()` owner boundary; preserve retryable unexpected failures.
+- [x] Preserve SLDEditor’s existing exact callback registry and panel-owned Properties Inspector, Study Cases and UIUpdateBoundary cleanup paths without duplicate cleanup.
+- [ ] Continue the complete inventory of dynamically-created panel/editor signal bindings, external observers and callback references.
+- [ ] Perform authorized Qt event-loop, editor unregister/re-register, splitter interaction, teardown fault-injection and memory-retention acceptance.
+- **Disposition:** WB-110 source correction implemented in ControlEditor, ProtectionEditor and StudyEditor. Exact source fetch-back/static ownership inspection only; runtime acceptance pending.
