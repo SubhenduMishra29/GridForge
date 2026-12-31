@@ -6,7 +6,7 @@ or issue equipment commands.
 """
 from __future__ import annotations
 
-from math import isfinite, log10
+from math import isfinite
 from typing import Any
 
 from core.protection import (
@@ -37,6 +37,7 @@ from ui.core.qt import (
     QGroupBox,
     QLabel,
     QLineSeries,
+    QLogValueAxis,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -133,18 +134,23 @@ class ProtectionTCCPanel(QGroupBox):
         tokens = resolve_style_tokens()
         self._application = application
         self._selection_manager = selection_manager
+        self._disposed = False
         self._summary = QLabel("Select an ANSI 51 or 51N relay with complete settings.", self)
         self._summary.setWordWrap(True)
         _accessible(self._summary, "Protection TCC status", "Explains the selected relay and the availability or limitations of its time-current characteristic data.", focusable=False)
         self._chart = QChart()
         self._chart.setTitle("IEC 60255 / IEEE C37.112 inverse-time characteristics")
         self._chart.legend().setVisible(True)
-        self._chart_x_axis = QValueAxis()
-        self._chart_y_axis = QValueAxis()
-        self._chart_x_axis.setTitleText("log10(Current / A)")
-        self._chart_y_axis.setTitleText("log10(Operating time / s)")
-        self._chart_x_axis.setLabelFormat("%.2f")
-        self._chart_y_axis.setLabelFormat("%.2f")
+        self._chart_x_axis = QLogValueAxis()
+        self._chart_y_axis = QLogValueAxis()
+        self._chart_x_axis.setBase(10.0)
+        self._chart_y_axis.setBase(10.0)
+        self._chart_x_axis.setTitleText("Current (A) — logarithmic")
+        self._chart_y_axis.setTitleText("Operating time (s) — logarithmic")
+        self._chart_x_axis.setLabelFormat("%.3g")
+        self._chart_y_axis.setLabelFormat("%.3g")
+        self._chart_x_axis.setMinorTickCount(8)
+        self._chart_y_axis.setMinorTickCount(8)
         self._chart.addAxis(self._chart_x_axis, Qt.AlignmentFlag.AlignBottom)
         self._chart.addAxis(self._chart_y_axis, Qt.AlignmentFlag.AlignLeft)
         self._chart_view = QChartView(self._chart, self)
@@ -174,35 +180,64 @@ class ProtectionTCCPanel(QGroupBox):
         self._analysis_splitter.setStretchFactor(0, 2)
         self._analysis_splitter.setStretchFactor(1, 1)
         layout.addWidget(self._analysis_splitter, 1)
-        selection_manager.selection_changed.connect(self._on_selection_changed)
+        self._selection_changed_callback = self._on_selection_changed
+        selection_manager.selection_changed.connect(self._selection_changed_callback)
         self.refresh()
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
 
     def dispose(self) -> None:
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
-        except (RuntimeError, TypeError):
-            pass
+        if self._disposed:
+            return
+        self._disposed = True
+        manager = self._selection_manager
+        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        disconnect = getattr(signal, "disconnect", None)
+        if callable(disconnect):
+            try:
+                disconnect(self._selection_changed_callback)
+            except (RuntimeError, TypeError):
+                pass
+        self._selection_manager = None
+        self._application = None
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
             self._summary.setText("No active project; Protection TCC results are unavailable.")
             return
-        selected = self._selection_manager.selected_ids
+        selected = tuple(self._selection_manager.selected_ids)
         if not selected:
             if _active_project_scope(self._application) == project_scope:
-                self._summary.setText("Select a relay to inspect its configured inverse-time function TCCs.")
+                self._summary.setText("Select one or more relays to compare their configured inverse-time function TCCs.")
             return
-        relay_id = str(selected[0]).split(":", 1)[0]
+        selected_relay_ids = tuple(dict.fromkeys(
+            str(item).split(":", 1)[0].strip()
+            for item in selected
+            if str(item).split(":", 1)[0].strip()
+        ))
         try:
             protection = self._application.read_protection()
-            curve_read_models = self._application.read_protection_tcc_curves(
-                relay_id=relay_id
+            relay_by_id = {
+                str(item.object_id): item for item in protection.relays
+            }
+            selected_relays = tuple(
+                relay_by_id[relay_id]
+                for relay_id in selected_relay_ids
+                if relay_id in relay_by_id
+            )
+            curve_read_models = tuple(
+                (relay_id, curve_model)
+                for relay_id in selected_relay_ids
+                if relay_id in relay_by_id
+                for curve_model in self._application.read_protection_tcc_curves(
+                    relay_id=relay_id
+                )
             )
         except RuntimeError:
             if _active_project_scope(self._application) == project_scope:
@@ -210,16 +245,12 @@ class ProtectionTCCPanel(QGroupBox):
             return
         if _active_project_scope(self._application) != project_scope:
             return
-        relay = next(
-            (item for item in protection.relays if str(item.object_id) == relay_id),
-            None,
-        )
-        if relay is None:
-            self._summary.setText("The selected presentation object is not a relay.")
+        if not selected_relays:
+            self._summary.setText("The selected presentation objects do not resolve to Protection relays.")
             return
         if not curve_read_models:
             self._summary.setText(
-                f"Relay {relay_id} has no configured protection-function elements."
+                "Selected relays have no configured protection-function elements."
             )
             return
 
@@ -227,7 +258,7 @@ class ProtectionTCCPanel(QGroupBox):
         chart_points: dict[str, list[tuple[float, float]]] = {}
         curve_labels: dict[str, str] = {}
         notices: list[str] = []
-        for curve_read_model in curve_read_models:
+        for relay_id, curve_read_model in curve_read_models:
             code = curve_read_model.function_code
             if curve_read_model.curve is None:
                 if curve_read_model.diagnostic:
@@ -237,10 +268,10 @@ class ProtectionTCCPanel(QGroupBox):
                 continue
             model = curve_read_model.curve
             curve_label = f"{model.curve_standard} {model.curve}"
-            element_id = curve_read_model.element_id
+            element_id = f"{relay_id}/{curve_read_model.element_id}"
             chart_points[element_id] = []
             curve_labels[element_id] = (
-                f"{code} · {model.curve_standard} {model.curve}"
+                f"{relay_id} · {code} · {model.curve_standard} {model.curve}"
             )
             for point in model.points:
                 rows.append((
@@ -274,30 +305,30 @@ class ProtectionTCCPanel(QGroupBox):
             series.attachAxis(self._chart_x_axis)
             series.attachAxis(self._chart_y_axis)
             for current_a, operating_time_s in points:
-                # Plot full-precision Core read-model values, not rounded table text.
-                x_value = log10(current_a)
-                y_value = log10(operating_time_s)
-                series.append(x_value, y_value)
-                chart_x.append(x_value)
-                chart_y.append(y_value)
+                # Preserve physical units in the series; QLogValueAxis performs
+                # logarithmic scaling and formats ticks as amperes/seconds.
+                series.append(current_a, operating_time_s)
+                chart_x.append(current_a)
+                chart_y.append(operating_time_s)
         if chart_x and chart_y:
             x_min, x_max = min(chart_x), max(chart_x)
             y_min, y_max = min(chart_y), max(chart_y)
             self._chart_x_axis.setRange(
-                x_min - 0.1, x_max + 0.1 if x_max > x_min else x_max + 0.5
+                x_min / 1.15, x_max * 1.15 if x_max > x_min else x_max * 1.5
             )
             self._chart_y_axis.setRange(
-                y_min - 0.1, y_max + 0.1 if y_max > y_min else y_max + 0.5
+                y_min / 1.15, y_max * 1.15 if y_max > y_min else y_max * 1.5
             )
         self._table.resizeColumnsToContents()
         if rows:
             summary = (
-                f"Relay {relay_id}: generated {len(rows)} immutable TCC samples "
-                "for configured ANSI 51/51N elements. Current values use each "
-                "element's configured pickup basis; CT scaling is not inferred."
+                f"{len(selected_relays)} selected relay(s): generated {len(rows)} "
+                "immutable TCC samples for configured ANSI 51/51N elements. "
+                "Current values use each element's configured pickup basis; "
+                "CT scaling is not inferred."
             )
         else:
-            summary = f"Relay {relay_id}: no eligible ANSI 51/51N TCC was generated."
+            summary = "No eligible ANSI 51/51N TCC was generated for the selected relays."
         if notices:
             summary += "\n\n" + "\n".join(notices)
         if _active_project_scope(self._application) != project_scope:
