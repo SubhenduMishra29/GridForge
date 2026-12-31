@@ -7,6 +7,7 @@ or issue equipment commands.
 from __future__ import annotations
 
 import csv
+from html import escape as html_escape
 from math import isfinite, sqrt
 from typing import Any
 
@@ -212,12 +213,22 @@ class ProtectionTCCPanel(QGroupBox):
         self._fit_button = QPushButton("Fit", self)
         self._zoom_in_button = QPushButton("Zoom +", self)
         self._zoom_out_button = QPushButton("Zoom −", self)
+        self._pan_left_button = QPushButton("←", self)
+        self._pan_right_button = QPushButton("→", self)
+        self._pan_up_button = QPushButton("↑", self)
+        self._pan_down_button = QPushButton("↓", self)
         self._export_button = QPushButton("Export samples CSV…", self)
+        self._report_button = QPushButton("Export report HTML…", self)
         for button, name, description in (
-            (self._fit_button, "Fit TCC curves", "Fit both logarithmic axes to all currently visible characteristic curves."),
+            (self._fit_button, "Fit TCC curves", "Fit both logarithmic axes to all current curves and study points."),
             (self._zoom_in_button, "Zoom in TCC plot", "Zoom in around the geometric centre of the current logarithmic axis ranges."),
             (self._zoom_out_button, "Zoom out TCC plot", "Zoom out around the geometric centre of the current logarithmic axis ranges."),
-            (self._export_button, "Export TCC samples", "Export the current immutable Application-projected curve samples and their relay/function identities to CSV."),
+            (self._pan_left_button, "Pan TCC plot left", "Pan the TCC chart viewport left."),
+            (self._pan_right_button, "Pan TCC plot right", "Pan the TCC chart viewport right."),
+            (self._pan_up_button, "Pan TCC plot up", "Pan the TCC chart viewport up."),
+            (self._pan_down_button, "Pan TCC plot down", "Pan the TCC chart viewport down."),
+            (self._export_button, "Export TCC samples", "Export immutable Application-projected curve samples with relay/function identities to CSV."),
+            (self._report_button, "Export TCC report document", "Export an HTML TCC report containing project/activation provenance, curve samples and selected study-scenario evidence."),
         ):
             button.setAccessibleName(name)
             button.setAccessibleDescription(description)
@@ -227,7 +238,12 @@ class ProtectionTCCPanel(QGroupBox):
         self._fit_button.clicked.connect(self.refresh)
         self._zoom_in_button.clicked.connect(lambda: self._zoom_axes(0.8))
         self._zoom_out_button.clicked.connect(lambda: self._zoom_axes(1.25))
+        self._pan_left_button.clicked.connect(lambda: self._pan_chart(-80.0, 0.0))
+        self._pan_right_button.clicked.connect(lambda: self._pan_chart(80.0, 0.0))
+        self._pan_up_button.clicked.connect(lambda: self._pan_chart(0.0, 80.0))
+        self._pan_down_button.clicked.connect(lambda: self._pan_chart(0.0, -80.0))
         self._export_button.clicked.connect(self._export_samples_csv)
+        self._report_button.clicked.connect(self._export_report_html)
 
         self._curve_controls = QWidget(self)
         self._curve_controls_layout = QHBoxLayout(self._curve_controls)
@@ -354,6 +370,60 @@ class ProtectionTCCPanel(QGroupBox):
             return
         for series in tuple(getattr(self, "_annotation_series", ())):
             series.setVisible(bool(visible))
+
+    def _pan_chart(self, dx: float, dy: float) -> None:
+        if self._disposed:
+            return
+        self._chart.scroll(float(dx), float(dy))
+
+    def _export_report_html(self) -> None:
+        if self._disposed or not self._curve_export_rows or self._curve_export_scope is None:
+            self._summary.setText("No current TCC data is available for a report.")
+            return
+        if _active_project_scope(self._application) != self._curve_export_scope:
+            self._summary.setText("TCC report refused: the active project or activation changed.")
+            return
+        filename, _selected_filter = QFileDialog.getSaveFileName(
+            self, "Export TCC report", "protection_tcc_report.html",
+            "HTML documents (*.html)",
+        )
+        if not filename:
+            return
+        scenario = self._selected_scenario()
+        scenario_id = str(getattr(scenario, "scenario_id", "Not selected")) if scenario is not None else "Not selected"
+        rows = "".join(
+            "<tr>" + "".join(f"<td>{html_escape(str(value))}</td>" for value in row) + "</tr>"
+            for row in self._curve_export_rows
+        )
+        document = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<title>GridForge Protection TCC Report</title>"
+            "<style>body{font-family:Arial,sans-serif;margin:28px;color:#20252b}"
+            "table{border-collapse:collapse;width:100%}th,td{border:1px solid #9aa3ad;padding:6px;text-align:left}"
+            "th{background:#e9edf1}</style></head><body>"
+            "<h1>GridForge Protection Time-Current Characteristic Report</h1>"
+            f"<p><b>Project:</b> {html_escape(self._curve_export_scope[0])}</p>"
+            f"<p><b>Activation generation:</b> {self._curve_export_scope[1]}</p>"
+            f"<p><b>Selected Protection fault scenario:</b> {html_escape(scenario_id)}</p>"
+            "<p><b>Current unit:</b> A. <b>Operating-time unit:</b> s. "
+            "<b>Axes:</b> base-10 logarithmic.</p>"
+            "<p><b>Curve authority:</b> canonical Application Protection TCC read models and Core IEC/IEEE functions. "
+            "No CT scaling or unsupported device-family characteristic is inferred.</p>"
+            "<p><b>Engineer / issue date:</b> not supplied by the current TCC read model.</p>"
+            "<h2>Immutable curve sample schedule</h2><table><thead><tr>"
+            "<th>Function element</th><th>Curve</th><th>Current multiple</th>"
+            "<th>Current (A)</th><th>Operating time (s)</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table></body></html>"
+        )
+        try:
+            with open(filename, "w", encoding="utf-8", newline="") as stream:
+                stream.write(document)
+        except OSError as exc:
+            self._summary.setText(f"TCC report export failed: {type(exc).__name__}: {exc}")
+            return
+        self._summary.setText(
+            f"Exported TCC HTML report with {len(self._curve_export_rows)} sample rows and project/activation provenance."
+        )
 
     def _zoom_axes(self, factor: float) -> None:
         if self._disposed or not isfinite(float(factor)) or factor <= 0.0:
