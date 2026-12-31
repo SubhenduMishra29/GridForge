@@ -947,9 +947,11 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             return
         try:
             results = tuple(reader())
-        except Exception as exc:
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _active_project_scope(self._application) == project_scope:
-                self._summary.setText(f"Protection Study results unavailable: {type(exc).__name__}: {exc}")
+                message = f"Protection Study results unavailable: {type(exc).__name__}: {exc}"
+                self._summary.setText(message)
+                self._tcc_summary.setText("TCC provider coordination unavailable: " + message)
             return
         if _active_project_scope(self._application) != project_scope:
             return
