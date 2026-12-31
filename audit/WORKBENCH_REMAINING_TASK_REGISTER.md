@@ -4448,3 +4448,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve retryable partial cleanup; successfully disposed tool instances are removed while failed owners remain registered for retry.
 - [ ] Continue the complete ownership audit for remaining workspace/panel timers, asynchronous workers, signal subscriptions and callback references before declaring coordinated shutdown source-complete.
 - **Disposition:** WB-98 source implemented on canonical PR #2022. Runtime re-entrancy and failure-retry acceptance remain pending.
+
+### 2026-12-31 — Common workbench shutdown / WB-99
+
+- [x] Give ToolEventBus a terminal close operation that releases exact/wildcard handlers and rejects new subscriptions.
+- [x] Stop an in-progress publication snapshot when a callback closes the bus re-entrantly.
+- [x] Give ToolDispatcher a terminal disposed state/result; block configuration and event publication after disposal and release provider/borrowed bus references.
+- [x] Preserve dependency ownership: ToolDispatcher does not close the shared ToolEventBus or dispose ToolManager.
+- [x] Fence CanvasComposition refresh/project-clear ingress immediately on disposal request; reject re-entrant disposal and retain failed cleanup steps for retry.
+- [ ] Locate and reconcile the canonical ToolDispatcher/ToolEventBus composition owner before wiring terminal bus close into application teardown; source search did not establish an owner in the audited composition files.
+- [ ] Continue the remaining workspace/panel timer, asynchronous worker, signal subscription and callback ownership audit before declaring coordinated shutdown source-complete.
+- **Disposition:** WB-99 source implemented in ui/tools/tool_events.py, ui/tools/tool_dispatcher.py and ui/canvas/canvas_composition.py. No runtime or event-delivery acceptance performed.
