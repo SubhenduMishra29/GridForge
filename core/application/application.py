@@ -148,6 +148,7 @@ from .study import StudyCaseDefinition, StudyExecutionContext, StudyRequest, Stu
 from .protection_study import ProtectionStudyConfiguration, ProtectionStudyHandler
 from .validation import ValidationResult
 from .solver_provider import MultiPluginSolverOrchestrator, SolverProviderRegistry
+from .tcc_provider_registry import TCCProviderRegistry
 from .study_solver_runtime import StudySolverComposition, StudySolverScope
 from .simulation_session import SimulationSessionService
 from .workbench_mode import WorkbenchMode
@@ -280,6 +281,8 @@ class Application:
         self._multi_plugin_solver_orchestrator = MultiPluginSolverOrchestrator(
             self._solver_provider_registry
         )
+        # Protection/TCC providers are plugin-owned; Application owns discovery and lifecycle.
+        self._tcc_provider_registry = TCCProviderRegistry()
         self._simulation_session_service: SimulationSessionService | None = None
         # A committed project transition may leave plugin solver instances
         # whose close() failed. Retain that disposal obligation and retry it
@@ -356,6 +359,11 @@ class Application:
     def multi_plugin_solver_orchestrator(self) -> MultiPluginSolverOrchestrator:
         """Return the Application-owned multi-plugin solver coordinator."""
         return self._multi_plugin_solver_orchestrator
+
+    @property
+    def tcc_provider_registry(self) -> TCCProviderRegistry:
+        """Return the Application-owned registry for plugin TCC providers."""
+        return self._tcc_provider_registry
 
     @property
     def simulation_session_service(self) -> SimulationSessionService:
