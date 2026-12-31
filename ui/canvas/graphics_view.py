@@ -518,28 +518,37 @@ class GraphicsView(QGraphicsView):
         return draft_id, equipment, item
 
     def _rotate_selected_draft_equipment(self, operation: str) -> bool:
-        """Persist DraftNetwork symbol rotation through its Application command."""
+        """Persist DraftNetwork symbol rotation or mirroring through Application."""
         resolved = self._selected_draft_equipment()
         if resolved is None:
             return False
         draft_id, equipment, _item = resolved
         raw_presentation = equipment.get("presentation", {})
         if not isinstance(raw_presentation, Mapping):
-            self.controller.show_status_message("Draft equipment rotation rejected: invalid presentation data.")
+            self.controller.show_status_message("Draft equipment transform rejected: invalid presentation data.")
             return False
         presentation = dict(raw_presentation)
         raw_rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
         if isinstance(raw_rotation, bool) or not isinstance(raw_rotation, (int, float)):
-            self.controller.show_status_message("Draft equipment rotation rejected: invalid current orientation.")
+            self.controller.show_status_message("Draft equipment transform rejected: invalid current orientation.")
             return False
         rotation = float(raw_rotation)
         if not math.isfinite(rotation):
-            self.controller.show_status_message("Draft equipment rotation rejected: non-finite current orientation.")
+            self.controller.show_status_message("Draft equipment transform rejected: non-finite current orientation.")
             return False
         if operation == "rotate_ccw":
             rotation = (rotation - 90.0) % 360.0
         elif operation == "rotate_cw":
             rotation = (rotation + 90.0) % 360.0
+        elif operation in {"flip_h", "flip_v"}:
+            # Match committed-symbol composition: local reflection is applied
+            # before rotation, so negate the angle for a canvas-axis mirror.
+            rotation = (-rotation) % 360.0
+            # DraftSLDProjection and SymbolPreviewItem consume mirror flags
+            # directly from the presentation snapshot (unlike committed
+            # SymbolBase, whose flags live in its properties mapping).
+            mirror_key = "mirror_x" if operation == "flip_h" else "mirror_y"
+            presentation[mirror_key] = not bool(presentation.get(mirror_key, False))
         else:
             return False
         presentation["rotation"] = rotation
@@ -551,11 +560,11 @@ class GraphicsView(QGraphicsView):
                 draft_id=draft_id, changes={"presentation": presentation}, document_id=document_id,
             ))
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(f"Draft equipment rotation rejected: {exc}")
+            self.controller.show_status_message(f"Draft equipment transform rejected: {exc}")
             return False
         if not getattr(result, "success", False):
             self.controller.show_status_message(
-                "Draft equipment rotation rejected: "
+                "Draft equipment transform rejected: "
                 + str(getattr(result, "message", "Application command failed."))
             )
             return False
@@ -678,7 +687,7 @@ class GraphicsView(QGraphicsView):
         group_mode = rotation_mode == "group"
         draft_single_mode = rotation_mode == "draft_single"
         for index, button in enumerate(self._single_symbol_buttons):
-            button.setVisible(not group_mode and (not draft_single_mode or index < 2))
+            button.setVisible(not group_mode)
         for button in self._group_transform_buttons:
             button.setVisible(group_mode)
         self._annotation_quadrant_button.setVisible(not group_mode and not draft_single_mode)
@@ -1027,11 +1036,8 @@ class GraphicsView(QGraphicsView):
             self.controller.show_status_message("Contextual SLD editing is not bound to the active document.")
             return False
         if self._selected_draft_equipment() is not None:
-            if operation in {"rotate_ccw", "rotate_cw"}:
+            if operation in {"rotate_ccw", "rotate_cw", "flip_h", "flip_v"}:
                 return self._rotate_selected_draft_equipment(operation)
-            self.controller.show_status_message(
-                "Draft equipment currently supports rotation only; mirror editing is not enabled."
-            )
             return False
         node, item = self._selected_presentation_node()
         if node is None or item is None:
