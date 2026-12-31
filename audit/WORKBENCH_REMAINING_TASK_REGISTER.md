@@ -4617,3 +4617,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Wire the widget's dispose operation into its actual composition/panel-host destruction owner after confirming the concrete host contract.
 - [ ] Perform Qt signal replacement, deleted-sender, repeated-disposal and document-activation event-loop acceptance.
 - **Disposition:** WB-112 source correction implemented in `ui/panels/element_list_panel.py`. The widget-level release contract exists, but its composition-owned invocation path and runtime acceptance remain open; no generic host teardown was invented.
+
+
+### 2026-12-31 — Messages panel external navigation binding ownership / WB-112
+
+- [x] Audit MessagesPanelWidget's retained selection manager, diagnostic locator, document activator, diagnostic router and Control/Protection routed handler references.
+- [x] Add identity-checked unbind operations for navigation, router and per-workspace routed handlers.
+- [x] Add idempotent dispose(), disposed-state reporting and guards against post-disposal binding/navigation.
+- [x] Release only panel-owned external references and routed navigation payloads; preserve QObject child-owned signal connections and Application/Core authority.
+- [x] Re-fetch latest #2022 ElementListPanelWidget and confirm its unbind_selection_manager()/dispose() implementation is already present; avoid duplicate integration.
+- [ ] Establish the concrete composition/presentation owner invocation path for MessagesPanelWidget.dispose().
+- [ ] Reconcile stale Draft PR #2204 (5 ahead / 36 behind current #2022) against the already-present Element List implementation before any integration or closure.
+- [ ] Continue StudyInspector and SLD document-tabs ownership traces; perform authorized Qt event-loop and teardown acceptance.
+- **Disposition:** MessagesPanelWidget release contract implemented in ui/panels/messages_panel.py. Widget-level ownership only; composition invocation and runtime acceptance remain open. Source fetch-back/static inspection only.
