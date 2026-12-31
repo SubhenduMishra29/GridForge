@@ -35,3 +35,8 @@
 ## Status
 
 PARTIAL / OPEN. Application registry, source-evidence contract and Study plot provider binding are integrated into #2022. Automatic plugin lifecycle, real provider implementations, manufacturer data verification, device-family bands, UI provider selection and engineering acceptance remain outstanding. Source PRs remain open Draft; no merge/close action was taken.
+
+
+## WB-118 manufacturer catalogue follow-up
+
+The immutable exact-key manufacturer TCC catalogue contract from #2222 is integrated. It binds profile identity to manufacturer, model, device family, catalogue revision and characteristic; requires aligned operating bands and matching unique source evidence; and projects exact samples/bands/evidence into provider results. Real manufacturer source verification, catalogue ingestion, family provider implementations and UI evidence/band display remain open. Tests remain deferred.
