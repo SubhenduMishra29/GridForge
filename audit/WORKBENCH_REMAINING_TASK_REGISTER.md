@@ -4572,3 +4572,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile startup-failure and normal shutdown ordering; no matching open contribution PR found.
 - [ ] Perform authorized worker-completion, project/document-switch, startup-failure, shutdown-retry and Qt event-loop acceptance.
 - **Disposition:** WB-109 source correction implemented in main.py. Exact fetch-back/static cleanup-order inspection only; runtime acceptance pending.
+
+
+### 2026-12-31 — Common workbench action-routing lifecycle / WB-111
+
+- [x] Trace the composition-owned UIActionRouter through workspace surfaces, tool shelves, canvas, menus and plugin context.
+- [x] Confirm the router already exposes an explicit idempotent `dispose()` contract that clears handlers, definitions, aliases and provider/error callbacks.
+- [x] Retain the router in composition resources so startup-failure cleanup can release it.
+- [x] Dispose the router after accepted async commit drain and before workspace/editor teardown on startup failure.
+- [x] Add an independently tracked normal presentation-cleanup phase that disposes the router before EngineeringEditorHost shutdown.
+- [x] Search open contributions for matching action-router disposal ownership; no matching open PR found.
+- [ ] Perform authorized retained-reference, repeated-disposal, startup-failure, shutdown-retry and GUI interaction acceptance.
+- **Disposition:** WB-111 source correction implemented in `main.py`, using the existing `UIActionRouter.dispose()` contract. Exact source fetch-back/static cleanup-order inspection only; runtime acceptance pending.
