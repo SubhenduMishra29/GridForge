@@ -1208,6 +1208,27 @@ class ReportsWorkspaceView(QWidget):
         self._update_transient_export_enabled()
 
 
+    def dispose(self) -> None:
+        """Release Reports-owned transient playback and bound callback references."""
+        failures: list[BaseException] = []
+        try:
+            self._transient_result_view.dispose()
+        except BaseException as exc:
+            failures.append(exc)
+        if not failures:
+            self._transient_result_provider = None
+            self._export_handler = None
+            self._case_selection_handler = None
+            self._archive_selection_handler = None
+            self._study_cases_panel = None
+            self._results_by_id.clear()
+            self._archive_records_by_id.clear()
+        if failures:
+            raise BaseExceptionGroup(
+                "Reports workspace disposal incomplete; playback cleanup remains retryable.",
+                failures,
+            )
+
     def bind_study_cases_panel(self, panel: Any) -> None:
         """Bind the existing StudyProjection presentation widgets and case selection."""
         required = (
