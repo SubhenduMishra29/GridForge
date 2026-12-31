@@ -2406,7 +2406,7 @@ class ProtectionWorkspace(QWidget):
 
         self._inspector_tabs = QTabWidget(self)
         self._inspector_tabs.setAccessibleName("Protection inspector views")
-        self._inspector_tabs.setAccessibleDescription("Switch between relay details, measurement bindings, TCC, analysis coverage and coordination study.")
+        self._inspector_tabs.setAccessibleDescription("Switch between relay details, measurement bindings, analysis coverage and coordination study; the linked TCC plot is presented beside the SLD.")
         self._inspector_tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._inspector_tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._inspector_tabs.addTab(self._inspector, "Relay Details")
