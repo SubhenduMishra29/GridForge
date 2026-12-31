@@ -2496,6 +2496,7 @@ class StudyCasesPanelWidget(QWidget):
 
             self._dispose_pending_steps = [
                 ("Study run polling timer", self._run_timer.stop),
+                ("transient result playback", self._transient_result_view.dispose),
                 ("active Study cancellation request", request_active_cancellation),
                 ("Study run and callback ownership", clear_run_ownership),
             ]
