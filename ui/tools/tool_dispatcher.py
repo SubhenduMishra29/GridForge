@@ -433,7 +433,11 @@ class ToolDispatcher:
             )
         except Exception as exc:
             return ToolDispatchResult(
-                status=ToolDispatchStatus.FAILED,
+                status=(
+                    ToolDispatchStatus.DISPOSED
+                    if self._disposed
+                    else ToolDispatchStatus.FAILED
+                ),
                 tool_id=resolved_tool_id,
                 error=exc,
             )
