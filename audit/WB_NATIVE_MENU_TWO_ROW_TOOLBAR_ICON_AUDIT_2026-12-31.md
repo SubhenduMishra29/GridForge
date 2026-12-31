@@ -1,0 +1,43 @@
+# Native menu and two-row toolbar icon audit — 2026-12-31
+
+**Baseline:** PR #2022 continuation branch `balance/engineering-workbench-continuation-2026-12-25`, head `f41db6a121c40ddb0701c801061e2e32f1922c75`.
+**Scope:** Native menu bar, first/top toolbar row, second/contextual toolbar row, icon resolution and icon-to-action mapping.
+**Disposition:** SOURCE REVIEW COMPLETE FOR THIS PASS; ICON PLACEMENT / ARTWORK COVERAGE OPEN. No visual acceptance claimed.
+
+## Findings
+
+### 1. Native menu bar — icon placement still pending
+- `ui/plugins/menu_plugin.py` composes the native hierarchical menu sequence and routes leaf actions through `UIActionRouter`.
+- Menu QAction construction sets object name, tooltip/status tip, checkable state, enabled/checked state, shortcut and dispatch callback, but does not set an icon.
+- `MenuActionSpec` has no icon/icon identifier field, and `MenuPlugin.initialize()` has no shared icon-provider dependency.
+- Required: define canonical action-ID to icon-ID mapping or resolve existing action metadata; reuse `ToolIconAdapter` / `SymbolRegistry` where appropriate; use standard Qt icons only for genuine generic commands. Preserve hierarchy, shortcuts, state, accessibility and router ownership.
+
+### 2. First toolbar row — partial icon implementation
+- First row comprises project-command and workspace-navigation toolbars.
+- `MainWindow.configure_project_command_toolbar()` accepts an icon provider and sets an icon only when a non-null icon is returned. Verify all New/Open/Save/Save As/Undo/Redo artwork.
+- `MainWindow.configure_engineering_chrome()` creates workspace navigation actions as text-only actions; it has no icon-provider argument and assigns no icons to SLD, Control, Protection, Studies or navigation aliases.
+- Required: audit every first-row action; assign correct consistent icons from canonical artwork; retain readable project/revision/save state, shortcuts, routing and accessible names.
+
+### 3. Second toolbar row — icon path exists, coverage is not proven
+- `MainWindow.configure_contextual_toolbar()` accepts an icon provider and requests artwork for canonical action definitions. It is icon-only at 18 px but permits text fallback where artwork is missing.
+- SLD equipment actions are grouped by ToolDefinition category. This does not prove every action has correct artwork.
+- The right utility rail is a separate surface and is not the second top row.
+- Required: enumerate all contextual actions per workspace; map tool/action IDs to correct SymbolRegistry/PaletteSymbolAdapter/ToolIconAdapter artwork; identify missing, duplicate, generic, wrong-category or ambiguous icons; inspect order, separators, enabled/disabled/checked states, DPI, tooltips and text fallback.
+
+## Required icon placement matrix
+
+| Surface | Current source status | Outstanding work |
+|---|---|---|
+| Native menu bar | No QAction icon assignment | Canonical semantic mapping and native menu icons |
+| First row — project commands | Conditional icon-provider path | Verify complete/correct artwork |
+| First row — workspace navigation | Text-only | Add appropriate SLD/Control/Protection/Studies/navigation icons |
+| First row — project state | Text label | Retain as readable status, not a command icon |
+| Second row — contextual commands | Icon-provider path; text fallback permitted | Complete per-workspace icon coverage and semantic correctness |
+| Right utility rail | Separate surface with standard-icon/glyph fallback | Keep separate from first/second top-row audit |
+
+## Acceptance and constraints
+- Do not guess icons from labels; verify action semantics and canonical artwork.
+- Keep `UIActionRouter` as the only dispatch/state authority. Do not add a second toolbar manager, action catalogue, icon registry or command handler.
+- Preserve the 14-menu native sequence and first-row/second-row separation.
+- Static source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, screenshot comparison or DPI acceptance were run.
+- Status remains OPEN / NOT ACCEPTED until mapping is implemented and native menus and both toolbar rows are visually checked against the engineering workbench reference.
