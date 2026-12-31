@@ -1411,6 +1411,7 @@ def create_application(
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_model_manager = CTTransientModelManager()
     ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
+    breaker_timing_evidence_manager = BreakerTimingEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
     # CT model mutations use the canonical Application command journal. The
     # factory is re-applied whenever ProjectLifecycleService replaces the
