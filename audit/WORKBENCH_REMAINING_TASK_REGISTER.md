@@ -4806,3 +4806,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Render manufacturer tolerance bands and source references in the TCC workbench.
 - [ ] Add/run focused tests and engineering/GUI acceptance when authorized.
 - **Status:** PARTIAL / OPEN — catalogue data contract integrated; real data, providers and acceptance remain outstanding.
+
+
+## 2026-12-31 — Root integration recovery gate
+
+- [ ] Resolve #2022's dirty/non-mergeable state against canonical root main through authorized maintainer review.
+- [x] Refresh root main and #2022 exact head; current checkpoint: main `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`, #2022 `8f82daa6996082397d79337d2dbee31df6c019d4`.
+- [x] Enumerate 42 other open PRs and retrieve changed-file inventories.
+- [ ] Complete semantic per-file source parity for all 42 PRs; classify each as integrated, partially integrated, unique, tests/docs only, superseded, stale/conflicting or blocked.
+- [x] Perform initial TCC parity checks: #2216 core coordination/breaker files identical; #2218 tests absent; #2219 UI snapshot stale/different; #2221 registry/contract and #2222 catalogue differ from current baseline.
+- [ ] Integrate/adapt TCC test files; connect UI provider selection to Application registry; render validated operating tolerance envelopes; retain Protection Study grading authority.
+- [x] Perform initial 87T parity checks: #2158 has 16/19 product-source files identical; #2130 and #2132 contain unique safety/association candidates.
+- [ ] Review and selectively integrate 87T unique deltas in dependency order; add missing regression coverage.
+- [ ] Update master audit register with separate source, continuation-integration, root-integration, test-execution and acceptance states.
+- [ ] Resume new WB implementation only after recovery gates are closed.
+- **Audit:** `audit/ROOT_INTEGRATION_RECOVERY_AUDIT_2026-12-31.md`, Draft PR #2224.
+- **Verification:** static GitHub metadata/tree/blob/source inspection only; no test, import, compilation, CI, startup, runtime, numerical or GUI checks.
