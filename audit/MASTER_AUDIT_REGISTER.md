@@ -3574,3 +3574,8 @@ Added semantic glyph IDs to the existing generic icon catalogue and explicit ico
 ## GF-MASTER-0244 update — second-row tool icon identity
 
 Static inventory covers all 27 default tool factories: each has either a generic interaction glyph or an exact built-in SymbolRegistry symbol ID (22 built-in symbol definitions). GENERIC_ACTION_GLYPHS is now separate from GENERIC_TOOL_GLYPHS to preserve tool classification semantics; ToolIconAdapter has distinct tool/action lookup paths. Symbol artwork review and GUI/DPI acceptance remain OPEN.
+
+
+## GF-MASTER-0245 — WB-115 TCC core integration
+
+Selectively integrated contributor WB-115 source from PR #2212/#2213 into #2022: immutable provider contracts, multi-device TCC coordination projection, breaker timing evidence model/service, Application composition, project activation/rollback and canonical project persistence. No wholesale replacement of shared files. TCC UI/provider registry/curve acquisition and verification remain open; tests-later restriction preserved. Source fetch-back only.
