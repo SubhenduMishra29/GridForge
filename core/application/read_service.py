@@ -3493,7 +3493,29 @@ class MeasurementChannelReadService:
         channel = self._measurement_service.get(normalized)
         if channel is None:
             raise KeyError(f"MeasurementChannel '{normalized}' is not available.")
-        validity = channel.validity()
+        # Presentation consumers must not treat an old retained sample as live.
+        # MeasurementChannelService owns the trusted clock and its timestamp domain;
+        # never substitute wall-clock time or compare unrelated clock domains.
+        trusted_time = getattr(self._measurement_service, "trusted_time", None)
+        try:
+            if not callable(trusted_time):
+                raise PermissionError("Trusted measurement clock authority is unavailable.")
+            current_time, current_domain = trusted_time()
+            sample_timestamp = channel.timestamp
+            sample_domain = channel.timestamp_domain
+            if (
+                sample_timestamp is None
+                or channel.stale_after is None
+                or not isinstance(sample_domain, str)
+                or sample_domain != current_domain
+                or sample_timestamp > current_time
+            ):
+                validity = "UNQUALIFIED"
+            else:
+                validity = channel.validity(current_time=float(current_time))
+        except Exception:
+            # Fail closed for presentation without making bulk channel reads fail.
+            validity = "UNQUALIFIED"
         source_reference = getattr(channel, "source_terminal", None)
         equipment_type = getattr(source_reference, "equipment_type", None)
         equipment_type = getattr(equipment_type, "value", equipment_type)
@@ -3521,7 +3543,7 @@ class MeasurementChannelReadService:
             sample_sequence=channel.sample_sequence,
             stale_after=channel.stale_after,
             producer_id=getattr(channel, "producer_id", None),
-            validity=validity.value,
+            validity=getattr(validity, "value", str(validity)),
             source_equipment_type=source_equipment_type,
             commissioning_status=commissioning_status,
             commissioning_diagnostics=tuple(commissioning_diagnostics),
