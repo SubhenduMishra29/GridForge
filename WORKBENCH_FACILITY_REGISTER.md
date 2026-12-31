@@ -982,3 +982,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - **Status vocabulary:** SOURCE PRESENT, INTEGRATED INTO CONTINUATION, INTEGRATED INTO ROOT MAIN, TESTS AUTHORED, TESTS EXECUTED, ENGINEERING ACCEPTED and GUI ACCEPTED are separate states. None implies another.
 - **Verification:** GitHub metadata, tree/blob parity and static source inspection only. No test, import, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
 - **Active recovery audit:** `audit/ROOT_INTEGRATION_RECOVERY_AUDIT_2026-12-31.md`; Draft PR #2224. New WB implementation is held until root integration and open-PR reconciliation gates are closed.
+
+
+### Root recovery refresh — 2026-12-31 (latest fetched continuation head)
+
+- Refreshed #2022 to `7dffe707c995c2cbe1d14f1b121947c72ac47654`; root `main` is `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. Compare: 2,571 ahead / 3 behind; merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`. Root integration remains dirty/non-mergeable and unaccepted.
+- Corrected 87T audit: current #2022 already fails closed for transformer evaluation in both the generic differential kernel and Application service. PR #2130 is semantically covered; do not replay its older guard. PR #2132 is an older association slice superseded by the later association lifecycle/readiness path; #2158 shared-file snapshots remain stale/different and are not to be copied wholesale.
+- Draft PR #2224 remains based on an older #2022 SHA and is a historical audit snapshot, not a current integration branch. No rebase/force update was attempted.
+- Source-level inspection only; tests and engineering/GUI acceptance remain pending.
