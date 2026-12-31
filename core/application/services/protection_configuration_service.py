@@ -1550,6 +1550,20 @@ class ProtectionConfigurationService:
                 message="ANSI 87 evaluation requires the active Core Network and authoritative MeasurementChannel registry.",
                 details={"scheme_id": scheme.scheme_id},
             )
+        if scheme.protected_object_type == "transformer":
+            raise DomainError(
+                code="PROTECTION_DIFFERENTIAL_TRANSFORMER_COMPENSATION_UNSUPPORTED",
+                message=(
+                    "Transformer ANSI 87 evaluation is blocked until an equipment-specific "
+                    "winding/CT association and vector-group/phase compensation contract is available."
+                ),
+                details={
+                    "scheme_id": scheme.scheme_id,
+                    "protected_object_type": scheme.protected_object_type,
+                    "protected_object_id": scheme.protected_object_id,
+                    "evaluation_status": "BLOCKED_UNSUPPORTED_TRANSFORMER_COMPENSATION",
+                },
+            )
         topology_diagnostics = self.validate_measurement_binding_associations(network)
         if topology_diagnostics:
             raise DomainError(
