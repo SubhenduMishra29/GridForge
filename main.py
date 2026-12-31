@@ -236,12 +236,15 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
         if isinstance(workspace, workspace_type):
             operations.append((f"{key}.dispose", workspace.dispose))
 
-    sld_controller = resources.get("sld_controller")
-    if isinstance(sld_controller, SLDController):
-        operations.append(("SLDController.dispose", sld_controller.dispose))
+    # CanvasComposition borrows the canonical SLDController for route-edit
+    # cancellation, presentation unbinding and renderer/projection teardown.
+    # Release that dependent graph before disposing its controller authority.
     canvas_composition = resources.get("canvas_composition")
     if isinstance(canvas_composition, CanvasComposition):
         operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
+    sld_controller = resources.get("sld_controller")
+    if isinstance(sld_controller, SLDController):
+        operations.append(("SLDController.dispose", sld_controller.dispose))
 
     window = resources.get("window")
     if isinstance(window, MainWindow):
@@ -336,11 +339,14 @@ def _shutdown_components(
     instrumentation_workspace = owner.get("instrumentation_workspace")
     if isinstance(instrumentation_workspace, InstrumentationWorkspace):
         operations.append(("InstrumentationWorkspace.dispose", instrumentation_workspace.dispose))
-    if sld_controller is not None:
-        operations.append(("SLDController.dispose", sld_controller.dispose))
+    # CanvasComposition borrows SLDController for route-edit cancellation,
+    # presentation unbinding and renderer/projection teardown. Dispose the
+    # dependent Canvas graph before releasing its controller authority.
     canvas_composition = owner.get("canvas_composition")
     if isinstance(canvas_composition, CanvasComposition):
         operations.append(("CanvasComposition.dispose", canvas_composition.dispose))
+    if sld_controller is not None:
+        operations.append(("SLDController.dispose", sld_controller.dispose))
     if motor_dynamics_dashboard is not None:
         dispose_dashboard = getattr(motor_dynamics_dashboard, "dispose", None)
         if callable(dispose_dashboard):
