@@ -551,7 +551,10 @@ class ProtectionTCCPanel(QGroupBox):
             return
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
+        self._clear_curve_controls()
         self._annotation_series: list[QLineSeries] = []
+        self._curve_export_rows = []
+        self._curve_export_scope = None
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
             self._summary.setText("No active project; Protection TCC results are unavailable.")
