@@ -47,13 +47,13 @@ class ToolIconAdapter:
         # Generic interaction tools own their icon resolution and must not
         # accidentally depend on an equipment symbol with the same ID.
         explicit = definition.icon_id
-        generic = self._generic_icon(definition.tool_id)
+        generic = self._generic_tool_icon(definition.tool_id)
         if generic is None and explicit is not None:
             # Control capability tool IDs can differ from their declared icon
             # IDs (for example normally_open_contact -> contact.no). Resolve
             # generic glyph metadata by either canonical identifier before
             # consulting the equipment SymbolRegistry.
-            generic = self._generic_icon(explicit)
+            generic = self._generic_tool_icon(explicit)
         if generic is not None:
             return generic
 
@@ -108,9 +108,18 @@ class ToolIconAdapter:
         except (KeyError, TypeError, ValueError):
             return None
 
-    def _generic_icon(self, tool_id: str) -> QIcon | None:
-        normalized_id = normalize_tool_id(tool_id)
-        glyph = GENERIC_TOOL_GLYPHS.get(normalized_id) or GENERIC_ACTION_GLYPHS.get(normalized_id)
+    def _generic_tool_icon(self, tool_id: str) -> QIcon | None:
+        glyph = GENERIC_TOOL_GLYPHS.get(normalize_tool_id(tool_id))
+        if glyph is None:
+            return None
+        return self._text_icon(glyph)
+
+    def _generic_icon(self, icon_id: str) -> QIcon | None:
+        normalized_id = normalize_tool_id(icon_id)
+        glyph = (
+            GENERIC_TOOL_GLYPHS.get(normalized_id)
+            or GENERIC_ACTION_GLYPHS.get(normalized_id)
+        )
         if glyph is None:
             return None
         return self._text_icon(glyph)
