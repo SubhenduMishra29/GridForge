@@ -37,7 +37,13 @@ GENERIC_TOOL_GLYPHS: Mapping[str, str] = {
     "comparator.undervoltage": "U<",
     "signal.connect": "SC", "signal.disconnect": "SD",
     "action_binding": "AB", "component.move": "CM", "component.remove": "CR",
-    # Application/menu actions use stable semantic IDs and share the canonical icon resolver.
+}
+
+
+# Presentation glyphs for routed application actions and shell navigation.
+# Kept separate from GENERIC_TOOL_GLYPHS so these IDs cannot change tool
+# classification in contextual_tool_definitions().
+GENERIC_ACTION_GLYPHS: Mapping[str, str] = {
     "project": "P", "instrumentation": "I", "studies": "Σ", "sld": "SLD",
     "control": "CTL", "protection": "PR", "libraries": "LIB", "reports": "RPT",
     "new": "+", "open": "↗", "save": "▣", "save_as": "▣+", "close": "×", "exit": "⇥",
@@ -234,4 +240,4 @@ def contextual_tool_definitions(tool_ids: tuple[str, ...] | list[str], *, editor
     return tuple(definitions)
 
 
-__all__ = ["ToolDefinition", "contextual_tool_definitions", "GENERIC_TOOL_GLYPHS", "normalize_tool_id"]
+__all__ = ["ToolDefinition", "contextual_tool_definitions", "GENERIC_TOOL_GLYPHS", "GENERIC_ACTION_GLYPHS", "normalize_tool_id"]
