@@ -1750,12 +1750,23 @@ class ControlWorkspace(QWidget):
             return
 
     def _stop_scheduler_for_disposal(self) -> None:
+        stop_error: BaseException | None = None
         try:
             self._application.stop_control_scheduler()
-        except (ApplicationError, RuntimeError, ValueError):
-            # An already-stopped or unavailable scheduler still needs its
-            # completed Application-owned Futures collected below.
-            pass
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            # A project transition may already have stopped the scheduler while
+            # making the normal active-project stop command unavailable.
+            stop_error = exc
+
+        state = self._application.control_scheduler_state
+        if state not in {"stopped", "failed"}:
+            error = RuntimeError(
+                "Control scheduler did not reach a terminal state during workspace "
+                f"disposal (state={state!r}); retain the workspace and retry teardown."
+            )
+            if stop_error is not None:
+                raise error from stop_error
+            raise error
 
         if (
             self._application.control_scheduler_future_pending
@@ -1769,19 +1780,34 @@ class ControlWorkspace(QWidget):
                 "after the Application-owned cycle reaches its completion boundary."
             )
 
-        for collect in (
-            self._application.collect_manual_control_cycle_future,
-            self._application.collect_control_scheduler_future,
-        ):
-            future = collect()
-            if future is None:
-                continue
+        retained_manual_future = self._manual_cycle_future
+        collected_manual_future = self._application.collect_manual_control_cycle_future()
+        collected_scheduler_future = self._application.collect_control_scheduler_future()
+        futures = []
+        if collected_manual_future is not None:
+            futures.append(collected_manual_future)
+        elif retained_manual_future is not None:
+            # The Application may already have transferred the completed Future
+            # to another collector; still consume and release this UI-held handle.
+            futures.append(retained_manual_future)
+        if collected_scheduler_future is not None:
+            futures.append(collected_scheduler_future)
+
+        for future in futures:
             try:
                 future.result()
             except BaseException:
                 # The workspace is being disposed: consume the outcome to
                 # release Future ownership, but do not present stale UI feedback.
                 pass
+
+        # Do not retain completed Future/result graphs or stale activation
+        # identities after the Application has discharged its worker ownership.
+        self._manual_cycle_future = None
+        self._manual_cycle_activation = None
+        self._scheduler_activation = None
+        self._scheduler_session_pending = False
+        self._last_cycle_result = None
 
     def set_workbench_mode(self, mode: str) -> None:
         """Project the Application operating mode into the Control Inspector."""
@@ -1802,10 +1828,17 @@ class ControlWorkspace(QWidget):
         if self._disposed and self._dispose_pending_steps == []:
             return
         self._disposed = True
+        self.setEnabled(False)
 
         if self._dispose_pending_steps is None:
             self._dispose_pending_steps = [
                 ("scheduler timer", self._scheduler_timer.stop),
+                (
+                    "scheduler timer callback",
+                    lambda: self._disconnect_owned_signal(
+                        self._scheduler_timer.timeout, self._poll_scheduler
+                    ),
+                ),
                 ("Application control scheduler", self._stop_scheduler_for_disposal),
                 ("instrumentation navigator binding", lambda: self.bind_instrumentation_navigator(None)),
                 (
@@ -1837,6 +1870,13 @@ class ControlWorkspace(QWidget):
                 "ControlWorkspace disposal incomplete; failed cleanup steps remain retryable.",
                 [exc for _label, exc in failures],
             )
+
+        # The widget can remain alive briefly after editor unregistration. Clear
+        # externally supplied callback/navigation owners only after every
+        # retryable teardown operation has succeeded.
+        self._diagnostic_navigation_router = None
+        self._diagnostic_sink = None
+        self._controller = None
 
 
 __all__ = ["ControlWorkspace"]
