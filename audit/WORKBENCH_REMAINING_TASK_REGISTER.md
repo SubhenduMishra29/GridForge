@@ -4734,3 +4734,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete provider registry/curve acquisition and bind TCC projection to the active Protection Study and shared engineering workbench.
 - [ ] Add/run focused tests when the tests-later restriction is lifted; no verification beyond source fetch-back is claimed.
 - Status: PARTIAL / OPEN — WB-115 domain/application/persistence source integrated; UI/provider composition and verification pending.
+
+
+### WB-114/WB-115 — integrated TCC workbench and settings — 2026-12-31
+
+- [x] Integrate Protection SLD/TCC split using the canonical SLD canvas and adjacent TCC analysis pane.
+- [x] Integrate scenario-qualified operating points, phase/ground filters, per-curve visibility, annotations, logarithmic grid, fit/zoom/pan and CSV/HTML export.
+- [x] Integrate accessible ANSI 51/51N IEC/IEEE settings editor through canonical Application update command.
+- [x] Select IEC TMS vs IEEE time_dial in the Application read model and preserve per-standard values in the editor.
+- [x] Narrow scenario-read exception handling and synchronize NODE/PROTECTION selection state.
+- [x] Integrate WB-115 provider contract, coordination projection, breaker timing evidence lifecycle and canonical project persistence.
+- [ ] Add validated fuse/breaker/trip-unit/recloser/motor/transformer provider implementations and operating bands; do not fabricate curves.
+- [ ] Resolve distinct SLD equipment-to-relay identities through canonical associations rather than assuming matching IDs.
+- [ ] Complete provider registry and active workbench integration, visual reference comparison, GUI and engineering acceptance.
+- [ ] Add/run focused tests when tests-later restriction is lifted.
+- **Status:** PARTIAL / OPEN — source integrated; device-family coverage, visual/engineering acceptance and verification remain pending. PR #2210/#2211/#2212/#2213 remain open Draft; no PR merge/close performed.
