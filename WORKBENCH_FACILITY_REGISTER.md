@@ -950,3 +950,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - #2137, #2138, #2139 and #2141 typed compensation/supervision evidence is present in the canonical adapter evidence contract.
 - #2140 adapter evidence lifecycle/readiness, #2142/#2143 persistence/transactional lifecycle, #2144 exact scheme-configuration fingerprint, and #2145 CT evidence snapshot are present in the #2158 consolidated source already on #2022.
 - No older staged branch was replayed. PRs remain open Draft. Engineering acceptance, tests and GUI verification remain pending.
+
+
+### WB-115 provider lifecycle, source evidence and Study plot binding — 2026-12-31
+
+- Integrated Application-owned TCC provider registry with explicit plugin registration/discovery, version/family descriptor validation, deterministic fail-closed provider resolution, provider identity/version validation and owner-checked unregister.
+- Added immutable manufacturer/source citation evidence (manufacturer, equipment model, document title/revision, page, curve reference and optional validated HTTP(S) URI) to provider characteristic results. This is traceability metadata, not proof of authenticity or acceptance.
+- Bound provider-derived IEC/IEEE 51/51N characteristic curves into the existing Protection Coordination Study plot using exact project, activation, completed Study, model/topology and explicit breaker association checks. No second SLD canvas or separate grading engine.
+- PR #2216 duplicates WB-115 core already integrated; #2217 is superseded by #2219; #2220 is superseded by #2221; #2218 tests-only deferred.
+- Remaining: automatic plugin discovery/loading and teardown integration; real manufacturer-backed provider implementations and verified source publications; provider preference persistence; registry-driven UI selection; device-specific tolerance bands; SLD↔TCC cross-highlighting; engineering/GUI acceptance and deferred tests.
