@@ -130,21 +130,30 @@ class AsyncCommitCompletionDispatcher(QObject):
                 application.complete_async_commit(result)
             except BaseException as exc:
                 error = exc
+                try:
+                    abort = getattr(application, "abort_async_commit", None)
+                    if callable(abort):
+                        abort()
+                except BaseException as abort_error:
+                    error = BaseExceptionGroup(
+                        "Async commit finalization failed and its Application guard could not be released.",
+                        [exc, abort_error],
+                    )
             else:
                 state_changed = getattr(controller, "state_changed", None)
                 emit = getattr(state_changed, "emit", None)
                 if callable(emit):
                     try:
                         emit()
-                    except RuntimeError:
+                    except BaseException:
                         pass
         presenter = weak_presenter()
         if presenter is not None:
             try:
                 presenter(future, result, error, scope, application)
-            except RuntimeError:
-                # The panel may have been deleted after the weak method was
-                # resolved; semantic completion has already been finalized.
+            except BaseException:
+                # Presentation failure cannot roll back an already-finalized
+                # Application command or strand the dispatcher queue.
                 pass
 
     def drain_and_close(self) -> None:
