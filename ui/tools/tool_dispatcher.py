@@ -98,6 +98,7 @@ class ToolDispatchStatus(str, Enum):
     NO_TOOL = "no_tool"
     IGNORED = "ignored"
     FAILED = "failed"
+    DISPOSED = "disposed"
 
 
 # ============================================================
@@ -265,6 +266,8 @@ class ToolDispatcher:
         self._event_bus = event_bus
 
         self._active_tool_id: Optional[str] = None
+        self._disposed = False
+        self._dispatch_in_progress = 0
 
     # ========================================================
     # CONFIGURATION
@@ -278,6 +281,7 @@ class ToolDispatcher:
     ) -> None:
         """Set the tool-resolution callback."""
 
+        self._ensure_active()
         if provider is not None and not callable(
             provider
         ):
@@ -295,6 +299,7 @@ class ToolDispatcher:
     ) -> None:
         """Replace the interaction policy."""
 
+        self._ensure_active()
         if not isinstance(
             policy,
             ToolPolicy,
@@ -313,6 +318,7 @@ class ToolDispatcher:
     ) -> None:
         """Set or clear the event bus."""
 
+        self._ensure_active()
         if event_bus is not None and not isinstance(
             event_bus,
             ToolEventBus,
@@ -331,6 +337,7 @@ class ToolDispatcher:
     ) -> None:
         """Set the tool ID used for implicit dispatch."""
 
+        self._ensure_active()
         if tool_id is not None:
             tool_id = self._normalize_tool_id(
                 tool_id
@@ -368,6 +375,8 @@ class ToolDispatcher:
             raise TypeError(
                 "tool_input must be a ToolInput."
             )
+        if self._disposed:
+            return ToolDispatchResult(status=ToolDispatchStatus.DISPOSED)
 
         resolved_tool_id = self._resolve_tool_id(
             action=action,
@@ -382,6 +391,11 @@ class ToolDispatcher:
         tool = self._resolve_tool(
             resolved_tool_id
         )
+        if self._disposed:
+            return ToolDispatchResult(
+                status=ToolDispatchStatus.DISPOSED,
+                tool_id=resolved_tool_id,
+            )
 
         if tool is None:
             return ToolDispatchResult(
@@ -399,6 +413,12 @@ class ToolDispatcher:
                 action,
                 policy_context,
             )
+            if self._disposed:
+                return ToolDispatchResult(
+                    status=ToolDispatchStatus.DISPOSED,
+                    tool_id=resolved_tool_id,
+                    policy_result=policy_result,
+                )
 
             if not policy_result.allowed:
                 return ToolDispatchResult(
@@ -419,6 +439,12 @@ class ToolDispatcher:
                 error=exc,
             )
 
+        if self._disposed:
+            return ToolDispatchResult(
+                status=ToolDispatchStatus.DISPOSED,
+                tool_id=resolved_tool_id,
+                tool_result=tool_result,
+            )
         event_count = self._publish_result_events(
             tool_result
         )
@@ -585,9 +611,10 @@ class ToolDispatcher:
         ``events`` attribute. A result without events is valid.
         """
 
-        if self._event_bus is None:
+        if self._disposed or self._event_bus is None:
             return 0
 
+        event_bus = self._event_bus
         events = getattr(
             tool_result,
             "events",
@@ -611,7 +638,9 @@ class ToolDispatcher:
                     )
                 )
 
-            self._event_bus.publish(
+            if self._disposed or self._event_bus is not event_bus:
+                break
+            event_bus.publish(
                 event
             )
 
@@ -697,11 +726,31 @@ class ToolDispatcher:
         """Return a deterministic diagnostic snapshot."""
 
         return {
+            "disposed": self._disposed,
+            "dispatch_in_progress": self._dispatch_in_progress,
             "active_tool_id": self._active_tool_id,
             "has_tool_provider": self.has_tool_provider(),
             "has_event_bus": self._event_bus is not None,
             "policy": self._policy.get_state(),
         }
+
+    def dispose(self) -> None:
+        """Stop dispatch and release borrowed service references.
+
+        The dispatcher does not own the ToolEventBus or ToolManager; it
+        drops its references without closing either shared dependency.
+        """
+        if self._disposed:
+            return
+        self._disposed = True
+        self._active_tool_id = None
+        self._tool_provider = None
+        self._event_bus = None
+        self._policy = ToolPolicy()
+
+    def _ensure_active(self) -> None:
+        if self._disposed:
+            raise RuntimeError("ToolDispatcher has been disposed.")
 
     def __repr__(self) -> str:
         """Return a concise diagnostic representation."""
