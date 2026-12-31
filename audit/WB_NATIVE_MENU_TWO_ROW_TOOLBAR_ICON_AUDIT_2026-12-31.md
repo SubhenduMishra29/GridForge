@@ -62,3 +62,11 @@
 - First-row project commands (New/Open/Save/Save As/Undo Project/Redo Project) already use the shared _action_icon resolver and now have semantic glyphs for every listed action.
 - Second-row SLD common actions resolve from existing common action icon IDs; discipline-specific tool actions continue to resolve from ToolDefinition metadata and exact SymbolRegistry identities. Missing or unresolvable equipment artwork must still be reviewed against the actual reference pack; fallback glyph presence is not visual acceptance.
 - Static source inventory only. No tests/imports/compilation/CI/startup/runtime/GUI/DPI checks. Visual consistency, icon legibility and reference-pack comparison remain OPEN.
+
+
+## Second-row tool identity coverage — 2026-12-31
+
+- Static inventory of the default tool factory registry found 27 tools. All 27 have an icon source: 7 interaction/placement tools resolve from GENERIC_TOOL_GLYPHS and the remaining equipment tools have exact matching IDs in the built-in SymbolRegistry catalogue (22 symbol definitions).
+- The action glyphs were separated into GENERIC_ACTION_GLYPHS rather than being mixed into GENERIC_TOOL_GLYPHS. This is important because contextual_tool_definitions uses GENERIC_TOOL_GLYPHS to classify tool IDs; application action IDs must not silently change equipment/tool classification.
+- ToolIconAdapter now resolves tool identity only against GENERIC_TOOL_GLYPHS or the exact declared SymbolRegistry icon ID, while routed application actions can resolve GENERIC_ACTION_GLYPHS through icon_for_icon_id. This preserves exact tool-vs-action identity and avoids accidental fallback to unrelated equipment artwork.
+- This establishes static identity coverage, not artwork approval: built-in symbol definitions have separate geometry/terminal-anchor/source-use review states, and their small toolbar renderings still require comparison against the approved reference pack and normal/high-DPI visual inspection.
