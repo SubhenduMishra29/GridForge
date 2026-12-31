@@ -3,7 +3,7 @@
 ## Baseline and scan
 
 - Canonical working branch: `balance/engineering-workbench-continuation-2026-12-25`, PR #2022 (open Draft).
-- Repository scan observed 36 open PRs total, including #2022; 35 other open contributions were listed at scan time. The #2214 contributor inventory listed 33 additional PRs at its earlier refresh and is therefore a moving snapshot, not the current count.
+- Initial repository scan observed 36 open PRs; refreshed scan observed 42 open PRs total, including #2022 and 41 other open contributions. The #2214 contributor inventory listed 33 additional PRs at its earlier refresh and is therefore a moving snapshot.
 - All contributor PRs remain open Draft unless separately changed by their owners. No merge or close action was taken in this reconciliation.
 - Source-only constraints remain active: no tests, imports, compilation, CI/workflows, startup, runtime, numerical or GUI checks.
 
@@ -23,7 +23,7 @@
 - #2158 A3.43–A3.46: current #2022 already contains the core association, adapter, approval, persistence, CT snapshot and readiness files at matching blob SHAs. The candidate bootstrap is an exact line-subsequence of current bootstrap; current Application includes both commissioning read projections, and Protection Inspector has the read-only 87T status projection. Current source includes newer WB-115 TCC additions on top.
 - #2155–#2157: earlier overlapping approval/evidence slices; consolidated #2158 source is retained. Do not replay older versions over current files.
 - #2148: integral/external/legacy-unqualified installation-mode metadata and fail-closed transformer evaluation gates are present. The older standalone `TransformerDifferentialWindingContract` was not ported because the canonical `TransformerDifferentialCTAssociation` model is richer (equipment incarnation, binding identity, CT identity/ratio/polarity/phase, P1/P2 and live topology evidence). The malformed `core/protection/__init__.py` export hunk was excluded.
-- Remaining #2130–#2147: final individual duplicate/supersession accounting is still open; use the dependency chain and current canonical 87T source, not wholesale staged branch replay.
+- #2130–#2147: grouped source disposition completed against consolidated #2158. Fail-closed gates, association/topology, lifecycle/readiness, typed compensation/supervision evidence, adapter persistence, scheme fingerprint and CT snapshot are already present; #2131/#2134 are audit/contract checkpoints without a separate source transplant.
 
 ### SLD diagnostics, symbol transforms and geometry
 - #2149: authoritative read-model semantic classification is present in `ui/canvas/sld_canvas_render_system.py`.
@@ -45,9 +45,21 @@
 
 ## Status
 
-PARTIAL / OPEN. WB-114/WB-115 TCC source is integrated. SLD diagnostic/mirroring and major transformer 87T source are confirmed present. The lifecycle candidate #2203 has no unique transplant in inspected paths. #2148 is selectively integrated with its older winding contract superseded. The remaining #2130–#2147 staged PRs and other open contributions still require per-PR accounting. No PR merge/close, tests, imports, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
+PARTIAL / OPEN. WB-114/WB-115 TCC source, provider registry/source evidence, and Study plot binding are integrated. SLD diagnostic/mirroring and transformer 87T source are confirmed present. #2203 has no unique transplant in inspected paths. #2148 is selectively integrated with its older winding contract superseded. The newly observed #2216–#2221 contributions are dispositioned: #2216 duplicate core, #2217 superseded by #2219, #2218 tests-only deferred, #2219 integrated, #2220 superseded by #2221, #2221 integrated. Automatic plugin loading, real device-family providers, source publication validation, registry-to-UI selection, and engineering acceptance remain open. No PR merge/close, tests, imports, compilation, CI, startup, runtime, numerical or GUI acceptance is claimed.
 
 
 ## Transformer 87T staged chain follow-up — 2026-12-31
 
 The earlier #2130–#2147 per-PR accounting task is now resolved at source level. Current #2022 contains the canonical fail-closed, association/topology, lifecycle/readiness, typed compensation/supervision, adapter evidence lifecycle, persistence/transaction, exact scheme fingerprint and CT snapshot components through the consolidated #2158 implementation. #2131/#2134 require no separate source transplant. The older #2155–#2157 approval/evidence branches are superseded by #2158. No older branch was replayed. Only engineering acceptance and deferred tests/GUI verification remain open.
+
+
+## WB-116/WB-117 follow-up — refreshed open-PR scan
+
+- Refreshed open PR count: 42 total, including #2022.
+- #2216: core source duplicates WB-115 already integrated from #2212/#2213; test files deferred.
+- #2217: superseded UI binding version; #2219 is the selected revision.
+- #2218: tests-only; deferred under tests-later.
+- #2219: integrated provider-derived ANSI 51/51N curves into the existing Protection Coordination Study plot, retaining exact project/Study binding and explicit breaker association. No new SLD canvas or grading authority.
+- #2220: provider registry source superseded by #2221.
+- #2221: integrated Application-owned provider registry and detailed TCCSourceEvidence contract onto current #2022; strengthened URI/evidence-ID validation.
+- Remaining: actual plugin providers/manufacturer curves, automatic plugin lifecycle hooks, registry-driven UI provider selection, device-specific bands and acceptance.
