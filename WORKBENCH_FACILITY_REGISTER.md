@@ -979,3 +979,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### WB-99/WB-100 — ToolEventBus ownership disposition — 2026-12-31
 
 **Status: SOURCE AUDIT RESOLVED FOR CURRENT COMPOSITION.** ToolDispatcher borrows ToolEventBus and releases only its own reference; ToolManager owns tool instances, not the bus. No ToolEventBus/ToolDispatcher instance is wired by the scanned active #2022 startup/presentation/canvas composition. Do not close a borrowed bus or add a duplicate event bus. If the legacy dispatcher is reintroduced, establish one composition-root bus owner and close it only after borrower/subscriber teardown. Remaining dynamic panel/editor callbacks, timers and async completion ownership are still under review; runtime acceptance is pending.
+
+
+### WB-119 — Protection TCC panel callback ownership — 2026-12-31
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionTCCPanel retains the exact borrowed SelectionManager signal and callback identity. Disposal disconnects only that subscription, keeps its ingress fence, and preserves unexpected disconnection failures for the existing ProtectionWorkspace retry queue. Shared SelectionManager state is not cleared. Remaining child-panel callback inventory and runtime/event-loop acceptance are open.
