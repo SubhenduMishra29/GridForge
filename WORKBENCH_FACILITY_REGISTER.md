@@ -907,3 +907,13 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Static inventory confirms 27 default tools have a source identity for their toolbar icon: generic interaction glyphs or exact built-in SymbolRegistry IDs (22 built-in equipment symbols).
 - Application action glyphs are isolated in GENERIC_ACTION_GLYPHS so they do not affect contextual_tool_definitions tool classification. ToolIconAdapter separates tool glyph resolution from routed-action glyph resolution.
 - Artwork review/approval and normal/high-DPI visual acceptance remain pending; source identity coverage is not equivalent to approved or visually accepted artwork.
+
+
+### WB-115 TCC core integration — 2026-12-31
+
+- Integrated the three WB-115 source contracts/projections from contributor PR #2212/#2213 into the canonical #2022 continuation.
+- Application composition now owns the breaker timing evidence manager, command handler factory, command-producing service and TCC coordination service.
+- Project activation restores the candidate project's breaker timing records and lifecycle compensation restores the previous register on failure.
+- Canonical project persistence now serializes/deserializes typed breaker timing evidence, enforces project ownership and unique evidence IDs, and admits the field through the canonical allowlist.
+- Integration was selective against the current branch; older shared bootstrap/persistence files were not copied wholesale. Tests from the contribution were not ported under tests-later. TCC UI/provider registry/curve acquisition remain open.
+- Source fetch-back confirmed the new modules and updated composition/persistence files. No tests, imports, compilation, CI, runtime, numerical or GUI checks were run.
