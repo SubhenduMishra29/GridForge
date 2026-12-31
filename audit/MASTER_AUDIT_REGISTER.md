@@ -3468,3 +3468,12 @@ Generic temperature inventory replacement now rejects any modification to `commi
 The dispatcher is parented to the composition MainWindow and retained in composition resources. Both startup-failure and accepted normal-shutdown cleanup drain and close it before `Application.shutdown()`: ingress closes, accepted Futures are waited, and each completion is consumed exactly once before the Application executor is torn down. The panel checks dispatcher availability before starting work; an exceptional registration failure is reconciled synchronously on the UI thread rather than releasing the guard while the worker may still be mutating Core.
 
 **Verification boundary:** Exact source fetch-back and static ownership/order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime/event-loop acceptance remains pending.
+
+
+## 2026-12-31 — WB-106: Study Future callback ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** Both `StudyCaseController.run_study()` and `run_draft_study()` previously registered Future callbacks that closed over `self`, retaining the controller until worker completion. A shared `_release_scope_when_future_completes()` now captures only `weakref.ref(controller)`, Study ID and exact run-scope token. If the controller no longer exists, the callback exits; otherwise it removes only its matching active-scope entry under the existing lock. The Application StudyService continues to own execution, cancellation, result storage and lifecycle events. No worker-thread UI presentation or semantic event publication was added.
+
+**Contribution reconciliation:** No separate open PR was found matching asynchronous Future completion or Study controller ownership. No PR was merged or closed.
+
+**Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop or worker-race checks. Acceptance pending.
