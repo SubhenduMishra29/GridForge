@@ -64,3 +64,8 @@ Added immutable exact-key manufacturer TCC profile/catalogue contract and public
 ### WB-114 settings retention correction — 2026-12-31
 
 A source re-check found that the first editor version wrote the same dial value to both `TMS` and `time_dial`, despite the earlier integration note describing independent retention. The dialog now retains the outgoing value when switching IEC/IEEE standards, restores the incoming standard's own value, and persists `TMS` and `time_dial` independently through the existing Application update command. Legacy one-key configurations remain readable through the existing fallback. This correction does not alter CT ratio/current-basis provenance. Source fetch-back only; no tests, imports, compilation, CI, startup, runtime, GUI or numerical checks. WB-114 remains partial pending device-family curves, SLD synchronization, coordination grading, breaker timing and report/export acceptance.
+
+
+### WB-114 follow-up — per-standard curve-family retention — 2026-12-31
+
+The settings editor now retains both the IEC and IEEE dial values and the selected curve family for each standard while switching between standards. Only the active standard's curve family is persisted with the selected standard; each standard's dial remains under its own setting key. This prevents an IEC family selection from being lost when previewing IEEE families and switching back before saving. The earlier WB-114 note about dial retention is now extended to include in-dialog curve-family retention. Source fetch-back only; acceptance remains pending.
