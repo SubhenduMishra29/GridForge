@@ -969,3 +969,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Provider-result projection preserves curve samples, operating bands and detailed source evidence; public Core exports updated.
 - No real manufacturer curves, ratings, settings or timing values are included. Synthetic test fixtures were not copied under tests-later.
 - Remaining: verify source publication authenticity and revisions; ingest real manufacturer catalogues; implement plugin providers for each family; render manufacturer bands/evidence in the TCC surface; complete engineering acceptance.
+
+
+### WB-114 — IEC/IEEE TCC settings retention — 2026-12-31
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** The settings editor retains IEC TMS and IEEE time dial independently while switching curve standards and writes each value to its own Protection setting key through the Application command path. Legacy single-key configurations remain supported by the existing read-model fallback. Device-family providers, manufacturer-backed curves, SLD synchronization, coordination grading, breaker timing, reporting and interactive/engineering acceptance remain open. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
