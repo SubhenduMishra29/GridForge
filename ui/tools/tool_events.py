@@ -171,6 +171,7 @@ class ToolEventBus:
         Subscribe to all ToolEvent types.
         """
 
+        self._ensure_open()
         self._validate_handler(
             handler
         )
