@@ -26376,3 +26376,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 [2026-12-31] WB-114 TCC settings correction: ProtectionTCCSettingsDialog now retains IEC TMS and IEEE time dial independently during standard switching and persists them under distinct setting keys through the canonical Application update command. Corrected the panel module ownership docstring and audit/remaining-task records. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. TCC device-family coverage and engineering acceptance remain open.
+
+
+[2026-12-31] WB-99/WB-100 ownership disposition: ToolDispatcher is a borrower of ToolEventBus; dispose() drops its reference and does not close the bus or dispose ToolManager. ToolManager owns tool instances but not the bus. The scanned active #2022 startup/presentation/canvas composition does not construct or wire a ToolEventBus/ToolDispatcher instance. Treat this as an uninstantiated legacy dispatch subsystem; do not add a terminal bus-close hook or a second event bus. If reintroduced, one composition-root owner must close the bus only after borrowers and subscribers are detached. Remaining dynamic panel/editor callbacks, timers and asynchronous ownership audit remains open. Source-only; no runtime/event-loop checks.
