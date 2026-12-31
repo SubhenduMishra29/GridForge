@@ -262,6 +262,10 @@ class MainWindow(QMainWindow):
         for workspace_id in ("sld", "control", "protection", "studies"):
             action = QAction(mode_labels[workspace_id], self)
             action.setObjectName(f"GridForgeStudyMode_{workspace_id}")
+            if icon_provider is not None:
+                icon = icon_provider(workspace_id)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setCheckable(True)
             action.setToolTip(f"Open the {mode_labels[workspace_id]} study workspace.")
             action.setStatusTip(f"Switch to the {mode_labels[workspace_id]} study workspace.")
@@ -273,6 +277,10 @@ class MainWindow(QMainWindow):
             study_actions[workspace_id] = action
         edit_action = QAction("Edit Mode", self)
         edit_action.setObjectName("GridForgeEditMode")
+        if icon_provider is not None:
+            icon = icon_provider("edit")
+            if icon is not None and not icon.isNull():
+                edit_action.setIcon(icon)
         edit_action.setCheckable(True)
         edit_action.setToolTip("Enable base engineering authoring across SLD, Control and Protection.")
         edit_action.setStatusTip("Switch to Edit Mode without changing the active discipline.")
@@ -280,6 +288,10 @@ class MainWindow(QMainWindow):
         modes_menu.insertAction(study_menu.menuAction(), edit_action)
         modes_menu.insertSeparator(study_menu.menuAction())
         study_menu.menuAction().setCheckable(True)
+        if icon_provider is not None:
+            icon = icon_provider("studies")
+            if icon is not None and not icon.isNull():
+                study_menu.menuAction().setIcon(icon)
         study_menu.menuAction().setToolTip("Study workflows with base engineering data protected from modification.")
         study_menu.menuAction().triggered.connect(
             lambda _checked=False: self._select_workbench_mode("study")
