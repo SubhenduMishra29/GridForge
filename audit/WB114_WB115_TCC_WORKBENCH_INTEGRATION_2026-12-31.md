@@ -69,3 +69,8 @@ A source re-check found that the first editor version wrote the same dial value 
 ### WB-114 follow-up — per-standard curve-family retention — 2026-12-31
 
 The settings editor now retains both the IEC and IEEE dial values and the selected curve family for each standard while switching between standards. Only the active standard's curve family is persisted with the selected standard; each standard's dial remains under its own setting key. This prevents an IEC family selection from being lost when previewing IEEE families and switching back before saving. The earlier WB-114 note about dial retention is now extended to include in-dialog curve-family retention. Source fetch-back only; acceptance remains pending.
+
+
+### WB-119 — Protection TCC selection callback teardown — 2026-12-31
+
+ProtectionTCCPanel now retains the exact borrowed SelectionManager signal object and callback identity. Its dispose() disconnects only this panel's callback, keeps the disposed-state fence, and releases Application/SelectionManager references only after the disconnect step completes or Qt confirms that the sender/connection is already gone. Unexpected failures propagate into ProtectionWorkspace's existing retryable disposal queue. This preserves the single shared SelectionManager and avoids blanket subscriber removal. Source-only; runtime/event-loop acceptance remains pending.
