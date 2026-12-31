@@ -1,6 +1,11 @@
 """Public API for the GridForge V2 protection subsystem."""
 
 from .context import ProtectionContext
+from .tcc_provider_contract import (
+    TCCDeviceFamily, TCCScalarInput, TCCCharacteristicRequest,
+    TCCCharacteristicPoint, TCCOperatingBand, TCCSourceEvidence,
+    TCCCharacteristicResult, TCCCharacteristicProvider,
+)
 from .decision import ProtectionDecision
 from .relay_input import DerivedRelayMeasurement, RelayInput
 from .relay_base import RelayBase
@@ -75,6 +80,9 @@ from .function_catalog import (
 )
 
 __all__ = [
+    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
+    "TCCCharacteristicResult", "TCCCharacteristicProvider",
     "ProtectionContext", "ProtectionDecision", "RelayInput", "DerivedRelayMeasurement", "RelayBase",
     "ProtectionElement", "ProtectionElementState", "ProtectionSystem",
     "ProtectionInputContract", "ProtectionFunctionInputContract", "CONTRACT_24", "CONTRACT_32", "CONTRACT_64", "CONTRACT_64REF", "ANSI64Settings", "ANSI64Relay", "ANSI64REFSettings", "ANSI64REFRelay",
