@@ -173,6 +173,12 @@ def _append_owned_subscription_cleanup(
 
     operations.append(("Composition-owned UI signal callbacks", lambda: _disconnect_owned_ui_signals(resources)))
 
+    navigation_controller = getattr(resources.get("canvas_composition"), "navigation_controller", None)
+    viewport_observer = resources.get("viewport_change_observer")
+    remove_zoom_listener = getattr(navigation_controller, "remove_zoom_changed_listener", None)
+    if callable(remove_zoom_listener) and callable(viewport_observer):
+        operations.append(("SLDNavigationController.remove_zoom_changed_listener", lambda observer=viewport_observer, release=remove_zoom_listener: release(observer)))
+
     project_workspace_adapter = resources.get("project_workspace_adapter")
     workspace_observer = resources.get("project_workspace_observer")
     if project_workspace_adapter is not None:
@@ -1008,6 +1014,7 @@ def _build_application_impl(
     def _persist_viewport_change(*_args: object) -> None:
         _capture_active_viewport()
 
+    resources["viewport_change_observer"] = _persist_viewport_change
     canvas_composition.navigation_controller.add_zoom_changed_listener(
         _persist_viewport_change
     )
@@ -1351,7 +1358,7 @@ def _build_application_impl(
             return
         _refresh_status()
 
-    commit_poll_timer.timeout.connect(_poll_async_commit)
+    _connect_owned_ui_signal(resources, commit_poll_timer.timeout, _poll_async_commit)
 
     def _commit_network() -> None:
         """Commit DraftNetwork off-thread and publish completion on the UI thread."""
@@ -3120,7 +3127,7 @@ def _build_application_impl(
     resources["sld_layer_manager_panel"] = layer_manager_panel
     layer_manager_panel.subscribe()
     layer_manager_panel.setObjectName("SLDLayerManagerPanel")
-    canvas_composition.view.layers_requested.connect(_show_layer_manager)
+    _connect_owned_ui_signal(resources, canvas_composition.view.layers_requested, _show_layer_manager)
     if "project" in detached:
         explorer_tabs.addTab(detached["project"], "Project")
     if "equipment" in detached:
