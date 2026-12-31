@@ -4537,3 +4537,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile contribution overlap; no separate matching open PR found.
 - [ ] Perform authorized Future completion, controller-disposal and event-loop race acceptance.
 - **Disposition:** WB-106 source correction implemented in `ui/controllers/study_case_controller.py`. Exact fetch-back/static inspection only; runtime acceptance pending.
+
+
+### 2026-12-31 — Common workbench asynchronous ownership / WB-107
+
+- [x] Reconcile StudyCasesPanel Future polling timer ownership.
+- [x] Retain and disconnect the exact `_poll_run_future` callback during retryable panel disposal.
+- [x] Confirm disposed-state fence remains in the polling slot.
+- [x] Reconcile ControlWorkspace scheduler timer/Future collection and retryable teardown.
+- [x] Reconcile composition-owned main-shell DraftNetwork polling and WB-105 Properties Inspector dispatcher.
+- [x] Reconcile Application StudyService cancellation and repeatable executor drain.
+- [x] Search open contributions for overlapping Study/Control Future lifecycle work; no matching open PR found.
+- [ ] Perform authorized Qt event-loop, Future completion, teardown retry and worker-race acceptance.
+- **Disposition:** WB-107 source correction implemented in `ui/panels/study_cases_panel.py`; related paths reviewed without duplicate rewrites. Exact fetch-back/static inspection only; runtime acceptance pending.
