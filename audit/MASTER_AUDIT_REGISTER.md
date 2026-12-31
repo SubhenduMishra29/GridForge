@@ -3391,3 +3391,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** the tool now owns a single-shot QTimer. Pending-route discard stops the timer and resets the scheduling marker; ToolBase disposal reaches the tool's on_dispose() hook, which disconnects the exact timeout callback and releases the timer reference. Latest-pointer coalescing and the active-tool fence remain unchanged. ToolManager remains the authoritative tool-instance/lifecycle owner.
 
 **Verification boundary:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or Qt event-loop/fault-injection checks. Acceptance pending.
+
+## 2026-12-31 — WB-98: ToolManager disposal gate and re-entrant cleanup protection
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** ToolManager previously set its terminal disposed flag only after all tool cleanup completed and had no in-progress guard. A tool teardown callback could re-enter disposal, or attempt registration/activation while the manager was partway through releasing tool instances.
+
+**Correction:** disposal now sets a persistent requested state before invoking callbacks, rejects new guarded tool operations while teardown is pending, rejects recursive dispose() entry, and releases the in-progress marker in finally. Partial cleanup remains retryable: successfully disposed tool instances are removed, while failed instances remain owned for the next explicit pass. The public state snapshot reports requested/in-progress/completed state without triggering active-only accessors.
+
+**Verification boundary:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or re-entrancy/failure-injection checks. Acceptance pending.
