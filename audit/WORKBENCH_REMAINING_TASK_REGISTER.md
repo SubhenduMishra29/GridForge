@@ -4689,7 +4689,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add validated provider implementations and manufacturer evidence for fuse families, LV/MV breakers/trip units, reclosers, motor protection and transformer-specific curves. No authoritative provider data was found; unsupported families remain fail-closed.
 - [ ] Integrate provider-supplied min/max operating bands, tolerance envelopes and device-specific instantaneous/definite-time overlays.
 - [ ] Add a canonical equipment-to-relay association resolver where SLD and relay identities differ.
-- [ ] Add pan, persistent view preferences, scenario/revision comparison, settings schedules, TCC title block, print preview and PDF/document export.
+- [ ] Add persistent view preferences, scenario/revision comparison, settings schedules, complete title-block author/date capture, print preview and PDF export. HTML document export is implemented; PDF/print-preview is not.
 - [ ] Complete engineering numerical, GUI, save/reopen and device-family acceptance.
 - **Disposition:** major TCC UI and linked-workspace source implementation added; remaining provider/data/report/acceptance work is explicitly open. Do not mark the TCC product complete.
 - **Verification:** source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/export round-trip checks run.
