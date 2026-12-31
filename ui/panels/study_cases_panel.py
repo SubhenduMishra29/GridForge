@@ -70,6 +70,8 @@ class StudyCasesPanelWidget(QWidget):
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
         self._run_timer.timeout.connect(self._poll_run_future)
+        self._disposed = False
+        self._dispose_pending_steps: list[tuple[str, Callable[[], None]]] | None = None
 
         self._case_name = QLineEdit(self)
         self._case_name.setPlaceholderText("Optional Study Case name")
@@ -2392,7 +2394,7 @@ class StudyCasesPanelWidget(QWidget):
         handler: Callable[[UUID], object] | None,
         button: QPushButton,
     ) -> None:
-        if not self._study_mode_enabled:
+        if self._disposed or not self._study_mode_enabled:
             return
         if study_id is None or handler is None or self._run_future is not None:
             return
@@ -2426,6 +2428,9 @@ class StudyCasesPanelWidget(QWidget):
             self._cancel.setEnabled(True)
 
     def _poll_run_future(self) -> None:
+        if self._disposed:
+            self._run_timer.stop()
+            return
         future = self._run_future
         if future is None or not future.done():
             return
@@ -2456,6 +2461,60 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel.setText("Cancel Study")
         self._run.setEnabled(True)
         self._update_draft_run_enabled()
+
+    def dispose(self) -> None:
+        """Stop Study polling and release the active run's UI ownership retryably."""
+        if self._disposed and self._dispose_pending_steps == []:
+            return
+        self._disposed = True
+
+        if self._dispose_pending_steps is None:
+            study_id = self._active_study_id
+            cancel_handler = self._cancel_handler
+
+            def request_active_cancellation() -> None:
+                if study_id is not None and callable(cancel_handler):
+                    # Cancellation is a request; the Application-owned StudyService
+                    # remains responsible for draining the worker during shutdown.
+                    cancel_handler(study_id)
+
+            def clear_run_ownership() -> None:
+                self._run_future = None
+                self._active_study_id = None
+                self._active_run_button = None
+                self._run_handler = None
+                self._run_draft_handler = None
+                self._cancel_handler = None
+                self._run_error_handler = None
+                self._selection_changed_handler = None
+                self._export_handler = None
+                self._result_selection_handler = None
+                self._archive_search_handler = None
+                self._archive_selection_handler = None
+                self._archive_comparison_handler = None
+                self._contingency_navigation_handler = None
+
+            self._dispose_pending_steps = [
+                ("Study run polling timer", self._run_timer.stop),
+                ("active Study cancellation request", request_active_cancellation),
+                ("Study run and callback ownership", clear_run_ownership),
+            ]
+
+        failures: list[BaseException] = []
+        remaining: list[tuple[str, Callable[[], None]]] = []
+        for label, operation in self._dispose_pending_steps:
+            try:
+                operation()
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((label, operation))
+        self._dispose_pending_steps = remaining
+
+        if failures:
+            raise BaseExceptionGroup(
+                "Study Cases panel disposal incomplete; failed cleanup steps remain retryable.",
+                failures,
+            )
 
 
 __all__ = ["StudyCasesPanelWidget"]
