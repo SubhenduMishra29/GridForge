@@ -691,8 +691,6 @@ class SLDCanvasProjection:
             if read_model is None:
                 continue
             profile = profiles.get(str(read_model.element_type).strip().upper(), ())
-            if not profile:
-                continue
             fields: list[str] = []
             for key, label, unit in profile:
                 raw = read_model.attributes.get(key)
