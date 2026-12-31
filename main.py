@@ -3319,7 +3319,11 @@ def _build_application_impl(
             "SLD rendering failure: "
             f"node={getattr(diagnostic, 'node_id', '<unknown>')} "
             f"equipment={getattr(diagnostic, 'equipment_id', None) or '<none>'} "
+            f"type={getattr(diagnostic, 'equipment_type', None) or '<unknown>'} "
             f"symbol={getattr(diagnostic, 'symbol_id', None) or '<none>'} "
+            f"representation={getattr(diagnostic, 'requested_presentation', None) or '<default/unknown>'} "
+            f"code={getattr(diagnostic, 'code', None) or '<unclassified>'} "
+            f"stage={getattr(diagnostic, 'realization_stage', None) or '<unknown>'}: "
             f"{getattr(diagnostic, 'message', diagnostic)}"
         )
         # Rendering failures are engineering diagnostics, not just log rows.
