@@ -624,7 +624,10 @@ class ProtectionTCCPanel(QGroupBox):
                     )
                 continue
             model = curve_read_model.curve
-            curve_label = f"{model.curve_standard} {model.curve}"
+            curve_label = (
+                f"{model.curve_standard} {model.curve} · pickup {model.pickup:.6g} A "
+                f"· TMS/TD {model.time_dial:.6g}"
+            )
             element_id = f"{relay_id}/{curve_read_model.element_id}"
             chart_points[element_id] = []
             curve_labels[element_id] = (
