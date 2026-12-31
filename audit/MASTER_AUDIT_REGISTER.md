@@ -3559,3 +3559,8 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 - Reuse canonical ToolIconAdapter/SymbolRegistry/PaletteSymbolAdapter; preserve menu/action/router ownership and first/second row separation. No duplicate icon registry or handlers.
 - Required acceptance: exact action-to-icon inventory, menu and both toolbar rows visually checked at normal/high DPI, including enabled/disabled/checked states, separators, tooltips and accessible labels.
 - Source-only inspection; no tests/imports/compilation/CI/startup/runtime/GUI/DPI checks. OPEN / NOT ACCEPTED. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`.
+
+
+## GF-MASTER-0244 update — shared icon provider integration
+
+MenuPlugin now requests icons from the shared `action_icon_provider` in PluginContext.services; main composition supplies the existing `_action_icon` resolver. First-row workspace navigation accepts an icon provider, renders text beside available icons, and currently maps Libraries and Reports to canonical routed actions. Project and Instrumentation navigation remain text-only. Native menu, first-row project command and second-row contextual artwork completeness remains OPEN pending exact semantic mapping and visual acceptance. No GUI/DPI/tests/imports/compilation/runtime checks.
