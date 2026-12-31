@@ -54,3 +54,8 @@ Source files were fetched back from the target branch after writes. PR #2022 rem
 - Added immutable TCCSourceEvidence to TCCCharacteristicResult; source URI validation requires absolute HTTP(S) authority and rejects embedded credentials; evidence IDs are unique.
 - Integrated #2219 Study-specific provider-curve overlay into the existing Coordination Study plot. It is an extension of the existing Study view, not a second SLD canvas or grading engine.
 - #2216 core duplicates existing WB-115 source; #2217 superseded by #2219; #2218 tests-only deferred; #2220 superseded by #2221.
+
+
+### WB-118 follow-up — manufacturer catalogue contract
+
+Added immutable exact-key manufacturer TCC profile/catalogue contract and public Core exports. Profiles require matching manufacturer/model source evidence, catalogue revision and device family, increasing curve points, and aligned operating bands. The contract does not supply real manufacturer data. Rendering source references/bands and real catalogue ingestion remain open.
