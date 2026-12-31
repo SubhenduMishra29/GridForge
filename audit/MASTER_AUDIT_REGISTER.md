@@ -3429,3 +3429,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** `main.py` now closes a composition-owned shutdown-ingress flag at the start of startup-failure cleanup and at the start of the accepted normal-shutdown cleanup transaction. Async commit polling stops and refuses completion publication after the fence; delayed workspace projection retries refuse to reconcile; and the project-workspace observer rejects late notifications before mutating selection or scheduling further retries.
 
 **Verification boundary:** Exact source fetch-back and static guard inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop acceptance. Acceptance pending.
+
+## 2026-12-31 — WB-102: exact composition-owned signal cleanup
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The composition root connected long-lived callbacks to shared Qt signals and a navigation listener without retaining all exact callback identities for shutdown. This risked callbacks retaining disposed panels/controllers and made safe selective disconnection difficult.
+
+**Correction:** Added a composition-owned signal binding registry in `main.py`. The registry stores `(signal, callback)` identities, disconnects only those exact callbacks, retains failed disconnections for retry, and runs before UI update boundary and workspace/canvas teardown. Migrated viewport scroll, region visibility, controller state/status/tool/diagnostic, selection, layer request and async commit polling connections. Retained and removed the exact SLD navigation zoom observer. Shared signal subscribers are not globally disconnected.
+
+**Verification boundary:** Exact source fetch-back and static marker inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks. Acceptance pending.
