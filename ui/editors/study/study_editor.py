@@ -93,11 +93,12 @@ class StudyEditor(QWidget):
         self._editor_context = None
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
         self._workspace_preference_callbacks: list[tuple[object, object]] = []
-        self._disposed = False
         for splitter in self._region_splitters.values():
             callback = self._on_workspace_splitter_moved
             splitter.splitterMoved.connect(callback)
             self._workspace_preference_callbacks.append((splitter.splitterMoved, callback))
+        self._workbench_mode = "edit"
+        self.set_workbench_mode("edit")
 
     @property
     def is_disposed(self) -> bool:
@@ -125,12 +126,6 @@ class StudyEditor(QWidget):
                 "Editor workspace-preference callback teardown remains incomplete.",
                 failures,
             )
-        self._workbench_mode = "edit"
-        self.set_workbench_mode("edit")
-
-    @property
-    def is_disposed(self) -> bool:
-        return self._disposed
 
     def dispose_editor(self) -> None:
         """Release exact editor callbacks before disposing the owned Study surface."""
