@@ -4806,3 +4806,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Render manufacturer tolerance bands and source references in the TCC workbench.
 - [ ] Add/run focused tests and engineering/GUI acceptance when authorized.
 - **Status:** PARTIAL / OPEN — catalogue data contract integrated; real data, providers and acceptance remain outstanding.
+
+
+### WB-114 — IEC/IEEE TCC settings correction — 2026-12-31
+
+- [x] Retain IEC TMS and IEEE time dial independently when switching standards in the settings editor.
+- [x] Persist the two settings under their distinct canonical keys through Application.update_protection_function_settings.
+- [x] Preserve legacy single-key read fallback; do not infer CT ratio or current basis.
+- [ ] Complete validated device-family characteristic providers and manufacturer evidence.
+- [ ] Complete SLD↔TCC identity mapping/cross-highlighting, coordination grading, breaker clearing-time treatment and report/export.
+- [ ] Perform authorized parser/import, GUI, numerical and engineering acceptance.
+- **Status:** source correction committed; TCC programme remains PARTIAL / OPEN.
