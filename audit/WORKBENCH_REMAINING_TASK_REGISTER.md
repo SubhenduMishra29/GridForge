@@ -4822,3 +4822,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Resume new WB implementation only after recovery gates are closed.
 - **Audit:** `audit/ROOT_INTEGRATION_RECOVERY_AUDIT_2026-12-31.md`, Draft PR #2224.
 - **Verification:** static GitHub metadata/tree/blob/source inspection only; no test, import, compilation, CI, startup, runtime, numerical or GUI checks.
+
+
+### Root integration recovery refresh — 2026-12-31 latest fetched refs
+
+- [x] Refresh #2022 head: `7dffe707c995c2cbe1d14f1b121947c72ac47654`.
+- [x] Refresh root main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`; compare reports #2022 2,571 ahead / 3 behind, merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`.
+- [x] Correct #2130 disposition: current #2022 already blocks generic transformer differential evaluation in both Core and Application; no older guard transplant.
+- [x] Correct #2132 disposition: older service resolver slice is superseded by later association lifecycle/readiness architecture; no wholesale transplant.
+- [x] Confirm #2158 shared Application/bootstrap/Protection UI snapshots differ from current #2022; retain current source and avoid wholesale replacement.
+- [ ] Resolve dirty root integration through authorized root maintainer; do not merge/reset/force-push.
+- [ ] Finish exact semantic per-file review of all open contribution PRs and current TCC UI/provider/test gaps.
+- [ ] Bring the audit branch forward only when a safe, authorized route to the current root continuation commit is available.
+- **Current status:** RECOVERY IN PROGRESS / ROOT INTEGRATION BLOCKED / TEST AND ENGINEERING ACCEPTANCE OPEN.
+- **Verification:** static metadata/source inspection only; no tests, imports, compilation, CI, runtime, numerical or GUI checks.
