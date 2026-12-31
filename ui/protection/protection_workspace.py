@@ -1216,6 +1216,8 @@ class ProtectionInspector(QGroupBox):
             self.refresh()
 
     def _create_function_configuration(self) -> None:
+        if self._disposed:
+            return
         relay_id = self._active_relay_id
         if not relay_id:
             self._editor_status.setText("Select a physical relay before adding a Protection function.")
@@ -1238,7 +1240,7 @@ class ProtectionInspector(QGroupBox):
             )
 
     def _navigate_to_element(self, index: int) -> None:
-        if self._navigator_refreshing or index < 0:
+        if self._disposed or self._navigator_refreshing or index < 0:
             return
         element_id = self._element_navigator.itemData(index)
         if not self._navigator_relay_id:
@@ -1279,6 +1281,8 @@ class ProtectionInspector(QGroupBox):
         )
 
     def _review_selected_measurement_bindings(self) -> None:
+        if self._disposed:
+            return
         element_id = self._active_element_id
         navigator = self._measurement_binding_navigator
         if not element_id or navigator is None:
@@ -1347,6 +1351,8 @@ class ProtectionInspector(QGroupBox):
         self._update_measurement_binding_navigation_state()
 
     def _locate_selected_wiring(self) -> None:
+        if self._disposed:
+            return
         navigator = self._instrumentation_navigator
         if navigator is None or not self._visible_element_ids:
             self._locate_wiring_status.setText(
@@ -1630,6 +1636,8 @@ class ProtectionInspector(QGroupBox):
         )
 
     def _apply_settings(self) -> None:
+        if self._disposed:
+            return
         if self._active_relay_id:
             self._apply_physical_relay_settings()
             return
@@ -1717,6 +1725,8 @@ class ProtectionInspector(QGroupBox):
 
     def _capture_dependency_baseline(self) -> None:
         """Explicitly rebase session-local dependency comparison to current project state."""
+        if self._disposed:
+            return
         reader = getattr(self._application, "read_protection_dependency_registry", None)
         if not callable(reader):
             self._dependency_baseline_status.setText("Dependency baseline unavailable: Application read contract is not exposed.")
@@ -1857,6 +1867,8 @@ class ProtectionInspector(QGroupBox):
         self._transformer_87t_status.setText("\n".join(lines))
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._clear_editor()
         self._refresh_transformer_87t_status()
         self._locate_wiring_status.setText("")
