@@ -4675,3 +4675,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add validated fuse, breaker, trip-unit, recloser and motor characteristic providers, operating bands and curve annotations.
 - [ ] Complete SLD↔TCC bidirectional synchronization, fault/scenario binding, coordination grading and report/export.
 - **Disposition:** source integrated from PR #2209; interactive and engineering acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### 2026-12-31 — GF-MASTER-0244 / WB-02-WB-03 native menu and toolbar icon gap
+
+- [x] Inspect native MenuPlugin QAction composition, first-row project/workspace toolbar composition and second-row contextual toolbar composition.
+- [x] Record that native menu actions have no icon assignment/provider; first-row workspace navigation is text-only; project commands and second-row contextual actions have conditional icon-provider paths.
+- [ ] Define and verify semantic action-ID/tool-ID to canonical icon-ID mapping for all 14 native menus.
+- [ ] Add correct icons to native menu actions without changing menu hierarchy, shortcuts, check/enabled state or UIActionRouter ownership.
+- [ ] Add correct workspace/navigation icons to the first toolbar row and verify project command icons.
+- [ ] Complete second-row per-workspace contextual action icon coverage; resolve missing/wrong/duplicate artwork without unrelated glyph substitutions.
+- [ ] Visually inspect both toolbar rows and native menus at normal/high DPI, including enabled/disabled/checked states, category separators, tooltips and accessible names.
+- Disposition: icon placement is still pending. Source paths exist only for some toolbar actions; no GUI/DPI acceptance. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`.
