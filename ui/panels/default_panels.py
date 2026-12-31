@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from uuid import uuid4
 import logging
+import weakref
 from typing import Any
 
 from core.application.errors import ApplicationError, ExecutionError
@@ -4663,7 +4664,31 @@ class PropertiesPanelWidget(QWidget):
             self._validation_label.setText("Validating and committing network in the background…")
             self._validation_label.setProperty("role", "validationInfo")
         self._commit_scopes[id(future)] = (scope, self._application, controller)
-        future.add_done_callback(self._commit_future_completed.emit)
+        panel_ref = weakref.ref(self)
+        application_ref = weakref.ref(self._application)
+
+        def deliver_commit_completion(completed_future: Any) -> None:
+            """Notify a live Inspector without letting the Future retain its QWidget."""
+            panel = panel_ref()
+            if panel is not None:
+                try:
+                    panel._commit_future_completed.emit(completed_future)
+                    return
+                except RuntimeError:
+                    # The Python wrapper can outlive its deleted Qt object.
+                    panel = None
+            # The worker has finished but its presentation owner no longer
+            # exists. Release only the Application single-flight guard; never
+            # call semantic completion or mutate projections from this worker.
+            application = application_ref()
+            abort = getattr(application, "abort_async_commit", None) if application is not None else None
+            if callable(abort):
+                try:
+                    abort()
+                except (RuntimeError, TypeError, ValueError):
+                    pass
+
+        future.add_done_callback(deliver_commit_completion)
 
     def _on_commit_future_completed(self, future: Any) -> None:
         """Present only completions belonging to the still-active project/document."""
