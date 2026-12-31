@@ -3488,3 +3488,13 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 **Contribution reconciliation:** No matching open contribution PR was found for Study panel polling teardown, Study Future completion or Control scheduler disposal. No PR was merged or closed.
 
 **Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop or worker-race checks. Acceptance pending.
+
+## 2026-12-31 — WB-108: retryable asynchronous commit finalization ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The WB-105 composition dispatcher previously removed its Future/Application entry before semantic completion and fallback abort had safely resolved. If both complete_async_commit() and abort_async_commit() failed, the dispatcher retained neither a retry owner nor a shutdown-blocking failure; the cleanup queue could therefore continue to Application.shutdown() with the Application single-flight guard unresolved. The dispatcher now retains the exact accepted Future, Application, scope, weak presenter and controller entry when guard release fails. It records the original completion failure and subsequent delivery/drain retries only abort_async_commit()—it does not replay a completion that may have partially executed. Registration now validates the abort contract. drain_and_close() refuses to disconnect or mark the dispatcher closed while any completion owner remains, surfacing the retained failure through the existing retryable startup/normal-shutdown cleanup queue. Successful completion/abort releases the entry before optional weak-view presentation; already-queued duplicate keys are no-ops.
+
+**Cross-workbench ownership:** The shell shutdown queue remains stop-on-error and retries only failed operations; therefore a dispatcher drain failure blocks the later Application.shutdown() operation while preserving the dispatcher resource in composition state. StudyService remains Application-owned and its executor shutdown remains after UI/workspace cleanup. No unrelated worker or workspace ownership paths were rewritten.
+
+**Contribution reconciliation:** No open contribution PR matched WB-108's async commit guard-release retry ownership. No PR was merged or closed.
+
+**Verification boundary:** Exact source fetch-back and static source/order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime acceptance pending.
