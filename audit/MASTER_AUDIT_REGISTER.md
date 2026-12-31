@@ -3457,3 +3457,14 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Remaining race / owner contract:** If the completion signal is queued while the Inspector is alive and the Inspector is destroyed before its queued slot executes, Qt may discard that queued delivery. A composition/Application-owned UI completion dispatcher is still required to guarantee semantic event publication and commit finalization independently of the Inspector lifetime. This portion is intentionally not marked complete.
 
 **Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop checks. Acceptance pending.
+
+
+## 2026-12-31 — WB-105: composition-owned async commit completion
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The Properties Inspector previously owned the Future completion handoff. Its queued Qt signal could be discarded if the Inspector was destroyed after worker completion but before the queued slot ran, leaving Application semantic completion and the single-flight guard unresolved.
+
+**Correction:** Added `ui/events/async_commit_completion_dispatcher.py`, a composition-owned QObject with a queued signal and one-shot Future registry. The Future callback only posts an opaque key. On the Qt owner thread the dispatcher retrieves the worker result, finalizes it through `Application.complete_async_commit()` (preserving Application's project, activation-generation and SLD-document identity fence and exactly-once semantic event publication), or aborts the Application guard on worker failure. It then invokes a weakly-held Inspector presenter only if that view still exists. The Inspector now registers the Future with the dispatcher and only renders the already-finalized outcome; it no longer owns Future callbacks, a completion signal or Future scope registry.
+
+The dispatcher is parented to the composition MainWindow and retained in composition resources. Both startup-failure and accepted normal-shutdown cleanup drain and close it before `Application.shutdown()`: ingress closes, accepted Futures are waited, and each completion is consumed exactly once before the Application executor is torn down. The panel checks dispatcher availability before starting work; an exceptional registration failure is reconciled synchronously on the UI thread rather than releasing the guard while the worker may still be mutating Core.
+
+**Verification boundary:** Exact source fetch-back and static ownership/order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime/event-loop acceptance remains pending.
