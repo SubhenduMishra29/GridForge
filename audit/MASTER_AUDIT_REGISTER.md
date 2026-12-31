@@ -3508,7 +3508,7 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 **Verification boundary:** Exact source fetch-back and static cleanup-order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime acceptance pending.
 
 
-## 2026-12-31 — WB-111: UI action-router shutdown ownership
+## 2026-12-31 — WB-111 / GF-MASTER-0234: UI action-router shutdown ownership
 
 **Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The composition root created a single `UIActionRouter` and supplied it to the canonical workspace surface host, tool shelves, canvas view, menus and plugin context, but no startup-failure or normal-shutdown path called the router's existing `dispose()` method. The router therefore retained registered handler closures and enabled/checked/error-provider callbacks after the explicit UI lifecycle boundary whenever an integration reference remained. `main.py` now retains the router in composition resources, disposes it after the main-shell async commit drain and before workspace/editor teardown on startup failure, and includes router disposal as an independently tracked phase of normal presentation cleanup before `EngineeringEditorHost.shutdown()`. The existing router disposal clears handlers, definitions, aliases and provider/error callback references and is safe to repeat.
 
