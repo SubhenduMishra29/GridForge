@@ -972,7 +972,11 @@ class MainWindow(QMainWindow):
                 if name.casefold() == "no project" and identity is None
                 else "Unsaved changes" if dirty else "Saved"
             )
-            self._project_state_label.setText(f"{name}  •  {revision_text}  •  {save_text}")
+            visible_identity = f"ID: {identity[:8]}" if identity else "ID: —"
+            visible_revision = f"Rev: {revision}" if revision is not None else "Rev: —"
+            self._project_state_label.setText(
+                f"{name}  •  {visible_identity}  •  {visible_revision}  •  {save_text}"
+            )
             state = (
                 "inactive"
                 if name.casefold() == "no project" and identity is None
