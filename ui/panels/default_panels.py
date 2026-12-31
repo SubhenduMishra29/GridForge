@@ -643,6 +643,7 @@ class PropertiesPanelWidget(QWidget):
         self._sld_selection_manager: Any | None = None
         self._sld_tool_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
+        self._render_diagnostics_provider: Callable[[], Any] | None = None
         self._last_commit_diagnostics: tuple[DraftValidationDiagnostic, ...] = ()
         self._instrumentation_wiring_navigator: Any | None = None
         self._sld_selection_ids: tuple[str, ...] = ()
@@ -899,7 +900,12 @@ class PropertiesPanelWidget(QWidget):
         self._refresh_commit_network_action()
 
     def bind_sld_annotation_runtime(
-        self, *, controller: Any, selection_manager: Any, tool_manager: Any | None = None
+        self,
+        *,
+        controller: Any,
+        selection_manager: Any,
+        tool_manager: Any | None = None,
+        render_diagnostics_provider: Callable[[], Any] | None = None,
     ) -> None:
         """Bind annotation editing to the canonical SLD controller and selection authority."""
         if controller is None or not callable(getattr(controller, "set_annotation_blocks", None)):
@@ -915,6 +921,8 @@ class PropertiesPanelWidget(QWidget):
             or not callable(getattr(selection_manager, "get_selected_ids", None))
         ):
             raise TypeError("selection_manager must be the canonical selection manager.")
+        if render_diagnostics_provider is not None and not callable(render_diagnostics_provider):
+            raise TypeError("render_diagnostics_provider must be callable or None.")
         signal = getattr(selection_manager, "selection_state_changed", None)
         connect = getattr(signal, "connect", None)
         if not callable(connect):
@@ -924,6 +932,7 @@ class PropertiesPanelWidget(QWidget):
             and self._sld_selection_manager is selection_manager
             and self._sld_tool_manager is tool_manager
         ):
+            self._render_diagnostics_provider = render_diagnostics_provider
             self._refresh_sld_annotation_controls()
             return
         self.unbind_sld_annotation_runtime()
@@ -931,6 +940,7 @@ class PropertiesPanelWidget(QWidget):
         self._sld_controller = controller
         self._sld_selection_manager = selection_manager
         self._sld_tool_manager = tool_manager
+        self._render_diagnostics_provider = render_diagnostics_provider
         self._sld_selection_ids = self._read_sld_selection_ids()
         self._refresh_sld_annotation_controls()
 
@@ -1013,6 +1023,41 @@ class PropertiesPanelWidget(QWidget):
             layout.addRow(QLabel("Select one SLD equipment node to review its symbol family.", self))
             self._refresh_inspector_tab_order()
             return
+        provider = self._render_diagnostics_provider
+        if callable(provider):
+            try:
+                diagnostics = tuple(provider() or ())
+            except Exception as exc:
+                diagnostics = ()
+                layout.addRow(QLabel(f"Render diagnostics unavailable: {exc}", self))
+            matching = tuple(
+                diagnostic for diagnostic in diagnostics
+                if (
+                    getattr(diagnostic, "node_id", None) == node.node_id
+                    or (
+                        getattr(diagnostic, "equipment_id", None) is not None
+                        and getattr(diagnostic, "equipment_id", None) == node.equipment_id
+                    )
+                )
+            )
+            for diagnostic in matching:
+                detail_lines = [
+                    f"Render failure [{getattr(diagnostic, 'code', None) or 'UNCLASSIFIED'}]",
+                    f"Stage: {getattr(diagnostic, 'realization_stage', None) or 'unknown'}",
+                    f"Category: {getattr(diagnostic, 'category', None) or 'unknown'}",
+                    f"Requested representation: {getattr(diagnostic, 'requested_presentation', None) or 'default/unknown'}",
+                    f"Symbol: {getattr(diagnostic, 'symbol_id', None) or 'not resolved'}",
+                    str(getattr(diagnostic, "message", diagnostic)),
+                    "Correction: review the approved candidates below. Only variants that pass the existing equipment-terminal contract and approval gate can be applied.",
+                ]
+                diagnostic_label = QLabel("\n".join(detail_lines), self)
+                diagnostic_label.setObjectName("SLDSymbolRenderFailureDetails")
+                diagnostic_label.setWordWrap(True)
+                diagnostic_label.setProperty("role", "validationError")
+                diagnostic_label.setAccessibleName("Selected SLD equipment symbol rendering failure")
+                diagnostic_label.setAccessibleDescription("Read-only renderer failure details. Approved symbol variant changes remain separately gated below.")
+                layout.addRow(diagnostic_label)
+
         if self._symbol_registry is None or self._symbol_equipment_registry is None:
             layout.addRow(QLabel("Symbol catalogue review runtime is not bound.", self))
             self._refresh_inspector_tab_order()
@@ -1216,6 +1261,7 @@ class PropertiesPanelWidget(QWidget):
         # Release it with the SLD inspector binding so recovery/teardown cannot
         # retain or call a disposed canvas.
         self._diagnostic_locator = None
+        self._render_diagnostics_provider = None
         self._last_commit_diagnostics = ()
         self._refresh_sld_annotation_controls()
 
