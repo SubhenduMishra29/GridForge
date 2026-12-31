@@ -874,3 +874,12 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 | ID | Facility / function | Architectural ownership | Source location / evidence | Implementation status | Dependencies | Outstanding work | Acceptance evidence required | Responsible implementation workstream |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | WB-113 | TCC phase/ground visibility and logarithmic grid controls | Core (canonical TCC curve data) + Application (immutable curve projection) + UI (display controls) | `ui/protection/protection_engineering_panels.py`; `audit/TCC_PROTECTION_COORDINATION_WORKBENCH_REQUIREMENTS_2026-12-31.md` | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Existing IEC/IEEE Application TCC read models and Qt logarithmic axes | Add validated device-family characteristic providers, operating bands/annotations, bidirectional SLD synchronization, coordination grading and reporting. | Verify ANSI 51/51N filtering, major/minor grid visibility, curve correctness, project transitions and interaction in the running workbench. | WB-113 TCC presentation |
+
+## 2026-12-31 — WB-114 / GF-MASTER-0243 TCC settings authoring
+
+- Added `ProtectionTCCSettingsDialog` for ANSI 51/51N pickup, IEC/IEEE standard, curve family and TMS/time dial.
+- ProtectionTCCPanel now selects a configured function across selected relays and opens the editor.
+- Settings persist through `Application.update_protection_function_settings` and the canonical update command; the UI does not mutate project configuration directly.
+- Application curve projection now chooses IEC TMS versus IEEE time_dial by the selected standard.
+- CT primary/secondary scaling remains bound to commissioned measurement provenance and is not inferred by the editor.
+- Source-only; parser, runtime, interactive, numerical and engineering acceptance pending. See draft PR #2211.
