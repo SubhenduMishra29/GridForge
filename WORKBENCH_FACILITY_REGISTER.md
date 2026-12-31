@@ -838,3 +838,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Integrated current successful Power Flow bus voltage (kV/pu) and angle, plus in-service branch/transformer from-terminal P, Q, current, supplied MVA rating and loading overlays into the SLD annotation suite.
 - Study results remain distinct from live channel measurements and explicit equipment nameplate/configuration data. Missing/non-finite/out-of-service/unmatched values are omitted.
 - Numerical correctness, terminal direction conventions, visual layout and runtime acceptance remain pending.
+
+
+## 2026-12-31 — Live annotation freshness acceptance blocker
+- The current detached MeasurementChannelReadService computes channel validity without supplying current_time; stale_after therefore is not evaluated in the SLD projection.
+- Live annotation rendering is source-integrated but not freshness-accepted. Add an authoritative clock/domain check or fail closed before treating displayed samples as current. These annotations are presentation only, never protection/control inputs.
