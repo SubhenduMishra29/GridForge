@@ -4596,7 +4596,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Disposition:** WB-111 source corrections implemented in `ui/editors/instrumentation_editor.py` and `ui/panels/transient_result_view.py`. Exact fetch-back/static inspection only; full inventory and runtime acceptance remain open.
 
 
-### 2026-12-31 — Common workbench action-routing lifecycle / WB-111 / GF-MASTER-0234
+### 2026-12-31 — Common workbench action-routing lifecycle / WB-113 / GF-MASTER-0234
 
 - [x] Trace the composition-owned UIActionRouter through workspace surfaces, tool shelves, canvas, menus and plugin context.
 - [x] Confirm the router already exposes an explicit idempotent `dispose()` contract that clears handlers, definitions, aliases and provider/error callbacks.
@@ -4605,7 +4605,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Add an independently tracked normal presentation-cleanup phase that disposes the router before EngineeringEditorHost shutdown.
 - [x] Search open contributions for matching action-router disposal ownership; no matching open PR found.
 - [ ] Perform authorized retained-reference, repeated-disposal, startup-failure, shutdown-retry and GUI interaction acceptance.
-- **Disposition:** WB-111 source correction implemented in `main.py`, using the existing `UIActionRouter.dispose()` contract. Exact source fetch-back/static cleanup-order inspection only; runtime acceptance pending.
+- **Disposition:** WB-113 source correction implemented in `main.py`, using the existing `UIActionRouter.dispose()` contract. Exact source fetch-back/static cleanup-order inspection only; runtime acceptance pending.
 
 
 ### 2026-12-31 — Element List external binding ownership / WB-112
@@ -4614,6 +4614,20 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Retain the exact selection signal used for the Element List callback rather than rediscovering it from a replaceable manager during teardown.
 - [x] Add owner-scoped unbind and idempotent dispose operations; dispose releases the document activator and retained row projections without changing Application/Core state.
 - [x] Reject new bindings after disposal and preserve the existing exact document-activation check before selection mutation.
-- [ ] Wire the widget's dispose operation into its actual composition/panel-host destruction owner after confirming the concrete host contract.
+- [x] Wire ElementListProjection.dispose() and ElementListPanelWidget.dispose() into startup-failure and normal UILifecycle cleanup before editor-host shutdown.
+- [x] Release the projection's retained Application/panel references and fence late row/selection updates after disposal.
 - [ ] Perform Qt signal replacement, deleted-sender, repeated-disposal and document-activation event-loop acceptance.
-- **Disposition:** WB-112 source correction implemented in `ui/panels/element_list_panel.py`. The widget-level release contract exists, but its composition-owned invocation path and runtime acceptance remain open; no generic host teardown was invented.
+- **Disposition:** WB-112 source correction implemented in `ui/panels/element_list_panel.py`, `ui/projection/element_list_projection.py` and `main.py`. Projection and panel disposal are now composition-owned and ordered before editor-host shutdown. Qt event-loop and runtime acceptance remain open.
+
+
+### 2026-12-31 — Contribution reconciliation and source syntax sanity / GF-MASTER-0241
+
+- [x] Inventory all open upstream PRs: #2022 plus 30 Madhuri contribution drafts at the latest check.
+- [x] Selectively port #2204 Element List ownership, #2203 SLD annotation/editor callback work, #2158 transformer 87T commissioning evidence, #2154 terminal-anchor audit, #2152 draft mirroring, #2151 Inspector render failure, #2150 actionable render diagnostics and #2149 authoritative diagnostic classification.
+- [x] Integrate #2148 A3.28.1 fail-closed and A3.28.4 installation mode; omit its duplicate A3.28.2/3 association contract in favour of the newer #2158 typed association model.
+- [x] Consolidate/supersede staged A3.30–A3.45 PRs #2130–#2147 and #2155–#2157 through #2158, adding missing ProtectionMeasurementBinding lifecycle persistence and command identifiers.
+- [x] Preserve PR histories; no PR merged or closed.
+- [x] Correct main.py extra-indentation defect and exclude malformed #2148 core/protection/__init__.py escaped-newline patch.
+- [x] Run lightweight delimiter/string-balance scan across 36 touched Python files; no mismatched delimiters or unterminated strings found.
+- [ ] Run authorized Python AST/py_compile, imports, tests, CI, startup, runtime, GUI and engineering acceptance.
+- **Disposition:** Source integration complete for the reviewed PR set; full Python grammar and runtime acceptance remain pending. The 87T live snapshot and commissioning approval providers are not wired by the current shell bootstrap; the feature remains NOT_CONFIGURED/UNQUALIFIED and ANSI 87T evaluation remains blocked.
