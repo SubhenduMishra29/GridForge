@@ -21,6 +21,10 @@ class ElementListPanelWidget(QWidget):
         self._rows: tuple[Mapping[str, Any], ...] = ()
         self._visible_rows: tuple[Mapping[str, Any], ...] = ()
         self._selection_manager: Any | None = None
+        self._selection_signal: Any | None = None
+        self._selection_domain = "node"
+        self._document_activator: Callable[[str, str, int], bool] | None = None
+        self._disposed = False
         self._updating_selection = False
 
         self._search = QLineEdit(self)
@@ -77,6 +81,9 @@ class ElementListPanelWidget(QWidget):
         self._update_empty_state()
 
     def bind_selection_manager(self, selection_manager: Any) -> None:
+        """Bind the exact selection signal; retain the old owner if unbinding fails."""
+        if self._disposed:
+            raise RuntimeError("Cannot bind a disposed Element List panel.")
         if selection_manager is None or not callable(
             getattr(selection_manager, "select_single", None)
         ):
@@ -84,27 +91,52 @@ class ElementListPanelWidget(QWidget):
         signal = getattr(selection_manager, "selection_state_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
             raise TypeError("selection_manager must expose selection_state_changed().")
-        self._selection_domain = getattr(selection_manager, "NODE", "node")
         if self._selection_manager is selection_manager:
             self._sync_selection_from_manager()
             return
-        previous = self._selection_manager
-        previous_signal = getattr(previous, "selection_state_changed", None)
-        disconnect = getattr(previous_signal, "disconnect", None)
-        if callable(disconnect):
+        self.unbind_selection_manager()
+        signal.connect(self._on_selection_changed)
+        self._selection_manager = selection_manager
+        self._selection_signal = signal
+        self._selection_domain = getattr(selection_manager, "NODE", "node")
+        self._sync_selection_from_manager()
+
+    def unbind_selection_manager(self) -> None:
+        """Disconnect only this panel's retained callback from its exact signal owner."""
+        signal = self._selection_signal
+        if signal is not None:
+            disconnect = getattr(signal, "disconnect", None)
+            if not callable(disconnect):
+                raise RuntimeError("The retained selection signal has no disconnect contract.")
             try:
                 disconnect(self._on_selection_changed)
             except (RuntimeError, TypeError):
+                # Qt reports these when the sender is already destroyed or the exact
+                # callback has already been disconnected; no other subscriber is touched.
                 pass
-        self._selection_manager = selection_manager
-        signal.connect(self._on_selection_changed)
-        self._sync_selection_from_manager()
+            self._selection_signal = None
+        self._selection_manager = None
+
+    def dispose(self) -> None:
+        """Idempotently release external selection/document callbacks and retained rows."""
+        if self._disposed:
+            return
+        self.unbind_selection_manager()
+        self._document_activator = None
+        self._rows = ()
+        self._visible_rows = ()
+        self._disposed = True
+        self._table.clearContents()
+        self._table.setRowCount(0)
+        self._update_empty_state()
 
     def bind_document_activator(
         self,
         activator: Callable[[str, str, int], bool],
     ) -> None:
         """Bind row navigation to the canonical project/document activation boundary."""
+        if self._disposed:
+            raise RuntimeError("Cannot bind a disposed Element List panel.")
         if not callable(activator):
             raise TypeError("document activator must be callable.")
         self._document_activator = activator
