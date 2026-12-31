@@ -4840,3 +4840,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Allow unexpected disconnect failures to propagate so ProtectionWorkspace's existing retryable child-disposal queue retains this exact cleanup operation.
 - [ ] Complete the remaining Protection child-panel/external observer callback inventory and authorized event-loop/fault-injection acceptance.
 - **Disposition:** WB-119 source correction committed to `ui/protection/protection_engineering_panels.py`; fetch-back and static ownership inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — Protection workspace child selection bindings — 2026-12-31
+
+- [x] Retain exact SelectionManager `selection_state_changed` signal objects in ProtectionExplorer and ProtectionInspector.
+- [x] Disconnect only the exact callbacks owned by those child widgets; do not clear shared SelectionManager subscriptions.
+- [x] Make their dispose() methods retryable for unexpected disconnection failures by retaining signal/manager references until cleanup succeeds.
+- [x] Add disposed-state fences to Inspector refresh, selection navigation, settings authoring/application, dependency-baseline capture and cross-workspace navigation actions.
+- [x] Confirm ProtectionWorkspace already owns the child dispose sequence and retains failed operations for retry; the child corrections now propagate unexpected failures into that queue.
+- [ ] Continue the remaining ProtectionGraphicsSurface and other workspace child callback inventory; perform authorized event-loop/fault-injection acceptance.
+- **Disposition:** source fetch-back confirmed for ProtectionExplorer, ProtectionInspector and ProtectionTCCPanel. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
