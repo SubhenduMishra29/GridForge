@@ -41,3 +41,13 @@
 - Preserve the 14-menu native sequence and first-row/second-row separation.
 - Static source review only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, screenshot comparison or DPI acceptance were run.
 - Status remains OPEN / NOT ACCEPTED until mapping is implemented and native menus and both toolbar rows are visually checked against the engineering workbench reference.
+
+
+## Implementation progress — 2026-12-31 follow-up
+
+- `MenuPlugin._populate_menu()` now consults the shared `action_icon_provider` from the existing `PluginContext.services` for each routed menu action and applies a non-null icon. It does not create a new icon registry or dispatch path.
+- The composition root now supplies the existing `_action_icon` resolver through that service. Native menu icon rendering is therefore connected to the same `ToolIconAdapter` / `SymbolRegistry` source used by the contextual toolbar. This is a provider integration, not proof that every menu action has mapped artwork; menu actions without canonical `icon_id` or tool mapping still have no icon.
+- `MainWindow.configure_engineering_chrome()` now accepts an icon provider for workspace navigation actions and displays supplied icons beside labels. The composition root currently maps the existing canonical Libraries and Reports action definitions. Project and Instrumentation navigation still fall back to text pending explicit semantic artwork mappings. SLD/Control/Protection/Studies are currently represented in the Modes menu, not these navigation buttons.
+- The first-row project-command toolbar retains its existing conditional icon-provider behavior; artwork coverage still needs an action-by-action inventory.
+- Second-row contextual toolbar remains wired through the same resolver; action-by-action coverage remains open.
+- No tests/imports/compilation/CI/startup/runtime/GUI/DPI checks were run. All visual acceptance remains pending.
