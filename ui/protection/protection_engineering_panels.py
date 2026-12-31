@@ -199,6 +199,7 @@ class ProtectionTCCPanel(QGroupBox):
         layout.addWidget(self._scenario_combo)
         self._scenario_combo.currentIndexChanged.connect(self._scenario_changed)
         self._scenario_items: dict[str, Any] = {}
+        self._scenario_metadata: dict[str, tuple[str, str]] = {}
         self._annotations_checkbox = QCheckBox("Pickup and study annotations", self)
         self._annotations_checkbox.setChecked(True)
         self._annotations_checkbox.setAccessibleName("Show TCC pickup and study operating-point annotations")
@@ -325,10 +326,12 @@ class ProtectionTCCPanel(QGroupBox):
         self._scenario_combo.clear()
         self._scenario_combo.addItem("No Protection fault scenario selected", None)
         self._scenario_items = {}
+        self._scenario_metadata = {}
         for key, label, scenario in candidates:
             if key in self._scenario_items:
                 continue
             self._scenario_items[key] = scenario
+            self._scenario_metadata[key] = (key.split(":", 2)[0], key.split(":", 2)[1])
             self._scenario_combo.addItem(label, key)
         if isinstance(previous, str):
             index = self._scenario_combo.findData(previous)
@@ -390,10 +393,37 @@ class ProtectionTCCPanel(QGroupBox):
         if not filename:
             return
         scenario = self._selected_scenario()
+        scenario_key = self._scenario_combo.currentData()
         scenario_id = str(getattr(scenario, "scenario_id", "Not selected")) if scenario is not None else "Not selected"
+        study_id, source_revision = (
+            self._scenario_metadata.get(scenario_key, ("Not available", "Not available"))
+            if isinstance(scenario_key, str) else ("Not available", "Not available")
+        )
         rows = "".join(
             "<tr>" + "".join(f"<td>{html_escape(str(value))}</td>" for value in row) + "</tr>"
             for row in self._curve_export_rows
+        )
+        grades = tuple(getattr(getattr(scenario, "coordination_report", None), "grades", ()) or ()) if scenario is not None else ()
+        grade_rows = "".join(
+            "<tr>" + "".join(
+                f"<td>{html_escape(str(value if value is not None else 'Not evaluable'))}</td>"
+                for value in (
+                    getattr(grade, "downstream_function_id", ""),
+                    getattr(grade, "downstream_current_a", None),
+                    getattr(grade, "downstream_operating_time_s", None),
+                    getattr(grade, "upstream_function_id", ""),
+                    getattr(grade, "upstream_current_a", None),
+                    getattr(grade, "upstream_operating_time_s", None),
+                    getattr(grade, "downstream_breaker_clearing_time_s", None),
+                    getattr(grade, "available_cti_s", None),
+                    getattr(grade, "required_cti_s", None),
+                    getattr(grade, "status", ""),
+                    getattr(grade, "tolerance_status", ""),
+                    getattr(grade, "reason", ""),
+                    getattr(grade, "tolerance_reason", ""),
+                )
+            ) + "</tr>"
+            for grade in grades
         )
         document = (
             "<!doctype html><html><head><meta charset='utf-8'>"
@@ -405,6 +435,7 @@ class ProtectionTCCPanel(QGroupBox):
             f"<p><b>Project:</b> {html_escape(self._curve_export_scope[0])}</p>"
             f"<p><b>Activation generation:</b> {self._curve_export_scope[1]}</p>"
             f"<p><b>Selected Protection fault scenario:</b> {html_escape(scenario_id)}</p>"
+            f"<p><b>Study ID:</b> {html_escape(study_id)}. <b>Source revision:</b> {html_escape(source_revision)}</p>"
             "<p><b>Current unit:</b> A. <b>Operating-time unit:</b> s. "
             "<b>Axes:</b> base-10 logarithmic.</p>"
             "<p><b>Curve authority:</b> canonical Application Protection TCC read models and Core IEC/IEEE functions. "
@@ -413,7 +444,13 @@ class ProtectionTCCPanel(QGroupBox):
             "<h2>Immutable curve sample schedule</h2><table><thead><tr>"
             "<th>Function element</th><th>Curve</th><th>Current multiple</th>"
             "<th>Current (A)</th><th>Operating time (s)</th></tr></thead>"
-            f"<tbody>{rows}</tbody></table></body></html>"
+            f"<tbody>{rows}</tbody></table>"
+            "<h2>Study coordination grading</h2><table><thead><tr>"
+            "<th>Downstream function</th><th>Current (A)</th><th>Operating time (s)</th>"
+            "<th>Upstream function</th><th>Current (A)</th><th>Operating time (s)</th>"
+            "<th>Breaker clearing (s)</th><th>Available CTI (s)</th><th>Required CTI (s)</th>"
+            "<th>Nominal grade</th><th>Tolerance grade</th><th>Reason</th><th>Tolerance reason</th>"
+            f"</tr></thead><tbody>{grade_rows}</tbody></table></body></html>"
         )
         try:
             with open(filename, "w", encoding="utf-8", newline="") as stream:
