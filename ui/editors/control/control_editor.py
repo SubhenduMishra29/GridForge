@@ -100,8 +100,46 @@ class ControlEditor(QWidget):
         self._tool_settings = tool_settings_widget
         self._editor_context = None
         self._region_splitters = {"workspace": workspace_splitter, "body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self._workspace_preference_callbacks: list[tuple[object, object]] = []
+        self._disposed = False
         for splitter in self._region_splitters.values():
-            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
+            callback = self._on_workspace_splitter_moved
+            splitter.splitterMoved.connect(callback)
+            self._workspace_preference_callbacks.append((splitter.splitterMoved, callback))
+
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def _on_workspace_splitter_moved(self, *_args: object) -> None:
+        if not self._disposed:
+            self.workspace_preferences_changed.emit()
+
+    def _disconnect_workspace_preference_callbacks(self) -> None:
+        remaining: list[tuple[object, object]] = []
+        failures: list[BaseException] = []
+        for signal, callback in reversed(self._workspace_preference_callbacks):
+            try:
+                signal.disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Qt may already have removed the exact connection during QObject teardown.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((signal, callback))
+        self._workspace_preference_callbacks = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Editor workspace-preference callback teardown remains incomplete.",
+                failures,
+            )
+
+    def dispose_editor(self) -> None:
+        """Disconnect only splitter callbacks installed by this editor instance."""
+        if self._disposed:
+            return
+        self._disconnect_workspace_preference_callbacks()
+        self._disposed = True
 
     def workspace_region_visibility(self) -> dict[str, bool]:
         """Capture effective visibility for canonical workspace regions."""
