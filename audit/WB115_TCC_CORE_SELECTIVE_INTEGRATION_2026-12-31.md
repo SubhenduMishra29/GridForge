@@ -38,3 +38,8 @@
 ## Status
 
 PARTIAL / OPEN. WB-115 core, Application lifecycle and persistence source are integrated into the #2022 working branch. TCC provider registry, UI integration, visual acceptance and verification remain open. Source PRs remain open Draft; no PR merge/close action was taken.
+
+
+### WB-116/WB-117 follow-up — 2026-12-31
+
+The Application-owned provider registry, public API exports and detailed TCCSourceEvidence contract are now integrated from #2221. The existing Protection Coordination Study plot is also bound to the Application TCC coordination service for current, completed, evidence-eligible Protection Studies; it adapts canonical IEC/IEEE 51/51N read models into immutable curves and requires explicit breaker action-target identity. No provider physics, manufacturer curves or operating bands are fabricated. Automatic plugin loading, concrete provider implementations, registry-driven UI selection and SLD↔TCC cross-highlighting remain open. #2216 duplicate core; #2217 superseded by #2219; #2218 tests-only deferred; #2220 superseded by #2221.
