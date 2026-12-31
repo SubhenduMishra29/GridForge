@@ -1901,38 +1901,60 @@ class SLDCanvasRenderSystem:
                 base_position = (float(current.x()), float(current.y()))
                 self._annotation_base_positions[render_id] = base_position
             placed = False
+            # Keep authored coordinates as the first choice, then try a small,
+            # deterministic set of renderer-only positions around the label.
+            # This is especially important when several independent data
+            # channels and nameplate/study overlays belong to one SLD node.
+            can_translate = getattr(item, "terminal_selection_kind", None) is None
             for scale in (1.0, 0.9, 0.8, 0.7, 0.6):
                 item.setScale(scale)
                 item.setPos(*base_position)
-                bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
-                # Selectable terminal-block labels have a drag-to-commit
-                # contract. Keep their visible position anchored to the
-                # authored layout so a click/release cannot persist a
-                # renderer-only viewport correction.
-                can_translate = getattr(item, "terminal_selection_kind", None) is None
-                if viewport_bounds is not None and can_translate:
-                    dx = 0.0
-                    dy = 0.0
-                    if bounds.left() < viewport_bounds.left():
-                        dx = viewport_bounds.left() - bounds.left()
-                    elif bounds.right() > viewport_bounds.right():
-                        dx = viewport_bounds.right() - bounds.right()
-                    if bounds.top() < viewport_bounds.top():
-                        dy = viewport_bounds.top() - bounds.top()
-                    elif bounds.bottom() > viewport_bounds.bottom():
-                        dy = viewport_bounds.bottom() - bounds.bottom()
-                    if dx or dy:
-                        item.moveBy(dx, dy)
-                        bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
-                inside_viewport = (
-                    viewport_bounds is None or viewport_bounds.contains(bounds)
-                )
-                if inside_viewport and not any(bounds.intersects(other) for other in occupied):
-                    placed_annotation_bounds.append(bounds)
-                    placed = True
+                base_bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                width = max(1.0, base_bounds.width())
+                height = max(1.0, base_bounds.height())
+                if can_translate:
+                    offsets = (
+                        (0.0, 0.0),
+                        (0.0, height + 8.0),
+                        (0.0, -(height + 8.0)),
+                        (width + 10.0, 0.0),
+                        (-(width + 10.0), 0.0),
+                        (width + 10.0, height + 8.0),
+                        (-(width + 10.0), height + 8.0),
+                        (width + 10.0, -(height + 8.0)),
+                        (-(width + 10.0), -(height + 8.0)),
+                    )
+                else:
+                    # Selectable terminal-block labels have a drag-to-commit
+                    # contract. They must remain at the authored position.
+                    offsets = ((0.0, 0.0),)
+                for offset_x, offset_y in offsets:
+                    item.setPos(base_position[0] + offset_x, base_position[1] + offset_y)
+                    bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                    if viewport_bounds is not None and can_translate:
+                        dx = 0.0
+                        dy = 0.0
+                        if bounds.left() < viewport_bounds.left():
+                            dx = viewport_bounds.left() - bounds.left()
+                        elif bounds.right() > viewport_bounds.right():
+                            dx = viewport_bounds.right() - bounds.right()
+                        if bounds.top() < viewport_bounds.top():
+                            dy = viewport_bounds.top() - bounds.top()
+                        elif bounds.bottom() > viewport_bounds.bottom():
+                            dy = viewport_bounds.bottom() - bounds.bottom()
+                        if dx or dy:
+                            item.moveBy(dx, dy)
+                            bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                    inside_viewport = viewport_bounds is None or viewport_bounds.contains(bounds)
+                    if inside_viewport and not any(bounds.intersects(other) for other in occupied):
+                        placed_annotation_bounds.append(bounds)
+                        placed = True
+                        break
+                if placed:
                     break
             if not placed:
                 item.setScale(1.0)
+                item.setPos(*base_position)
                 item.setVisible(False)
 
     @staticmethod
