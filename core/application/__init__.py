@@ -69,6 +69,13 @@ from .solver_provider import (
     SolverRollbackError,
     SolverSynchronizationError,
 )
+from .tcc_provider_registry import (
+    TCCProviderDescriptor,
+    TCCProviderRegistrationError,
+    TCCProviderRegistry,
+    TCCProviderRegistryError,
+    TCCProviderResolutionError,
+)
 from .configuration_review import ConfigurationReviewRecord
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
