@@ -548,7 +548,13 @@ class GraphicsView(QGraphicsView):
             # directly from the presentation snapshot (unlike committed
             # SymbolBase, whose flags live in its properties mapping).
             mirror_key = "mirror_x" if operation == "flip_h" else "mirror_y"
-            presentation[mirror_key] = not bool(presentation.get(mirror_key, False))
+            current_mirror = presentation.get(mirror_key, False)
+            if not isinstance(current_mirror, bool):
+                self.controller.show_status_message(
+                    f"Draft equipment transform rejected: {mirror_key} is not a boolean presentation flag."
+                )
+                return False
+            presentation[mirror_key] = not current_mirror
         else:
             return False
         presentation["rotation"] = rotation
@@ -568,7 +574,12 @@ class GraphicsView(QGraphicsView):
                 + str(getattr(result, "message", "Application command failed."))
             )
             return False
-        self.controller.show_status_message(f"Draft equipment orientation: {rotation:g}°")
+        if operation in {"rotate_ccw", "rotate_cw"}:
+            self.controller.show_status_message(f"Draft equipment orientation: {rotation:g}°")
+        else:
+            self.controller.show_status_message(
+                f"Draft equipment {'horizontal' if operation == 'flip_h' else 'vertical'} mirror applied."
+            )
         self._refresh_contextual_tool_strip()
         return True
 
