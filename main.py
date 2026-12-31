@@ -194,6 +194,8 @@ def _run_cleanup_queue(
 
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, BaseException]]:
+    # Reject queued UI callbacks before stopping timers or releasing their targets.
+    resources["_gridforge_shutdown_ingress_closed"] = True
     operations: list[tuple[str, Cleanup]] = []
     for registry_key in ("ui_timer_registry", "workspace_sync_retry_registry"):
         registry = resources.get(registry_key)
@@ -304,6 +306,9 @@ def _shutdown_components(
 ) -> None:
     """Run the dependency-ordered, resumable application shutdown transaction."""
     owner = cleanup_state if cleanup_state is not None else {}
+    # This is called only after the project-close decision is accepted. Make the
+    # terminal callback boundary visible before any dependent cleanup can run.
+    owner["_gridforge_shutdown_ingress_closed"] = True
     if control_workspace is None and isinstance(owner.get("control_workspace"), ControlWorkspace):
         control_workspace = owner["control_workspace"]
     if protection_workspace is None and isinstance(owner.get("protection_workspace"), ProtectionWorkspace):
@@ -1263,6 +1268,9 @@ def _build_application_impl(
 
     def _poll_async_commit() -> None:
         nonlocal commit_future, commit_scope
+        if resources.get("_gridforge_shutdown_ingress_closed") is True:
+            commit_poll_timer.stop()
+            return
         future = commit_future
         if future is None or not future.done():
             return
@@ -2836,6 +2844,8 @@ def _build_application_impl(
         delay = workspace_sync_retry_delays_ms[retry_number]
 
         def retry_from_authoritative_state() -> None:
+            if resources.get("_gridforge_shutdown_ingress_closed") is True:
+                return
             if generation != workspace_sync_generation:
                 return
             current_state = project_workspace_adapter.state
@@ -2888,6 +2898,8 @@ def _build_application_impl(
 
     def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
         nonlocal workspace_sync_generation
+        if resources.get("_gridforge_shutdown_ingress_closed") is True:
+            return
         workspace_sync_generation += 1
         generation = workspace_sync_generation
         next_project_id = (
