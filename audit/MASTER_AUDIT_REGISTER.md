@@ -3421,3 +3421,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** Reordered both cleanup transactions in `main.py` so CanvasComposition is disposed before SLDController. The existing stop-on-error and retained-cleanup retry mechanism is unchanged; the controller authority remains alive until its dependent Canvas graph has completed cleanup.
 
 **Verification boundary:** Exact source fetch-back and static ordering inspection only; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks. Acceptance pending.
+
+## 2026-12-31 — WB-101: shutdown callback ingress fencing
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** Stopping timers alone does not guarantee that an already-queued timeout or workspace notification cannot execute while teardown is underway.
+
+**Correction:** `main.py` now closes a composition-owned shutdown-ingress flag at the start of startup-failure cleanup and at the start of the accepted normal-shutdown cleanup transaction. Async commit polling stops and refuses completion publication after the fence; delayed workspace projection retries refuse to reconcile; and the project-workspace observer rejects late notifications before mutating selection or scheduling further retries.
+
+**Verification boundary:** Exact source fetch-back and static guard inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop acceptance. Acceptance pending.
