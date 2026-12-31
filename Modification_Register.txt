@@ -26382,3 +26382,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 [2026-12-31] WB-119 Protection TCC panel subscription ownership: retained the exact SelectionManager selection_changed signal and callback identity; panel disposal now disconnects only that owned subscription and allows unexpected failures to propagate to ProtectionWorkspace's retryable disposal queue. Application and SelectionManager references are released after successful/confirmed disconnection. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+[2026-12-31] WB-119 Protection workspace child callback follow-up: ProtectionExplorer and ProtectionInspector now retain exact SelectionManager signal objects and disconnect only their owned callback identities. Unexpected disconnection failures preserve references and propagate to ProtectionWorkspace's retryable disposal queue. Inspector refresh, selection navigation, settings authoring/application, dependency baseline and cross-workspace navigation are fenced after disposal. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
