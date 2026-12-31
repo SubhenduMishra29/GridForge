@@ -4675,3 +4675,20 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add validated fuse, breaker, trip-unit, recloser and motor characteristic providers, operating bands and curve annotations.
 - [ ] Complete SLD↔TCC bidirectional synchronization, fault/scenario binding, coordination grading and report/export.
 - **Disposition:** source integrated from PR #2209; interactive and engineering acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### WB-114 — integrated TCC workbench (2026-12-31)
+
+- [x] Reconcile the TCC implementation against the latest PR #2022 continuation head and preserve existing WB-112/WB-113 source already present there.
+- [x] Integrate a resizable SLD/TCC split surface in the Protection workspace.
+- [x] Link TCC curve and sample selection to shared canonical SLD NODE and Protection selection domains; reflect existing shared selections into the TCC projection.
+- [x] Add per-curve visibility, pickup reference lines, annotation visibility, fit, logarithmic zoom controls and major/minor grid visibility.
+- [x] Populate fault-scenario choices from active-project/matching-activation Protection Study results and plot only study-supplied finite positive operating points.
+- [x] Export immutable TCC samples to CSV with project/activation provenance and stale-activation refusal.
+- [ ] Add validated provider implementations and manufacturer evidence for fuse families, LV/MV breakers/trip units, reclosers, motor protection and transformer-specific curves. No authoritative provider data was found; unsupported families remain fail-closed.
+- [ ] Integrate provider-supplied min/max operating bands, tolerance envelopes and device-specific instantaneous/definite-time overlays.
+- [ ] Add a canonical equipment-to-relay association resolver where SLD and relay identities differ.
+- [ ] Add pan, persistent view preferences, scenario/revision comparison, settings schedules, TCC title block, print preview and PDF/document export.
+- [ ] Complete engineering numerical, GUI, save/reopen and device-family acceptance.
+- **Disposition:** major TCC UI and linked-workspace source implementation added; remaining provider/data/report/acceptance work is explicitly open. Do not mark the TCC product complete.
+- **Verification:** source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/export round-trip checks run.
