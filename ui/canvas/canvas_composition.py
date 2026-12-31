@@ -743,6 +743,8 @@ class CanvasComposition:
     draft_sld_projection: DraftSLDProjection | None = None
     sld_inspector: Any = None
     _disposed: bool = False
+    _dispose_requested: bool = False
+    _dispose_in_progress: bool = False
     _presentation_refresh_callback: Any = None
     _dispose_pending_steps: list[tuple[str, Any]] | None = None
 
@@ -759,6 +761,8 @@ class CanvasComposition:
 
     def refresh_active_document(self):
         """Reproject the active document after a presentation-only route edit."""
+        if self._dispose_requested or self._disposed:
+            return None
         document = self.sld_controller.active_document
         if document is None:
             return None
@@ -784,9 +788,9 @@ class CanvasComposition:
             _LOGGER.exception("Canvas composition cleanup failed: %s", label)
 
     def _clear_project_state(self, *, clear_sld_graphics: bool) -> None:
-        if self._disposed:
+        if self._dispose_requested or self._disposed:
             return
-        failures: list[tuple[str, BaseException]] = []
+        failures: list[tuple[str, BaseException]] =
         tool_manager = getattr(self.interaction_manager, "tool_manager", None)
         cancel = getattr(tool_manager, "cancel", None)
         if callable(cancel):
@@ -817,6 +821,10 @@ class CanvasComposition:
         """Release owned resources and retain failed cleanup steps for retry."""
         if self._disposed:
             return
+        if self._dispose_in_progress:
+            raise RuntimeError("CanvasComposition.dispose() is already in progress.")
+        self._dispose_requested = True
+        self._dispose_in_progress = True
 
         if self._dispose_pending_steps is None:
             operations: list[tuple[str, Any]] = []
@@ -867,6 +875,7 @@ class CanvasComposition:
         self._dispose_pending_steps = remaining
 
         if failures:
+            self._dispose_in_progress = False
             _LOGGER.warning(
                 "Canvas disposal remains incomplete; %d cleanup step(s) retained for retry: %s",
                 len(failures),
@@ -879,6 +888,7 @@ class CanvasComposition:
 
         self.surface._composition = None
         self._disposed = True
+        self._dispose_in_progress = False
 
     @property
     def widget(self) -> QWidget:
