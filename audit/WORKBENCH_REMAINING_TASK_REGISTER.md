@@ -4712,3 +4712,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify second-row discipline/equipment artwork against the 57-image reference pack and identify unresolved or visually incorrect symbols.
 - [ ] Perform visual acceptance at normal and high DPI, including menu sizing, toolbar density, disabled/checked states and separators.
 - Status: PARTIAL / OPEN — source mapping completed for native menus and first-row actions; second-row visual coverage and GUI acceptance pending.
+
+
+### GF-MASTER-0244 second-row tool icon inventory — 2026-12-31
+
+- [x] Inventory 27 default tool IDs against generic glyph metadata and built-in SymbolRegistry identities; all 27 have an exact icon source.
+- [x] Separate application action glyph metadata from tool glyph metadata to avoid changing contextual tool classification.
+- [x] Keep ToolIconAdapter tool identity lookup separate from action icon lookup.
+- [ ] Review 22 built-in equipment symbol drawings for reference fidelity, source-use approval and small-icon legibility.
+- [ ] Compare every workspace toolbar action and icon against the 57-image reference pack.
+- [ ] Complete normal/high-DPI GUI visual acceptance.
