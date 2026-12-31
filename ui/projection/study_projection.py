@@ -1710,6 +1710,7 @@ class StudyProjection:
                     lambda: self._panel.set_archive_search_handler(None),
                 ),
                 ("Study projection state", self._clear_projection_state),
+                ("Study Cases panel timer and callback ownership", self._panel.dispose),
             ]
         failures: list[Exception] = []
         failure_details: list[str] = []
