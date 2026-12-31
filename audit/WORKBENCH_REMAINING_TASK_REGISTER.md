@@ -4684,7 +4684,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Link TCC curve and sample selection to shared canonical SLD NODE and Protection selection domains; reflect existing shared selections into the TCC projection.
 - [x] Add per-curve visibility, pickup reference lines, annotation visibility, fit, logarithmic zoom controls and major/minor grid visibility.
 - [x] Populate fault-scenario choices from active-project/matching-activation Protection Study results and plot only study-supplied finite positive operating points.
-- [x] Export immutable TCC samples to CSV with project/activation provenance and stale-activation refusal.
+- [x] Export immutable TCC samples to CSV and an HTML report with project/activation provenance, selected Study ID/source revision and available coordination grades; stale-activation refusal is enforced.
+- [x] Add explicit chart pan controls in addition to fit and logarithmic zoom.
 - [ ] Add validated provider implementations and manufacturer evidence for fuse families, LV/MV breakers/trip units, reclosers, motor protection and transformer-specific curves. No authoritative provider data was found; unsupported families remain fail-closed.
 - [ ] Integrate provider-supplied min/max operating bands, tolerance envelopes and device-specific instantaneous/definite-time overlays.
 - [ ] Add a canonical equipment-to-relay association resolver where SLD and relay identities differ.
