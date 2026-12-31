@@ -37,6 +37,17 @@ GENERIC_TOOL_GLYPHS: Mapping[str, str] = {
     "comparator.undervoltage": "U<",
     "signal.connect": "SC", "signal.disconnect": "SD",
     "action_binding": "AB", "component.move": "CM", "component.remove": "CR",
+    # Application/menu actions use stable semantic IDs and share the canonical icon resolver.
+    "project": "P", "instrumentation": "I", "studies": "Σ", "sld": "SLD",
+    "control": "CTL", "protection": "PR", "libraries": "LIB", "reports": "RPT",
+    "new": "+", "open": "↗", "save": "▣", "save_as": "▣+", "close": "×", "exit": "⇥",
+    "undo_project": "↶", "redo_project": "↷", "cut": "✂", "copy": "▢", "paste": "▤",
+    "select_all": "▦", "rotate": "↻", "rotate_ccw": "↺", "mirror_horizontal": "⇋",
+    "mirror_vertical": "⇅", "commit": "✓", "merge": "⇄", "clone": "⧉", "fork": "⑂",
+    "explorer": "☷", "tool_shelf": "▤", "elements": "◫", "layers": "▱",
+    "equipment_browser": "⚙", "inspector": "ⓘ", "messages": "☰", "tool_settings": "⚙",
+    "topology": "⌘", "map": "⌖", "maximize": "□", "reset_layout": "↺",
+    "command_palette": "⌕", "getting_started": "▶", "about": "ⓘ", "recovery": "⛨",
 }
 
 
