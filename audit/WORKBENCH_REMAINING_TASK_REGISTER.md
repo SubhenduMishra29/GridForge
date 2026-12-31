@@ -4793,3 +4793,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Bind registry selection into the central TCC surface and complete SLD↔TCC cross-highlighting without creating another canvas.
 - [ ] Verify manufacturer source publications, tolerance bands, engineering behavior, GUI and high-DPI presentation; add/run tests when authorized.
 - **Status:** PARTIAL / OPEN — registry, source evidence contract and Study plot binding are integrated; plugin/provider implementation and acceptance remain open.
+
+
+### WB-118 — manufacturer TCC catalogue contract — 2026-12-31
+
+- [x] Integrate immutable manufacturer curve profile and exact-key catalogue lookup.
+- [x] Require exact manufacturer/model/device-family/catalogue-revision/characteristic identity.
+- [x] Require strictly increasing curve samples, aligned one-to-one operating bands and matching unique source evidence.
+- [x] Preserve points, bands and detailed evidence in provider-result projection; export public Core API.
+- [ ] Verify manufacturer source authenticity, document revision and exact page/curve references.
+- [ ] Ingest real manufacturer catalogue data and implement plugin-owned family providers; no synthetic data may be presented as manufacturer data.
+- [ ] Render manufacturer tolerance bands and source references in the TCC workbench.
+- [ ] Add/run focused tests and engineering/GUI acceptance when authorized.
+- **Status:** PARTIAL / OPEN — catalogue data contract integrated; real data, providers and acceptance remain outstanding.
