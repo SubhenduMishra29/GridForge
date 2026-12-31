@@ -939,3 +939,14 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Confirmed #2155–#2157 are earlier overlapping approval/evidence slices; #2158 is the consolidated source candidate. No older branch was replayed over the consolidated source.
 - #2148 integral/external installation mode and transformer fail-closed gates are present. The older standalone winding contract was not ported because the current association model is stronger and carries equipment-incarnation, measurement-binding, CT identity/ratio/polarity/phase, P1/P2 and live-topology evidence. The malformed export hunk was excluded.
 - Remaining: finish individual duplicate/supersession accounting for #2130–#2147; perform engineering review and later tests/GUI acceptance. No tests/imports/compilation/CI/runtime/numerical/GUI checks.
+
+
+### Transformer 87T staged contribution chain — final source disposition — 2026-12-31
+
+- #2130 and #2146 fail-closed transformer evaluation gates are present in the canonical Protection service/kernel.
+- #2131 and #2134 are contract/audit checkpoints; no separate source module needs replay.
+- #2132 and #2147 winding-to-CT association and live topology are represented by the canonical TransformerDifferentialCTAssociation resolver with explicit transformer/CT incarnation, binding, ratio, polarity, phase, P1/P2 and topology evidence.
+- #2133, #2135 and #2136 association lifecycle and readiness are present in the persisted association lifecycle/readiness projections.
+- #2137, #2138, #2139 and #2141 typed compensation/supervision evidence is present in the canonical adapter evidence contract.
+- #2140 adapter evidence lifecycle/readiness, #2142/#2143 persistence/transactional lifecycle, #2144 exact scheme-configuration fingerprint, and #2145 CT evidence snapshot are present in the #2158 consolidated source already on #2022.
+- No older staged branch was replayed. PRs remain open Draft. Engineering acceptance, tests and GUI verification remain pending.
