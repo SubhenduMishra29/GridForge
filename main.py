@@ -2139,12 +2139,15 @@ def _build_application_impl(
         active_workspace_id=workspace_controller.active_workspace_id,
         set_workbench_mode=_set_workbench_mode,
         workbench_mode=gridforge_application.workbench_mode.value,
-        icon_provider=lambda navigation_id: _action_icon(
-            action_router.definition({
-                "libraries": "view.libraries_workspace",
-                "reports": "view.reports",
-            }[navigation_id])
-        ) if navigation_id in {"libraries", "reports"} else None,
+        icon_provider=lambda navigation_id: _tool_icon_adapter.icon_for_icon_id({
+            "project": "project",
+            "instrumentation": "instrumentation",
+            "studies": "studies",
+            "libraries": "libraries",
+            "reports": "reports",
+        }[navigation_id]) if navigation_id in {
+            "project", "instrumentation", "studies", "libraries", "reports"
+        } else None,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
             "libraries": LIBRARY_WORKSPACE_ID,
