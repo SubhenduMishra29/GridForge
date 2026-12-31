@@ -2139,6 +2139,12 @@ def _build_application_impl(
         active_workspace_id=workspace_controller.active_workspace_id,
         set_workbench_mode=_set_workbench_mode,
         workbench_mode=gridforge_application.workbench_mode.value,
+        icon_provider=lambda navigation_id: _action_icon(
+            action_router.definition({
+                "libraries": "view.libraries_workspace",
+                "reports": "view.reports",
+            }[navigation_id])
+        ) if navigation_id in {"libraries", "reports"} else None,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
             "libraries": LIBRARY_WORKSPACE_ID,
@@ -3180,7 +3186,7 @@ def _build_application_impl(
     )
     workspace_surface_host.refresh_sld_document_tabs()
     sld_canvas_snapshot = sld_canvas_projection.project(sld_document.model)
-    context = PluginContext(main_window=window, parent=window, application=gridforge_application, root_widget=root_widget, controller=controller, action_router=action_router, equipment_registry=equipment_registry, symbol_registry=presentation_bootstrap.symbol_registry, sld_document=sld_document, sld_canvas_projection=sld_canvas_projection, sld_canvas_render_system=sld_canvas_render_system, tool_manager=tool_manager, services={"motor_dynamics_composition": getattr(gridforge_application, "motor_dynamics_composition", None), "recovery_artifact_store": gridforge_application.recovery_artifact_store}, metadata={"sld_canvas_snapshot": sld_canvas_snapshot, "engineering_context_store": engineering_context, "project_id": project_context.project_id, "project_workspace_adapter": project_workspace_adapter, "panel_presentation_bridge": panel_presentation_bridge, "workspace_controller": workspace_controller, "selection_manager": canvas_composition.selection_manager, "graphics_view": canvas_composition.view})
+    context = PluginContext(main_window=window, parent=window, application=gridforge_application, root_widget=root_widget, controller=controller, action_router=action_router, equipment_registry=equipment_registry, symbol_registry=presentation_bootstrap.symbol_registry, sld_document=sld_document, sld_canvas_projection=sld_canvas_projection, sld_canvas_render_system=sld_canvas_render_system, tool_manager=tool_manager, services={"motor_dynamics_composition": getattr(gridforge_application, "motor_dynamics_composition", None), "recovery_artifact_store": gridforge_application.recovery_artifact_store}, metadata={"sld_canvas_snapshot": sld_canvas_snapshot, "engineering_context_store": engineering_context, "project_id": project_context.project_id, "project_workspace_adapter": project_workspace_adapter, "panel_presentation_bridge": panel_presentation_bridge, "action_icon_provider": _action_icon, "workspace_controller": workspace_controller, "selection_manager": canvas_composition.selection_manager, "graphics_view": canvas_composition.view})
     contexts = {plugin_id: context for plugin_id in plugin_manager.plugin_ids}; plugin_manager.set_contexts(contexts); plugin_manager.initialize_all()
     # Menu and toolbar enabled states are projections of the canonical action
     # router. Refresh them whenever selection, workspace, project, or tool
