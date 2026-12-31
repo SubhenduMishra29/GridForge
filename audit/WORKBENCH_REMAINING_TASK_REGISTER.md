@@ -4749,3 +4749,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete provider registry and active workbench integration, visual reference comparison, GUI and engineering acceptance.
 - [ ] Add/run focused tests when tests-later restriction is lifted.
 - **Status:** PARTIAL / OPEN — source integrated; device-family coverage, visual/engineering acceptance and verification remain pending. PR #2210/#2211/#2212/#2213 remain open Draft; no PR merge/close performed.
+
+
+### SLD / transformer 87T contributor reconciliation — 2026-12-31
+
+- [x] Confirm #2149 authoritative render-diagnostic classification is present.
+- [x] Confirm #2150 actionable render context is present in main-window diagnostics.
+- [x] Confirm #2151 Inspector render-failure projection/provider binding is present; narrow broad provider exception handling.
+- [x] Confirm #2152 draft equipment mirroring is present in GraphicsView.
+- [x] Confirm #2154 terminal-anchor geometry audit is already in the canonical branch.
+- [x] Confirm #2158 consolidated A3.43–A3.46 87T evidence/approval/association/readiness source is represented in #2022; avoid replaying older #2155–#2157 branches.
+- [x] Confirm #2148 installation-mode identity and fail-closed transformer evaluation gates are present; do not port the superseded simplified winding contract over the canonical association model.
+- [ ] Complete per-PR duplicate/supersession accounting for the remaining #2130–#2147 transformer 87T staged branches.
+- [ ] Complete 87T end-to-end commissioning, topology, evidence and Inspector engineering acceptance; tests/GUI acceptance remain deferred.
+- **Status:** PARTIAL / OPEN — source already integrated or confirmed for the reviewed contributions; older staged PR disposition and acceptance remain outstanding.
