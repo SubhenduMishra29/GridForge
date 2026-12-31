@@ -281,6 +281,11 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     if callable(dispose_action_router):
         operations.append(("UIActionRouter.dispose", dispose_action_router))
 
+    element_list_panel = resources.get("element_list_panel")
+    dispose_element_list_panel = getattr(element_list_panel, "dispose", None)
+    if callable(dispose_element_list_panel):
+        operations.append(("ElementListPanelWidget.dispose", dispose_element_list_panel))
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
@@ -3198,12 +3203,13 @@ def _build_application_impl(
     _refresh_action_presentations(engineering_context.current)
     status_plugin = plugin_registry.get_entry("status").plugin if plugin_registry.get_entry("status") is not None else None
     properties_panel = panels_plugin.get_panel("properties"); project_panel = panels_plugin.get_panel("project"); equipment_panel = panels_plugin.get_panel("equipment"); element_list_panel = panels_plugin.get_panel("element_list"); messages_panel = panels_plugin.get_panel("messages"); study_cases_panel = panels_plugin.get_panel("study_cases")
+    resources["element_list_panel"] = element_list_panel
     async_commit_completion_dispatcher = AsyncCommitCompletionDispatcher(parent=window)
     resources["async_commit_completion_dispatcher"] = async_commit_completion_dispatcher
     for panel_id, panel in (("properties", properties_panel), ("project", project_panel), ("equipment", equipment_panel), ("element_list", element_list_panel), ("messages", messages_panel), ("study_cases", study_cases_panel)):
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
     properties_panel.bind_async_commit_dispatcher(async_commit_completion_dispatcher)
-     properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
+    properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
     # Preserve transient tool/status feedback in the persistent engineering diagnostics region.
     def _report_engineering_feedback(message: str) -> None:
         messages_panel.append_message(f"Engineering feedback: {message}")
@@ -3757,6 +3763,7 @@ def _build_application_impl(
     # and accidentally prompt/save a dirty project a second time.
     presentation_cleanup_progress = {
         "action_router": False,
+        "element_list_panel": False,
         "playback_overlay": False,
         "editor_host": False,
     }
@@ -3767,6 +3774,9 @@ def _build_application_impl(
         if not presentation_cleanup_progress["action_router"]:
             action_router.dispose()
             presentation_cleanup_progress["action_router"] = True
+        if not presentation_cleanup_progress["element_list_panel"]:
+            element_list_panel.dispose()
+            presentation_cleanup_progress["element_list_panel"] = True
         if not presentation_cleanup_progress["playback_overlay"]:
             transient_sld_playback_overlay.clear()
             presentation_cleanup_progress["playback_overlay"] = True
