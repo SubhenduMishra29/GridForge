@@ -827,3 +827,19 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PR #2123 and PR #2124 have been integrated into the #2022 continuation branch; latest head is `dc7b3868d89c875a716dd1649ecf8c438054c5dc`.
 - Twenty overlapping or superseded contribution drafts were closed with reconciliation notes; their branches/commit histories remain preserved. #2022 is the only remaining open PR and is still Draft against `main`.
 - This is source integration, not acceptance. Runtime, persistence round-trip, undo/redo, GUI, keyboard/accessibility and engineer acceptance remain pending. No tests or runtime checks were run.
+
+## 2026-12-31 — Integrated SLD annotation suite
+- Consolidated live measurement and explicit equipment nameplate overlays with deterministic collision/reflow, precision-preserving value formatting, distinct category styling, Engineering/Operational/Study/Nameplate profiles, independent category visibility, and a compact viewport-anchored annotation legend.
+- Exposed profile, density, legend and category controls in the SLD canvas header. The Application-owned measurement read service supplies primary and comparison SLD projections; UI consumes detached read models only.
+- Live values require explicit configured endpoint/channel mapping and qualified, valid, good-quality, available samples. Nameplate values are sourced only from explicit rated attributes or non-derived rating/nameplate engineering parameters; no inferred ratings or unit conversions.
+- Presentation-only visibility/reflow does not mutate Core engineering state or persist transient label positions. Source reconciliation and fetch-back only; tests, runtime, GUI, screenshot, accessibility and engineering acceptance remain pending.
+
+## 2026-12-31 — WB-33 Power Flow annotation integration
+- Integrated current successful Power Flow bus voltage (kV/pu) and angle, plus in-service branch/transformer from-terminal P, Q, current, supplied MVA rating and loading overlays into the SLD annotation suite.
+- Study results remain distinct from live channel measurements and explicit equipment nameplate/configuration data. Missing/non-finite/out-of-service/unmatched values are omitted.
+- Numerical correctness, terminal direction conventions, visual layout and runtime acceptance remain pending.
+
+
+## 2026-12-31 — Live annotation freshness acceptance blocker
+- The current detached MeasurementChannelReadService computes channel validity without supplying current_time; stale_after therefore is not evaluated in the SLD projection.
+- Live annotation rendering is source-integrated but not freshness-accepted. Add an authoritative clock/domain check or fail closed before treating displayed samples as current. These annotations are presentation only, never protection/control inputs.
