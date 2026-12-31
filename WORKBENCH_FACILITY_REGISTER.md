@@ -827,3 +827,20 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - PR #2123 and PR #2124 have been integrated into the #2022 continuation branch; latest head is `dc7b3868d89c875a716dd1649ecf8c438054c5dc`.
 - Twenty overlapping or superseded contribution drafts were closed with reconciliation notes; their branches/commit histories remain preserved. #2022 is the only remaining open PR and is still Draft against `main`.
 - This is source integration, not acceptance. Runtime, persistence round-trip, undo/redo, GUI, keyboard/accessibility and engineer acceptance remain pending. No tests or runtime checks were run.
+
+## 2026-12-31 — WB-37 dense SLD annotation layout
+- Extended the integrated annotation renderer's deterministic collision search with a bounded second ring of positions derived from each label's rendered footprint. Candidate placement remains constrained by non-owner equipment, visible wires, placed annotations, viewport clearance and existing scale/zoom/density rules.
+- Preserved independent category visibility and legend synchronization from the integrated annotation suite. Selectable terminal-block labels remain anchored to authored positions to protect drag-to-commit semantics; transient layout never persists geometry.
+- Source-level consolidation only. Dense multi-channel, long-label, narrow-viewport, zoom-transition and terminal-drag GUI acceptance remain pending.
+
+
+## 2026-12-31 — WB-110 editor signal ownership
+
+- Control, Protection and Study editors now retain exact splitterMoved signal/callback pairs and selectively disconnect their own callbacks through the existing EditorHost dispose_editor() lifecycle. Study disconnects before disposing its owned surface; Control and Protection expose idempotent editor disposal. SLD's existing exact callback registry remains unchanged. Properties Inspector, Study Cases and UIUpdateBoundary exact-owner cleanup paths were audited and preserved. Source-only verification; Qt event-loop and full dynamic panel/editor callback inventory remain pending.
+
+
+## 2026-12-31 — WB-111 panel/editor callback ownership
+
+- InstrumentationEditor now retains exact splitterMoved callback identities and selectively disconnects its own callbacks through retryable dispose_editor() before disposing its owned surface.
+- TransientResultView now retains and explicitly disconnects its exact playback timer timeout callback as a retryable disposal step after stopping the timer.
+- Existing Properties Inspector, Study Cases, ControlWorkspace, UIUpdateBoundary and composition-root callback cleanup paths were reconciled and preserved. External callback/router/selection-manager unbind ownership for remaining panel widgets and full dynamic callback inventory remain open. Source fetch-back/static inspection only; no Qt event-loop/runtime acceptance.
