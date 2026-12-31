@@ -4480,3 +4480,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Reconcile worker/Future completion and cancellation ownership at the Application boundary.
 - [ ] Perform authorized runtime/event-loop acceptance.
 - **Disposition:** WB-101 source implemented in main.py and fetched back. Static guard inspection only; no runtime acceptance performed.
+
+### 2026-12-31 — Common workbench shutdown / WB-102
+
+- [x] Add exact `(signal, callback)` ownership registry for composition-root Qt callbacks.
+- [x] Disconnect only composition-owned callback identities during shutdown.
+- [x] Retain failed disconnections for retry instead of clearing shared signal subscribers.
+- [x] Cover viewport scroll, region visibility, controller state/status/tool/diagnostic, selection, layer request and async commit polling callbacks.
+- [x] Retain and remove the exact SLD navigation zoom observer.
+- [ ] Reconcile dynamic retry-timer callback lifetime and remaining workspace/panel/editor signal bindings.
+- [ ] Complete worker/Future completion ownership reconciliation and authorized runtime/event-loop acceptance.
+- **Disposition:** WB-102 source implemented in main.py and fetched back. Static inspection only; no runtime acceptance performed.
