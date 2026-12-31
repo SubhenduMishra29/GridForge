@@ -3564,3 +3564,8 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 ## GF-MASTER-0244 update — shared icon provider integration
 
 MenuPlugin now requests icons from the shared `action_icon_provider` in PluginContext.services; main composition supplies the existing `_action_icon` resolver. First-row workspace navigation accepts an icon provider, renders text beside available icons, and currently maps Libraries and Reports to canonical routed actions. Project and Instrumentation navigation remain text-only. Native menu, first-row project command and second-row contextual artwork completeness remains OPEN pending exact semantic mapping and visual acceptance. No GUI/DPI/tests/imports/compilation/runtime checks.
+
+
+## GF-MASTER-0244 update — semantic icon mapping pass
+
+Added semantic glyph IDs to the existing generic icon catalogue and explicit icon metadata to canonical surface actions. Static source inventory covers 49 routed leaves across all 14 native menus; common action aliases resolve to their canonical icon IDs. Edit/Study Mode menu actions and first-row navigation now receive semantic glyphs; six project-command icons use the existing canonical action resolver. Unavailable provider placeholders remain disabled/iconless. Discipline-specific toolbar artwork still requires visual/reference validation. Status remains OPEN; no tests or GUI/DPI checks.
