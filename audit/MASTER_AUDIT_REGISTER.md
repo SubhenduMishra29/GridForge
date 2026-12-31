@@ -3413,3 +3413,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Ownership boundary:** Source search did not establish a canonical ToolDispatcher constructor/owner in the inspected composition root. No speculative event-bus ownership or global close was added. The ToolEventBus owner must invoke close() at its terminal boundary.
 
 **Verification:** Exact source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, callback fault-injection or re-entrancy acceptance. Acceptance pending.
+
+## 2026-12-31 — WB-100: CanvasComposition / SLDController shutdown dependency order
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** Both startup-failure cleanup and normal application shutdown queued `SLDController.dispose()` before `CanvasComposition.dispose()`. This reverses the dependency direction: CanvasComposition still uses the canonical SLD controller during route-edit cancellation and presentation-refresh unbinding, and tears down renderer/projection resources composed against that controller.
+
+**Correction:** Reordered both cleanup transactions in `main.py` so CanvasComposition is disposed before SLDController. The existing stop-on-error and retained-cleanup retry mechanism is unchanged; the controller authority remains alive until its dependent Canvas graph has completed cleanup.
+
+**Verification boundary:** Exact source fetch-back and static ordering inspection only; no tests, imports, compilation, CI/workflows, startup, runtime or GUI checks. Acceptance pending.
