@@ -35,10 +35,12 @@ from ui.core.qt import (
     QChart,
     QChartView,
     QCheckBox,
+    QComboBox,
     QGroupBox,
     QLabel,
     QLineSeries,
     QLogValueAxis,
+    QPushButton,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -47,6 +49,7 @@ from ui.core.qt import (
     QVBoxLayout,
     QWidget,
 )
+from .tcc_settings_dialog import ProtectionTCCSettingsDialog
 
 
 def _active_project_scope(application: Any) -> tuple[str, int] | None:
@@ -139,6 +142,16 @@ class ProtectionTCCPanel(QGroupBox):
         self._summary = QLabel("Select an ANSI 51 or 51N relay with complete settings.", self)
         self._summary.setWordWrap(True)
         _accessible(self._summary, "Protection TCC status", "Explains the selected relay and the availability or limitations of its time-current characteristic data.", focusable=False)
+        self._edit_selector = QComboBox(self)
+        self._edit_selector.setObjectName("ProtectionTCCSettingsElementSelector")
+        self._edit_selector.setAccessibleName("Protection function to edit TCC settings")
+        self._edit_selector.setAccessibleDescription("Choose one configured ANSI 51 or 51N function from the selected relays.")
+        self._edit_button = QPushButton("Edit TCC Settings", self)
+        self._edit_button.setObjectName("EditProtectionTCCSettings")
+        self._edit_button.setAccessibleName("Edit selected TCC settings")
+        self._edit_button.setAccessibleDescription("Edit pickup, IEC or IEEE curve family and time dial using the canonical Protection configuration command.")
+        self._edit_button.setEnabled(False)
+        self._edit_button.clicked.connect(self._edit_selected_settings)
         self._chart = QChart()
         self._chart.setTitle("IEC 60255 / IEEE C37.112 inverse-time characteristics")
         self._chart.legend().setVisible(True)
@@ -170,6 +183,8 @@ class ProtectionTCCPanel(QGroupBox):
         )
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
+        layout.addWidget(self._edit_selector)
+        layout.addWidget(self._edit_button)
         self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
         self._phase_checkbox.setChecked(True)
         self._phase_checkbox.setAccessibleName("Show phase overcurrent TCC curves")
@@ -206,6 +221,39 @@ class ProtectionTCCPanel(QGroupBox):
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
 
+    def _edit_selected_settings(self) -> None:
+        if self._disposed or self._application is None:
+            return
+        element_id = self._edit_selector.currentData()
+        if not isinstance(element_id, str) or not element_id:
+            self._summary.setText("Select a configured ANSI 51 or 51N function to edit its TCC settings.")
+            return
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None:
+            self._summary.setText("No active project; TCC settings cannot be edited.")
+            return
+        try:
+            configurations = self._application.read_protection_function_configurations()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(f"Protection configuration is unavailable: {type(exc).__name__}: {exc}")
+            return
+        if _active_project_scope(self._application) != project_scope:
+            return
+        configuration = next(
+            (item for item in configurations if str(item.element_id) == element_id),
+            None,
+        )
+        if configuration is None:
+            self._summary.setText("The selected Protection function no longer exists; refresh the TCC view.")
+            return
+        dialog = ProtectionTCCSettingsDialog(
+            application=self._application,
+            configuration=configuration,
+            parent=self,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+
     def _set_grid_visible(self, visible: bool) -> None:
         if self._disposed:
             return
@@ -234,6 +282,8 @@ class ProtectionTCCPanel(QGroupBox):
             return
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
+        self._edit_selector.clear()
+        self._edit_button.setEnabled(False)
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
             self._summary.setText("No active project; Protection TCC results are unavailable.")
@@ -280,6 +330,15 @@ class ProtectionTCCPanel(QGroupBox):
                 "Selected relays have no configured protection-function elements."
             )
             return
+
+        for relay_id, curve_read_model in curve_read_models:
+            code = str(curve_read_model.function_code).strip().upper()
+            if code in {"51", "51N"}:
+                self._edit_selector.addItem(
+                    f"{relay_id} · ANSI {code} · {curve_read_model.element_id}",
+                    str(curve_read_model.element_id),
+                )
+        self._edit_button.setEnabled(self._edit_selector.count() > 0)
 
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
