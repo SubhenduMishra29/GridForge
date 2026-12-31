@@ -96,6 +96,10 @@ class ProtectionTCCSettingsDialog(QDialog):
             "IEEE": settings.get("time_dial", settings.get("TMS")),
         }
         self._current_standard = current_standard
+        self._curve_values = {
+            "IEC": "SI",
+            "IEEE": "MODERATELY_INVERSE",
+        }
         self._curve = QComboBox(self)
         self._curve.setObjectName("ProtectionTCCCurveFamily")
         self._curve.setAccessibleName("TCC inverse-time curve family")
@@ -137,11 +141,12 @@ class ProtectionTCCSettingsDialog(QDialog):
         layout.addWidget(self._buttons)
         self._standard.currentIndexChanged.connect(self._standard_changed)
         self._standard.currentIndexChanged.connect(self._rebuild_curve_choices)
+        current_curve = str(
+            settings.get("curve", self._curve_values[current_standard])
+        ).strip().upper()
+        if current_curve in {value for value, _label in self._CURVES[current_standard]}:
+            self._curve_values[current_standard] = current_curve
         self._rebuild_curve_choices()
-        current_curve = str(settings.get("curve", "SI" if current_standard == "IEC" else "MODERATELY_INVERSE")).strip().upper()
-        curve_index = self._curve.findData(current_curve)
-        if curve_index >= 0:
-            self._curve.setCurrentIndex(curve_index)
 
     def _standard_changed(self, *_: Any) -> None:
         """Retain the outgoing standard's dial and restore the incoming one."""
@@ -149,6 +154,7 @@ class ProtectionTCCSettingsDialog(QDialog):
         if next_standard == self._current_standard:
             return
         self._dial_values[self._current_standard] = self._time_dial.text().strip() or None
+        self._curve_values[self._current_standard] = self._curve.currentData()
         self._current_standard = next_standard
         value = self._dial_values.get(next_standard)
         self._time_dial.setText("" if value is None else str(value))
@@ -162,13 +168,12 @@ class ProtectionTCCSettingsDialog(QDialog):
 
     def _rebuild_curve_choices(self, *_: Any) -> None:
         standard = str(self._standard.currentData() or "IEC")
-        previous = self._curve.currentData()
         self._curve.clear()
         for value, label in self._CURVES[standard]:
             self._curve.addItem(label, value)
-        index = self._curve.findData(previous)
-        if index >= 0:
-            self._curve.setCurrentIndex(index)
+        selected = self._curve_values.get(standard)
+        index = self._curve.findData(selected)
+        self._curve.setCurrentIndex(max(0, index))
 
     def _commit(self) -> None:
         standard = str(self._standard.currentData() or "").strip().upper()
