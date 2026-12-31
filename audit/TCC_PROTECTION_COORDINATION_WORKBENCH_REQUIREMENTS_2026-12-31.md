@@ -130,7 +130,7 @@ Source fetch-back/static inspection only. No tests, imports, compilation, lint/t
 - The existing Study engine remains the authority for coordination grading and evidence; this UI work does not create a second grading engine. Fault-bus selection is represented through completed Protection Study fault scenarios, not an independent editable fault-bus authoring workflow.
 - CSV sample export is implemented; a TCC title-block report, print preview and PDF/document export are not yet implemented.
 - Curve selection is linked across canonical NODE and PROTECTION domains when both surfaces expose the same identity. A distinct equipment-to-relay association resolver is still required for non-identical identities.
-- Pan, saved axis bounds/view preferences, scenario/revision comparison, settings schedules and complete device-family acceptance remain open.
+- Saved axis bounds/view preferences, scenario/revision comparison, settings schedules, print preview/PDF export and complete device-family acceptance remain open.
 
 ### Verification boundary
 Changed source files were fetched back from GitHub. No imports, compilation, tests, lint/type checks, CI, startup, GUI/Qt interaction, numerical validation, manufacturer data verification, project transition, export round-trip or protection execution checks were run. This is a substantial source implementation, not a claim that all product requirements or engineering acceptance are complete.
