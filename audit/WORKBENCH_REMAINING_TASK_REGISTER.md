@@ -4459,3 +4459,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Locate and reconcile the canonical ToolDispatcher/ToolEventBus composition owner before wiring terminal bus close into application teardown; source search did not establish an owner in the audited composition files.
 - [ ] Continue the remaining workspace/panel timer, asynchronous worker, signal subscription and callback ownership audit before declaring coordinated shutdown source-complete.
 - **Disposition:** WB-99 source implemented in ui/tools/tool_events.py, ui/tools/tool_dispatcher.py and ui/canvas/canvas_composition.py. No runtime or event-delivery acceptance performed.
+
+### 2026-12-31 — Common workbench shutdown / WB-100
+
+- [x] Correct startup-failure cleanup ordering: dispose CanvasComposition before its borrowed SLDController.
+- [x] Correct normal application shutdown ordering: dispose CanvasComposition before its borrowed SLDController.
+- [x] Preserve stop-on-error and retryable cleanup queue semantics.
+- [ ] Continue the complete workspace/panel timer, asynchronous worker, signal subscription and callback ownership audit.
+- [ ] Perform authorized runtime/event-loop acceptance before declaring coordinated shutdown source-complete.
+- **Disposition:** WB-100 source implemented in main.py and fetched back. Static ordering verified in both cleanup transactions; no runtime acceptance performed.
