@@ -917,3 +917,14 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Canonical project persistence now serializes/deserializes typed breaker timing evidence, enforces project ownership and unique evidence IDs, and admits the field through the canonical allowlist.
 - Integration was selective against the current branch; older shared bootstrap/persistence files were not copied wholesale. Tests from the contribution were not ported under tests-later. TCC UI/provider registry/curve acquisition remain open.
 - Source fetch-back confirmed the new modules and updated composition/persistence files. No tests, imports, compilation, CI, runtime, numerical or GUI checks were run.
+
+
+### WB-114/WB-115 integrated TCC workbench and settings — 2026-12-31
+
+- Integrated the canonical Protection SLD canvas and TCC analysis panel in a resizable horizontal splitter; this is one SLD surface plus an adjacent TCC chart, not a second SLD canvas.
+- Added current-project/current-activation Protection Study scenario selection, study-supplied operating-point annotations, phase/ground filtering, per-curve visibility, pickup/annotation controls, logarithmic grid, fit/zoom/pan and provenance-checked CSV/HTML export.
+- Added accessible ANSI 51/51N settings editor for pickup, IEC 60255 / IEEE C37.112 curve family and TMS/time dial. Updates use the canonical Application command path.
+- Application TCC read-model selects TMS for IEC and time_dial for IEEE; dialog retains the two values independently when changing standard. CT primary/secondary basis remains governed by commissioned measurement binding provenance.
+- Integrated WB-115 provider contracts, immutable coordination projection, breaker timing evidence service, Application activation/rollback and canonical persistence (see audit/WB115_TCC_CORE_SELECTIVE_INTEGRATION_2026-12-31.md).
+- Remaining: validated device-family/provider acquisition and operating bands; equipment-to-relay identity mapping where IDs differ; provider registry and active-workbench binding; visual comparison against ETAP/57-image pack; runtime/engineering acceptance.
+- Source fetch-back only. Tests, imports, compilation, CI, runtime, numerical and GUI checks remain unperformed.
