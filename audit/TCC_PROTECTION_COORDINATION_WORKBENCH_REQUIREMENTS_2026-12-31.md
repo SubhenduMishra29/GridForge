@@ -110,3 +110,26 @@ Source fetch-back/static inspection only. No tests, imports, compilation, lint/t
 - Controls are accessible by name and description and default to showing both curve families and the logarithmic grid.
 - The existing Application read model remains the sole source of curve data. No fuse, breaker, trip-unit or recloser characteristic provider is claimed by this slice.
 - Source-only change. No imports, compilation, tests, runtime, GUI, chart interaction or numerical checks were run.
+
+
+## WB-114 — integrated TCC workbench implementation record (2026-12-31)
+
+### Implemented in source
+- Reconciled this work against the latest fetched canonical PR #2022 continuation head before applying the TCC changes. Existing WB-112 lifecycle and WB-113 phase/ground/grid contributions were already present in that baseline and were preserved.
+- Moved the TCC panel out of the Inspector-only tab and into a resizable horizontal SLD/TCC split surface. The shared Protection selection manager remains the selection authority.
+- TCC curve selection through the plot series or sample table selects the same canonical identity in both SLD `NODE` and Protection selection domains; SLD/Protection selections feed the TCC projection. No second device registry is created. The bridge assumes the selected SLD node and Protection relay expose the same canonical identity; non-identical equipment-to-relay associations are not inferred.
+- Added per-curve visibility controls, pickup-current reference lines, selectable annotations, fit-to-data, logarithmic zoom-in/zoom-out, and major/minor logarithmic grid visibility.
+- Added a fault-scenario selector populated only from active-project, matching-activation Protection Study results. Selected study-supplied coordination operating points are plotted only when both current and time are finite and positive. No fault current or operating time is calculated by the UI.
+- Added CSV export of the immutable curve sample schedule, with project ID and activation generation in the exported header. Export is refused if the active project/activation changed.
+- Preserved Application read-model authority and IEC/IEEE Core calculation authority.
+
+### Explicit coverage limits and blocked acceptance
+- The repository exposes canonical IEC/IEEE inverse-time relay curve generation and Protection Study coordination grading. No validated characteristic-provider implementations or manufacturer curve datasets were found for fuse families, LV/MV breakers and trip units, reclosers, motor protection devices, or transformer-specific curves. Those curves remain unavailable; the UI reports this limitation and does not synthesize approximations.
+- Provider-supplied operating bands/tolerance envelopes and device-specific long-/short-time, instantaneous and high-set overlays are not yet integrated into the TCC plot. Study-provided operating points are not a substitute for those characteristic envelopes.
+- The existing Study engine remains the authority for coordination grading and evidence; this UI work does not create a second grading engine. Fault-bus selection is represented through completed Protection Study fault scenarios, not an independent editable fault-bus authoring workflow.
+- CSV sample export is implemented; a TCC title-block report, print preview and PDF/document export are not yet implemented.
+- Curve selection is linked across canonical NODE and PROTECTION domains when both surfaces expose the same identity. A distinct equipment-to-relay association resolver is still required for non-identical identities.
+- Pan, saved axis bounds/view preferences, scenario/revision comparison, settings schedules and complete device-family acceptance remain open.
+
+### Verification boundary
+Changed source files were fetched back from GitHub. No imports, compilation, tests, lint/type checks, CI, startup, GUI/Qt interaction, numerical validation, manufacturer data verification, project transition, export round-trip or protection execution checks were run. This is a substantial source implementation, not a claim that all product requirements or engineering acceptance are complete.
