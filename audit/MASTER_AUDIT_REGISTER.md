@@ -3498,3 +3498,11 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 **Contribution reconciliation:** No open contribution PR matched WB-108's async commit guard-release retry ownership. No PR was merged or closed.
 
 **Verification boundary:** Exact source fetch-back and static source/order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime acceptance pending.
+
+## 2026-12-31 — WB-109: main-shell DraftNetwork toolbar Future shutdown ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** The main.py `network.commit_draft` toolbar action retained a separate window-owned Future/polling timer alongside WB-105's Properties Inspector dispatcher. Normal polling finalized its Future, but accepted shutdown fenced/stopped the timer without draining that independent Future. If the worker succeeded after the timer stopped, `Application.complete_async_commit()` was never called and the Application single-flight guard could remain set while shutdown proceeded. Added a composition-resource drain callback for the toolbar path. It stops the timer, waits for the accepted Future, finalizes successful results on the UI thread through Application, and explicitly/idempotently aborts after worker/pre-finalization failure. It clears Future/scope references only after guard release succeeds; a failed release preserves both references for the existing stop-on-error cleanup retry. Startup-failure and normal shutdown invoke the drain after ingress/timer/signal fencing and before `UILifecycle.close()` and `Application.shutdown()`. New toolbar submissions are rejected once shutdown ingress is closed.
+
+**Scope reconciliation:** Properties Inspector commits remain owned by WB-105's queued dispatcher; this correction addresses only the separate shell toolbar Future. StudyService and Control scheduler ownership are unchanged. No overlapping open contribution PR was found; no PR was merged or closed.
+
+**Verification boundary:** Exact source fetch-back and static cleanup-order inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop, worker-race or numerical checks. Runtime acceptance pending.
