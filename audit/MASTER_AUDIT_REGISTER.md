@@ -3383,3 +3383,11 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** ControlWorkspace disposal now requires an explicit terminal Application scheduler state (stopped or failed), preserves retry while either Application-owned manual/scheduled Future remains in flight, collects and consumes completed futures, and clears the UI-held Future/session/result references. Disposal disables the retained widget, stops its timer, disconnects the exact timer callback, and releases external navigation/diagnostic/controller bindings only after all retryable cleanup steps succeed.
 
 **Boundary:** Application remains the owner of the Control worker executor and its shutdown; the UI workspace requests cooperative cancellation and does not block the UI waiting for an active cycle. Application shutdown still owns executor drain. Source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, timer fault-injection or active scheduler cancellation acceptance. Acceptance pending.
+
+## 2026-12-31 — WB-97: Cancellable orthogonal route-preview callback ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** OrthogonalRoutingTool used QTimer.singleShot() for pointer-preview coalescing. The callback was guarded by tool activity and stale-request state, but it had no cancellable owner and could retain the tool until the queued callback fired after cancellation or canvas teardown.
+
+**Correction:** the tool now owns a single-shot QTimer. Pending-route discard stops the timer and resets the scheduling marker; ToolBase disposal reaches the tool's on_dispose() hook, which disconnects the exact timeout callback and releases the timer reference. Latest-pointer coalescing and the active-tool fence remain unchanged. ToolManager remains the authoritative tool-instance/lifecycle owner.
+
+**Verification boundary:** source fetch-back/static inspection only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or Qt event-loop/fault-injection checks. Acceptance pending.
