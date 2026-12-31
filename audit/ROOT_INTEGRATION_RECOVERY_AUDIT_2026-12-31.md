@@ -68,6 +68,27 @@ All 42 other open PRs were enumerated through GitHub's open-PR listing and their
 | 2131 | A3.29 87T compensation contract | Documentation-only at changed-file level; inspect contract requirements before closure. |
 | 2130 | A3.28 fail-closed differential evaluation | Differential evaluator/service plus audit; foundational safety change. Compare with #2022 and #2146/#2147; do not skip semantic safety review. |
 
+
+### 2.1 Exact transformer 87T source-parity tranche
+
+A first source-parity tranche was checked against #2022 head `8f82daa6996082397d79337d2dbee31df6c019d4`:
+
+| PR | File | Exact parity | Disposition |
+|---:|---|---|---|
+| 2130 | `core/protection/differential.py` | Different | Unique fail-closed ANSI 87T guard candidate. |
+| 2130 | `core/application/services/protection_configuration_service.py` | Different | Unique Application-side 87T refusal candidate. |
+| 2132 | `core/protection/transformer_differential_association.py` | Different | Unique explicit winding-to-CT association contract candidate. |
+| 2132 | `core/application/services/protection_configuration_service.py` | Different | Unique association resolver integration candidate; overlaps later service revisions. |
+| 2133 | `core/protection/transformer_differential_association_lifecycle.py` | Identical | Already present; do not reapply. |
+| 2133 | `core/application/services/protection_configuration_service.py` | Different | Candidate lifecycle service methods; compare against later 87T PRs before selective integration. |
+| 2136 | `core/protection/transformer_differential_association_readiness.py` | Identical | Already present; do not reapply. |
+
+The #2130 patch explicitly refuses generic differential evaluation for transformer schemes until a transformer-specific compensation/supervision adapter exists. This is a safety-relevant fail-closed guard and is not present in the inspected #2022 source blob. It must be reconciled with later #2146/#2147 and the combined #2158 branch as one safety chain, not duplicated or selectively omitted.
+
+#2132 provides a separate association-only contract: exact transformer/CT incarnation, winding terminal role, HV/LV side, CT primary side, phase membership, ratio and topology evidence; it does not implement ratio/phase compensation or relay evaluation. This is a potentially unique foundation, but it must be reviewed together with the #2133–#2158 lifecycle, persistence, readiness and commissioning work.
+
+The tree comparisons also confirm that these branches contain many stale baseline files outside their changed-file sets. Never use the whole branch tree as a transplant source; use only the PR's exact changed-file list and compare each changed file's blob/content.
+
 ## 3. TCC source and integration findings
 
 At the latest #2022 tree, the following are present:
