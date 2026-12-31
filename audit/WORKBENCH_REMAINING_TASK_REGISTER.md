@@ -4526,3 +4526,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Drain accepted Futures and close the dispatcher before Application.shutdown() in startup-failure and normal shutdown transactions.
 - [ ] Perform authorized Qt event-loop, panel-destruction, project/document-switch and worker-race acceptance.
 - **Disposition:** WB-105 source implemented in ui/events/async_commit_completion_dispatcher.py, ui/panels/default_panels.py and main.py. Exact fetch-back/static ownership inspection only; acceptance pending.
+
+
+### 2026-12-31 — Common workbench asynchronous ownership / WB-106
+
+- [x] Audit structured and draft Study Future completion callbacks.
+- [x] Remove strong controller capture from both Study completion callbacks using a shared weak-reference registration helper.
+- [x] Preserve exact Study ID/run-scope matching and lock-protected active-scope cleanup.
+- [x] Keep Application StudyService as the execution, cancellation and semantic lifecycle authority.
+- [x] Reconcile contribution overlap; no separate matching open PR found.
+- [ ] Perform authorized Future completion, controller-disposal and event-loop race acceptance.
+- **Disposition:** WB-106 source correction implemented in `ui/controllers/study_case_controller.py`. Exact fetch-back/static inspection only; runtime acceptance pending.
