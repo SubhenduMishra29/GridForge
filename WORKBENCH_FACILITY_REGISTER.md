@@ -867,3 +867,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - ProtectionTCCPanel now uses true base-10 QLogValueAxis axes and keeps physical current (A) and operating-time (s) values in plotted series. It aggregates configured inverse-time curves from multiple selected relays while retaining relay/element identity in the legend.
 - TCC panel disposal now disconnects its exact selection callback idempotently and releases retained Application/selection references.
 - The full SLD/TCC split workspace, bidirectional SLD selection, fuse/breaker/recloser/motor characteristic providers, device operating bands, phase/ground controls, fault-scenario workflow and TCC report/export remain open. Source-only; no numerical or GUI acceptance.
+
+
+## 2026-12-31 — WB-113 TCC presentation controls
+
+| ID | Facility / function | Architectural ownership | Source location / evidence | Implementation status | Dependencies | Outstanding work | Acceptance evidence required | Responsible implementation workstream |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| WB-113 | TCC phase/ground visibility and logarithmic grid controls | Core (canonical TCC curve data) + Application (immutable curve projection) + UI (display controls) | `ui/protection/protection_engineering_panels.py`; `audit/TCC_PROTECTION_COORDINATION_WORKBENCH_REQUIREMENTS_2026-12-31.md` | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Existing IEC/IEEE Application TCC read models and Qt logarithmic axes | Add validated device-family characteristic providers, operating bands/annotations, bidirectional SLD synchronization, coordination grading and reporting. | Verify ANSI 51/51N filtering, major/minor grid visibility, curve correctness, project transitions and interaction in the running workbench. | WB-113 TCC presentation |
