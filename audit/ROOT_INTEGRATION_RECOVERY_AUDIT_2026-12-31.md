@@ -189,3 +189,31 @@ The #2219 patch adds a TCC label and a UI adapter, but its adapter directly cons
 ## 6. Verification boundary
 
 This report is based on GitHub PR metadata, changed-file inventories, recursive tree snapshots, compare metadata and static source inspection. No tests, imports, compilation, lint, CI, startup, runtime, numerical or GUI checks were run. No engineering or visual acceptance is claimed.
+
+
+## 7. Follow-up refresh — current continuation head and 87T guard verification
+
+**Refresh timestamp:** 2026-12-31 (latest GitHub metadata fetched in this continuation).
+
+- PR #2022 latest head is now `7dffe707c995c2cbe1d14f1b121947c72ac47654`; PR metadata reports 2,570 commits and 439 changed files.
+- Root `main` is now `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. The compare reports #2022 is 2,571 commits ahead and 3 behind, with merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`. This is a newer root-main state than the prior checkpoint. The continuation remains dirty/non-mergeable and must not be merged automatically.
+- Draft PR #2224 still has base SHA `8f82daa6996082397d79337d2dbee31df6c019d4` and head `241de163a6147c25402b47c3d489f06ca239fb12`. It is a historical audit snapshot, not a current integration branch. The latest root continuation commit is not reachable from the fork branch creation path, so no unsafe rebase or forced ref update was attempted.
+
+### 7.1 Corrected 87T fail-closed disposition
+
+A fresh source inspection of the current #2022 head corrected the earlier candidate classification:
+
+- `core/protection/differential.py` already rejects transformer schemes in the generic kernel with `NotImplementedError`, explicitly requiring equipment-specific winding/CT association and vector-group/phase compensation.
+- `core/application/services/protection_configuration_service.py` already rejects transformer ANSI 87 evaluation with `PROTECTION_DIFFERENTIAL_TRANSFORMER_COMPENSATION_UNSUPPORTED` and a blocked evaluation status.
+- Therefore, PR #2130's fail-closed behavior is **semantically already present** in current #2022, though the exact source blobs differ. Do not replay #2130's older guard or replace the current error contract.
+- The canonical transformer differential association module is present in #2022. PR #2132's older service-level resolver is not a wholesale candidate: the later #2158 chain supplies a separate association lifecycle/readiness and commissioning evidence path. Preserve the current lifecycle architecture and compare any future delta at method/contract level only.
+- #2158's three shared files (`core/application/application.py`, `core/application/bootstrap.py`, `ui/protection/protection_workspace.py`) remain non-identical to the contribution branch snapshots. Current #2022 already exposes the read-only 87T commissioning projection and Inspector status. Do not copy the older shared files over the newer continuation.
+
+### 7.2 Current disposition
+
+- #2130: **semantically integrated / exact blob differs**; no transplant.
+- #2132: **older association slice superseded by the later lifecycle/readiness chain**; no wholesale transplant.
+- #2158: **consolidated source substantially represented; shared composition/UI snapshots differ**; no wholesale transplant.
+- #2022 vs root main: **3 commits behind / 2,571 ahead / dirty**; root integration remains blocked.
+- #2224: **stale historical audit PR**; not a current continuation of #2022.
+- Verification remains static GitHub metadata and source inspection only. No tests, imports, compilation, CI, startup, runtime, numerical, or GUI checks were run.
