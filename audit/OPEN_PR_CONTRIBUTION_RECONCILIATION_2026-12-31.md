@@ -12,6 +12,7 @@ Source changes were selectively ported into the continuation branch. PRs were no
 
 | PR | Scope | Disposition |
 |---|---|---|
+| #2209 | WB-112 panel/editor lifecycle consolidation and WB-113 TCC controls | Source integrated selectively. Panel/widget disposal, SLD/Study Region ownership, document-tab cleanup, Messages/Study Inspector callback ownership, and TCC phase/ground + logarithmic-grid controls integrated. Updated facility and remaining-task registers; no unsupported curve providers or execution authority added. |
 | #2204 | WB-112 Element List external selection/document binding ownership | Source integrated. Added exact selection-signal ownership, idempotent panel disposal, post-disposal fences, and composition-owned disposal of both ElementListProjection and ElementListPanelWidget before editor-host shutdown. |
 | #2203 | WB-18, WB-35–WB-37, WB-110–WB-111 | Source and audit material integrated: dense SLD annotation projection, category/legend controls, editor splitter callback ownership, transient playback callback teardown, and related data-exchange audit evidence. |
 | #2158 | A3.43–A3.46 transformer 87T commissioning evidence and Inspector projection | Consolidated source integrated. Reconciliation added missing ProtectionMeasurementBinding association-lifecycle metadata persistence/history and four missing command constants. Trusted transformer revision and commissioning identity/policy providers are not wired by the current shell; status remains NOT_CONFIGURED/UNQUALIFIED. |
@@ -46,3 +47,10 @@ The following staged PRs were reviewed as predecessors or alternate revisions of
 - Transformer 87T commissioning remains NOT_CONFIGURED/UNQUALIFIED until trusted transformer revision and commissioning identity/policy providers are connected. No ANSI 87T evaluation or operational approval is enabled.
 - SLD terminal-anchor review flags remain false; IEC candidate records remain in_review.
 - Runtime, save/reopen, undo/redo, GUI, keyboard/accessibility, Qt event-loop, and engineering acceptance remain pending.
+
+## 2026-12-31 continuation update — PR #2209
+
+- PR #2209 was based on the exact #2022 head `5f3bf8ea93d31254221e1f064d4356ad36a21d3e`; its WB-112/WB-113 source and audit changes were selectively applied to the current continuation branch. No PR merge/close action was performed.
+- The WB-112 panel/editor disposal implementation was integrated with explicit ownership and retryable cleanup. WB-113 uses the existing Application TCC read model and applies ANSI 51/51N filtering consistently to chart series and sample rows, with major/minor logarithmic grid controls.
+- A lightweight delimiter/string scan of the nine changed Python files found no mismatched delimiters or unterminated strings. This does not establish Python grammar validity. No parser/AST/py_compile, imports, tests, CI, startup, runtime, GUI, Qt event-loop or numerical checks were run.
+- Current PR #2022 head after selective integration: `5c00c0ffd730c8f6f851b2c0a9c4a9ef3f9cf54b`; GitHub reports zero pull-request workflow runs for that commit. PR #2022 remains Draft and mergeability is false. PR #2209 remains open Draft and unmerged.
