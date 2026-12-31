@@ -108,6 +108,8 @@ class ToolEventBus:
         ] = []
 
         self._next_subscription_id = 1
+        self._closed = False
+        self._close_in_progress = False
 
     # ========================================================
     # SUBSCRIPTION
@@ -135,10 +137,12 @@ class ToolEventBus:
             Subscription handle used for unsubscription.
         """
 
+        self._ensure_open()
         self._validate_event_type(
             event_type
         )
 
+        self._ensure_open()
         self._validate_handler(
             handler
         )
@@ -358,6 +362,8 @@ class ToolEventBus:
             raise TypeError(
                 "event must be a ToolEvent."
             )
+        if self._closed or self._close_in_progress:
+            return 0
 
         specific_handlers = tuple(
             self._handlers.get(
@@ -373,12 +379,17 @@ class ToolEventBus:
         count = 0
 
         for _subscription_id, handler in specific_handlers:
+            if self._closed or self._close_in_progress:
+                break
             handler(event)
             count += 1
 
-        for _subscription_id, handler in wildcard_handlers:
-            handler(event)
-            count += 1
+        if not self._closed and not self._close_in_progress:
+            for _subscription_id, handler in wildcard_handlers:
+                if self._closed or self._close_in_progress:
+                    break
+                handler(event)
+                count += 1
 
         return count
 
@@ -454,11 +465,37 @@ class ToolEventBus:
         self,
     ) -> None:
         """
-        Remove every subscription.
+        Remove every subscription without changing the bus lifecycle.
         """
 
         self._handlers.clear()
         self._wildcard_handlers.clear()
+
+    def close(self) -> None:
+        """Permanently close the bus and release all subscribed handlers.
+
+        A close requested from inside a handler takes effect immediately:
+        remaining callbacks in the current publication snapshot are skipped.
+        """
+        if self._closed:
+            return
+        if self._close_in_progress:
+            return
+        self._close_in_progress = True
+        try:
+            self._handlers.clear()
+            self._wildcard_handlers.clear()
+            self._closed = True
+        finally:
+            self._close_in_progress = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _ensure_open(self) -> None:
+        if self._closed or self._close_in_progress:
+            raise RuntimeError("ToolEventBus is closed; new subscriptions are unavailable.")
 
     # --------------------------------------------------------
 
@@ -581,6 +618,8 @@ class ToolEventBus:
         }
 
         return {
+            "closed": self._closed,
+            "close_in_progress": self._close_in_progress,
             "subscription_count": self.subscription_count(),
             "wildcard_subscription_count": len(
                 self._wildcard_handlers
