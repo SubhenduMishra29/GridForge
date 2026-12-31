@@ -4722,3 +4722,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Review 22 built-in equipment symbol drawings for reference fidelity, source-use approval and small-icon legibility.
 - [ ] Compare every workspace toolbar action and icon against the 57-image reference pack.
 - [ ] Complete normal/high-DPI GUI visual acceptance.
+
+
+### WB-115 TCC core and breaker timing evidence — 2026-12-31
+
+- [x] Selectively integrate the immutable TCC provider contract, multi-device coordination projection and project-scoped breaker timing evidence model from contributor PR #2212/#2213.
+- [x] Register the breaker timing command handler/service and TCC coordination service in the current Application composition root.
+- [x] Include breaker timing evidence in project activation and rollback compensation.
+- [x] Persist and restore typed breaker timing evidence through canonical project load/save with project identity and duplicate-ID validation.
+- [ ] Reconcile #2210 TCC Protection UI and #2211 editable IEC/IEEE settings against the new provider contract; do not create a second canvas or duplicate provider/curve authority.
+- [ ] Complete provider registry/curve acquisition and bind TCC projection to the active Protection Study and shared engineering workbench.
+- [ ] Add/run focused tests when the tests-later restriction is lifted; no verification beyond source fetch-back is claimed.
+- Status: PARTIAL / OPEN — WB-115 domain/application/persistence source integrated; UI/provider composition and verification pending.
