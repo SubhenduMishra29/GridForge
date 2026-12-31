@@ -3477,3 +3477,14 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 **Contribution reconciliation:** No separate open PR was found matching asynchronous Future completion or Study controller ownership. No PR was merged or closed.
 
 **Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop or worker-race checks. Acceptance pending.
+
+
+## 2026-12-31 — WB-107: asynchronous worker/Future lifecycle reconciliation
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** `StudyCasesPanelWidget` now stores the exact bound `_poll_run_future` callback connected to its run timer. Teardown stops the timer and disconnects that exact callback as a retryable cleanup step before clearing the panel's Future/Study/button/handler references. The existing disposed-state guard remains in the polling slot.
+
+**Cross-workbench reconciliation:** ControlWorkspace already stops its Application scheduler, waits for a terminal state without blocking the UI, collects manual/scheduled Future handles, consumes completed outcomes, clears retained result/activation references and disconnects its exact timer callback. Main-shell DraftNetwork polling is composition-owned and covered by shutdown timer stop and exact UI-signal disconnection. Properties Inspector commit Futures are handled by the WB-105 composition-owned completion dispatcher. StudyService remains the Application-owned worker/executor authority; shutdown cancels active tokens and supports a repeated blocking drain after a non-blocking close.
+
+**Contribution reconciliation:** No matching open contribution PR was found for Study panel polling teardown, Study Future completion or Control scheduler disposal. No PR was merged or closed.
+
+**Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, Qt event-loop or worker-race checks. Acceptance pending.
