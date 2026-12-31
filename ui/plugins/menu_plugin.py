@@ -163,6 +163,11 @@ class MenuPlugin(QObject):
             action.setObjectName(item.action_id)
             action.setToolTip(definition.description)
             action.setStatusTip(definition.description)
+            icon_provider = self._context.service("action_icon_provider") if self._context is not None else None
+            if callable(icon_provider):
+                icon = icon_provider(definition)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setCheckable(definition.checkable)
             action.setEnabled(router.is_enabled(item.action_id))
             if definition.checkable:
