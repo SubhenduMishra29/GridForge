@@ -965,7 +965,6 @@ class MainWindow(QMainWindow):
         if self._project_state_label is not None:
             name = project_name.strip() if isinstance(project_name, str) and project_name.strip() else "No project"
             identity = project_id.strip() if isinstance(project_id, str) and project_id.strip() else None
-            identity_text = f"ID: {identity[:8]}" if identity else "ID: —"
             revision_text = f"Revision: {revision}" if revision is not None else "Revision: —"
             save_text = (
                 "No project"
