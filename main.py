@@ -2142,11 +2142,16 @@ def _build_application_impl(
         icon_provider=lambda navigation_id: _tool_icon_adapter.icon_for_icon_id({
             "project": "project",
             "instrumentation": "instrumentation",
+            "sld": "sld",
+            "control": "control",
+            "protection": "protection",
             "studies": "studies",
             "libraries": "libraries",
             "reports": "reports",
+            "edit": "edit",
         }[navigation_id]) if navigation_id in {
-            "project", "instrumentation", "studies", "libraries", "reports"
+            "project", "instrumentation", "sld", "control", "protection",
+            "studies", "libraries", "reports", "edit"
         } else None,
         navigation_workspace_ids={
             "project": SLD_WORKSPACE_ID,
