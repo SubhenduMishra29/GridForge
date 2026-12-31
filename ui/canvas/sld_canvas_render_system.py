@@ -195,7 +195,11 @@ class SLDCanvasRenderSystem:
             raise ValueError("annotation_min_zoom must be finite and greater than zero.")
         self._annotation_min_zoom = annotation_min_zoom
         self._annotation_density = "standard"
-        self._annotation_density_max_priority = 30
+        self._annotation_density_max_priority = 30        self._annotation_profile = "engineering"
+        self._annotation_category_visibility = {
+            "authored": True, "study": True, "live_measurement": True,
+            "nameplate": True, "terminal": True,
+        }
         self._zoom_level = 1.0
         self._annotations_zoom_visible = self._zoom_level >= self._annotation_min_zoom
         self._navigation_controller: Any = None
@@ -313,6 +317,56 @@ class SLDCanvasRenderSystem:
         """Current transient label-density preset."""
         return self._annotation_density
 
+    @property
+    def annotation_profile(self) -> str:
+        """Current presentation-only SLD annotation profile."""
+        return self._annotation_profile
+
+    @property
+    def annotation_category_visibility(self) -> dict[str, bool]:
+        """Return a defensive copy of category-level annotation visibility."""
+        return dict(self._annotation_category_visibility)
+
+    @staticmethod
+    def _annotation_category(render_id: str) -> str:
+        """Resolve a stable presentation category from projected annotation identity."""
+        identity = render_id.removeprefix("annotation:")
+        if identity.startswith("__study_result__:"):
+            return "study"
+        if identity.startswith("__live_measurement__:"):
+            return "live_measurement"
+        if identity.startswith("__nameplate__:"):
+            return "nameplate"
+        if identity.startswith("__gf_terminal_point__:"):
+            return "terminal"
+        return "authored"
+
+    def set_annotation_category_visibility(self, category: str, visible: bool) -> None:
+        """Toggle one annotation category without modifying authored document data."""
+        if category not in self._annotation_category_visibility:
+            raise ValueError("Unknown SLD annotation category.")
+        if not isinstance(visible, bool):
+            raise TypeError("annotation category visibility must be boolean.")
+        if self._annotation_category_visibility[category] == visible:
+            return
+        self._annotation_category_visibility[category] = visible
+        self._reflow_annotation_layout()
+
+    def set_annotation_profile(self, profile: str) -> None:
+        """Apply a named, presentation-only annotation profile."""
+        profiles = {
+            "engineering": {"authored": True, "study": True, "live_measurement": True, "nameplate": True, "terminal": True},
+            "operational": {"authored": True, "study": False, "live_measurement": True, "nameplate": False, "terminal": True},
+            "study": {"authored": True, "study": True, "live_measurement": False, "nameplate": True, "terminal": True},
+            "nameplate": {"authored": True, "study": False, "live_measurement": False, "nameplate": True, "terminal": True},
+        }
+        if not isinstance(profile, str) or profile not in profiles:
+            raise ValueError("annotation profile must be engineering, operational, study, or nameplate.")
+        if profile == self._annotation_profile:
+            return
+        self._annotation_profile = profile
+        self._annotation_category_visibility = dict(profiles[profile])
+        self._reflow_annotation_layout()
     def set_annotation_density(self, density: str) -> None:
         """Apply a presentation-only annotation density without changing document data."""
         limits = {"minimal": 25, "standard": 30, "all": 100}
@@ -1882,8 +1936,12 @@ class SLDCanvasRenderSystem:
             if item is None:
                 continue
             base_visible = self._annotation_base_visibility.get(render_id, False)
+            category_visible = self._annotation_category_visibility.get(
+                self._annotation_category(render_id), True
+            )
             if (
                 not base_visible
+                or not category_visible
                 or self._zoom_level < self._annotation_min_zoom
                 or self._annotation_priorities[render_id] > self._annotation_density_max_priority
             ):
