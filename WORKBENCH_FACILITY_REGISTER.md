@@ -844,3 +844,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - InstrumentationEditor now retains exact splitterMoved callback identities and selectively disconnects its own callbacks through retryable dispose_editor() before disposing its owned surface.
 - TransientResultView now retains and explicitly disconnects its exact playback timer timeout callback as a retryable disposal step after stopping the timer.
 - Existing Properties Inspector, Study Cases, ControlWorkspace, UIUpdateBoundary and composition-root callback cleanup paths were reconciled and preserved. External callback/router/selection-manager unbind ownership for remaining panel widgets and full dynamic callback inventory remain open. Source fetch-back/static inspection only; no Qt event-loop/runtime acceptance.
+
+
+## 2026-12-31 — WB-112 Element List external binding ownership
+
+- ElementListPanelWidget now initializes its selection domain and document activator explicitly, retains the exact selection signal object used for its callback, and exposes owner-scoped unbind_selection_manager() plus idempotent dispose(). Disposal clears only the panel's external selection/document bindings and read-only row projection; it does not mutate engineering state. New bindings are rejected after disposal. The actual composition/panel-host invocation path still requires reconciliation, and Qt event-loop acceptance remains pending.
