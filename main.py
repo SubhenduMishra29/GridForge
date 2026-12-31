@@ -276,6 +276,11 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> list[tuple[str, Ba
     if callable(drain_legacy_commit):
         operations.append(("Main-shell DraftNetwork commit drain", drain_legacy_commit))
 
+    action_router = resources.get("action_router")
+    dispose_action_router = getattr(action_router, "dispose", None)
+    if callable(dispose_action_router):
+        operations.append(("UIActionRouter.dispose", dispose_action_router))
+
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
@@ -879,6 +884,7 @@ def _build_application_impl(
     window.setWindowTitle(branding.DEFAULT_TITLE)
 
     action_router = UIActionRouter()
+    resources["action_router"] = action_router
     workspace_surface_host.set_action_router(action_router)
     engineering_context = EngineeringContextStore()
     resources["engineering_context"] = engineering_context
@@ -3745,6 +3751,7 @@ def _build_application_impl(
     # document state; it must never re-run the Application project transition
     # and accidentally prompt/save a dirty project a second time.
     presentation_cleanup_progress = {
+        "action_router": False,
         "playback_overlay": False,
         "editor_host": False,
     }
@@ -3752,6 +3759,9 @@ def _build_application_impl(
     def _cleanup_presentation() -> None:
         # Keep independently completed presentation phases across UILifecycle
         # retries. The host further tracks per-editor disposal/removal phases.
+        if not presentation_cleanup_progress["action_router"]:
+            action_router.dispose()
+            presentation_cleanup_progress["action_router"] = True
         if not presentation_cleanup_progress["playback_overlay"]:
             transient_sld_playback_overlay.clear()
             presentation_cleanup_progress["playback_overlay"] = True
