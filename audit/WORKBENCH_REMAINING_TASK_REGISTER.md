@@ -4439,3 +4439,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Disconnect the exact timer callback and release the timer during ToolBase/ToolManager disposal.
 - [ ] Continue the complete ownership audit for every remaining workspace/panel timer, asynchronous worker, signal subscription and callback before declaring coordinated shutdown source-complete.
 - **Disposition:** WB-97 source implemented on canonical PR #2022. Latest-pointer coalescing remains intact; no Qt event-loop acceptance has been performed.
+
+### 2026-12-31 — Common workbench shutdown / WB-98
+
+- [x] Close ToolManager's operation gate as soon as disposal is requested.
+- [x] Reject new registration, activation, dispatch and other guarded tool operations during partial teardown.
+- [x] Reject recursive disposal while a cleanup callback is executing and always release the in-progress marker in finally.
+- [x] Preserve retryable partial cleanup; successfully disposed tool instances are removed while failed owners remain registered for retry.
+- [ ] Continue the complete ownership audit for remaining workspace/panel timers, asynchronous workers, signal subscriptions and callback references before declaring coordinated shutdown source-complete.
+- **Disposition:** WB-98 source implemented on canonical PR #2022. Runtime re-entrancy and failure-retry acceptance remain pending.
