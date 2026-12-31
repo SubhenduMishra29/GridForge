@@ -74,3 +74,8 @@ The settings editor now retains both the IEC and IEEE dial values and the select
 ### WB-119 — Protection TCC selection callback teardown — 2026-12-31
 
 ProtectionTCCPanel now retains the exact borrowed SelectionManager signal object and callback identity. Its dispose() disconnects only this panel's callback, keeps the disposed-state fence, and releases Application/SelectionManager references only after the disconnect step completes or Qt confirms that the sender/connection is already gone. Unexpected failures propagate into ProtectionWorkspace's existing retryable disposal queue. This preserves the single shared SelectionManager and avoids blanket subscriber removal. Source-only; runtime/event-loop acceptance remains pending.
+
+
+### WB-119 follow-up — Protection Explorer and Inspector ownership
+
+ProtectionExplorer and ProtectionInspector now retain the exact borrowed SelectionManager signal object and callback identity, disconnect only their own subscriptions, and retain references if an unexpected disconnect failure must be retried by ProtectionWorkspace. Inspector refresh and mutating/navigation entry points are fenced after disposal. No shared selection manager or Application event bus is cleared. Source fetch-back only; runtime/event-loop acceptance remains pending.
