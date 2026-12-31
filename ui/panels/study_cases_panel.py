@@ -69,7 +69,8 @@ class StudyCasesPanelWidget(QWidget):
         self._run_future = None
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
-        self._run_timer.timeout.connect(self._poll_run_future)
+        self._run_timer_callback = self._poll_run_future
+        self._run_timer.timeout.connect(self._run_timer_callback)
         self._disposed = False
         self._dispose_pending_steps: list[tuple[str, Callable[[], None]]] | None = None
 
@@ -2427,6 +2428,18 @@ class StudyCasesPanelWidget(QWidget):
         else:
             self._cancel.setEnabled(True)
 
+    def _disconnect_run_timer_callback(self) -> None:
+        """Disconnect the exact Study Future poll callback owned by this panel."""
+        callback = self._run_timer_callback
+        if callback is None:
+            return
+        try:
+            self._run_timer.timeout.disconnect(callback)
+        except (RuntimeError, TypeError):
+            # The exact connection may already have been removed by Qt teardown.
+            pass
+        self._run_timer_callback = None
+
     def _poll_run_future(self) -> None:
         if self._disposed:
             self._run_timer.stop()
@@ -2496,6 +2509,7 @@ class StudyCasesPanelWidget(QWidget):
 
             self._dispose_pending_steps = [
                 ("Study run polling timer", self._run_timer.stop),
+                ("Study run polling callback", self._disconnect_run_timer_callback),
                 ("transient result playback", self._transient_result_view.dispose),
                 ("active Study cancellation request", request_active_cancellation),
                 ("Study run and callback ownership", clear_run_ownership),
