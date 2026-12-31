@@ -4574,7 +4574,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Disposition:** WB-109 source correction implemented in main.py. Exact fetch-back/static cleanup-order inspection only; runtime acceptance pending.
 
 
-### 2026-12-31 — Common workbench action-routing lifecycle / WB-111
+### 2026-12-31 — Common workbench action-routing lifecycle / WB-111 / GF-MASTER-0234
 
 - [x] Trace the composition-owned UIActionRouter through workspace surfaces, tool shelves, canvas, menus and plugin context.
 - [x] Confirm the router already exposes an explicit idempotent `dispose()` contract that clears handlers, definitions, aliases and provider/error callbacks.
