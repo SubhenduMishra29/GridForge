@@ -38,3 +38,11 @@
 - The SLD projection checks sample availability, VALID state, GOOD quality, producer/timestamp-domain consistency and commissioning qualification.
 - However, MeasurementChannelReadService currently calls MeasurementChannel.validity() without a current_time argument. MeasurementChannel.validity() only evaluates stale_after when current_time is supplied. Therefore the SLD overlay does **not** independently prove freshness and may display an old sample while its availability remains true.
 - The earlier wording that stale samples are excluded was too strong. Live measurement annotations remain unaccepted until the authoritative acquisition clock/domain is wired into the read projection and stale_after is evaluated, or the SLD overlay fails closed when freshness cannot be established. Do not use these annotations as protection/control inputs.
+
+
+## Freshness gate correction — trusted Application clock
+- MeasurementChannelReadService now obtains time only through the owning MeasurementChannelService.trusted_time() authority and checks that the sample timestamp domain exactly matches the trusted domain.
+- A missing trusted clock, missing sample timestamp, missing stale_after ceiling, mismatched clock domain, or future-dated sample projects as UNQUALIFIED. The SLD live overlay already requires VALID, so these cases are suppressed without failing bulk read-model enumeration.
+- When the trusted clock and sample metadata are qualified, MeasurementChannel.validity(current_time=trusted_now) evaluates stale_after. STALE and all other non-VALID states remain hidden.
+- No wall-clock fallback, clock-domain coercion, Core mutation, protection/control input, or new freshness authority is introduced.
+- Verification remains source fetch-back/static inspection only; no tests, imports, compilation, CI, runtime, GUI, numerical or engineering acceptance checks were run.
