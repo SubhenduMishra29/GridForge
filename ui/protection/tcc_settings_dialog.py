@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 from ui.core.qt import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
+    QDoubleValidator,
     QFormLayout,
     QLabel,
+    QLineEdit,
     QVBoxLayout,
     QWidget,
     Qt,
@@ -69,15 +71,14 @@ class ProtectionTCCSettingsDialog(QDialog):
         self._status.setWordWrap(True)
         self._status.setAccessibleName("TCC settings edit status")
         self._form = QFormLayout()
-        self._pickup = QDoubleSpinBox(self)
+        self._pickup = QLineEdit(self)
         self._pickup.setObjectName("ProtectionTCCPickup")
-        self._pickup.setRange(0.000001, 1000000000.0)
-        self._pickup.setDecimals(6)
-        self._pickup.setSingleStep(1.0)
-        self._pickup.setValue(self._positive_setting(settings.get("pickup"), 1.0))
-        self._pickup.setSuffix(" A")
+        self._pickup.setValidator(QDoubleValidator(0.000001, 1000000000.0, 6, self))
+        pickup_value = settings.get("pickup")
+        self._pickup.setText("" if pickup_value is None else str(pickup_value))
+        self._pickup.setPlaceholderText("Enter pickup current in amperes")
         self._pickup.setAccessibleName("TCC pickup current")
-        self._pickup.setAccessibleDescription("Pickup current in the configured function's declared current basis.")
+        self._pickup.setAccessibleDescription("Positive pickup current in the configured function's declared current basis, in amperes.")
         self._standard = QComboBox(self)
         self._standard.setObjectName("ProtectionTCCCurveStandard")
         self._standard.setAccessibleName("TCC curve standard")
@@ -91,17 +92,16 @@ class ProtectionTCCSettingsDialog(QDialog):
         self._curve.setObjectName("ProtectionTCCCurveFamily")
         self._curve.setAccessibleName("TCC inverse-time curve family")
         self._curve.setAccessibleDescription("Select the inverse-time curve family for the chosen standard.")
-        self._time_dial = QDoubleSpinBox(self)
+        self._time_dial = QLineEdit(self)
         self._time_dial.setObjectName("ProtectionTCCTimeDial")
-        self._time_dial.setRange(0.000001, 1000000.0)
-        self._time_dial.setDecimals(6)
-        self._time_dial.setSingleStep(0.01)
+        self._time_dial.setValidator(QDoubleValidator(0.000001, 1000000.0, 6, self))
         current_dial = (
             settings.get("time_dial")
             if current_standard == "IEEE"
             else settings.get("TMS", settings.get("time_dial"))
         )
-        self._time_dial.setValue(self._positive_setting(current_dial, 1.0))
+        self._time_dial.setText("" if current_dial is None else str(current_dial))
+        self._time_dial.setPlaceholderText("Enter TMS or IEEE time dial")
         self._time_dial.setAccessibleName("TMS or IEEE time dial")
         self._time_dial.setAccessibleDescription(
             "IEC time multiplier setting (TMS) or IEEE time dial (TD), according to the selected standard."
@@ -136,14 +136,6 @@ class ProtectionTCCSettingsDialog(QDialog):
         if curve_index >= 0:
             self._curve.setCurrentIndex(curve_index)
 
-    @staticmethod
-    def _positive_setting(value: Any, fallback: float) -> float:
-        try:
-            number = float(value)
-        except (TypeError, ValueError, OverflowError):
-            return fallback
-        return number if number > 0.0 else fallback
-
     def _rebuild_curve_choices(self, *_: Any) -> None:
         standard = str(self._standard.currentData() or "IEC")
         previous = self._curve.currentData()
@@ -160,9 +152,17 @@ class ProtectionTCCSettingsDialog(QDialog):
         if standard not in self._CURVES or curve is None:
             self._status.setText("Select a supported curve standard and curve family.")
             return
-        dial = float(self._time_dial.value())
+        try:
+            pickup = float(self._pickup.text().strip())
+            dial = float(self._time_dial.text().strip())
+        except (TypeError, ValueError, OverflowError):
+            self._status.setText("Enter numeric pickup and time-dial values before saving.")
+            return
+        if not isfinite(pickup) or pickup <= 0.0 or not isfinite(dial) or dial <= 0.0:
+            self._status.setText("Pickup and time-dial values must be finite and greater than zero.")
+            return
         settings = {
-            "pickup": float(self._pickup.value()),
+            "pickup": pickup,
             "curve_standard": standard,
             "curve": str(curve),
             # Store both explicit aliases for compatibility with older persisted
