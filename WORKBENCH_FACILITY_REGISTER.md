@@ -843,3 +843,10 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-31 — Live annotation freshness acceptance blocker
 - The current detached MeasurementChannelReadService computes channel validity without supplying current_time; stale_after therefore is not evaluated in the SLD projection.
 - Live annotation rendering is source-integrated but not freshness-accepted. Add an authoritative clock/domain check or fail closed before treating displayed samples as current. These annotations are presentation only, never protection/control inputs.
+
+
+## 2026-12-31 — WB-35 SLD annotation controls and trusted freshness reconciliation
+- Reconciled the integrated WB-33/WB-34 annotation suite onto refreshed canonical PR #2022 head `b110f9ba368747c227b93423ffcbd381ce183a50`, preserving five intervening canonical commits and retaining their register/audit updates.
+- Verified source presence for Engineering/Operational/Study/Nameplate profiles, independent authored/study/live/nameplate/terminal visibility, density controls, category styling, viewport legend and renderer-only collision reflow.
+- Closed the live-sample freshness blocker by evaluating stale_after with the existing Application MeasurementChannelService.trusted_time() authority, requiring matching timestamp domain and explicit freshness metadata, and suppressing unqualified/future samples.
+- This remains source-level integration. No tests, imports, compilation, CI, runtime, GUI, accessibility, numerical or engineering acceptance checks were run.
