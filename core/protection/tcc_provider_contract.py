@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
 from typing import Protocol, runtime_checkable
+from urllib.parse import urlsplit
 
 
 class TCCDeviceFamily(str, Enum):
@@ -97,6 +98,40 @@ class TCCOperatingBand:
 
 
 @dataclass(frozen=True, slots=True)
+class TCCSourceEvidence:
+    """Traceable source record supporting a provider characteristic.
+
+    References identify the exact manufacturer/standard publication location.
+    The contract stores citations only; it does not claim that a source is
+    authentic or that a curve has been independently commissioned.
+    """
+
+    evidence_id: str
+    manufacturer: str
+    equipment_model: str
+    document_title: str
+    document_revision: str
+    page_reference: str
+    curve_reference: str
+    source_uri: str | None = None
+
+    def __post_init__(self) -> None:
+        for field in (
+            "evidence_id", "manufacturer", "equipment_model", "document_title",
+            "document_revision", "page_reference", "curve_reference",
+        ):
+            object.__setattr__(self, field, _required_text(getattr(self, field), field))
+        if self.source_uri is not None:
+            value = _required_text(self.source_uri, "source_uri")
+            parsed = urlsplit(value)
+            if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("source_uri must be an absolute HTTP(S) URI when supplied.")
+            if parsed.username is not None or parsed.password is not None:
+                raise ValueError("source_uri must not embed credentials.")
+            object.__setattr__(self, "source_uri", value)
+
+
+@dataclass(frozen=True, slots=True)
 class TCCCharacteristicResult:
     provider_id: str
     provider_version: str
@@ -105,6 +140,7 @@ class TCCCharacteristicResult:
     points: tuple[TCCCharacteristicPoint, ...]
     operating_band: tuple[TCCOperatingBand, ...] = ()
     source_evidence_ids: tuple[str, ...] = ()
+    source_evidence: tuple[TCCSourceEvidence, ...] = ()
 
     def __post_init__(self) -> None:
         for field in ("provider_id", "provider_version", "standard", "characteristic_id"):
@@ -127,10 +163,28 @@ class TCCCharacteristicResult:
             band.current_a != point.current_a for point, band in zip(self.points, self.operating_band)
         ):
             raise ValueError("operating-band currents must match curve-point currents.")
-        evidence = tuple(self.source_evidence_ids)
-        if any(not isinstance(item, str) or not item.strip() for item in evidence):
+        if not isinstance(self.source_evidence_ids, (tuple, list)):
+            raise TypeError("source_evidence_ids must be a tuple or list.")
+        evidence_ids = tuple(self.source_evidence_ids)
+        if any(not isinstance(item, str) or not item.strip() for item in evidence_ids):
             raise ValueError("source evidence identifiers must be non-empty strings.")
-        object.__setattr__(self, "source_evidence_ids", tuple(item.strip() for item in evidence))
+        evidence_ids = tuple(item.strip() for item in evidence_ids)
+        if len(evidence_ids) != len(set(evidence_ids)):
+            raise ValueError("source evidence identifiers must be unique.")
+        if not isinstance(self.source_evidence, (tuple, list)):
+            raise TypeError("source_evidence must be a tuple or list.")
+        evidence_records = tuple(self.source_evidence)
+        if any(not isinstance(item, TCCSourceEvidence) for item in evidence_records):
+            raise TypeError("source_evidence must contain TCCSourceEvidence values.")
+        record_ids = tuple(item.evidence_id for item in evidence_records)
+        if len(record_ids) != len(set(record_ids)):
+            raise ValueError("source evidence records must have unique identities.")
+        if evidence_records and evidence_ids and not set(record_ids).issubset(set(evidence_ids)):
+            raise ValueError("detailed source evidence must be declared in source_evidence_ids.")
+        if evidence_records and not evidence_ids:
+            evidence_ids = record_ids
+        object.__setattr__(self, "source_evidence_ids", evidence_ids)
+        object.__setattr__(self, "source_evidence", evidence_records)
 
 
 @runtime_checkable
@@ -150,6 +204,6 @@ class TCCCharacteristicProvider(Protocol):
 
 __all__ = [
     "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
-    "TCCCharacteristicPoint", "TCCOperatingBand", "TCCCharacteristicResult",
+    "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence", "TCCCharacteristicResult",
     "TCCCharacteristicProvider",
 ]
