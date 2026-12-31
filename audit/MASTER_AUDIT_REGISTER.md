@@ -3579,3 +3579,8 @@ Static inventory covers all 27 default tool factories: each has either a generic
 ## GF-MASTER-0245 — WB-115 TCC core integration
 
 Selectively integrated contributor WB-115 source from PR #2212/#2213 into #2022: immutable provider contracts, multi-device TCC coordination projection, breaker timing evidence model/service, Application composition, project activation/rollback and canonical project persistence. No wholesale replacement of shared files. TCC UI/provider registry/curve acquisition and verification remain open; tests-later restriction preserved. Source fetch-back only.
+
+
+## GF-MASTER-0246 — WB-114/WB-115 TCC integrated workbench
+
+Selectively integrated PR #2210 and #2211 UI/settings contributions on top of WB-115 core: one canonical Protection SLD canvas with adjacent resizable TCC chart; scenario/operating-point overlays; curve visibility and phase/ground filters; log axes, navigation and CSV/HTML report export; accessible ANSI 51/51N settings editor via canonical Application command. Application TCC read-model dispatches IEC TMS vs IEEE time_dial. Dialog preserves separate per-standard dial values. Incoming broad scenario-read exception swallowing was narrowed and both selection domains are single-selected for linked navigation. WB-115 provider contract, coordination projection, breaker timing evidence, activation/rollback and persistence are integrated. Remaining device-family provider implementations, UI provider composition, distinct equipment↔relay resolver, visual/engineering acceptance and tests remain OPEN. Source fetch-back only.
