@@ -3437,3 +3437,13 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Correction:** Added a composition-owned signal binding registry in `main.py`. The registry stores `(signal, callback)` identities, disconnects only those exact callbacks, retains failed disconnections for retry, and runs before UI update boundary and workspace/canvas teardown. Migrated viewport scroll, region visibility, controller state/status/tool/diagnostic, selection, layer request and async commit polling connections. Retained and removed the exact SLD navigation zoom observer. Shared signal subscribers are not globally disconnected.
 
 **Verification boundary:** Exact source fetch-back and static marker inspection only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks. Acceptance pending.
+
+## 2026-12-31 — WB-103: retry timer callback and Future ownership
+
+**Status: SOURCE CORRECTED — ACCEPTANCE DEFERRED.** Workspace projection retries created parented single-shot QTimers whose timeout closures captured the composition scope. The timers were stopped through registries, but exact callback disconnection and deterministic deletion were not guaranteed before workspace teardown.
+
+**Correction:** Each retry timer now retains its exact callback identity in both the composition-owned signal registry and a timer/callback ownership list. On firing, it disconnects itself before removing registry ownership and scheduling deletion. Shutdown and startup-failure cleanup stop retry timers, release them and disconnect remaining composition-owned callbacks before `UILifecycle.close`; failed releases remain in the resumable cleanup queue.
+
+**Future ownership audit:** DraftNetwork commit execution remains owned by the Application single-worker executor. The main-shell path polls its Future from a UI-thread QTimer rather than attaching a worker callback; shutdown fences UI ingress, disconnects the poll callback before workspace teardown, and the default `Application.shutdown(wait=True)` drains the executor. Semantic completion remains an Application/UI-thread boundary. The Properties Inspector retains its existing Qt-signal completion handoff and stale-scope finalization path; no cross-thread widget mutation or unsafe Future cancellation was introduced.
+
+**Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop checks. Acceptance pending.
