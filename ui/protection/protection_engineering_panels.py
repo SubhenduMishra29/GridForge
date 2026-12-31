@@ -6,7 +6,9 @@ or issue equipment commands.
 """
 from __future__ import annotations
 
-from math import isfinite
+import csv
+from html import escape as html_escape
+from math import isfinite, sqrt
 from typing import Any
 
 from core.protection import (
@@ -35,10 +37,15 @@ from ui.core.qt import (
     QChart,
     QChartView,
     QCheckBox,
+    QComboBox,
+    QDialog,
+    QFileDialog,
     QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineSeries,
     QLogValueAxis,
+    QPushButton,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -47,6 +54,7 @@ from ui.core.qt import (
     QVBoxLayout,
     QWidget,
 )
+from .tcc_settings_dialog import ProtectionTCCSettingsDialog
 
 
 def _active_project_scope(application: Any) -> tuple[str, int] | None:
@@ -139,6 +147,17 @@ class ProtectionTCCPanel(QGroupBox):
         self._summary = QLabel("Select an ANSI 51 or 51N relay with complete settings.", self)
         self._summary.setWordWrap(True)
         _accessible(self._summary, "Protection TCC status", "Explains the selected relay and the availability or limitations of its time-current characteristic data.", focusable=False)
+        self._edit_selector = QComboBox(self)
+        self._edit_selector.setObjectName("ProtectionTCCSettingsElementSelector")
+        self._edit_selector.setAccessibleName("Protection function to edit TCC settings")
+        self._edit_selector.setAccessibleDescription("Choose one configured ANSI 51 or 51N function from the selected relays.")
+        self._edit_button = QPushButton("Edit TCC Settings", self)
+        self._edit_button.setObjectName("EditProtectionTCCSettings")
+        self._edit_button.setAccessibleName("Edit selected TCC settings")
+        self._edit_button.setAccessibleDescription("Edit pickup, IEC or IEEE curve family and time dial using the canonical Protection configuration command.")
+        self._edit_button.setEnabled(False)
+        self._edit_button.clicked.connect(self._edit_selected_settings)
+        self._scenario_read_diagnostic: str | None = None
         self._chart = QChart()
         self._chart.setTitle("IEC 60255 / IEEE C37.112 inverse-time characteristics")
         self._chart.legend().setVisible(True)
@@ -162,6 +181,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._table.setHorizontalHeaderLabels(("Function element", "Curve", "Current multiple", "Current (A)", "Operating time (s)"))
         self._table.setWordWrap(True)
         self._table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._table.cellClicked.connect(self._on_curve_table_cell_clicked)
         _accessible(self._table, "Protection TCC sample table", "Read-only IEC or IEEE curve samples by function element, current multiple, current and operating time.")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
@@ -170,6 +190,8 @@ class ProtectionTCCPanel(QGroupBox):
         )
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
+        layout.addWidget(self._edit_selector)
+        layout.addWidget(self._edit_button)
         self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
         self._phase_checkbox.setChecked(True)
         self._phase_checkbox.setAccessibleName("Show phase overcurrent TCC curves")
@@ -182,12 +204,72 @@ class ProtectionTCCPanel(QGroupBox):
         self._grid_checkbox.setChecked(True)
         self._grid_checkbox.setAccessibleName("Show TCC logarithmic grid")
         self._grid_checkbox.setAccessibleDescription("Show or hide major and minor logarithmic grid lines on both TCC axes.")
+        self._scenario_combo = QComboBox(self)
+        self._scenario_combo.setAccessibleName("Protection fault scenario")
+        self._scenario_combo.setAccessibleDescription("Choose an explicitly calculated Protection Study fault scenario to overlay its recorded relay operating points; no fault current is inferred.")
+        self._scenario_combo.addItem("No Protection fault scenario selected", None)
         layout.addWidget(self._phase_checkbox)
         layout.addWidget(self._ground_checkbox)
         layout.addWidget(self._grid_checkbox)
+        layout.addWidget(self._scenario_combo)
+        self._scenario_combo.currentIndexChanged.connect(self._scenario_changed)
+        self._scenario_items: dict[str, Any] = {}
+        self._scenario_metadata: dict[str, tuple[str, str]] = {}
+        self._annotations_checkbox = QCheckBox("Pickup and study annotations", self)
+        self._annotations_checkbox.setChecked(True)
+        self._annotations_checkbox.setAccessibleName("Show TCC pickup and study operating-point annotations")
+        self._annotations_checkbox.setAccessibleDescription("Show or hide pickup reference lines and finite operating points supplied by the selected Protection Study scenario.")
+        layout.addWidget(self._annotations_checkbox)
+        self._annotations_checkbox.toggled.connect(self._set_annotations_visible)
         self._phase_checkbox.toggled.connect(self.refresh)
         self._ground_checkbox.toggled.connect(self.refresh)
         self._grid_checkbox.toggled.connect(self._set_grid_visible)
+
+        navigation = QHBoxLayout()
+        self._fit_button = QPushButton("Fit", self)
+        self._zoom_in_button = QPushButton("Zoom +", self)
+        self._zoom_out_button = QPushButton("Zoom −", self)
+        self._pan_left_button = QPushButton("←", self)
+        self._pan_right_button = QPushButton("→", self)
+        self._pan_up_button = QPushButton("↑", self)
+        self._pan_down_button = QPushButton("↓", self)
+        self._export_button = QPushButton("Export samples CSV…", self)
+        self._report_button = QPushButton("Export report HTML…", self)
+        for button, name, description in (
+            (self._fit_button, "Fit TCC curves", "Fit both logarithmic axes to all current curves and study points."),
+            (self._zoom_in_button, "Zoom in TCC plot", "Zoom in around the geometric centre of the current logarithmic axis ranges."),
+            (self._zoom_out_button, "Zoom out TCC plot", "Zoom out around the geometric centre of the current logarithmic axis ranges."),
+            (self._pan_left_button, "Pan TCC plot left", "Pan the TCC chart viewport left."),
+            (self._pan_right_button, "Pan TCC plot right", "Pan the TCC chart viewport right."),
+            (self._pan_up_button, "Pan TCC plot up", "Pan the TCC chart viewport up."),
+            (self._pan_down_button, "Pan TCC plot down", "Pan the TCC chart viewport down."),
+            (self._export_button, "Export TCC samples", "Export immutable Application-projected curve samples with relay/function identities to CSV."),
+            (self._report_button, "Export TCC report document", "Export an HTML TCC report containing project/activation provenance, curve samples and selected study-scenario evidence."),
+        ):
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            navigation.addWidget(button)
+        navigation.addStretch(1)
+        layout.addLayout(navigation)
+        self._fit_button.clicked.connect(self.refresh)
+        self._zoom_in_button.clicked.connect(lambda: self._zoom_axes(0.8))
+        self._zoom_out_button.clicked.connect(lambda: self._zoom_axes(1.25))
+        self._pan_left_button.clicked.connect(lambda: self._pan_chart(-80.0, 0.0))
+        self._pan_right_button.clicked.connect(lambda: self._pan_chart(80.0, 0.0))
+        self._pan_up_button.clicked.connect(lambda: self._pan_chart(0.0, 80.0))
+        self._pan_down_button.clicked.connect(lambda: self._pan_chart(0.0, -80.0))
+        self._export_button.clicked.connect(self._export_samples_csv)
+        self._report_button.clicked.connect(self._export_report_html)
+
+        self._curve_controls = QWidget(self)
+        self._curve_controls_layout = QHBoxLayout(self._curve_controls)
+        self._curve_controls_layout.setContentsMargins(0, 0, 0, 0)
+        self._curve_controls_layout.setSpacing(tokens.space_sm_px)
+        layout.addWidget(self._curve_controls)
+        self._curve_series: dict[str, QLineSeries] = {}
+        self._curve_export_rows: list[tuple[str, str, str, str, str]] = []
+        self._curve_export_scope: tuple[str, int] | None = None
+
         self._analysis_splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._analysis_splitter.setObjectName("ProtectionTCCAnalysisSplitter")
         self._analysis_splitter.setChildrenCollapsible(False)
@@ -206,6 +288,49 @@ class ProtectionTCCPanel(QGroupBox):
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
 
+    def _edit_selected_settings(self) -> None:
+        if self._disposed or self._application is None:
+            return
+        element_id = self._edit_selector.currentData()
+        if not isinstance(element_id, str) or not element_id:
+            self._summary.setText("Select a configured ANSI 51 or 51N function to edit its TCC settings.")
+            return
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None:
+            self._summary.setText("No active project; TCC settings cannot be edited.")
+            return
+        try:
+            configurations = self._application.read_protection_function_configurations()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(f"Protection configuration is unavailable: {type(exc).__name__}: {exc}")
+            return
+        if _active_project_scope(self._application) != project_scope:
+            return
+        configuration = next(
+            (item for item in configurations if str(item.element_id) == element_id),
+            None,
+        )
+        if configuration is None:
+            self._summary.setText("The selected Protection function no longer exists; refresh the TCC view.")
+            return
+        dialog = ProtectionTCCSettingsDialog(
+            application=self._application,
+            configuration=configuration,
+            parent=self,
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+
+    def _on_curve_table_cell_clicked(self, row: int, _column: int) -> None:
+        if self._disposed or row < 0 or row >= self._table.rowCount():
+            return
+        item = self._table.item(row, 0)
+        if item is None:
+            return
+        identity = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(identity, str) and identity:
+            self._select_curve_identity(identity)
+
     def _set_grid_visible(self, visible: bool) -> None:
         if self._disposed:
             return
@@ -213,6 +338,250 @@ class ProtectionTCCPanel(QGroupBox):
         self._chart_y_axis.setGridLineVisible(bool(visible))
         self._chart_x_axis.setMinorGridLineVisible(bool(visible))
         self._chart_y_axis.setMinorGridLineVisible(bool(visible))
+
+    def _scenario_changed(self, _index: int) -> None:
+        if self._disposed:
+            return
+        self.refresh()
+
+    def _refresh_scenario_choices(self, project_scope: tuple[str, int]) -> None:
+        reader = getattr(self._application, "read_study_results", None)
+        candidates: list[tuple[str, str, Any]] = []
+        if callable(reader):
+            self._scenario_read_diagnostic = None
+            try:
+                results = tuple(reader())
+            except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+                self._scenario_read_diagnostic = (
+                    f"Protection Study scenarios unavailable: {type(exc).__name__}: {exc}"
+                )
+                results = ()
+            for result in results:
+                value = getattr(result, "value", None)
+                if (
+                    getattr(result, "project_id", None) != project_scope[0]
+                    or getattr(result, "activation_generation", None) != project_scope[1]
+                    or not bool(getattr(result, "current", False))
+                    or getattr(value, "project_id", None) != project_scope[0]
+                    or getattr(value, "activation_generation", None) != project_scope[1]
+                ):
+                    continue
+                study_id = str(getattr(result, "study_id", "study"))
+                revision = str(getattr(getattr(result, "source_revision", None), "value", getattr(result, "source_revision", "")))
+                for scenario in tuple(getattr(value, "fault_scenarios", ()) or ()):
+                    scenario_id = str(getattr(scenario, "scenario_id", "")).strip()
+                    if scenario_id:
+                        key = f"{study_id}:{revision}:{scenario_id}"
+                        label = f"{study_id[:8]} · {scenario_id}"
+                        candidates.append((key, label, scenario))
+        previous = self._scenario_combo.currentData()
+        self._scenario_combo.blockSignals(True)
+        self._scenario_combo.clear()
+        self._scenario_combo.addItem("No Protection fault scenario selected", None)
+        self._scenario_items = {}
+        self._scenario_metadata = {}
+        for key, label, scenario in candidates:
+            if key in self._scenario_items:
+                continue
+            self._scenario_items[key] = scenario
+            self._scenario_metadata[key] = (key.split(":", 2)[0], key.split(":", 2)[1])
+            self._scenario_combo.addItem(label, key)
+        if isinstance(previous, str):
+            index = self._scenario_combo.findData(previous)
+            if index >= 0:
+                self._scenario_combo.setCurrentIndex(index)
+        self._scenario_combo.blockSignals(False)
+
+    def _selected_scenario(self) -> Any | None:
+        scenario_id = self._scenario_combo.currentData()
+        return self._scenario_items.get(scenario_id) if isinstance(scenario_id, str) else None
+
+    def _scenario_operating_points(self) -> list[tuple[str, float, float]]:
+        scenario = self._selected_scenario()
+        if scenario is None:
+            return []
+        report = getattr(scenario, "coordination_report", None)
+        grades = tuple(getattr(report, "grades", ()) or ())
+        points: list[tuple[str, float, float]] = []
+        for grade in grades:
+            for role, current, operating_time in (
+                ("downstream", getattr(grade, "downstream_current_a", None), getattr(grade, "downstream_operating_time_s", None)),
+                ("upstream", getattr(grade, "upstream_current_a", None), getattr(grade, "upstream_operating_time_s", None)),
+            ):
+                if current is None or operating_time is None:
+                    continue
+                try:
+                    current_value = float(current)
+                    time_value = float(operating_time)
+                except (TypeError, ValueError):
+                    continue
+                if not isfinite(current_value) or not isfinite(time_value) or current_value <= 0.0 or time_value <= 0.0:
+                    continue
+                identity = str(getattr(grade, f"{role}_function_id", role))
+                points.append((f"{identity} · {role}", current_value, time_value))
+        return points
+
+    def _set_annotations_visible(self, visible: bool) -> None:
+        if self._disposed:
+            return
+        for series in tuple(getattr(self, "_annotation_series", ())):
+            series.setVisible(bool(visible))
+
+    def _pan_chart(self, dx: float, dy: float) -> None:
+        if self._disposed:
+            return
+        self._chart.scroll(float(dx), float(dy))
+
+    def _export_report_html(self) -> None:
+        if self._disposed or not self._curve_export_rows or self._curve_export_scope is None:
+            self._summary.setText("No current TCC data is available for a report.")
+            return
+        if _active_project_scope(self._application) != self._curve_export_scope:
+            self._summary.setText("TCC report refused: the active project or activation changed.")
+            return
+        filename, _selected_filter = QFileDialog.getSaveFileName(
+            self, "Export TCC report", "protection_tcc_report.html",
+            "HTML documents (*.html)",
+        )
+        if not filename:
+            return
+        scenario = self._selected_scenario()
+        scenario_key = self._scenario_combo.currentData()
+        scenario_id = str(getattr(scenario, "scenario_id", "Not selected")) if scenario is not None else "Not selected"
+        study_id, source_revision = (
+            self._scenario_metadata.get(scenario_key, ("Not available", "Not available"))
+            if isinstance(scenario_key, str) else ("Not available", "Not available")
+        )
+        rows = "".join(
+            "<tr>" + "".join(f"<td>{html_escape(str(value))}</td>" for value in row) + "</tr>"
+            for row in self._curve_export_rows
+        )
+        grades = tuple(getattr(getattr(scenario, "coordination_report", None), "grades", ()) or ()) if scenario is not None else ()
+        grade_rows = "".join(
+            "<tr>" + "".join(
+                f"<td>{html_escape(str(value if value is not None else 'Not evaluable'))}</td>"
+                for value in (
+                    getattr(grade, "downstream_function_id", ""),
+                    getattr(grade, "downstream_current_a", None),
+                    getattr(grade, "downstream_operating_time_s", None),
+                    getattr(grade, "upstream_function_id", ""),
+                    getattr(grade, "upstream_current_a", None),
+                    getattr(grade, "upstream_operating_time_s", None),
+                    getattr(grade, "downstream_breaker_clearing_time_s", None),
+                    getattr(grade, "available_cti_s", None),
+                    getattr(grade, "required_cti_s", None),
+                    getattr(grade, "status", ""),
+                    getattr(grade, "tolerance_status", ""),
+                    getattr(grade, "reason", ""),
+                    getattr(grade, "tolerance_reason", ""),
+                )
+            ) + "</tr>"
+            for grade in grades
+        )
+        document = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<title>GridForge Protection TCC Report</title>"
+            "<style>body{font-family:Arial,sans-serif;margin:28px;color:#20252b}"
+            "table{border-collapse:collapse;width:100%}th,td{border:1px solid #9aa3ad;padding:6px;text-align:left}"
+            "th{background:#e9edf1}</style></head><body>"
+            "<h1>GridForge Protection Time-Current Characteristic Report</h1>"
+            f"<p><b>Project:</b> {html_escape(self._curve_export_scope[0])}</p>"
+            f"<p><b>Activation generation:</b> {self._curve_export_scope[1]}</p>"
+            f"<p><b>Selected Protection fault scenario:</b> {html_escape(scenario_id)}</p>"
+            f"<p><b>Study ID:</b> {html_escape(study_id)}. <b>Source revision:</b> {html_escape(source_revision)}</p>"
+            "<p><b>Current unit:</b> A. <b>Operating-time unit:</b> s. "
+            "<b>Axes:</b> base-10 logarithmic.</p>"
+            "<p><b>Curve authority:</b> canonical Application Protection TCC read models and Core IEC/IEEE functions. "
+            "No CT scaling or unsupported device-family characteristic is inferred.</p>"
+            "<p><b>Engineer / issue date:</b> not supplied by the current TCC read model.</p>"
+            "<h2>Immutable curve sample schedule</h2><table><thead><tr>"
+            "<th>Function element</th><th>Curve</th><th>Current multiple</th>"
+            "<th>Current (A)</th><th>Operating time (s)</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table>"
+            "<h2>Study coordination grading</h2><table><thead><tr>"
+            "<th>Downstream function</th><th>Current (A)</th><th>Operating time (s)</th>"
+            "<th>Upstream function</th><th>Current (A)</th><th>Operating time (s)</th>"
+            "<th>Breaker clearing (s)</th><th>Available CTI (s)</th><th>Required CTI (s)</th>"
+            "<th>Nominal grade</th><th>Tolerance grade</th><th>Reason</th><th>Tolerance reason</th>"
+            f"</tr></thead><tbody>{grade_rows}</tbody></table></body></html>"
+        )
+        try:
+            with open(filename, "w", encoding="utf-8", newline="") as stream:
+                stream.write(document)
+        except OSError as exc:
+            self._summary.setText(f"TCC report export failed: {type(exc).__name__}: {exc}")
+            return
+        self._summary.setText(
+            f"Exported TCC HTML report with {len(self._curve_export_rows)} sample rows and project/activation provenance."
+        )
+
+    def _zoom_axes(self, factor: float) -> None:
+        if self._disposed or not isfinite(float(factor)) or factor <= 0.0:
+            return
+        for axis in (self._chart_x_axis, self._chart_y_axis):
+            minimum = float(axis.min())
+            maximum = float(axis.max())
+            if minimum <= 0.0 or maximum <= minimum:
+                continue
+            centre = sqrt(minimum * maximum)
+            half_log_span = 0.5 * (maximum / minimum) ** 0.5
+            span = half_log_span * float(factor)
+            axis.setRange(centre / span, centre * span)
+
+    def _select_curve_identity(self, relay_id: str) -> None:
+        if self._disposed or self._selection_manager is None:
+            return
+        if not isinstance(relay_id, str) or not relay_id.strip():
+            return
+        identity = relay_id.strip()
+        # The SLD renderer and Protection canvas own distinct transient
+        # selection domains but share canonical object identity. Keep both
+        # projections selected without creating a second equipment registry.
+        self._selection_manager.select_single(
+            identity,
+            domain=self._selection_manager.NODE,
+        )
+        self._selection_manager.select_single(
+            identity,
+            domain=self._selection_manager.PROTECTION,
+        )
+
+    def _clear_curve_controls(self) -> None:
+        while self._curve_controls_layout.count():
+            item = self._curve_controls_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self._curve_series.clear()
+
+    def _export_samples_csv(self) -> None:
+        if self._disposed or not self._curve_export_rows or self._curve_export_scope is None:
+            self._summary.setText("No current TCC samples are available to export.")
+            return
+        if _active_project_scope(self._application) != self._curve_export_scope:
+            self._summary.setText("TCC export refused: the active project or activation changed.")
+            return
+        filename, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Export TCC sample schedule",
+            "protection_tcc_samples.csv",
+            "CSV files (*.csv)",
+        )
+        if not filename:
+            return
+        try:
+            with open(filename, "w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("project_id", self._curve_export_scope[0]))
+                writer.writerow(("activation_generation", self._curve_export_scope[1]))
+                writer.writerow(("function_element", "curve", "current_multiple", "current_a", "operating_time_s"))
+                writer.writerows(self._curve_export_rows)
+        except (OSError, csv.Error) as exc:
+            self._summary.setText(f"TCC CSV export failed: {type(exc).__name__}: {exc}")
+            return
+        self._summary.setText(
+            f"Exported {len(self._curve_export_rows)} immutable TCC samples with project and activation provenance."
+        )
 
     def dispose(self) -> None:
         if self._disposed:
@@ -234,11 +603,21 @@ class ProtectionTCCPanel(QGroupBox):
             return
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
+        self._clear_curve_controls()
+        self._edit_selector.clear()
+        self._edit_button.setEnabled(False)
+        self._annotation_series: list[QLineSeries] =
+        self._curve_export_rows = []
+        self._curve_export_scope = None
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
             self._summary.setText("No active project; Protection TCC results are unavailable.")
             return
-        selected = tuple(self._selection_manager.selected_ids)
+        self._refresh_scenario_choices(project_scope)
+        selected = tuple(dict.fromkeys(
+            tuple(self._selection_manager.get_selected_ids(domain=self._selection_manager.PROTECTION))
+            + tuple(self._selection_manager.get_selected_ids(domain=self._selection_manager.NODE))
+        ))
         if not selected:
             if _active_project_scope(self._application) == project_scope:
                 self._summary.setText("Select one or more relays to compare their configured inverse-time function TCCs.")
@@ -281,10 +660,22 @@ class ProtectionTCCPanel(QGroupBox):
             )
             return
 
+        for relay_id, curve_read_model in curve_read_models:
+            code = str(curve_read_model.function_code).strip().upper()
+            if code in {"51", "51N"}:
+                self._edit_selector.addItem(
+                    f"{relay_id} · ANSI {code} · {curve_read_model.element_id}",
+                    str(curve_read_model.element_id),
+                )
+        self._edit_button.setEnabled(self._edit_selector.count() > 0)
+
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
         curve_labels: dict[str, str] = {}
+        pickup_annotations: list[tuple[str, str, float]] = []
         notices: list[str] = []
+        if self._scenario_read_diagnostic:
+            notices.append(self._scenario_read_diagnostic)
         for relay_id, curve_read_model in curve_read_models:
             code = str(curve_read_model.function_code).strip().upper()
             if code == "51" and not self._phase_checkbox.isChecked():
@@ -298,12 +689,17 @@ class ProtectionTCCPanel(QGroupBox):
                     )
                 continue
             model = curve_read_model.curve
-            curve_label = f"{model.curve_standard} {model.curve}"
+            curve_label = (
+                f"{model.curve_standard} {model.curve} · pickup {model.pickup:.6g} A "
+                f"· TMS/TD {model.time_dial:.6g}"
+            )
             element_id = f"{relay_id}/{curve_read_model.element_id}"
             chart_points[element_id] = []
             curve_labels[element_id] = (
                 f"{relay_id} · {code} · {model.curve_standard} {model.curve}"
             )
+            if isfinite(float(model.pickup)) and float(model.pickup) > 0.0:
+                pickup_annotations.append((element_id, code, float(model.pickup)))
             for point in model.points:
                 rows.append((
                     element_id,
@@ -320,27 +716,51 @@ class ProtectionTCCPanel(QGroupBox):
                 ):
                     chart_points[element_id].append((point.current, point.time))
         self._table.setRowCount(len(rows))
+        self._clear_curve_controls()
+        self._curve_export_rows = list(rows)
+        self._curve_export_scope = project_scope
         series_by_element: dict[str, QLineSeries] = {}
         chart_x: list[float] = []
         chart_y: list[float] = []
         for row, values in enumerate(rows):
             for column, value in enumerate(values):
-                self._table.setItem(row, column, QTableWidgetItem(value))
+                item = QTableWidgetItem(value)
+                if column == 0:
+                    relay_identity = value.split("/", 1)[0]
+                    item.setData(Qt.ItemDataRole.UserRole, relay_identity)
+                self._table.setItem(row, column, item)
         for element_id, points in chart_points.items():
             if not points:
                 continue
             series = QLineSeries()
             series.setName(f"{element_id} · {curve_labels.get(element_id, 'TCC')}")
             series_by_element[element_id] = series
+            self._curve_series[element_id] = series
             self._chart.addSeries(series)
             series.attachAxis(self._chart_x_axis)
             series.attachAxis(self._chart_y_axis)
+            relay_identity = element_id.split("/", 1)[0]
+            series.clicked.connect(
+                lambda _point, identity=relay_identity: self._select_curve_identity(identity)
+            )
+            visibility = QCheckBox(curve_labels.get(element_id, element_id), self._curve_controls)
+            visibility.setChecked(True)
+            visibility.setAccessibleName(f"Show TCC curve {element_id}")
+            visibility.setAccessibleDescription(
+                f"Show or hide the curve for Protection relay {relay_identity}, function {element_id.split('/', 1)[-1]}."
+            )
+            visibility.toggled.connect(series.setVisible)
+            self._curve_controls_layout.addWidget(visibility)
             for current_a, operating_time_s in points:
                 # Preserve physical units in the series; QLogValueAxis performs
                 # logarithmic scaling and formats ticks as amperes/seconds.
                 series.append(current_a, operating_time_s)
                 chart_x.append(current_a)
                 chart_y.append(operating_time_s)
+        scenario_points = self._scenario_operating_points()
+        for _label, current_a, operating_time_s in scenario_points:
+            chart_x.append(current_a)
+            chart_y.append(operating_time_s)
         if chart_x and chart_y:
             x_min, x_max = min(chart_x), max(chart_x)
             y_min, y_max = min(chart_y), max(chart_y)
@@ -350,6 +770,30 @@ class ProtectionTCCPanel(QGroupBox):
             self._chart_y_axis.setRange(
                 y_min / 1.15, y_max * 1.15 if y_max > y_min else y_max * 1.5
             )
+            # Pickup annotations are vertical reference lines, not calculated
+            # operating points. Their source is the configured relay pickup.
+            for element_id, code, pickup_a in pickup_annotations:
+                annotation = QLineSeries()
+                annotation.setName(f"{element_id} · {code} pickup {pickup_a:.6g} A")
+                annotation.append(pickup_a, y_min / 1.15)
+                annotation.append(pickup_a, y_max * 1.15 if y_max > y_min else y_max * 1.5)
+                self._chart.addSeries(annotation)
+                annotation.attachAxis(self._chart_x_axis)
+                annotation.attachAxis(self._chart_y_axis)
+                self._annotation_series.append(annotation)
+            for label, current_a, operating_time_s in scenario_points:
+                marker = QLineSeries()
+                marker.setName(f"Study operating point · {label}")
+                marker.append(current_a * 0.97, operating_time_s)
+                marker.append(current_a, operating_time_s * 1.03)
+                marker.append(current_a * 1.03, operating_time_s)
+                marker.append(current_a, operating_time_s * 0.97)
+                marker.append(current_a * 0.97, operating_time_s)
+                self._chart.addSeries(marker)
+                marker.attachAxis(self._chart_x_axis)
+                marker.attachAxis(self._chart_y_axis)
+                self._annotation_series.append(marker)
+            self._set_annotations_visible(self._annotations_checkbox.isChecked())
         self._table.resizeColumnsToContents()
         if rows:
             summary = (
@@ -360,6 +804,20 @@ class ProtectionTCCPanel(QGroupBox):
             )
         else:
             summary = "No eligible ANSI 51/51N TCC was generated for the selected relays."
+        selected_scenario = self._selected_scenario()
+        if selected_scenario is not None:
+            scenario_id = str(getattr(selected_scenario, "scenario_id", ""))
+            scenario_report = getattr(selected_scenario, "coordination_report", None)
+            grades = tuple(getattr(scenario_report, "grades", ()) or ())
+            summary += (
+                f"\nSelected fault scenario: {scenario_id}. "
+                f"Study-provided coordination grades: {len(grades)}. "
+                "Operating-point markers are shown only where the completed study supplied finite positive current and time values."
+            )
+        summary += (
+            "\nDevice-family provider coverage: IEC/IEEE inverse-time relay functions are sourced from the canonical Protection Application projection. "
+            "Fuse, breaker/trip-unit, recloser, motor and transformer device curves are not synthesized here; they require validated provider data and remain unavailable unless an authoritative provider supplies them."
+        )
         if notices:
             summary += "\n\n" + "\n".join(notices)
         if _active_project_scope(self._application) != project_scope:
