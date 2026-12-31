@@ -192,6 +192,7 @@ class MainWindow(QMainWindow):
         navigation_workspace_ids: dict[str, str] | None = None,
         set_workbench_mode: Callable[[str], Any] | None = None,
         workbench_mode: str = "edit",
+        icon_provider: Callable[[str], Any | None] | None = None,
     ) -> None:
         """Install persistent navigation aliases and project-state chrome.
 
@@ -319,6 +320,10 @@ class MainWindow(QMainWindow):
                 toolbar.addSeparator()
             action = QAction(label, self)
             action.setObjectName(f"GridForgeWorkspace_{workspace_id}")
+            if icon_provider is not None:
+                icon = icon_provider(workspace_id)
+                if icon is not None and not icon.isNull():
+                    action.setIcon(icon)
             action.setCheckable(True)
             action.setToolTip(f"Open the {label} workspace (Alt+{navigation_index})")
             action.setStatusTip(f"Open the {label} workspace with Alt+{navigation_index}")
