@@ -2918,6 +2918,10 @@ def _build_application_impl(
         workspace_sync_failures.clear()
         _publish_workspace_sync_health()
         _run_workspace_sync(change, generation, 0)
+        # Project identity and dirty state are lifecycle projections too; refresh
+        # them for every committed adapter transition, including close/recovery
+        # and rollback notifications, rather than relying only on menu handlers.
+        _refresh_status()
 
     resources["project_workspace_observer"] = handle_project_workspace_changed
     project_workspace_adapter.subscribe(handle_project_workspace_changed)
