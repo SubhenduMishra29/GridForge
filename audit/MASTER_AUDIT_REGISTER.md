@@ -3549,3 +3549,13 @@ The dispatcher is parented to the composition MainWindow and retained in composi
 ## 2026-12-31 — GF-MASTER-0242: TCC phase/ground and logarithmic grid presentation controls
 
 **Status: SOURCE INTEGRATED — INTERACTIVE / ENGINEERING ACCEPTANCE DEFERRED.** PR #2209 WB-113 adds independent ANSI 51 phase and ANSI 51N ground visibility controls to ProtectionTCCPanel; filtering is applied consistently to the plotted curves and immutable sample rows. Major and minor logarithmic grid lines can be shown/hidden on both axes, with accessible control names/descriptions. The panel continues to consume the canonical Application TCC read model; no new curve equations, device-family providers, CT scaling or protection execution authority is introduced. Remaining TCC device coverage, operating bands, annotations, SLD↔TCC synchronization, coordination grading and reporting remain open. No tests, imports, compilation, CI, startup, runtime, GUI or numerical checks were run.
+
+
+## GF-MASTER-0244 — Native menu and two-row toolbar icon placement — OPEN
+
+- Native MenuPlugin creates menu actions without icon assignment or a shared icon-provider contract.
+- First-row project command toolbar has a conditional icon-provider path; first-row workspace navigation remains text-only.
+- Second-row contextual toolbar has an icon-provider path but permits missing-artwork fallback. Complete semantic icon coverage for all actions and workspaces.
+- Reuse canonical ToolIconAdapter/SymbolRegistry/PaletteSymbolAdapter; preserve menu/action/router ownership and first/second row separation. No duplicate icon registry or handlers.
+- Required acceptance: exact action-to-icon inventory, menu and both toolbar rows visually checked at normal/high DPI, including enabled/disabled/checked states, separators, tooltips and accessible labels.
+- Source-only inspection; no tests/imports/compilation/CI/startup/runtime/GUI/DPI checks. OPEN / NOT ACCEPTED. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`.
