@@ -883,3 +883,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Second-row contextual actions request icons through an icon provider but permit text fallback when artwork is missing. Complete per-workspace icon coverage and verify semantic correctness, order, separators, DPI and state presentation.
 - Reuse existing ToolIconAdapter, SymbolRegistry and PaletteSymbolAdapter; retain UIActionRouter authority and do not create another icon/action registry.
 - Status: PARTIALLY IMPLEMENTED IN SOURCE; ICON PLACEMENT / ARTWORK COVERAGE OPEN; VISUAL ACCEPTANCE PENDING. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`. No GUI or DPI checks were performed.
+
+
+### Native menu / toolbar icon integration progress — 2026-12-31
+
+- Native menu actions now request icons through the existing PluginContext `action_icon_provider`; composition supplies the same `_action_icon` resolver used by contextual toolbar and project command actions.
+- First-row navigation now accepts an icon provider and uses text-beside-icon presentation. Libraries and Reports use their existing canonical routed action definitions. Project and Instrumentation remain text fallback until semantic artwork is mapped.
+- Menu-wide and toolbar-wide icon coverage is still not accepted; absent icon IDs/tool definitions correctly remain without guessed icons.
+- See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`. Static fetch-back only; no GUI/DPI checks.
