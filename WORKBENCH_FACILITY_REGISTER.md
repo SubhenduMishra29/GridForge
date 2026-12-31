@@ -959,3 +959,13 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 - Bound provider-derived IEC/IEEE 51/51N characteristic curves into the existing Protection Coordination Study plot using exact project, activation, completed Study, model/topology and explicit breaker association checks. No second SLD canvas or separate grading engine.
 - PR #2216 duplicates WB-115 core already integrated; #2217 is superseded by #2219; #2220 is superseded by #2221; #2218 tests-only deferred.
 - Remaining: automatic plugin discovery/loading and teardown integration; real manufacturer-backed provider implementations and verified source publications; provider preference persistence; registry-driven UI selection; device-specific tolerance bands; SLD↔TCC cross-highlighting; engineering/GUI acceptance and deferred tests.
+
+
+### WB-118 — manufacturer TCC catalogue contract — 2026-12-31
+
+- Integrated immutable TCCManufacturerCurveProfile and TCCManufacturerCatalogue in Core.
+- Exact profile identity includes manufacturer, equipment model, device family, catalogue revision and characteristic ID; lookup is exact-key only and fails closed on no match.
+- Every profile requires at least two increasing current samples, one-to-one operating tolerance bands and at least one detailed TCCSourceEvidence record whose manufacturer/model match the profile.
+- Provider-result projection preserves curve samples, operating bands and detailed source evidence; public Core exports updated.
+- No real manufacturer curves, ratings, settings or timing values are included. Synthetic test fixtures were not copied under tests-later.
+- Remaining: verify source publication authenticity and revisions; ingest real manufacturer catalogues; implement plugin providers for each family; render manufacturer bands/evidence in the TCC surface; complete engineering acceptance.
