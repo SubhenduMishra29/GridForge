@@ -658,7 +658,6 @@ class ProtectionTCCPanel(QGroupBox):
                     relay_identity = value.split("/", 1)[0]
                     item.setData(Qt.ItemDataRole.UserRole, relay_identity)
                 self._table.setItem(row, column, item)
-        self._table.cellClicked.connect(self._on_curve_table_cell_clicked)
         for element_id, points in chart_points.items():
             if not points:
                 continue
