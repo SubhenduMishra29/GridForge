@@ -32,3 +32,9 @@
 - Added in-service branch/transformer from-terminal P (MW), Q (Mvar), current (kA), supplied rating (MVA) and loading percentage by exact equipment identity.
 - Study-result overlays use the existing successful/current StudyResultReadModel gate and remain in the study category, separate from live measurement and nameplate categories.
 - Missing/non-finite/unmatched/out-of-service values are omitted. The implementation uses from-terminal flow fields; explicit from/to directional presentation remains an engineering acceptance item.
+
+
+## Blocking review correction — live sample freshness
+- The SLD projection checks sample availability, VALID state, GOOD quality, producer/timestamp-domain consistency and commissioning qualification.
+- However, MeasurementChannelReadService currently calls MeasurementChannel.validity() without a current_time argument. MeasurementChannel.validity() only evaluates stale_after when current_time is supplied. Therefore the SLD overlay does **not** independently prove freshness and may display an old sample while its availability remains true.
+- The earlier wording that stale samples are excluded was too strong. Live measurement annotations remain unaccepted until the authoritative acquisition clock/domain is wired into the read projection and stale_after is evaluated, or the SLD overlay fails closed when freshness cannot be established. Do not use these annotations as protection/control inputs.
