@@ -89,6 +89,13 @@ class ProtectionTCCSettingsDialog(QDialog):
         standard_index = self._standard.findData(current_standard)
         self._standard.setCurrentIndex(max(0, standard_index))
         current_standard = str(self._standard.currentData() or "IEC")
+        # Keep the two standards' independent dial settings while the engineer
+        # switches the editor between IEC TMS and IEEE time dial.
+        self._dial_values = {
+            "IEC": settings.get("TMS", settings.get("time_dial")),
+            "IEEE": settings.get("time_dial", settings.get("TMS")),
+        }
+        self._current_standard = current_standard
         self._curve = QComboBox(self)
         self._curve.setObjectName("ProtectionTCCCurveFamily")
         self._curve.setAccessibleName("TCC inverse-time curve family")
@@ -96,21 +103,19 @@ class ProtectionTCCSettingsDialog(QDialog):
         self._time_dial = QLineEdit(self)
         self._time_dial.setObjectName("ProtectionTCCTimeDial")
         self._time_dial.setValidator(QDoubleValidator(0.000001, 1000000.0, 6, self))
-        current_dial = (
-            settings.get("time_dial")
-            if current_standard == "IEEE"
-            else settings.get("TMS", settings.get("time_dial"))
-        )
+        current_dial = self._dial_values[current_standard]
         self._time_dial.setText("" if current_dial is None else str(current_dial))
-        self._time_dial.setPlaceholderText("Enter TMS or IEEE time dial")
-        self._time_dial.setAccessibleName("TMS or IEEE time dial")
+        self._time_dial.setPlaceholderText("Enter the selected standard's dial value")
+        self._time_dial.setAccessibleName("IEC TMS" if current_standard == "IEC" else "IEEE time dial")
         self._time_dial.setAccessibleDescription(
-            "IEC time multiplier setting (TMS) or IEEE time dial (TD), according to the selected standard."
+            "Independent IEC time multiplier setting (TMS)." if current_standard == "IEC"
+            else "Independent IEEE time dial (TD)."
         )
+        self._dial_label = QLabel("IEC TMS" if current_standard == "IEC" else "IEEE time dial", self)
         self._form.addRow("Pickup current", self._pickup)
         self._form.addRow("Curve standard", self._standard)
         self._form.addRow("Curve family", self._curve)
-        self._form.addRow("TMS / time dial", self._time_dial)
+        self._form.addRow(self._dial_label, self._time_dial)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             tokens.space_md_px, tokens.space_md_px,
@@ -130,12 +135,30 @@ class ProtectionTCCSettingsDialog(QDialog):
         self._buttons.accepted.connect(self._commit)
         self._buttons.rejected.connect(self.reject)
         layout.addWidget(self._buttons)
+        self._standard.currentIndexChanged.connect(self._standard_changed)
         self._standard.currentIndexChanged.connect(self._rebuild_curve_choices)
         self._rebuild_curve_choices()
         current_curve = str(settings.get("curve", "SI" if current_standard == "IEC" else "MODERATELY_INVERSE")).strip().upper()
         curve_index = self._curve.findData(current_curve)
         if curve_index >= 0:
             self._curve.setCurrentIndex(curve_index)
+
+    def _standard_changed(self, *_: Any) -> None:
+        """Retain the outgoing standard's dial and restore the incoming one."""
+        next_standard = str(self._standard.currentData() or "IEC").strip().upper()
+        if next_standard == self._current_standard:
+            return
+        self._dial_values[self._current_standard] = self._time_dial.text().strip() or None
+        self._current_standard = next_standard
+        value = self._dial_values.get(next_standard)
+        self._time_dial.setText("" if value is None else str(value))
+        label = "IEC TMS" if next_standard == "IEC" else "IEEE time dial"
+        self._dial_label.setText(label)
+        self._time_dial.setAccessibleName(label)
+        self._time_dial.setAccessibleDescription(
+            "Independent IEC time multiplier setting (TMS)." if next_standard == "IEC"
+            else "Independent IEEE time dial (TD)."
+        )
 
     def _rebuild_curve_choices(self, *_: Any) -> None:
         standard = str(self._standard.currentData() or "IEC")
@@ -162,15 +185,35 @@ class ProtectionTCCSettingsDialog(QDialog):
         if not isfinite(pickup) or pickup <= 0.0 or not isfinite(dial) or dial <= 0.0:
             self._status.setText("Pickup and time-dial values must be finite and greater than zero.")
             return
+        self._dial_values[standard] = self._time_dial.text().strip()
         settings = {
             "pickup": pickup,
             "curve_standard": standard,
             "curve": str(curve),
-            # Store both explicit aliases for compatibility with older persisted
-            # configurations; the Application read model selects by standard.
-            "TMS": dial,
-            "time_dial": dial,
         }
+        # Persist the IEC and IEEE dial independently. A legacy configuration
+        # may contain only one alias; retain that value as a fallback until the
+        # engineer explicitly supplies the other standard's dial.
+        for dial_standard, setting_key in (("IEC", "TMS"), ("IEEE", "time_dial")):
+            raw_value = self._dial_values.get(dial_standard)
+            if raw_value is None or not str(raw_value).strip():
+                continue
+            try:
+                value = float(raw_value)
+            except (TypeError, ValueError, OverflowError):
+                if dial_standard == standard:
+                    self._status.setText(f"Enter a numeric {setting_key} value before saving.")
+                    return
+                continue
+            if not isfinite(value) or value <= 0.0:
+                if dial_standard == standard:
+                    self._status.setText(f"{setting_key} must be finite and greater than zero.")
+                    return
+                continue
+            settings[setting_key] = value
+        if ("TMS" if standard == "IEC" else "time_dial") not in settings:
+            self._status.setText("Enter a valid dial value for the selected curve standard.")
+            return
         try:
             result = self._application.update_protection_function_settings(
                 element_id=str(self._configuration.element_id),
