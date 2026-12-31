@@ -65,6 +65,12 @@ from .ct_commissioning import (
     CTCommissioningEvidenceCommandHandler,
     CTCommissioningEvidenceApplicationService,
 )
+from .breaker_timing_commissioning import (
+    BreakerTimingEvidenceManager,
+    BreakerTimingEvidenceCommandHandler,
+    BreakerTimingEvidenceApplicationService,
+)
+from .tcc_coordination import TCCCoordinationApplicationService
 from .command import Command
 from .commands.drawing_register_commands import (
     DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
@@ -1405,6 +1411,7 @@ def create_application(
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_model_manager = CTTransientModelManager()
     ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
+    breaker_timing_evidence_manager = BreakerTimingEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
     # CT model mutations use the canonical Application command journal. The
     # factory is re-applied whenever ProjectLifecycleService replaces the
@@ -1432,6 +1439,20 @@ def create_application(
             ct_commissioning_evidence_manager, lambda: active_ct_transient_scope
         ).handlers(),
     )
+    application.breaker_timing_evidence_service = BreakerTimingEvidenceApplicationService(
+        breaker_timing_evidence_manager,
+        execute=application.execute,
+        scope_provider=lambda: active_ct_transient_scope,
+    )
+    application.register_extension_handler_factory(
+        "breaker_timing_evidence",
+        lambda _candidate_manager: BreakerTimingEvidenceCommandHandler(
+            breaker_timing_evidence_manager, lambda: active_ct_transient_scope
+        ).handlers(),
+    )
+    application.tcc_coordination_service = TCCCoordinationApplicationService(
+        application.breaker_timing_evidence_service
+    )
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
@@ -1439,6 +1460,7 @@ def create_application(
         previous_acquisition_profiles = active_acquisition_profiles
         previous_ct_transient_models = ct_transient_model_manager.export_models()
         previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
+        previous_breaker_timing_evidence = breaker_timing_evidence_manager.export_records()
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_sampled_signal_state = sampled_signal_conditioning_service.snapshot_state()
@@ -1504,6 +1526,10 @@ def create_application(
                 expected_current=ct_commissioning_evidence_manager.export_records(),
                 replacement=previous_ct_commissioning_evidence,
             )
+            breaker_timing_evidence_manager.restore_records(
+                expected_current=breaker_timing_evidence_manager.export_records(),
+                replacement=previous_breaker_timing_evidence,
+            )
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             sampled_signal_conditioning_service.restore_state(previous_sampled_signal_state)
@@ -1550,6 +1576,14 @@ def create_application(
             ct_commissioning_evidence_manager.restore_records(
                 expected_current=ct_commissioning_evidence_manager.export_records(),
                 replacement=candidate_commissioning_evidence,
+            )
+            candidate_breaker_timing_evidence = (
+                tuple(loaded.breaker_timing_evidence)
+                if context is not None and loaded is not None else ()
+            )
+            breaker_timing_evidence_manager.restore_records(
+                expected_current=breaker_timing_evidence_manager.export_records(),
+                replacement=candidate_breaker_timing_evidence,
             )
             active_ct_transient_scope = (
                 (context.project_id, generation) if context is not None else None
@@ -2020,6 +2054,7 @@ def create_application(
             sampling_filter_profiles=sampled_signal_conditioning_service.snapshot_project_configuration(),
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
+            breaker_timing_evidence=breaker_timing_evidence_manager.export_records(),
             protection_runtime_state=protection_runtime_snapshot or (),
             project_history=project_history,
             project_history_archive=project_history_archive,
