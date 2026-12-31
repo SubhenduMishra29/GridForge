@@ -143,6 +143,9 @@ class ProtectionTCCPanel(QGroupBox):
         tokens = resolve_style_tokens()
         self._application = application
         self._selection_manager = selection_manager
+        # Retain the exact external signal object and callback identity; the
+        # SelectionManager is borrowed and may be replaced or torn down later.
+        self._selection_changed_signal = selection_manager.selection_changed
         self._disposed = False
         self._summary = QLabel("Select an ANSI 51 or 51N relay with complete settings.", self)
         self._summary.setWordWrap(True)
@@ -282,7 +285,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._analysis_splitter.setStretchFactor(1, 1)
         layout.addWidget(self._analysis_splitter, 1)
         self._selection_changed_callback = self._on_selection_changed
-        selection_manager.selection_changed.connect(self._selection_changed_callback)
+        self._selection_changed_signal.connect(self._selection_changed_callback)
         self.refresh()
 
     def _on_selection_changed(self, _ids: Any) -> None:
@@ -584,17 +587,26 @@ class ProtectionTCCPanel(QGroupBox):
         )
 
     def dispose(self) -> None:
-        if self._disposed:
+        """Release the exact borrowed selection subscription; retain failures for retry."""
+        if (
+            self._disposed
+            and self._selection_manager is None
+            and self._selection_changed_signal is None
+            and self._application is None
+        ):
             return
         self._disposed = True
-        manager = self._selection_manager
-        signal = getattr(manager, "selection_changed", None) if manager is not None else None
+        signal = self._selection_changed_signal
         disconnect = getattr(signal, "disconnect", None)
         if callable(disconnect):
             try:
                 disconnect(self._selection_changed_callback)
             except (RuntimeError, TypeError):
+                # Qt reports these when the sender/connection is already gone.
+                # Other failures are allowed to escape so the owning
+                # ProtectionWorkspace can retain and retry this cleanup step.
                 pass
+        self._selection_changed_signal = None
         self._selection_manager = None
         self._application = None
 
