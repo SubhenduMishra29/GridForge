@@ -4779,3 +4779,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Account #2155–#2157 — earlier overlapping approval/evidence slices superseded by #2158; consolidated source retained.
 - [ ] Complete engineering acceptance and authorized focused tests/GUI verification.
 - **Status:** SOURCE RECONCILIATION COMPLETE / ENGINEERING ACCEPTANCE OPEN. No PR merge/close action taken.
+
+
+### WB-116/WB-117 — provider registry, source evidence and TCC Study binding — 2026-12-31
+
+- [x] Integrate Application-owned TCC provider registry and public API.
+- [x] Add explicit provider descriptors, semantic version/family validation, deterministic fail-closed resolution, result provider provenance and owner-checked unregister.
+- [x] Add immutable TCC manufacturer/source evidence to characteristic results; require unique evidence IDs and absolute HTTP(S) source URIs without embedded credentials.
+- [x] Bind current IEC/IEEE 51/51N read-model curves to the existing Protection Coordination Study plot with exact project/Study identity and explicit breaker action-target association.
+- [x] Reconcile #2216 duplicate core, #2217/#2219 UI versions, #2220/#2221 registry versions and #2218 tests-only contribution.
+- [ ] Integrate automatic plugin load/unload hooks and provider preference persistence.
+- [ ] Add validated manufacturer-backed provider implementations for fuse, breaker/trip unit, recloser, motor and transformer families; do not fabricate curves or operating bands.
+- [ ] Bind registry selection into the central TCC surface and complete SLD↔TCC cross-highlighting without creating another canvas.
+- [ ] Verify manufacturer source publications, tolerance bands, engineering behavior, GUI and high-DPI presentation; add/run tests when authorized.
+- **Status:** PARTIAL / OPEN — registry, source evidence contract and Study plot binding are integrated; plugin/provider implementation and acceptance remain open.
