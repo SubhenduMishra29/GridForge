@@ -4687,3 +4687,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete second-row per-workspace contextual action icon coverage; resolve missing/wrong/duplicate artwork without unrelated glyph substitutions.
 - [ ] Visually inspect both toolbar rows and native menus at normal/high DPI, including enabled/disabled/checked states, category separators, tooltips and accessible names.
 - Disposition: icon placement is still pending. Source paths exist only for some toolbar actions; no GUI/DPI acceptance. See `audit/WB_NATIVE_MENU_TWO_ROW_TOOLBAR_ICON_AUDIT_2026-12-31.md`.
+
+
+### GF-MASTER-0244 implementation progress — 2026-12-31
+
+- [x] Wire native menu QAction icon assignment through shared PluginContext action-icon provider and existing `_action_icon` resolver.
+- [x] Add first-row navigation icon-provider support and text-beside-icon presentation.
+- [x] Map existing canonical Libraries and Reports action definitions to navigation artwork provider.
+- [ ] Map Project and Instrumentation navigation to verified semantic icon artwork.
+- [ ] Inventory and complete icon mappings for all routed native menu actions.
+- [ ] Verify project-command and second-row contextual toolbar icon coverage action-by-action.
+- [ ] Perform normal/high-DPI visual acceptance for menu and both toolbar rows.
+- Status remains PARTIAL / OPEN; source fetch-back only, no tests or GUI checks.
