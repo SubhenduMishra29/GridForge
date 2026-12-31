@@ -309,6 +309,7 @@ class ProtectionTCCPanel(QGroupBox):
                 if (
                     getattr(result, "project_id", None) != project_scope[0]
                     or getattr(result, "activation_generation", None) != project_scope[1]
+                    or not bool(getattr(result, "current", False))
                     or getattr(value, "project_id", None) != project_scope[0]
                     or getattr(value, "activation_generation", None) != project_scope[1]
                 ):
