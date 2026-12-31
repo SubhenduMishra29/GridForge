@@ -59,3 +59,8 @@ Source files were fetched back from the target branch after writes. PR #2022 rem
 ### WB-118 follow-up — manufacturer catalogue contract
 
 Added immutable exact-key manufacturer TCC profile/catalogue contract and public Core exports. Profiles require matching manufacturer/model source evidence, catalogue revision and device family, increasing curve points, and aligned operating bands. The contract does not supply real manufacturer data. Rendering source references/bands and real catalogue ingestion remain open.
+
+
+### WB-114 settings retention correction — 2026-12-31
+
+A source re-check found that the first editor version wrote the same dial value to both `TMS` and `time_dial`, despite the earlier integration note describing independent retention. The dialog now retains the outgoing value when switching IEC/IEEE standards, restores the incoming standard's own value, and persists `TMS` and `time_dial` independently through the existing Application update command. Legacy one-key configurations remain readable through the existing fallback. This correction does not alter CT ratio/current-basis provenance. Source fetch-back only; no tests, imports, compilation, CI, startup, runtime, GUI or numerical checks. WB-114 remains partial pending device-family curves, SLD synchronization, coordination grading, breaker timing and report/export acceptance.
