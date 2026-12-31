@@ -3447,3 +3447,13 @@ Generic temperature inventory replacement now rejects any modification to `commi
 **Future ownership audit:** DraftNetwork commit execution remains owned by the Application single-worker executor. The main-shell path polls its Future from a UI-thread QTimer rather than attaching a worker callback; shutdown fences UI ingress, disconnects the poll callback before workspace teardown, and the default `Application.shutdown(wait=True)` drains the executor. Semantic completion remains an Application/UI-thread boundary. The Properties Inspector retains its existing Qt-signal completion handoff and stale-scope finalization path; no cross-thread widget mutation or unsafe Future cancellation was introduced.
 
 **Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop checks. Acceptance pending.
+
+## 2026-12-31 — WB-104: Properties Inspector Future callback retention
+
+**Status: PARTIAL SOURCE CORRECTION — ACCEPTANCE DEFERRED.** `PropertiesPanelWidget` previously registered the bound Qt signal emitter directly with `Future.add_done_callback`, allowing the Future to retain a bound QObject signal/widget reference until completion.
+
+**Correction:** The Future now retains a local completion function that captures only weak references to the Inspector and Application. A live Inspector receives the existing Qt-signal handoff. If the widget is already gone when the worker finishes, the callback only releases the Application single-flight guard; it never calls semantic completion, publishes events or mutates UI from the worker thread. No unsafe cancellation was introduced.
+
+**Remaining race / owner contract:** If the completion signal is queued while the Inspector is alive and the Inspector is destroyed before its queued slot executes, Qt may discard that queued delivery. A composition/Application-owned UI completion dispatcher is still required to guarantee semantic event publication and commit finalization independently of the Inspector lifetime. This portion is intentionally not marked complete.
+
+**Verification boundary:** Exact source fetch-back and static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or event-loop checks. Acceptance pending.
