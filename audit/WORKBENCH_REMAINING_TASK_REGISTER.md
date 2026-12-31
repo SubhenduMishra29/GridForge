@@ -4491,3 +4491,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Reconcile dynamic retry-timer callback lifetime and remaining workspace/panel/editor signal bindings.
 - [ ] Complete worker/Future completion ownership reconciliation and authorized runtime/event-loop acceptance.
 - **Disposition:** WB-102 source implemented in main.py and fetched back. Static inspection only; no runtime acceptance performed.
+
+### 2026-12-31 — Common workbench shutdown / WB-103
+
+- [x] Retain exact callback identity for each dynamic workspace-sync retry timer.
+- [x] Disconnect a retry timer's exact callback when it fires, before timer deletion and registry release.
+- [x] Stop, disconnect and schedule deletion of pending retry timers during both normal and startup-failure cleanup.
+- [x] Move composition-owned signal disconnection ahead of `UILifecycle.close` in both shutdown paths.
+- [x] Retain failed timer release/disconnection in the resumable cleanup queue.
+- [x] Audit DraftNetwork Future ownership: Application executor owns worker execution; main-shell completion is polled on the UI thread; Application shutdown drains the executor by default.
+- [ ] Reconcile Properties Inspector Future handoff under explicit panel destruction while Application remains active; existing widget Qt-signal handoff/stale-scope finalization remains unchanged pending a lifecycle owner contract.
+- [ ] Complete authorized runtime/event-loop acceptance.
+- **Disposition:** WB-103 source corrections fetched back. Future ownership boundary statically audited; no runtime acceptance performed.
