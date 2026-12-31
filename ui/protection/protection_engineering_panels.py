@@ -1,8 +1,7 @@
-"""Protection engineering capability and curve presentation panels.
+"""Protection engineering capability, TCC settings and curve presentation panels.
 
-These widgets are read-only projections of canonical Core catalog and TCC
-read models. They do not create relay elements, alter settings, grade studies,
-or issue equipment commands.
+Catalogue and study-result views are read-only projections. TCC settings are
+edited only through the canonical Application protection configuration command.
 """
 from __future__ import annotations
 
