@@ -849,3 +849,11 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ## 2026-12-31 — WB-112 Element List external binding ownership
 
 - ElementListPanelWidget now initializes its selection domain and document activator explicitly, retains the exact selection signal object used for its callback, and exposes owner-scoped unbind_selection_manager() plus idempotent dispose(). Disposal clears only the panel's external selection/document bindings and read-only row projection; it does not mutate engineering state. New bindings are rejected after disposal. The actual composition/panel-host invocation path still requires reconciliation, and Qt event-loop acceptance remains pending.
+
+
+## 2026-12-31 — WB-112 Messages panel external navigation binding ownership
+
+- MessagesPanelWidget now exposes identity-checked unbind operations for its retained selection/navigation binding, diagnostic router and per-workspace routed handlers, plus idempotent dispose() and a disposed-state fence.
+- Disposal clears only panel-owned external callback/reference state and routed navigation payloads; child-widget Qt signal connections remain QObject-owned. Post-disposal binding and navigation are rejected.
+- Latest #2022 already contains the ElementListPanelWidget unbind_selection_manager()/dispose() implementation. Stale PR #2204 is 5 commits ahead / 36 behind the current #2022 head and requires overlap reconciliation; it is not treated as current.
+- The Messages panel's actual composition/presentation disposal invocation remains unproven. Source-only; no Qt event-loop/runtime acceptance.
