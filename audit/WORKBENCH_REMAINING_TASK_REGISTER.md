@@ -4656,3 +4656,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement SLD↔TCC bidirectional synchronization and integrated split workspace.
 - [ ] Complete fault-bus/scenario binding, coordination assessment, revision/provenance, report/export and numerical engineering acceptance.
 - **Disposition:** TCC first UI implementation slice committed in ui/protection/protection_engineering_panels.py. Full product requirements and remaining backlog recorded in audit/TCC_PROTECTION_COORDINATION_WORKBENCH_REQUIREMENTS_2026-12-31.md.
+
+
+### WB-113 — TCC display controls (2026-12-31)
+
+- [x] Add independent phase ANSI 51 and ground ANSI 51N curve visibility controls to the Protection TCC panel.
+- [x] Add major/minor logarithmic grid visibility control on both axes.
+- [ ] Implement additional device-family characteristic providers only through validated Core/Application contracts; no unsupported equations or settings are to be inferred.
+- [ ] Complete curve bands/annotations, SLD↔TCC synchronization, integrated split workspace, coordination grading and report/export workflows.
+- **Disposition:** source implementation added on the cumulative continuation contribution; interactive/engineering acceptance remains pending.
+- **Verification:** source edits committed through GitHub contents API. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
