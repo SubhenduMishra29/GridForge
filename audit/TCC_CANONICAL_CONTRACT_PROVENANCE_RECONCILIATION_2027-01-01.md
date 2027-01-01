@@ -40,3 +40,10 @@
 - Retained #2235's exact catalogue request/result provenance by requiring the provider result to echo manufacturer, model, requested characteristic and catalogue revision in addition to device/project/family/configuration identity. Generic characteristics echo an absent catalogue tuple as absent; characteristic ID remains mandatory.
 - Retained #2225's QAreaSeries compatibility export and atomic cross-domain selection methods required by the current Protection TCC panel.
 - Retained the TCC-specific equipment identity addition from #2226; unrelated dynamics and transformer telemetry changes in #2226 remain outside this TCC integration tranche.
+
+
+## Merge disposition — 2027-01-01
+- Corrected integration PR #2238 merged into canonical #2022 continuation branch at `1256813af70b94627cf0ab23d43805798a689e32`; the merge preserves the 146-commit stacked contribution history.
+- Superseded TCC PRs #2210–#2212, #2225, #2227–#2230, #2232–#2237 were closed after integration or automatically recognized as merged through the stacked commit ancestry. #2235 was closed as superseded after its exact provenance changes were selectively applied.
+- #2226 remains open: only its TCC equipment-identity field was integrated; transformer telemetry and dynamic-studies work remain outside this TCC merge.
+- Tests, imports, compilation, CI, startup/runtime, GUI, numerical and engineering acceptance were not run. Remaining integration/acceptance gates stay open.
