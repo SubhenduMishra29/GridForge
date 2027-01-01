@@ -5276,3 +5276,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Identify runtime boundary: ProtectionRuntime.compose() does not consume Protection Zones; its configuration snapshot guards directional snapshot issuance, while its equipment fingerprint omits Breaker ratings and topology revision. These safeguards do not constitute Zone operational eligibility.
 - [ ] Implement project/generation-scoped Application-owned Zone eligibility/invalidation. Retain historical commissioning evidence, but fail closed for operational use after any relevant source revision changes; do not disable unrelated relay protection composition.
 - [ ] Add focused tests and authorized runtime/GUI/save-reopen/undo-redo/engineering acceptance. Not run under current source-only restriction.
+
+
+## WB-129 — GGOV1 accepted delay-history retention — 2027-01-01
+- [x] Add optional immutable history retention that preserves the latest sample at or before the cutoff as the interpolation predecessor.
+- [x] Apply per-controller cutoff `accepted_endpoint - Teng` only while preparing accepted-step candidates; preserve atomic publication with the GGOV1 checkpoints.
+- [x] Preserve the pre-start steady-state seed when the retention cutoff precedes the first accepted sample.
+- [ ] Verify delay interpolation at exact cutoff, between predecessor and successor, before first retained sample, and across multiple accepted steps with focused tests; no tests/runtime/numerical checks run under the current source-only boundary.
