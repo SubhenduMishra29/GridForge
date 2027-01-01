@@ -1287,6 +1287,55 @@ class ProtectionConfigurationService:
                 message="Protection zone authoring requires the authoritative Core Network.",
                 details={"zone_id": zone.zone_id},
             )
+        root_endpoint = zone.feeder_root_endpoint
+        if root_endpoint is not None:
+            if not root_endpoint.is_terminal:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_NOT_TERMINAL",
+                    message="Feeder-root association must identify an equipment terminal.",
+                    details={"zone_id": zone.zone_id},
+                )
+            terminal_reference = root_endpoint.terminal_reference
+            try:
+                root_equipment = network.get_by_identity(terminal_reference.object_id)
+            except (KeyError, LookupError, ValueError) as exc:
+                raise ResourceError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_EQUIPMENT_NOT_FOUND",
+                    message="Feeder-root endpoint equipment is absent from the active Core Network.",
+                    details={"zone_id": zone.zone_id, "equipment_id": terminal_reference.object_id},
+                ) from exc
+            root_type = str(
+                getattr(root_equipment, "element_type", getattr(root_equipment, "TYPE", ""))
+            ).strip().lower()
+            if root_type == "electrical_object":
+                root_type = type(root_equipment).__name__.strip().lower()
+            if root_type != terminal_reference.equipment_type.value:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_TYPE_MISMATCH",
+                    message="Feeder-root endpoint equipment type does not match the canonical Core equipment.",
+                    details={
+                        "zone_id": zone.zone_id,
+                        "expected_type": terminal_reference.equipment_type.value,
+                        "actual_type": root_type,
+                    },
+                )
+            matching_terminals = tuple(
+                terminal for terminal in tuple(getattr(root_equipment, "terminals", ()))
+                if terminal.owner is root_equipment
+                and terminal.role == terminal_reference.terminal_role
+            )
+            if len(matching_terminals) != 1:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_TERMINAL_INVALID",
+                    message="Feeder-root terminal role must resolve to exactly one terminal owned by the declared equipment.",
+                    details={
+                        "zone_id": zone.zone_id,
+                        "equipment_id": terminal_reference.object_id,
+                        "terminal_role": terminal_reference.terminal_role,
+                        "matches": len(matching_terminals),
+                    },
+                )
+
         try:
             protected_object = network.get_by_identity(zone.protected_object_id)
         except (KeyError, LookupError, ValueError) as exc:
