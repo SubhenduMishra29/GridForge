@@ -1245,3 +1245,11 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 ## WB-130 / WB-136 endpoint reconciliation decision — 2027-01-01
 - Do not independently layer PR #2258's terminal-only `EndpointReference` field over WB-136. WB-136 uses `TopologyEndpointReference`, which embeds the canonical `EndpointReference` for terminal identity and preserves the topology discriminator. This avoids two competing persisted feeder-root fields/contracts.
 - PR #2258 remains open for disposition; its non-duplicate value must be reviewed against the integrated WB-136 model before any further changes.
+
+
+## #2022 mainline divergence reconciliation — 2027-01-01
+- Compare checkpoint: #2022 continuation was 3,041 commits ahead and 3 commits behind `main`, with merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`. The behind commits are `d3ea68c` (A3.19 instrumentation projection audit), `9475e11` (TCC settings dialog add), and `eaaf7eb` (removal of the misplaced default-branch copy).
+- The #2022 A3.19 audit is not an older copy: it adds the explicit equipment-local display index, separates it from physical terminal-block numbering, and records the canonical EndpointReference identity convention. Preserve the richer #2022 version; do not replace it with the shorter main version.
+- The add/remove TCC commits have no net file on `main`. #2022 intentionally contains its branch-local TCC settings dialog and the Protection panel integration that uses it. Preserve the branch implementation; do not apply the main deletion as a standalone change.
+- This is a source/tree reconciliation decision, not a Git ancestry update. The branch remains 3 commits behind by ancestry and #2022 remains open/Draft/unmerged. A safe mainline merge/rebase still requires a Git merge/update-branch operation with explicit conflict resolution; none was performed here.
+- Source-only boundary remains in force: no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run.
