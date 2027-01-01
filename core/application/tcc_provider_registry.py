@@ -15,6 +15,7 @@ from core.protection.tcc_provider_contract import (
     TCCCharacteristicRequest,
     TCCCharacteristicResult,
     TCCDeviceFamily,
+    TCCProviderFamilyInputContract,
 )
 
 
@@ -40,6 +41,7 @@ class TCCProviderDescriptor:
     supported_families: frozenset[TCCDeviceFamily]
     contract_version: str = "1.0.0"
     available: bool = True
+    input_contracts: tuple[TCCProviderFamilyInputContract, ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("provider_id", "provider_version", "plugin_id", "contract_version"):
@@ -59,6 +61,17 @@ class TCCProviderDescriptor:
         object.__setattr__(self, "supported_families", families)
         if type(self.available) is not bool:
             raise TypeError("available must be bool.")
+        if not isinstance(self.input_contracts, (tuple, list)):
+            raise TypeError("input_contracts must be a tuple or list.")
+        contracts = tuple(self.input_contracts)
+        if any(not isinstance(item, TCCProviderFamilyInputContract) for item in contracts):
+            raise TypeError("input_contracts must contain TCCProviderFamilyInputContract values.")
+        contract_families = tuple(item.device_family for item in contracts)
+        if len(contract_families) != len(set(contract_families)):
+            raise ValueError("A provider may declare only one input contract per device family.")
+        if set(contract_families) - set(families):
+            raise ValueError("Input contracts cannot declare unsupported provider families.")
+        object.__setattr__(self, "input_contracts", contracts)
 
 
 TCCProviderFactory = Callable[[], TCCCharacteristicProvider]
@@ -152,6 +165,25 @@ class TCCProviderRegistry:
                     f"Unknown TCC provider {provider_id!r}."
                 ) from exc
 
+    def input_contracts(
+        self, provider_id: str
+    ) -> tuple[TCCProviderFamilyInputContract, ...]:
+        """Return immutable family-specific input schemas for one provider."""
+        return self.descriptor(provider_id).input_contracts
+
+    def input_contract(
+        self, provider_id: str, device_family: TCCDeviceFamily
+    ) -> TCCProviderFamilyInputContract:
+        if not isinstance(device_family, TCCDeviceFamily):
+            raise TypeError("device_family must be a TCCDeviceFamily.")
+        for contract in self.input_contracts(provider_id):
+            if contract.device_family is device_family:
+                return contract
+        raise TCCProviderResolutionError(
+            f"Provider {provider_id!r} has no declared input contract for "
+            f"device family {device_family.value!r}."
+        )
+
     def resolve(
         self, request: TCCCharacteristicRequest, *, provider_id: str | None = None
     ) -> TCCCharacteristicProvider:
@@ -195,6 +227,24 @@ class TCCProviderRegistry:
         self, request: TCCCharacteristicRequest, *, provider_id: str | None = None
     ) -> TCCCharacteristicResult:
         provider = self.resolve(request, provider_id=provider_id)
+        descriptor = self.descriptor(provider.provider_id)
+        contract = next(
+            (item for item in descriptor.input_contracts if item.device_family is request.device_family),
+            None,
+        )
+        if contract is None:
+            if request.device_family is not TCCDeviceFamily.OVERCURRENT_RELAY:
+                raise TCCProviderResolutionError(
+                    f"Provider {provider.provider_id!r} has no declared typed input contract "
+                    f"for device family {request.device_family.value!r}; calculation refused."
+                )
+        else:
+            try:
+                contract.validate(request.inputs)
+            except (TypeError, ValueError) as exc:
+                raise TCCProviderResolutionError(
+                    f"Provider {provider.provider_id!r} input contract rejected the request: {exc}"
+                ) from exc
         result = provider.calculate(request)
         if not isinstance(result, TCCCharacteristicResult):
             raise TCCProviderResolutionError(
