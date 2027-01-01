@@ -244,6 +244,9 @@ class Application:
                     self._commissioning_identity_provider, authorization
                 )
             )
+            self._temperature_instrument_service.bind_workbench_mode_provider(
+                lambda: self.workbench_mode
+            )
         self._project_instrumentation = ProjectInstrumentationCollection("unbound")
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
@@ -10319,6 +10322,7 @@ class Application:
 
         with self._execution_lock:
             self._ensure_active()
+            self._require_edit_mode("Temperature instrument commissioning")
             service = self._temperature_instrument_service
             lifecycle = self.project_lifecycle
             if service is None or lifecycle.context is None:
