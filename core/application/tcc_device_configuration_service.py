@@ -121,7 +121,7 @@ class TCCDeviceConfigurationService:
             raise TypeError("configuration must be TCCDeviceConfiguration.")
         if configuration.status is not TCCConfigurationStatus.DRAFT:
             raise ValueError("New TCC device configurations must begin in draft status.")
-        current = self.snapshot(project_id, activation_generation)
+        current = self.snapshot(project_id, activation_generation, detached=False)
         if configuration.project_id != project_id:
             raise ValueError("TCC configuration belongs to a different project.")
         if any(item.equipment_id == configuration.equipment_id and item.device_family == configuration.device_family for item in current.devices):
@@ -141,7 +141,7 @@ class TCCDeviceConfigurationService:
             raise ValueError("expected_revision must be a positive integer.")
         if configuration.status is not TCCConfigurationStatus.DRAFT:
             raise ValueError("Only draft TCC configurations may be edited.")
-        current = self.snapshot(project_id, activation_generation)
+        current = self.snapshot(project_id, activation_generation, detached=False)
         existing = next((item for item in current.devices if item.configuration_id == configuration.configuration_id), None)
         if existing is None:
             raise KeyError("Unknown TCC configuration identity.")
@@ -171,7 +171,7 @@ class TCCDeviceConfigurationService:
         from .commissioning_authorization import (
             CommissioningAuthorizationRequest, require_commissioning_authorization,
         )
-        current = self.snapshot(project_id, activation_generation)
+        current = self.snapshot(project_id, activation_generation, detached=False)
         existing = next((item for item in current.devices if item.configuration_id == configuration_id), None)
         if existing is None:
             raise KeyError("Unknown TCC configuration identity.")
@@ -222,7 +222,7 @@ class TCCDeviceConfigurationService:
         )
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("TCC revocation requires an explicit reason.")
-        current = self.snapshot(project_id, activation_generation)
+        current = self.snapshot(project_id, activation_generation, detached=False)
         existing = next((item for item in current.devices if item.configuration_id == configuration_id), None)
         if existing is None:
             raise KeyError("Unknown TCC configuration identity.")
@@ -249,7 +249,7 @@ class TCCDeviceConfigurationService:
                                    activation_generation=activation_generation, transaction=transaction)
         return revoked
 
-    def snapshot(self, project_id: str, activation_generation: int) -> TCCProjectConfiguration:
+    def snapshot(self, project_id: str, activation_generation: int, *, detached: bool = True) -> TCCProjectConfiguration:
         with self._lock:
             if (
                 self._configuration is None
@@ -258,7 +258,11 @@ class TCCDeviceConfigurationService:
                 or self._activation_generation != activation_generation
             ):
                 raise RuntimeError("TCC configuration snapshot does not match the active project generation.")
-            # Rehydrate through the canonical serializer to detach nested values.
+            if not detached:
+                # Internal command workflows retain the exact immutable aggregate
+                # identity required by replace_configuration's compare-and-swap.
+                return self._configuration
+            # Public/read snapshots are detached through the canonical serializer.
             return TCCProjectConfiguration.from_dict(self._configuration.to_dict())
 
 
