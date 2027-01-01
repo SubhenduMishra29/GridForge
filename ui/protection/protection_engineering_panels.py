@@ -1440,8 +1440,12 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             if len(valid) < 2:
                 continue
             series = QLineSeries()
+            equipment_label = (
+                f" · SLD equipment {curve.equipment_id}"
+                if getattr(curve, "equipment_id", None) else ""
+            )
             series.setName(
-                f"{study_label} · TCC {curve.device_id} · "
+                f"{study_label} · TCC {curve.device_id}{equipment_label} · "
                 f"{curve.characteristic.standard} {curve.characteristic.characteristic_id}"
             )
             self._plot.addSeries(series)
