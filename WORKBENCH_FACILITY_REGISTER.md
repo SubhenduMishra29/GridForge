@@ -1032,3 +1032,5 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - ToolbarPlugin now consumes the same icon provider from PluginContext metadata and renders icon-led controls with accessible text fallback.
 - SLD symbol rotation actions and Study Cases now carry explicit canonical icon identities.
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
+
+- First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
