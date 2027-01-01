@@ -122,15 +122,14 @@ class OrganisationalCommissioningIdentityProvider(Protocol):
     def authorize_commissioning(
         self, request: CommissioningAuthorizationRequest
     ) -> CommissioningAuthorization:
-        """Authenticate the actor and authorize this exact evidence under policy.
-
-        Implementations must enforce current identity status, permissions,
-        role assignments and separation-of-duties rules. Return only a
-        provider-issued authorization for an approved request; otherwise raise
-        or return no authorization. GridForge fails closed in either case.
-        """
+        """Authenticate the actor and authorize this exact evidence under policy."""
         ...
 
+    def verify_commissioning_authorization(
+        self, authorization: CommissioningAuthorization
+    ) -> bool:
+        """Verify the persisted provider attestation, including issuer/signature and policy status."""
+        ...
 
 class CommissioningAuthorizationDenied(RuntimeError):
     """Commissioning cannot proceed because trusted authorization is absent or invalid."""

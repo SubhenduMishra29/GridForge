@@ -718,6 +718,23 @@ class TemperatureInstrumentService:
             raise RuntimeError("Commissioning authorization belongs to a stale project activation.")
         if not record.authorization_json:
             raise PermissionError("Commissioning record has no trusted provider attestation.")
+        import json
+        try:
+            authorization = json.loads(record.authorization_json)
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("Commissioning provider attestation is malformed.") from exc
+        expected_action = "APPROVE" if record.action == "APPROVED" else "REVOKE"
+        if (
+            authorization.get("action") != expected_action
+            or authorization.get("project_id") != project_id
+            or authorization.get("scope_type") != "temperature_instrument"
+            or authorization.get("scope_id") != record.instrument_id
+            or authorization.get("evidence_revision") != record.evidence_revision
+            or authorization.get("evidence_fingerprint") != record.evidence_fingerprint
+            or authorization.get("policy_id") != record.policy_id
+            or authorization.get("authenticated_principal_id") != record.actor_id
+        ):
+            raise PermissionError("Commissioning provider attestation does not match the append-only record.")
         instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
         if instrument is None or instrument.measurement_channel_id != record.measurement_channel_id:
             raise ValueError("Commissioning record does not match the active instrument and MeasurementChannel.")

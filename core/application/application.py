@@ -10247,8 +10247,11 @@ class Application:
                 activation_generation=lifecycle.activation_generation,
             )
             self._event_bus.publish(TemperatureInstrumentInventoryChanged(
+                operation="execute",
                 project_id=lifecycle.context.project_id,
                 activation_generation=lifecycle.activation_generation,
+                changed_collections=("commissioning_records",),
+                metadata={"instrument_id": instrument.id, "record_id": record.id},
             ))
             return record
 
