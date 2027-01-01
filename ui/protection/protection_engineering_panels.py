@@ -573,8 +573,11 @@ class ProtectionTCCPanel(QGroupBox):
         configuration = self._selected_device_configuration()
         draft = configuration is not None and configuration.status is TCCConfigurationStatus.DRAFT
         commissioned = configuration is not None and configuration.status is TCCConfigurationStatus.COMMISSIONED
+        evidence_complete = bool(configuration is not None) and all(
+            item.evidence_ids for item in configuration.inputs
+        )
         self._edit_device_config_button.setEnabled(bool(draft))
-        self._commission_device_config_button.setEnabled(bool(draft))
+        self._commission_device_config_button.setEnabled(bool(draft and evidence_complete))
         self._revoke_device_config_button.setEnabled(bool(commissioned))
         if configuration is None:
             if self._device_configurations_by_id:
@@ -586,7 +589,8 @@ class ProtectionTCCPanel(QGroupBox):
             f"{configuration.provider_id} v{configuration.provider_version} · "
             f"characteristic {configuration.characteristic_id} · "
             f"{len(configuration.inputs)} typed input(s) · "
-            f"{len(evidence_ids)} evidence record(s). "
+            f"{len(evidence_ids)} evidence record(s) · "
+            f"{sum(1 for item in configuration.inputs if not item.evidence_ids)} input(s) without linked evidence. "
             f"Protection function {configuration.protection_element_id}."
         )
 
