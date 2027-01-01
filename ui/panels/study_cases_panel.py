@@ -2161,6 +2161,8 @@ class StudyCasesPanelWidget(QWidget):
 
             samples = tuple(_result_field(scenario, "measurement_samples", ()) or ())
             lines.append(f"Detached measurement samples retained: {len(samples)}")
+            if not samples:
+                lines.append("  Measurement evidence status: no calculated scenario samples recorded.")
             for sample in samples:
                 provenance = _result_field(sample, "provenance", {})
                 lines.append(
@@ -2185,6 +2187,8 @@ class StudyCasesPanelWidget(QWidget):
 
             decisions = tuple(_result_field(execution, "decisions", ()) or ())
             lines.append(f"Relay decisions: {len(decisions)}")
+            if not decisions:
+                lines.append("  Relay evidence status: no relay decisions recorded for this scenario.")
             for decision in decisions:
                 lines.append(
                     f"  {_result_field(decision, 'element_id', 'unknown')} / Relay "
