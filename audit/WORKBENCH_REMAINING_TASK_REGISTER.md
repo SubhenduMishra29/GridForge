@@ -5269,3 +5269,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **PR disposition:** Draft PR #2256 is open and mergeable against the #2022 continuation branch at base `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; no root-main merge was performed. Earlier WB-136 drafts remain preserved.
 
 - [x] Source exact Breaker current bases from canonical Bus nominal voltage; cross-check adjacent physical branch bases and reject ambiguous/mismatched ideal parallel paths.
+
+
+### WB-136 continuation reconciliation — 2027-01-01
+- [x] Preserve both concurrent #2022 commits (`b440f3a`, `28b85ac`) through non-destructive merge commit `bff5981eafd7e7b35b8521066ff5419cc946eaa3`.
+- [x] Carry forward the canonical accepted-step observer implementation in `core/solver/dynamics/integrator.py` and the WB-125 register entry without dropping WB-136 records.
+- [x] Verify branch graph against current #2022: 42 commits ahead, 0 behind; PR #2256 remains open/Draft and mergeable.
+- [ ] Focused solver/protection tests, numerical current-direction and phasor acceptance, GUI and save/reopen/undo/redo acceptance remain outstanding and were not run.
