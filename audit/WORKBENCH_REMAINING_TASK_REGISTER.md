@@ -5038,3 +5038,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Connect the Protection TCC panel/read projection to commissioned-only calculation; draft configurations must never appear as executable curves.
 - [ ] Complete remaining device-family provider/editor entry points and full SLD↔Protection↔TCC selection/read-model journey.
 - [ ] Run the separately authorized tests, persistence round-trip, GUI, numerical and engineering acceptance tranche. None was run in this source-only checkpoint.
+
+- [x] Capture exact provider source-evidence IDs in the TCC draft editor so configured evidence can be linked to returned provider evidence without synthetic identity substitution.
+- [ ] Extend the editor to support distinct provenance/evidence records per scalar input where settings originate from different sources; current editor applies one selected source kind/evidence record to the entered scalar set.
