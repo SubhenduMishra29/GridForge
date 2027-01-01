@@ -4862,3 +4862,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Fence ProtectionWorkspace refresh, tool activation, diagnostic navigation, measurement-binding navigation and non-null instrumentation rebinding after disposal.
 - [ ] Continue auditing remaining child widgets (binding editor, zone panel, diagnostics, status, coordination study), base canvas disposal and any deferred callbacks; authorize runtime/event-loop fault injection separately.
 - **Disposition:** Protection canvas and workspace ingress source corrections committed; fetch-back/static ownership inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — Protection Status and Diagnostics lifecycle — 2027-01-01
+
+- [x] ProtectionStatusPanel now captures the exact borrowed SelectionManager signal and callback identity.
+- [x] Defer Status selection subscription acquisition in the canonical ProtectionWorkspace until subscribe(), after the composition root has retained the workspace owner; standalone construction retains auto-bind compatibility.
+- [x] Status disposal disconnects only its exact callback, keeps references on unexpected failure for retry, and fences refresh/callback ingress after disposal.
+- [x] ProtectionDiagnosticsPanel retains its exact itemClicked/itemActivated signal and callback identities, disconnects only those owned callbacks, releases diagnostic sink/router/Application/SelectionManager references, and fences navigation/binding after disposal.
+- [ ] Continue binding editor, zone/catalogue/analysis panels, base canvas and any queued/asynchronous work inventory; runtime/fault-injection acceptance remains separately pending.
+- **Disposition:** source corrections committed and fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
