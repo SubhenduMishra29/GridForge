@@ -441,16 +441,17 @@ class TCCDeviceConfigurationDialog(QDialog):
             for value in scalar_values:
                 fields = self._input_provenance_edits[value.name]
                 source_kind = TCCInputSourceKind(fields["source_kind"].currentData())
-                evidence_values = {
-                    name: fields[name].text().strip()
-                    for name in (
-                        "evidence_id", "document_title", "document_revision",
-                        "page_reference", "locator", "source_uri",
-                    )
-                }
-                has_evidence = any(evidence_values.values())
-                evidence_ids: tuple[str, ...] = ()
-                if has_evidence:
+                input_evidence_ids: list[str] = []
+                for evidence_row in fields["evidence_rows"]:
+                    evidence_values = {
+                        name: evidence_row[name].text().strip()
+                        for name in (
+                            "evidence_id", "document_title", "document_revision",
+                            "page_reference", "locator", "source_uri",
+                        )
+                    }
+                    if not any(evidence_values.values()):
+                        continue
                     if not all(
                         evidence_values[name]
                         for name in (
@@ -478,8 +479,9 @@ class TCCDeviceConfigurationDialog(QDialog):
                             f"Evidence identity {evidence_id!r} is reused with conflicting provenance details."
                         )
                     evidence_by_id[evidence_id] = evidence_record
-                    evidence_ids = (evidence_id,)
-                elif source_kind is not TCCInputSourceKind.ENGINEER_ENTERED:
+                    if evidence_id not in input_evidence_ids:
+                        input_evidence_ids.append(evidence_id)
+                if source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not input_evidence_ids:
                     raise ValueError(
                         f"Input {value.name!r} is publication/test-derived and requires directly linked evidence."
                     )
@@ -488,7 +490,7 @@ class TCCDeviceConfigurationDialog(QDialog):
                     value=value.value,
                     unit=value.unit,
                     source_kind=source_kind,
-                    evidence_ids=evidence_ids,
+                    evidence_ids=tuple(input_evidence_ids),
                 ))
             inputs = tuple(configured_inputs)
             evidence = tuple(evidence_by_id.values())
