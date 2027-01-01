@@ -5100,3 +5100,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Make the provider input/provenance region scrollable.
 - [ ] Support multiple independent evidence IDs per single scalar input where a provider contract requires composite evidence.
 - [ ] Add focused tests for mixed source kinds, evidence sharing/conflict, draft edit round-trip, commissioning eligibility and persistence; complete GUI/accessibility and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Merge WB-130 independent per-input TCC evidence provenance into canonical #2022 via PR #2244 (`fb54f662b902ec5d6d3eec2754078613c19a190f`).
