@@ -114,6 +114,141 @@ class TCCDeviceConfigurationService:
                 raise
             return replacement
 
+    def create_configuration(self, configuration, *, project_id: str, activation_generation: int, transaction):
+        """Create a new draft configuration under the active project transaction."""
+        from core.protection.tcc_device_configuration import TCCDeviceConfiguration, TCCConfigurationStatus
+        if not isinstance(configuration, TCCDeviceConfiguration):
+            raise TypeError("configuration must be TCCDeviceConfiguration.")
+        if configuration.status is not TCCConfigurationStatus.DRAFT:
+            raise ValueError("New TCC device configurations must begin in draft status.")
+        current = self.snapshot(project_id, activation_generation)
+        if configuration.project_id != project_id:
+            raise ValueError("TCC configuration belongs to a different project.")
+        if any(item.equipment_id == configuration.equipment_id and item.device_family == configuration.device_family for item in current.devices):
+            raise ValueError("A TCC configuration already exists for this equipment and device family.")
+        replacement = TCCProjectConfiguration(project_id, current.devices + (configuration,))
+        self.replace_configuration(current, replacement, project_id=project_id,
+                                   activation_generation=activation_generation, transaction=transaction)
+        return configuration
+
+    def update_configuration(self, configuration, *, expected_revision: int, project_id: str,
+                             activation_generation: int, transaction):
+        """Replace one draft configuration using revision compare-and-swap."""
+        from core.protection.tcc_device_configuration import TCCDeviceConfiguration, TCCConfigurationStatus
+        if not isinstance(configuration, TCCDeviceConfiguration):
+            raise TypeError("configuration must be TCCDeviceConfiguration.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+            raise ValueError("expected_revision must be a positive integer.")
+        if configuration.status is not TCCConfigurationStatus.DRAFT:
+            raise ValueError("Only draft TCC configurations may be edited.")
+        current = self.snapshot(project_id, activation_generation)
+        existing = next((item for item in current.devices if item.configuration_id == configuration.configuration_id), None)
+        if existing is None:
+            raise KeyError("Unknown TCC configuration identity.")
+        if existing.configuration_revision != expected_revision:
+            raise RuntimeError("Stale TCC configuration revision; update rejected.")
+        if configuration.project_id != project_id or configuration.equipment_id != existing.equipment_id or configuration.device_family != existing.device_family:
+            raise ValueError("TCC configuration update cannot change project, equipment, or device-family identity.")
+        if configuration.configuration_revision != expected_revision + 1:
+            raise ValueError("TCC configuration revision must advance exactly once.")
+        if existing.status is not TCCConfigurationStatus.DRAFT:
+            raise ValueError("Commissioned or revoked TCC configurations cannot be edited; create a controlled successor workflow.")
+        devices = tuple(configuration if item.configuration_id == existing.configuration_id else item for item in current.devices)
+        replacement = TCCProjectConfiguration(project_id, devices)
+        self.replace_configuration(current, replacement, project_id=project_id,
+                                   activation_generation=activation_generation, transaction=transaction)
+        return configuration
+
+    def commission_configuration(self, configuration_id: str, *, expected_revision: int,
+                                project_id: str, activation_generation: int, transaction,
+                                authorization_provider, provider_registry=None,
+                                association_validator=None):
+        """Commission only an exact draft after trusted identity and provider checks."""
+        from dataclasses import replace
+        from hashlib import sha256
+        import json
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
+        from .commissioning_authorization import (
+            CommissioningAuthorizationRequest, require_commissioning_authorization,
+        )
+        current = self.snapshot(project_id, activation_generation)
+        existing = next((item for item in current.devices if item.configuration_id == configuration_id), None)
+        if existing is None:
+            raise KeyError("Unknown TCC configuration identity.")
+        if existing.configuration_revision != expected_revision or existing.status is not TCCConfigurationStatus.DRAFT:
+            raise RuntimeError("Only the exact current draft revision can be commissioned.")
+        if provider_registry is None:
+            raise RuntimeError("TCC commissioning is blocked until the canonical Application TCC provider registry is available.")
+        descriptor = provider_registry.descriptor(existing.provider_id)
+        if (descriptor.provider_id, descriptor.provider_version, descriptor.plugin_id) != (existing.provider_id, existing.provider_version, existing.plugin_id):
+            raise RuntimeError("Configured TCC provider identity/version/plugin no longer matches the registered provider.")
+        from core.protection.tcc_provider_contract import TCCDeviceFamily
+        if TCCDeviceFamily(existing.device_family) not in descriptor.supported_families or not descriptor.available:
+            raise RuntimeError("Configured TCC provider is unavailable or does not support this device family.")
+        if association_validator is None or association_validator(existing) is not True:
+            raise RuntimeError("TCC commissioning is blocked: canonical Core equipment and Protection-function association could not be verified.")
+        evidence_payload = json.dumps(existing.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        fingerprint = sha256(evidence_payload.encode("utf-8")).hexdigest()
+        request = CommissioningAuthorizationRequest(
+            action="APPROVE", project_id=project_id, activation_generation=activation_generation,
+            scope_type="TCC_DEVICE_CONFIGURATION", scope_id=existing.configuration_id,
+            evidence_revision=existing.configuration_revision, evidence_fingerprint=fingerprint,
+        )
+        authorization = require_commissioning_authorization(authorization_provider, request)
+        commissioned = replace(
+            existing, configuration_revision=expected_revision + 1,
+            status=TCCConfigurationStatus.COMMISSIONED,
+            prepared_by=authorization.prepared_by,
+            commissioned_by=authorization.approved_by,
+            commissioning_record_id=authorization.authorization_id,
+        )
+        replacement = TCCProjectConfiguration(project_id, tuple(
+            commissioned if item.configuration_id == configuration_id else item for item in current.devices
+        ))
+        self.replace_configuration(current, replacement, project_id=project_id,
+                                   activation_generation=activation_generation, transaction=transaction)
+        return commissioned
+
+    def revoke_configuration(self, configuration_id: str, *, expected_revision: int, reason: str,
+                             project_id: str, activation_generation: int, transaction,
+                             authorization_provider):
+        """Revoke a commissioned configuration with an independently authorized audit action."""
+        from dataclasses import replace
+        from hashlib import sha256
+        import json
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
+        from .commissioning_authorization import (
+            CommissioningAuthorizationRequest, require_commissioning_authorization,
+        )
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("TCC revocation requires an explicit reason.")
+        current = self.snapshot(project_id, activation_generation)
+        existing = next((item for item in current.devices if item.configuration_id == configuration_id), None)
+        if existing is None:
+            raise KeyError("Unknown TCC configuration identity.")
+        if existing.configuration_revision != expected_revision or existing.status is not TCCConfigurationStatus.COMMISSIONED:
+            raise RuntimeError("Only the exact current commissioned revision can be revoked.")
+        payload = {"configuration": existing.to_dict(), "reason": reason.strip()}
+        fingerprint = sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+        request = CommissioningAuthorizationRequest(
+            action="REVOKE", project_id=project_id, activation_generation=activation_generation,
+            scope_type="TCC_DEVICE_CONFIGURATION", scope_id=existing.configuration_id,
+            evidence_revision=existing.configuration_revision, evidence_fingerprint=fingerprint,
+        )
+        authorization = require_commissioning_authorization(authorization_provider, request)
+        revoked = replace(
+            existing, configuration_revision=expected_revision + 1,
+            status=TCCConfigurationStatus.REVOKED,
+            revoked_by=authorization.authenticated_principal_id,
+            revocation_record_id=authorization.authorization_id,
+        )
+        replacement = TCCProjectConfiguration(project_id, tuple(
+            revoked if item.configuration_id == configuration_id else item for item in current.devices
+        ))
+        self.replace_configuration(current, replacement, project_id=project_id,
+                                   activation_generation=activation_generation, transaction=transaction)
+        return revoked
+
     def snapshot(self, project_id: str, activation_generation: int) -> TCCProjectConfiguration:
         with self._lock:
             if (
