@@ -4969,3 +4969,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add provider-registry revalidation and commissioned-only provider execution.
 - [ ] Add lifecycle rollback/save-race tests and SLD↔TCC UI integration.
 - **Verification:** Tests authored, not run. No imports/compilation/lint/CI/runtime/GUI/engineering acceptance checks. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`.
+
+
+- [x] Added transaction-journalled TCC aggregate replacement boundary with exact project/generation fencing, stable configuration IDs, exactly-one revision advancement for changed records, and fail-closed prohibition on silent device removal (revocation required).
+- [x] Added tests for replacement/undo, stale generation, revision monotonicity and removal rejection; tests not executed.
