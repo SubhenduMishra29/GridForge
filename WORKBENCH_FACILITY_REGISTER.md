@@ -1208,3 +1208,7 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - **Explicit limitation:** GGOV1 configurations with `Teng > 0` are rejected until a solver-owned transport-delay history contract is implemented. The current source-only implementation supports the no-transport-delay (`Teng = 0`) path.
 - Previous WB-127 mixed-stage rejection is superseded by this unified stage path.
 - Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed; OEM/plant model validation remains pending.
+### WB-129 correction — machine-base mechanical-power handoff
+- Dynamic component mechanical-power outputs are carried on the transient system MVA base. `MultiMachineSystem` now converts them to each machine's exact Core nameplate MVA base before evaluating the machine swing equation.
+- The machine-base map is captured in the detached prepared Network and must cover exactly the registered dynamic machines; missing bases are rejected.
+- The GGOV1 factory additionally enforces exact association model ID/version and the exact Core equipment identity for its machine binding.
