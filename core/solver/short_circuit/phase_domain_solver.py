@@ -785,6 +785,10 @@ class PhaseDomainShortCircuitSolver:
         constraint_reaction = np.zeros(solve_size, dtype=complex)
         if constraints:
             c = np.vstack(constraints)
+            if np.linalg.matrix_rank(c) != len(constraints):
+                raise ValueError(
+                    "Ideal Breaker/fault constraints are linearly dependent; individual pole/fault current division is indeterminate."
+                )
             saddle = np.block([
                 [y, c.conjugate().T],
                 [c, np.zeros((len(constraints), len(constraints)), dtype=complex)],
