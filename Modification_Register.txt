@@ -26385,3 +26385,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 [2026-12-31] WB-119 Protection workspace child callback follow-up: ProtectionExplorer and ProtectionInspector now retain exact SelectionManager signal objects and disconnect only their owned callback identities. Unexpected disconnection failures preserve references and propagate to ProtectionWorkspace's retryable disposal queue. Inspector refresh, selection navigation, settings authoring/application, dependency baseline and cross-workspace navigation are fenced after disposal. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+[2027-01-01] WB-119 Protection canvas/workspace lifecycle: ProtectionGraphicsSurface now retains exact canonical SelectionManager and scene selection signal objects, disconnects only its owned callbacks, retains references for retry on unexpected disconnect errors, and fences refresh/selection callbacks after disposal. ProtectionWorkspace public refresh/tool activation/diagnostic and measurement-binding navigation/instrumentation rebinding reject post-disposal work. Existing retryable child-disposal queue remains the owner of failed cleanup. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
