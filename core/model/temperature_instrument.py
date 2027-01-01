@@ -537,6 +537,9 @@ class TemperatureInstrumentCommissioningRecord:
                 or not authorization.get("authorization_id").strip()
                 or not isinstance(authorization.get("provider_reference"), str)
                 or not authorization.get("provider_reference").strip()
+                or isinstance(authorization.get("evidence_revision"), bool)
+                or not isinstance(authorization.get("evidence_revision"), int)
+                or authorization.get("evidence_revision") < 1
                 or isinstance(authorization.get("activation_generation"), bool)
                 or not isinstance(authorization.get("activation_generation"), int)
                 or authorization.get("activation_generation") < 1
