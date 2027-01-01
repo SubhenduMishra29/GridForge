@@ -5255,5 +5255,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Connect selected FSR and governor-output feedback to the Application transient DAE successful-step observer; intermediate RK stages consume only the previous accepted checkpoint.
 - [x] Bind every GGOV1 checkpoint to the exact accepted global DAE state using a SHA-256 fingerprint; validate step-start time/state before any stage reads checkpoint feedback.
 - [x] Bind each new checkpoint to the returned endpoint state and prepare all controller/delay-history candidates before publishing either collection.
+- [x] Carry the Integrator's accepted-state callback into DAESolver, verify exact returned state and endpoint time, then defer FSR publication until endpoint algebraic/DAE evaluation succeeds.
 - [x] Preserve rollback semantics: failed integration or endpoint evaluation never invokes the commit observer; a rejected observer leaves the candidate DAE state unpublished and the prior checkpoint/history unchanged.
 - [ ] Run focused transaction/DAE tests and authorized numerical/OEM/plant acceptance; source-only review is not numerical validation.
