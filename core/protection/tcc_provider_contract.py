@@ -63,6 +63,85 @@ class TCCTextInput:
 
 
 @dataclass(frozen=True, slots=True)
+class TCCProviderInputDefinition:
+    """One provider-declared scalar input, expressed in its explicit engineering unit."""
+
+    name: str
+    label: str
+    unit: str
+    minimum_value: float | None = None
+    maximum_value: float | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", _required_text(self.name, "name"))
+        object.__setattr__(self, "label", _required_text(self.label, "label"))
+        object.__setattr__(self, "unit", _required_text(self.unit, "unit"))
+        for field in ("minimum_value", "maximum_value"):
+            value = getattr(self, field)
+            if value is not None:
+                object.__setattr__(self, field, _positive(value, field))
+        if (
+            self.minimum_value is not None and self.maximum_value is not None
+            and self.minimum_value >= self.maximum_value
+        ):
+            raise ValueError("minimum_value must be lower than maximum_value.")
+
+    def validate(self, value: TCCScalarInput) -> None:
+        if not isinstance(value, TCCScalarInput):
+            raise TypeError("provider input value must be a TCCScalarInput.")
+        if value.name.casefold() != self.name.casefold():
+            raise ValueError(f"Expected provider input {self.name!r}.")
+        if value.unit != self.unit:
+            raise ValueError(
+                f"Input {self.name!r} requires unit {self.unit!r}; received {value.unit!r}."
+            )
+        if self.minimum_value is not None and value.value < self.minimum_value:
+            raise ValueError(f"Input {self.name!r} is below its declared minimum.")
+        if self.maximum_value is not None and value.value > self.maximum_value:
+            raise ValueError(f"Input {self.name!r} exceeds its declared maximum.")
+
+
+@dataclass(frozen=True, slots=True)
+class TCCProviderFamilyInputContract:
+    """Complete scalar-input schema declared by one provider for one device family."""
+
+    device_family: TCCDeviceFamily
+    inputs: tuple[TCCProviderInputDefinition, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.device_family, TCCDeviceFamily):
+            raise TypeError("device_family must be a TCCDeviceFamily.")
+        if not isinstance(self.inputs, (tuple, list)):
+            raise TypeError("inputs must be a tuple or list.")
+        values = tuple(self.inputs)
+        if not values or any(not isinstance(item, TCCProviderInputDefinition) for item in values):
+            raise ValueError("A family input contract requires typed input definitions.")
+        names = tuple(item.name.casefold() for item in values)
+        if len(names) != len(set(names)):
+            raise ValueError("Family input names must be unique.")
+        object.__setattr__(self, "inputs", values)
+
+    def validate(self, values: tuple[TCCScalarInput, ...]) -> None:
+        supplied = tuple(values)
+        expected_names = tuple(item.name.casefold() for item in self.inputs)
+        supplied_names = tuple(item.name.casefold() for item in supplied)
+        if len(supplied_names) != len(set(supplied_names)):
+            raise ValueError("Provider request contains duplicate scalar input names.")
+        if set(supplied_names) != set(expected_names):
+            missing = sorted(set(expected_names) - set(supplied_names))
+            extra = sorted(set(supplied_names) - set(expected_names))
+            details = []
+            if missing:
+                details.append("missing: " + ", ".join(missing))
+            if extra:
+                details.append("unexpected: " + ", ".join(extra))
+            raise ValueError("Provider input contract mismatch (" + "; ".join(details) + ").")
+        by_name = {item.name.casefold(): item for item in supplied}
+        for definition in self.inputs:
+            definition.validate(by_name[definition.name.casefold()])
+
+
+@dataclass(frozen=True, slots=True)
 class TCCCharacteristicRequest:
     device_id: str
     project_id: str
@@ -225,7 +304,8 @@ class TCCCharacteristicProvider(Protocol):
 
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence", "TCCCharacteristicResult",
     "TCCCharacteristicProvider",
 ]
