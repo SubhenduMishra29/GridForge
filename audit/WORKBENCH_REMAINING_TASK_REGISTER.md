@@ -4934,3 +4934,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Reconcile the legacy GridForge Tools row with the MainWindow project-command and workspace-contextual rows to eliminate redundant toolbar surfaces/actions; retain one first-row project command group and one second-row workspace/action group.
 - [ ] Complete the full 57-image reference-to-source icon placement comparison and visual acceptance.
 - **Disposition:** source-only corrections fetched back; no tests/imports/compilation/CI/startup/runtime/GUI checks.
+
+- [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
+- [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
