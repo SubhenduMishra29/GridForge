@@ -67,7 +67,7 @@ from .machine_models import (
 )
 from .component_contract import (
     DynamicComponent, DynamicComponentContractError, DynamicComponentEvaluation,
-    DynamicComponentStageEvaluation, DynamicStageContext,
+    DynamicComponentStageEvaluation, DynamicControlComponentStageEvaluation, DynamicStageContext,
     validate_component_evaluation, validate_initialization,
 )
 from .component_state_layout import DynamicComponentStateLayout
@@ -823,6 +823,7 @@ class MultiMachineSystem:
         component_contexts: Mapping[str, DynamicStageContext] | None = None,
         component_evaluations: Mapping[str, DynamicComponentEvaluation] | None = None,
         component_stage_evaluation: DynamicComponentStageEvaluation | None = None,
+        component_control_stage_evaluation: DynamicControlComponentStageEvaluation | None = None,
         time: float = 0.0,
     ) -> np.ndarray:
         """
@@ -936,12 +937,77 @@ class MultiMachineSystem:
                         )
                     published_machine_ids.add(output.machine_id)
                     stage_mechanical_powers[output.machine_id] = output.mechanical_power_pu
+        elif component_control_stage_evaluation is not None:
+            if not isinstance(component_control_stage_evaluation, DynamicControlComponentStageEvaluation):
+                raise MultiMachineError("component_control_stage_evaluation must use DynamicControlComponentStageEvaluation.")
+            if component_stage_evaluation is not None:
+                raise MultiMachineError("Electrical and control-only component stage evidence cannot be supplied together.")
+            stage = component_control_stage_evaluation
+            expected_fingerprint = hashlib.sha256(
+                np.asarray(x, dtype=np.float64).tobytes()
+            ).hexdigest()
+            if stage.state_fingerprint != expected_fingerprint:
+                raise MultiMachineError("Control-only stage does not match the exact global DAE state.")
+            if not np.isclose(stage.simulation_time, time, rtol=0.0, atol=1e-12):
+                raise MultiMachineError("Control-only stage time does not match the derivative evaluation.")
+            expected_component_ids = {item.identity.component_id for item in self._components}
+            if (
+                set(stage.component_contexts) != expected_component_ids
+                or set(stage.component_evaluations) != expected_component_ids
+                or set(component_contexts or {}) != expected_component_ids
+                or set(component_evaluations or {}) != expected_component_ids
+            ):
+                raise MultiMachineError("Control-only stage evidence must cover the exact registered component identities.")
+            for component_id in expected_component_ids:
+                if (
+                    stage.component_contexts[component_id] is not component_contexts[component_id]
+                    or stage.component_evaluations[component_id] is not component_evaluations[component_id]
+                ):
+                    raise MultiMachineError("Control-only stage evidence differs from the component contexts/evaluations supplied to the solver.")
+            machine_ids = {machine.machine_id for machine in self._machines}
+            published_machine_ids: set[str] = set()
+            component_local_states = self._component_layout.unpack_states(x[self._machine_state_size:])
+            for component in self._components:
+                component_id = component.identity.component_id
+                evaluation = stage.component_evaluations[component_id]
+                try:
+                    validate_component_evaluation(
+                        component,
+                        component_local_states[component_id],
+                        evaluation,
+                    )
+                except DynamicComponentContractError as exc:
+                    raise MultiMachineError(f"Control component {component_id} evaluation rejected: {exc}") from exc
+                if evaluation.terminal_outputs:
+                    raise MultiMachineError("Control-only components cannot publish electrical terminal outputs.")
+                for output in evaluation.mechanical_power_outputs:
+                    if output.machine_id not in machine_ids:
+                        raise MultiMachineError(
+                            f"Control component {component_id} published mechanical power for unknown machine {output.machine_id!r}."
+                        )
+                    if output.machine_id in published_machine_ids:
+                        raise MultiMachineError(
+                            f"Multiple control components published mechanical power for machine {output.machine_id!r}."
+                        )
+                    if (
+                        output.component_id != component_id
+                        or output.project_id != stage.project_id
+                        or output.activation_generation != stage.activation_generation
+                        or output.topology_revision != stage.topology_revision
+                        or not np.isclose(output.simulation_time, stage.simulation_time, rtol=0.0, atol=1e-12)
+                        or not np.isclose(output.system_power_base_mva, stage.system_power_base_mva, rtol=1e-9, atol=1e-12)
+                    ):
+                        raise MultiMachineError(
+                            f"Control component {component_id} mechanical-power output has mismatched stage provenance/base."
+                        )
+                    published_machine_ids.add(output.machine_id)
+                    stage_mechanical_powers[output.machine_id] = output.mechanical_power_pu
         elif any(
             evaluation.mechanical_power_outputs
             for evaluation in (component_evaluations or {}).values()
         ):
             raise MultiMachineError(
-                "Mechanical-power outputs require the exact unified coupled component/network stage evidence."
+                "Mechanical-power outputs require an exact provenance-bound component stage."
             )
 
         for machine in self._machines:
