@@ -1205,10 +1205,13 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - The Application transient StudyService supplies live machine electrical power/speed at every DAE stage and adds sample interval plus previous accepted FSR/governor feedback from an immutable checkpoint.
 - `DAESolver` calls the accepted-step observer only after the integrator returns and endpoint algebraic/DAE evaluation succeeds. GGOV1 checkpoints are prepared as candidates and replaced atomically; intermediate RK stages cannot advance discrete FSR.
 - The canonical component stage now carries electrical terminal outputs and control/mechanical outputs together. Control-only components publish no terminal outputs; an empty aggregate node set means no physical current contribution, not a synthetic zero-current terminal. Mixed GGOV1/electrical component sets use this same stage contract.
-- **Explicit limitation:** GGOV1 configurations with `Teng > 0` are rejected until a solver-owned transport-delay history contract is implemented. The current source-only implementation supports the no-transport-delay (`Teng = 0`) path.
+- GGOV1 `Teng > 0` is supported by an immutable Application-owned accepted-boundary fuel-flow history with linear interpolation. The DAE interval is constrained to `dt <= Teng` (method-of-steps) so intermediate RK stages never read unaccepted trial history; initial prehistory is the Power Flow-verified steady-state actuator fuel-flow value.
 - Previous WB-127 mixed-stage rejection is superseded by this unified stage path.
 - Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed; OEM/plant model validation remains pending.
 ### WB-129 correction — machine-base mechanical-power handoff
 - Dynamic component mechanical-power outputs are carried on the transient system MVA base. `MultiMachineSystem` now converts them to each machine's exact Core nameplate MVA base before evaluating the machine swing equation.
 - The machine-base map is captured in the detached prepared Network and must cover exactly the registered dynamic machines; missing bases are rejected.
 - The GGOV1 factory additionally enforces exact association model ID/version and the exact Core equipment identity for its machine binding.
+
+### WB-129 transport-delay completion
+- The GGOV1 fuel-path transport delay now consumes an Application-owned immutable accepted-boundary history. Stage queries are linearly interpolated at `t - Teng`; the DAE enforces `dt <= Teng` so no trial stage depends on unaccepted data. Initial prehistory is seeded from the validated Power Flow steady-state fuel flow.
