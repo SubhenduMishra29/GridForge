@@ -1065,3 +1065,12 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Atomic SLD↔Protection linked selection and provider-supplied tolerance envelopes from #2225 are preserved.
 - Remaining: migrate and verify all external relay providers; implement family-specific breaker/fuse/trip-unit/recloser/motor/transformer editors bound to canonical equipment and commissioned settings; prove broader equipment-to-Protection associations; run authorized acceptance.
 - Audit: `audit/WB125_PROTECTION_TCC_REQUEST_IDENTITY_INTEGRATION_2027-01-01.md`. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run.
+
+## 2027-01-01 — WB-126 provider-schema TCC device configuration
+
+- **Status: DRAFT EDITOR IMPLEMENTED; FAMILY PROVIDER COVERAGE / ACCEPTANCE OPEN.**
+- Added a reusable TCC device configuration editor driven by each available provider's declared family schema; scalar names/units/bounds and textual names are not hardcoded or guessed.
+- Draft creation persists exact project/equipment/Protection/provider/model/characteristic identities and uses the Application command transaction. Edit Mode and active-project activation fencing are enforced.
+- Publication/test-derived scalar inputs require directly linked evidence. Engineer-entered values without evidence remain draft-only and cannot pass the existing commissioning gate.
+- Protection TCC panel opens the editor for the selected ANSI 51/51N relay. Other family entry points and actual providers remain dependent on provider availability and canonical equipment association.
+- Audit: `audit/WB126_PROVIDER_SCHEMA_TCC_DEVICE_CONFIGURATION_2027-01-01.md`. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
