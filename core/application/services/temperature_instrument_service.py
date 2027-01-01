@@ -775,10 +775,13 @@ class TemperatureInstrumentService:
         instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
         if instrument is None:
             raise ValueError("Commissioning record does not match an active temperature instrument.")
-        history = tuple(
-            item for item in self._inventory.commissioning_records
-            if item.instrument_id == record.instrument_id
-        )
+        history = tuple(sorted(
+            (
+                item for item in self._inventory.commissioning_records
+                if item.instrument_id == record.instrument_id
+            ),
+            key=lambda item: item.revision,
+        ))
         if record.action == "APPROVED":
             if instrument.measurement_channel_id != record.measurement_channel_id:
                 raise ValueError("Approval record does not match the instrument's current MeasurementChannel.")
