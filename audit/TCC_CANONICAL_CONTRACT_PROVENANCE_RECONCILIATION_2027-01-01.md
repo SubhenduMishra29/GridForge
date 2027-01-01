@@ -34,3 +34,9 @@
 - Focused tests were authored but not executed.
 - No imports, compilation, lint/type checks, CI, runtime, GUI, numerical or engineering acceptance checks were run.
 - #2022 and all prerequisite PRs remain unmerged; this branch is a dependent draft integration contribution.
+
+
+## Selective contribution integration correction
+- Retained #2235's exact catalogue request/result provenance by requiring the provider result to echo manufacturer, model, requested characteristic and catalogue revision in addition to device/project/family/configuration identity. Generic characteristics echo an absent catalogue tuple as absent; characteristic ID remains mandatory.
+- Retained #2225's QAreaSeries compatibility export and atomic cross-domain selection methods required by the current Protection TCC panel.
+- Retained the TCC-specific equipment identity addition from #2226; unrelated dynamics and transformer telemetry changes in #2226 remain outside this TCC integration tranche.
