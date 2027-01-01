@@ -7,6 +7,7 @@ operating-point context; no default values or guessed equilibrium are supplied.
 from __future__ import annotations
 
 from dataclasses import fields
+import json
 import math
 from collections.abc import Mapping
 from typing import Any
@@ -71,7 +72,9 @@ class GGOV1DynamicComponentModelFactory:
             value = configuration[name]
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"GGOV1 {name} must be a canonical non-empty identity.")
-        for name in ("power_reference_pu", "supervisory_power_setpoint_pu", "turbine_rating_mw", "system_power_base_mva", "power_base_mva",
+        for name in ("power_reference_pu", "supervisory_power_setpoint_pu"):
+            _finite_number(configuration[name], name)
+        for name in ("turbine_rating_mw", "system_power_base_mva", "power_base_mva",
                      "pid_tracking_time_constant_s", "load_tracking_time_constant_s",
                      "equilibrium_tolerance"):
             _finite_number(configuration[name], name, positive=True)
@@ -149,7 +152,7 @@ class GGOV1DynamicComponentModelFactory:
             pid_tracking_time_constant_s=float(cfg["pid_tracking_time_constant_s"]),
             load_tracking_time_constant_s=float(cfg["load_tracking_time_constant_s"]),
         )
-        terminal_id = __import__("json").dumps(
+        terminal_id = json.dumps(
             [str(cfg["machine_id"]), str(cfg["terminal_role"])],
             ensure_ascii=False, separators=(",", ":"),
         )
@@ -192,6 +195,8 @@ class GGOV1DynamicComponentModelFactory:
             if "delayed_fuel_flow_pu" in cfg["initial_inputs"]:
                 inputs["delayed_fuel_flow_pu"] = float(cfg["initial_inputs"]["delayed_fuel_flow_pu"])
             from .ggov1_execution import GGOV1SampleInputs
+            if abs(float(inputs["speed_deviation_pu"])) > float(cfg["equilibrium_tolerance"]):
+                raise ValueError("GGOV1 Power Flow equilibrium initialization requires nominal machine speed (zero speed deviation).")
             sample = execution.evaluate_sample(states, GGOV1SampleInputs(
                 electrical_power_pu=float(inputs["electrical_power_pu"]),
                 speed_deviation_pu=float(inputs["speed_deviation_pu"]),
