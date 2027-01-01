@@ -5053,3 +5053,9 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Wire the Protection TCC panel/read projection to the commissioned-only calculation service; prevent draft curves from being presented as executable.
 - [ ] Support distinct provenance/evidence per configured input and finish remaining device-family editor/provider workflows.
 - [ ] Complete topology reachability proof, SLD↔Protection↔TCC interactive journey, tests, save/reopen, undo/redo, GUI, accessibility, numerical and engineering acceptance. None was performed in this source-only merge.
+
+## TCC PR cleanup disposition — 2027-01-01
+- [x] Close superseded TCC implementation drafts #2210–#2213, #2216–#2217, #2219–#2222 and dependent/duplicate PRs after preserving branch history and integrating applicable source.
+- [ ] Keep #2218 open for its tests-only contribution; integrate/run only in the separately authorized tests-later tranche.
+- [ ] Continue #2226 separately for transformer telemetry and dynamic-studies contributions; only its TCC equipment-identity field was taken into #2238.
+- [ ] Continue non-TCC reconciliation/audit PRs #2214, #2215 and #2224 separately.
