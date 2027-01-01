@@ -32,6 +32,7 @@ The continuation branch now also includes:
 - Strict canonical-field validation and project-identity validation on load/save.
 - Typed load/save round-trip and project clone/fork identity rebinding through the existing canonical persistence service.
 - Application-owned `TCCDeviceConfigurationService`, which installs the candidate project's immutable configuration during the existing project activation transaction and restores the prior configuration during rollback.
+- Transaction-journalled aggregate replacement boundary with exact project/activation-generation fencing, identity-stable configuration revisions, exactly-one revision advancement for changed records, and revocation-only removal policy.
 - ProjectLifecycleService snapshot-provider support: save captures a project/generation-fenced immutable TCC snapshot, passes it to the canonical saver, and revalidates the same snapshot after I/O before accepting the save baseline.
 - Bootstrap save/activation wiring. The existing `TCCProviderRegistry` remains the only provider-discovery authority.
 
@@ -39,7 +40,7 @@ The service is currently an activation/read/snapshot boundary. TCC configuration
 
 ## Remaining work
 
-1. Add Application-owned transactional create/update/commission/revoke commands with undo/redo and configuration-revision compare-and-swap.
+1. Add registered Application command types/handlers and public create/update/commission/revoke service methods around the transaction-journalled aggregate replacement boundary, with explicit revision compare-and-swap.
 2. Resolve exact canonical equipment identity and validate family against the actual Core equipment / Protection association; never infer by labels.
 3. Revalidate provider ID, version, plugin owner and family against the existing TCCProviderRegistry immediately before calculation.
 4. Connect provider requests to only commissioned, provenance-qualified configuration and exact project/activation/revision scope.
@@ -48,4 +49,4 @@ The service is currently an activation/read/snapshot boundary. TCC configuration
 
 ## Verification boundary
 
-Focused tests were authored for contract validation, service activation fencing, canonical persistence round-trip, cross-project rejection, schema migration and clone identity rebinding. Tests were not executed. No imports, compilation, lint/type checks, CI, runtime, project save/reopen, undo/redo, GUI, numerical or engineering acceptance checks were run. Source fetch-back is the only verification claimed.
+Focused tests were authored for contract validation, service activation fencing, transaction-journalled replacement/undo, revision monotonicity, revocation retention, canonical persistence round-trip, cross-project rejection, schema migration and clone identity rebinding. Tests were not executed. No imports, compilation, lint/type checks, CI, runtime, project save/reopen, undo/redo, GUI, numerical or engineering acceptance checks were run. Source fetch-back is the only verification claimed.
