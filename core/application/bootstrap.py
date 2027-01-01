@@ -1407,6 +1407,8 @@ def create_application(
     dynamic_component_model_factories = DynamicComponentModelFactoryRegistry()
     from core.solver.dynamics.classical_adapter import ClassicalSynchronousMachineFactory
     dynamic_component_model_factories.register(ClassicalSynchronousMachineFactory())
+    from plugins.generator_dynamics.ggov1_factory import GGOV1DynamicComponentModelFactory
+    dynamic_component_model_factories.register(GGOV1DynamicComponentModelFactory())
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
@@ -3022,6 +3024,71 @@ def create_application(
                 "Transient DAE coupling seed must cover the exact prepared network Bus identities "
                 "from the validated initial Power Flow operating point."
             )
+        # Discrete GGOV1 feedback is owned by the Application's transient
+        # execution scope. Trial RK stages only read this detached checkpoint;
+        # it advances exclusively through the DAE successful-step observer.
+        from plugins.generator_dynamics.ggov1_step_transaction import (
+            GGOV1AcceptedStepCheckpoint, begin_ggov1_step_attempt,
+        )
+        ggov1_associations = {
+            item.component_id: item for item in prepared.dynamic_component_associations
+            if item.model_id == "PSS_E_GGOV1"
+        }
+        ggov1_checkpoints = {}
+        for component_id, association in ggov1_associations.items():
+            inputs = association.configuration["initial_inputs"]
+            ggov1_checkpoints[component_id] = GGOV1AcceptedStepCheckpoint(
+                sample_index=0,
+                simulation_time_s=float(configuration.start_time),
+                selected_fuel_command_pu=float(inputs["previous_selected_fuel_command_pu"]),
+                governor_output_feedback_pu=float(inputs["governor_output_feedback_pu"]),
+            )
+
+        def component_stage_external_inputs(component_id, _state, _time, _voltages, _context):
+            association = ggov1_associations.get(component_id)
+            if association is None:
+                return {}
+            checkpoint = ggov1_checkpoints[component_id]
+            inputs = association.configuration["initial_inputs"]
+            return {
+                "sample_interval_s": float(inputs["sample_interval_s"]),
+                "previous_selected_fuel_command_pu": checkpoint.selected_fuel_command_pu,
+                "governor_output_feedback_pu": checkpoint.governor_output_feedback_pu,
+            }
+
+        def commit_ggov1_accepted_step(solution, stage_evaluation, step_start_time, step_interval):
+            if not ggov1_checkpoints:
+                return
+            if stage_evaluation is None or not hasattr(stage_evaluation, "component_evaluations"):
+                raise RuntimeError("GGOV1 accepted-step boundary has no exact endpoint component-stage evaluation.")
+            if not math.isclose(solution.time, step_start_time + step_interval, rel_tol=0.0, abs_tol=1e-12):
+                raise RuntimeError("GGOV1 accepted-step endpoint time does not match the attempted DAE interval.")
+            candidates = {}
+            for component_id, checkpoint in ggov1_checkpoints.items():
+                evaluation = stage_evaluation.component_evaluations.get(component_id)
+                if evaluation is None:
+                    raise RuntimeError(f"GGOV1 endpoint evaluation is missing component {component_id!r}.")
+                outputs = evaluation.sampled_outputs
+                if not {"selected_fuel_command_pu", "governor_output_feedback_pu"} <= set(outputs):
+                    raise RuntimeError(f"GGOV1 endpoint evaluation lacks accepted FSR/governor feedback for {component_id!r}.")
+                attempt = begin_ggov1_step_attempt(
+                    checkpoint,
+                    candidate_time_s=float(solution.time),
+                    expected_start_time_s=float(step_start_time),
+                    candidate_selected_fuel_command_pu=float(outputs["selected_fuel_command_pu"]),
+                    candidate_governor_output_feedback_pu=float(outputs["governor_output_feedback_pu"]),
+                )
+                candidates[component_id] = attempt.accept()
+            # Atomic in-memory checkpoint replacement after every component
+            # candidate has passed identity/time/value validation.
+            ggov1_checkpoints.update(candidates)
+
+        def unified_component_stage_provider(state, simulation_time, bus_voltages):
+            return prepared.build_component_algebraic_injection_input(
+                state, simulation_time, bus_voltages,
+                external_inputs_provider=component_stage_external_inputs,
+            )
+
         dae_solver = DAESolver(
             machine_system,
             network_runtime.solve,
@@ -3031,11 +3098,12 @@ def create_application(
                 prepared.component_stage_context if machine_system.component_count else None
             ),
             component_injection_provider=(
-                prepared.build_component_algebraic_injection_input if machine_system.component_count else None
+                unified_component_stage_provider if machine_system.component_count else None
             ),
             initial_bus_voltages_pu=(
                 initial_bus_voltages_pu if machine_system.component_count else None
             ),
+            accepted_step_observer=commit_ggov1_accepted_step if ggov1_checkpoints else None,
         )
         solver = TransientStabilitySolver(dae_solver, start_time=configuration.start_time, end_time=configuration.end_time, dt=configuration.dt, event_manager=event_manager)
         analysis = TransientStabilityAnalysis(
