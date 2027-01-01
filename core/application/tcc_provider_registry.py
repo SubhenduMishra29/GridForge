@@ -231,6 +231,8 @@ class TCCProviderRegistry:
     def calculate(
         self, request: TCCCharacteristicRequest, *, provider_id: str | None = None
     ) -> TCCCharacteristicResult:
+        if request.characteristic_id is None:
+            raise TCCProviderResolutionError("An exact requested characteristic identity is mandatory for TCC calculation.")
         provider = self.resolve(request, provider_id=provider_id)
         descriptor = self.descriptor(provider.provider_id)
         contract = next(
@@ -245,7 +247,7 @@ class TCCProviderRegistry:
                 )
         else:
             try:
-                contract.validate(request.inputs)
+                contract.validate(request.inputs, request.attributes)
             except (TypeError, ValueError) as exc:
                 raise TCCProviderResolutionError(
                     f"Provider {provider.provider_id!r} input contract rejected the request: {exc}"
