@@ -5267,3 +5267,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Disposition:** Source implementation on a fresh branch from the latest #2022 head. End-to-end numerical/runtime/GUI acceptance is not claimed.
 
 - **PR disposition:** Draft PR #2256 is open and mergeable against the #2022 continuation branch at base `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; no root-main merge was performed. Earlier WB-136 drafts remain preserved.
+
+- [x] Source exact Breaker current bases from canonical Bus nominal voltage; cross-check adjacent physical branch bases and reject ambiguous/mismatched ideal parallel paths.
