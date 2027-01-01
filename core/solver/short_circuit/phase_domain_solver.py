@@ -989,16 +989,24 @@ class PhaseDomainShortCircuitSolver:
                 terminal_role = str(node.terminal_role).strip().upper()
                 if terminal_role not in {"FROM", "TO"} or not node.bus_id:
                     raise ValueError(f"Breaker {breaker_id!r} terminal role/Bus identity is not canonical.")
-                base_candidates = {
+                voltage_base_kv = case.graph.bus_voltage_base_kv.get(node.bus_id)
+                if voltage_base_kv is None or not math.isfinite(float(voltage_base_kv)) or float(voltage_base_kv) <= 0.0:
+                    connection_diagnostics.append(
+                        f"Breaker {breaker_id!r} terminal {terminal_role} has no canonical Bus nominal voltage base; exact duty record omitted."
+                    )
+                    continue
+                adjacent_branch_bases = {
                     branch.base_voltage_kv for branch in case.impedances.branches
                     if node.bus_id in {branch.from_bus_id, branch.to_bus_id}
                 }
-                if len(base_candidates) != 1:
-                    connection_diagnostics.append(
-                        f"Breaker {breaker_id!r} terminal {terminal_role} has no unique voltage base; exact duty record omitted."
+                if any(
+                    not math.isclose(float(branch_base), float(voltage_base_kv), rel_tol=1e-6, abs_tol=1e-6)
+                    for branch_base in adjacent_branch_bases
+                ):
+                    raise ValueError(
+                        f"Breaker {breaker_id!r} terminal {terminal_role} Bus nominal voltage base conflicts with an adjacent physical branch base."
                     )
-                    continue
-                voltage_base_kv = next(iter(base_candidates))
+                voltage_base_kv = float(voltage_base_kv)
                 current_into_breaker_a = edge_current_a if node is left else -edge_current_a
                 current_base_a = case.base_mva * 1.0e6 / (math.sqrt(3.0) * voltage_base_kv * 1.0e3)
                 record = ShortCircuitConductorCurrent(
