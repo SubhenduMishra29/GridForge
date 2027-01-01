@@ -55,6 +55,7 @@ different ``state_size`` while the global vector remains contiguous.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 from typing import Iterable, Mapping, Sequence
 
 import numpy as np
@@ -870,6 +871,18 @@ class MultiMachineSystem:
             if not self._components:
                 raise MultiMachineError("A component stage was supplied without registered dynamic components.")
             stage = component_stage_evaluation
+            expected_fingerprint = hashlib.sha256(
+                np.asarray(x, dtype=np.float64).tobytes()
+            ).hexdigest()
+            if stage.state_fingerprint != expected_fingerprint:
+                raise MultiMachineError("Mechanical-power stage does not match the exact global DAE state.")
+            if not np.isclose(stage.injection_input.simulation_time, time, rtol=0.0, atol=1e-12):
+                raise MultiMachineError("Mechanical-power stage time does not match the derivative evaluation.")
+            if any(
+                dict(context.terminal_voltages_pu) != dict(terminal_voltages)
+                for context in stage.component_contexts.values()
+            ):
+                raise MultiMachineError("Mechanical-power stage contexts do not match the exact algebraic Bus-voltage solution.")
             expected_component_ids = {item.identity.component_id for item in self._components}
             if (
                 set(stage.component_contexts) != expected_component_ids
