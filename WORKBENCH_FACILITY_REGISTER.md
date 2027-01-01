@@ -1088,3 +1088,8 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Selectively retained #2225's `QAreaSeries` compatibility export and atomic `SelectionManager.select_linked_identities()` / `select_across_domains()` operations required by the current tolerance-envelope and SLD↔Protection selection UI.
 - Selectively retained #2226's TCC-specific `TCCDeviceCurve.equipment_id` identity field; the unrelated transformer/dynamics portions of #2226 remain separate and open.
 - No duplicate workbench or selection authority introduced.
+
+### Canonical TCC integration — merge checkpoint 2027-01-01
+- PR #2238 merged into `balance/engineering-workbench-continuation-2026-12-25` at `1256813af70b94627cf0ab23d43805798a689e32` (146 commits; 35 changed files).
+- The integrated scope is WB-121–WB-126 plus selective #2225/#2226/#2235 corrections. Superseded TCC drafts are closed; #2226 remains open for unrelated transformer telemetry and dynamic-studies work.
+- Source-only integration. TCC panel use of commissioned-only calculation, per-input mixed evidence capture, external family providers, full SLD↔Protection journey, tests, GUI, numerical and engineering acceptance remain open.
