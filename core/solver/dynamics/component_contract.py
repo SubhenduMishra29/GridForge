@@ -380,11 +380,15 @@ class DynamicComponentEvaluation:
     derivatives: tuple[float, ...]
     terminal_outputs: tuple[DynamicTerminalOutput, ...]
     mechanical_power_outputs: tuple[DynamicMechanicalPowerOutput, ...] = ()
+    sampled_outputs: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         derivatives = tuple(_finite(v, "state derivative") for v in self.derivatives)
         outputs = tuple(self.terminal_outputs)
         mechanical_outputs = tuple(self.mechanical_power_outputs)
+        sampled = {str(key).strip(): _finite(value, "sampled output") for key, value in self.sampled_outputs.items()}
+        if any(not key for key in sampled):
+            raise DynamicComponentContractError("Sampled output names cannot be empty.")
         if not all(isinstance(item, DynamicTerminalOutput) for item in outputs):
             raise DynamicComponentContractError("Terminal outputs must use the typed output contract.")
         if not all(isinstance(item, DynamicMechanicalPowerOutput) for item in mechanical_outputs):
@@ -394,6 +398,7 @@ class DynamicComponentEvaluation:
         object.__setattr__(self, "derivatives", derivatives)
         object.__setattr__(self, "terminal_outputs", outputs)
         object.__setattr__(self, "mechanical_power_outputs", mechanical_outputs)
+        object.__setattr__(self, "sampled_outputs", MappingProxyType(sampled))
 
 
 @dataclass(frozen=True, slots=True)
@@ -956,8 +961,10 @@ class DynamicAlgebraicInjectionInput:
         if base <= 0.0:
             raise DynamicComponentContractError("Injection input system MVA base must be positive.")
         nodes = tuple(self.nodes)
-        if not nodes or any(not isinstance(item, DynamicAlgebraicInjectionNode) for item in nodes):
-            raise DynamicComponentContractError("Injection input requires typed, non-empty algebraic node aggregates.")
+        if any(not isinstance(item, DynamicAlgebraicInjectionNode) for item in nodes):
+            raise DynamicComponentContractError("Injection input nodes must use typed algebraic node aggregates.")
+        # An empty node tuple is the explicit zero-injection case for control-only
+        # components. It is not a fabricated zero-current terminal contribution.
         if len({item.bus_id for item in nodes}) != len(nodes):
             raise DynamicComponentContractError("Injection input must contain exactly one aggregate per exact Bus node.")
         for node in nodes:
