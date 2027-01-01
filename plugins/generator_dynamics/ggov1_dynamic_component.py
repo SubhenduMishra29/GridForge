@@ -7,7 +7,6 @@ injection, Core machine state, or accepted-step checkpoint.
 """
 from __future__ import annotations
 
-from dataclasses import fields
 from math import isclose, isfinite
 from typing import Sequence
 
@@ -35,6 +34,8 @@ _REQUIRED_CONTEXT_PROVENANCE = (
     "machine_id",
     "bus_id",
     "terminal_id",
+    "system_base_mva",
+    "turbine_rating_mw",
 )
 
 
@@ -125,6 +126,31 @@ class GGOV1DynamicComponent:
 
     def initialize(self, context: DynamicStageContext) -> DynamicInitializationResult:
         self._validate_binding_context(context)
+        provenance = self.initialization.provenance
+        required = (
+            "source", "project_id", "activation_generation", "topology_revision",
+            "machine_id", "bus_id", "terminal_id", "system_base_mva",
+            "turbine_rating_mw",
+        )
+        missing = tuple(key for key in required if not str(provenance.get(key, "")).strip())
+        if missing:
+            raise GGOV1DynamicComponentError(
+                "GGOV1 equilibrium evidence lacks provenance: " + ", ".join(missing)
+            )
+        expected = {
+            "project_id": context.provenance["project_id"],
+            "activation_generation": context.provenance["activation_generation"],
+            "topology_revision": str(context.topology_revision),
+            "machine_id": self.binding.machine_id,
+            "bus_id": self.binding.bus_id,
+            "terminal_id": self.binding.terminal_id,
+            "system_base_mva": str(self.binding.system_base_mva),
+            "turbine_rating_mw": str(self.binding.turbine_rating_mw),
+        }
+        if any(str(provenance.get(key)) != str(value) for key, value in expected.items()):
+            raise GGOV1DynamicComponentError(
+                "GGOV1 equilibrium evidence does not match the active project, activation, topology, machine and power bases."
+            )
         return self.initialization
 
     def evaluate(
