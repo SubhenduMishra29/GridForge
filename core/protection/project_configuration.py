@@ -556,6 +556,8 @@ class BreakerInterruptingDutyEvidence:
     terminal_role: str = ""
     conductor_ids: Mapping[str, str] = field(default_factory=dict)
     phase_currents_ka_rms: Mapping[str, float] = field(default_factory=dict)
+    project_id: str = ""
+    activation_generation: int = 0
 
     def __post_init__(self) -> None:
         for name in ("breaker_id", "study_id", "scenario_id", "evidence_id"):
@@ -573,6 +575,10 @@ class BreakerInterruptingDutyEvidence:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be finite and positive.")
             object.__setattr__(self, name, float(value))
+        if self.project_id and (not isinstance(self.project_id, str) or not self.project_id.strip() or self.project_id != self.project_id.strip()):
+            raise ValueError("project_id must be canonical text when supplied.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 0:
+            raise ValueError("activation_generation must be a non-negative integer.")
         if self.fault_current_ka_rms > self.interrupting_rating_ka_rms:
             raise ValueError("Breaker interrupting rating is below declared fault duty.")
         role = str(self.terminal_role).strip()
@@ -599,7 +605,13 @@ class BreakerInterruptingDutyEvidence:
 
     @property
     def study_derived(self) -> bool:
-        return self.terminal_role in {"FROM", "TO"} and set(self.conductor_ids) == {"A", "B", "C"} and set(self.phase_currents_ka_rms) == {"A", "B", "C"}
+        return (
+            self.terminal_role in {"FROM", "TO"}
+            and set(self.conductor_ids) == {"A", "B", "C"}
+            and set(self.phase_currents_ka_rms) == {"A", "B", "C"}
+            and bool(self.project_id)
+            and self.activation_generation > 0
+        )
 
     @classmethod
     def from_fault_scenario(
@@ -618,6 +630,8 @@ class BreakerInterruptingDutyEvidence:
             raise ValueError("Breaker duty requires a successful short-circuit scenario.")
         if result.conductor_current_status in {ContributionStatus.UNAVAILABLE, ContributionStatus.FAILED}:
             raise ValueError("Breaker duty requires available, non-failed phase-domain conductor-current records; exact A/B/C Breaker terminal coverage is checked below.")
+        if not any(item.scenario_id == scenario.scenario_id for item in getattr(study_result, "fault_scenarios", ())):
+            raise ValueError("Fault scenario does not belong to the supplied Protection Study.")
         if result.provenance.get("project_id") != study_result.project_id or result.provenance.get("activation_generation") != study_result.activation_generation or result.provenance.get("topology_revision") != study_result.topology_revision:
             raise ValueError("Short-circuit result provenance does not match its Protection Study.")
         if result.provenance.get("calculation_domain") != "PHASE_DOMAIN":
@@ -676,6 +690,8 @@ class BreakerInterruptingDutyEvidence:
             fault_current_ka_rms=duty, interrupting_rating_ka_rms=float(interrupting_rating_ka_rms),
             rating_basis="SYMMETRICAL_RMS", evidence_id=evidence_id, terminal_role=role,
             conductor_ids=normalized_ids, phase_currents_ka_rms=phase_currents,
+            project_id=str(study_result.project_id),
+            activation_generation=int(study_result.activation_generation),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -685,7 +701,8 @@ class BreakerInterruptingDutyEvidence:
                 "interrupting_rating_ka_rms": self.interrupting_rating_ka_rms,
                 "rating_basis": self.rating_basis, "evidence_id": self.evidence_id,
                 "terminal_role": self.terminal_role, "conductor_ids": dict(self.conductor_ids),
-                "phase_currents_ka_rms": dict(self.phase_currents_ka_rms)}
+                "phase_currents_ka_rms": dict(self.phase_currents_ka_rms),
+                "project_id": self.project_id, "activation_generation": self.activation_generation}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "BreakerInterruptingDutyEvidence":
