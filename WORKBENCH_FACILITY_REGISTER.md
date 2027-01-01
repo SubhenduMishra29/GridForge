@@ -1034,3 +1034,11 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+## 2027-01-01 — WB-123 TCC provider contract reconciliation
+- Reconciled Madhuri WB-115 typed scalar/text inputs and family schemas with WB-119 exact manufacturer/model/characteristic/catalogue revision identity in the canonical provider contract.
+- Provider result provenance is echoed and checked against the exact originating request in the Application registry; nominal operating time is constrained to its matching tolerance band.
+- Manufacturer catalogue profiles and adapter now preserve exact request provenance; no curve data or equations are invented.
+- Legacy providers without echoed provenance are rejected for authoritative calculation until adapted. Non-relay families require declared typed input schemas.
+- WB-121 commissioning evidence association, Prepared/Verified/Approved authorization, canonical Core equipment/Protection-function validation, SLD cross-highlighting and GUI acceptance remain open.
