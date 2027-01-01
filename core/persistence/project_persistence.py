@@ -524,6 +524,18 @@ class ProjectPersistenceService:
             canonical, verify_history=False
         )
         control_data = canonical.get("control")
+        try:
+            source_layout_data = canonical.get("control_fbd_layout")
+            source_fbd_layout = (
+                ControlFBDLayout.from_dict(source_layout_data)
+                if source_layout_data is not None
+                else ControlFBDLayout.from_legacy_control_data(control_data)
+            )
+            source_fbd_layout.validate_for_control_data(control_data)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(
+                f"Source project FBD layout is invalid for duplication: {exc}"
+            ) from exc
         control_copy = None
         if control_data is not None:
             try:
@@ -627,14 +639,8 @@ class ProjectPersistenceService:
         # against the duplicated engineering document before writing the package.
         try:
             duplicated_control = duplicated.get("control")
-            raw_layout = duplicated.get("control_fbd_layout")
-            duplicated_layout = (
-                ControlFBDLayout.from_dict(raw_layout)
-                if raw_layout is not None
-                else ControlFBDLayout.from_legacy_control_data(duplicated_control)
-            )
-            duplicated_layout.validate_for_control_data(duplicated_control)
-            duplicated["control_fbd_layout"] = duplicated_layout.to_dict()
+            source_fbd_layout.validate_for_control_data(duplicated_control)
+            duplicated["control_fbd_layout"] = source_fbd_layout.to_dict()
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(
                 f"Unable to preserve FBD layout during project {mode}: {exc}"
