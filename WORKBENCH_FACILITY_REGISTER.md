@@ -1009,3 +1009,9 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 ### WB-119 — Protection interaction controller lifecycle — 2027-01-01
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionInteractionController now rejects post-disposal tool activation, cancellation, node interaction, unbind and command execution; disposal closes its transient InteractionSession and releases borrowed collaborators. Cleanup failure remains retryable through ProtectionWorkspace. Runtime acceptance remains open.
+
+
+## 2027-01-01 — WB-119 Protection static-panel lifecycle
+- ANSI Protection Function Catalogue and Protection Analysis Coverage now expose disposed-state refresh fences and are explicitly included in ProtectionWorkspace's retryable teardown queue.
+- Both are static/read-only UI projections; source review found no external signal subscriptions, Application ownership, timers or worker handles in these two panels.
+- Runtime/event-loop and GUI acceptance remain pending.
