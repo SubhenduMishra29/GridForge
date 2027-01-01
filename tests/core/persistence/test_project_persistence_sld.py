@@ -1036,3 +1036,24 @@ def test_schema_13_migration_rejects_preexisting_tcc_field():
             "project": {"project_id": "PROJECT-001", "name": "Legacy project"},
             "tcc_configuration": {"project_id": "PROJECT-001", "devices": []},
         })
+
+
+def test_project_clone_rebinds_tcc_configuration_to_new_project_identity(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-001", "TCC Clone Source", None)
+    source = tmp_path / "tcc-source.gridforge"
+    target = tmp_path / "tcc-clone.gridforge"
+    service.save(
+        context, _network(), path=source,
+        tcc_configuration=_tcc_project_configuration("PROJECT-001"),
+    )
+
+    duplicated_context = service.duplicate_project(
+        source, target, mode="clone", project_id="PROJECT-CLONE-001"
+    )
+    loaded = service.load(target)
+
+    assert duplicated_context.project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.devices[0].project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.devices[0].equipment_id == "BREAKER-001"
