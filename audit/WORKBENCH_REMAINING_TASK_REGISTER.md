@@ -4995,3 +4995,16 @@ TCC UI follow-up: provider discovery refresh and user selection refresh are sepa
 | Older fork core/application/instrumentation.py and service rewrite | Not copied | Duplicates target Core collection/service authority and is based on older layout |
 
 No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### WB-121 — Generator dynamics reconciliation — 2027-01-01
+
+- [x] Compared PR #231 Core dynamic component contract/layout/assembly against #2022.
+- [x] Confirmed target already has versioned DynamicComponent/DynamicStageContext, DynamicComponentStateLayout and MultiMachineSystem heterogeneous component registration/evaluation.
+- [x] Rejected wholesale copy of PR #231's overlapping alternate Core contract/layout/assembly modules to prevent duplicate solver authority and incompatible APIs.
+- [x] Confirmed the generator plugin's GGOV1 block API is distinct, but is not yet adapted to the target DynamicComponent protocol.
+- [ ] Map GGOV1 PID, selector, load limiter, actuator, turbine and AVR state blocks onto target DynamicStateDescriptor/initialization/evaluation contracts.
+- [ ] Bind exact generator machine, Core terminal and Bus identities plus system/turbine power bases; reject inferred or stale bindings.
+- [ ] Integrate sampled feedback and discrete limiter/selector state only through accepted-step commit semantics; rejected stages must remain side-effect-free.
+- [ ] Reconcile augmented DAE execution with the canonical StudyService cancellation, result, checkpoint and provenance lifecycle; do not add a second scheduler or integrator.
+- **Disposition:** no conflicting Core files copied and no unverified equations promoted into the solver. Source-only review; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
