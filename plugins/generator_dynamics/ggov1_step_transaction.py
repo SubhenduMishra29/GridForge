@@ -40,6 +40,53 @@ class GGOV1AcceptedStepCheckpoint:
 
 
 @dataclass(frozen=True, slots=True)
+class GGOV1TransportDelayHistory:
+    """Accepted-boundary history for the GGOV1 engine transport delay."""
+
+    samples: tuple[tuple[float, float], ...]
+
+    def __post_init__(self) -> None:
+        samples = tuple((float(time), float(value)) for time, value in self.samples)
+        if not samples:
+            raise ValueError("GGOV1 transport-delay history requires an initial sample.")
+        previous = None
+        for time, value in samples:
+            if not math.isfinite(time) or not math.isfinite(value):
+                raise ValueError("GGOV1 transport-delay samples must be finite.")
+            if previous is not None and time <= previous:
+                raise ValueError("GGOV1 transport-delay sample times must increase strictly.")
+            previous = time
+        object.__setattr__(self, "samples", samples)
+
+    def value_at(self, query_time_s: float) -> float:
+        """Return linearly interpolated accepted history; pre-start uses initial steady state."""
+        query = float(query_time_s)
+        if not math.isfinite(query):
+            raise ValueError("GGOV1 delay query time must be finite.")
+        if query <= self.samples[0][0]:
+            return self.samples[0][1]
+        if query > self.samples[-1][0] + 1e-12:
+            raise ValueError("GGOV1 delay query extends beyond the last accepted history boundary.")
+        for (left_time, left_value), (right_time, right_value) in zip(
+            self.samples, self.samples[1:]
+        ):
+            if left_time <= query <= right_time:
+                fraction = (query - left_time) / (right_time - left_time)
+                return left_value + fraction * (right_value - left_value)
+        return self.samples[-1][1]
+
+    def append_accepted(self, time_s: float, value_pu: float) -> "GGOV1TransportDelayHistory":
+        """Return a new history; callers publish it only after step acceptance."""
+        time = float(time_s)
+        value = float(value_pu)
+        if not math.isfinite(time) or not math.isfinite(value):
+            raise ValueError("GGOV1 accepted delay sample must be finite.")
+        if time <= self.samples[-1][0]:
+            raise ValueError("GGOV1 accepted delay sample must advance beyond prior history.")
+        return GGOV1TransportDelayHistory((*self.samples, (time, value)))
+
+
+@dataclass(frozen=True, slots=True)
 class GGOV1StepAttempt:
     """One candidate accepted-step update, still detached from committed state."""
 
@@ -110,5 +157,6 @@ def begin_ggov1_step_attempt(
 __all__ = [
     "GGOV1AcceptedStepCheckpoint",
     "GGOV1StepAttempt",
+    "GGOV1TransportDelayHistory",
     "begin_ggov1_step_attempt",
 ]
