@@ -866,12 +866,18 @@ class ProjectPersistenceService:
             except (TypeError, ValueError, KeyError) as exc:
                 raise ProjectPersistenceError(f"Invalid Control runtime state for persistence: {exc}") from exc
         try:
+            control_payload_for_layout = (
+                control_configuration.to_dict() if control_configuration is not None else None
+            )
+            if control_payload_for_layout is not None and control_configuration.fbd_document is not None:
+                # The engineering serializer intentionally omits x/y. When a
+                # caller uses the legacy save signature without an explicit
+                # layout, migrate coordinates from the in-memory document first.
+                control_payload_for_layout["fbd_document"] = control_configuration.fbd_document.to_dict()
             canonical_fbd_layout = (
                 ControlFBDLayout.from_dict(control_fbd_layout)
                 if control_fbd_layout is not None
-                else ControlFBDLayout.from_legacy_control_data(
-                    control_configuration.to_dict() if control_configuration is not None else None
-                )
+                else ControlFBDLayout.from_legacy_control_data(control_payload_for_layout)
             )
             canonical_fbd_layout.validate_for_control_data(
                 control_configuration.to_dict() if control_configuration is not None else None
