@@ -404,10 +404,13 @@ class ProtectionTCCPanel(QGroupBox):
         self._provider_summary.setText(
             f"Provider {descriptor.provider_id} v{descriptor.provider_version} "
             f"from plugin {descriptor.plugin_id}; status: {availability}; "
-            f"declared families: {families}. Provider calculation remains gated until "
-            "an exact SLD device identity, configuration revision and validated provider "
-            "inputs are available."
+            f"declared families: {families}. Provider curves are requested only for "
+            "current Protection functions with validated settings and an explicit SLD "
+            "breaker target where the configuration declares one."
         )
+        # A provider choice changes the characteristic source; immediately
+        # rebuild the projection rather than waiting for an unrelated refresh.
+        self.refresh()
 
     def _edit_selected_settings(self) -> None:
         if self._disposed or self._application is None:
