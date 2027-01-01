@@ -1239,3 +1239,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - The runtime equipment fingerprint includes CT/CVT/PT and Relay state, but excludes Breaker interrupting/voltage ratings and topology revision. Consequently, persisted commissioned/enabled flags are not themselves a live eligibility guarantee.
 - **Pending correction:** introduce an Application-owned, project/generation-scoped Protection Zone eligibility/invalidation boundary, triggered by relevant topology, configuration, Study-result and Breaker-rating changes. Preserve the last commissioned evidence for audit, but make stale zones unavailable for operational use until re-commissioned. Do not invalidate the entire relay ProtectionSystem merely because a zone is stale.
 - No speculative source patch applied in this audit tranche; exact mutation/event ownership must be reconciled before implementation. Tests, runtime/GUI and engineering acceptance remain pending.
+
+
+### WB-129 accepted transport-delay history retention — 2027-01-01
+- Preserved the atomic multi-controller checkpoint/history publication boundary; all controller and delay-history candidates are validated before the shared maps are updated.
+- Added bounded retention for each GGOV1 transport-delay history. At an accepted endpoint, retain the latest sample at or before `endpoint - Teng` plus all newer samples. The predecessor remains as the left interpolation anchor for the earliest RK-stage query in the next DAE step.
+- Retention is applied only after a fully accepted DAE endpoint and independently for each controller's configured `Teng`. The pre-start steady-state seed remains available while the cutoff precedes the first accepted sample.
+- Source-only implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run; focused delay interpolation/retention verification remains pending.
