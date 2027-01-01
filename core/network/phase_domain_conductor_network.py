@@ -8,7 +8,7 @@ connection is created.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 from typing import Iterable, Mapping
@@ -270,6 +270,7 @@ class PhaseDomainConductorNetwork:
     topology_revision: int
     nodes: tuple[PhaseDomainConductorNode, ...]
     connections: tuple[PhaseDomainConnection, ...]
+    bus_voltage_base_kv: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "project_id", _identity(self.project_id, "project_id"))
@@ -461,6 +462,14 @@ class PhaseDomainConductorNetwork:
             raise ValueError("Phase-domain nodes must use deterministic node_id ordering.")
         if connections != tuple(sorted(connections, key=lambda x: x.connection_id)):
             raise ValueError("Phase-domain connections must use deterministic connection_id ordering.")
+        voltage_bases: dict[str, float] = {}
+        for key, value in dict(self.bus_voltage_base_kv).items():
+            if not isinstance(key, str) or not key.strip() or key != key.strip():
+                raise ValueError("bus_voltage_base_kv keys must be canonical Bus identities.")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) <= 0.0:
+                raise ValueError("bus_voltage_base_kv values must be finite positive nominal kV numbers.")
+            voltage_bases[key] = float(value)
+        object.__setattr__(self, "bus_voltage_base_kv", MappingProxyType(voltage_bases))
         object.__setattr__(self, "nodes", nodes)
         object.__setattr__(self, "connections", connections)
 
@@ -565,6 +574,7 @@ def build_phase_domain_conductor_network(
     topology_revision: int,
     nodes: Iterable[PhaseDomainConductorNode],
     connections: Iterable[PhaseDomainConnection],
+    bus_voltage_base_kv: Mapping[str, float] | None = None,
 ) -> PhaseDomainConductorNetwork:
     """Freeze explicitly configured graph data in deterministic order."""
     return PhaseDomainConductorNetwork(
@@ -573,6 +583,7 @@ def build_phase_domain_conductor_network(
         topology_revision=topology_revision,
         nodes=tuple(sorted(tuple(nodes), key=lambda x: x.node_id)),
         connections=tuple(sorted(tuple(connections), key=lambda x: x.connection_id)),
+        bus_voltage_base_kv={} if bus_voltage_base_kv is None else bus_voltage_base_kv,
     )
 
 
@@ -1553,12 +1564,21 @@ def build_phase_domain_conductor_network_from_sld(
                 source_reference=f"SIMPLE-WIRE:{wire.connection_id}:B:{role}",
             ))
 
+    bus_voltage_base_kv: dict[str, float] = {}
+    bus_ids = sorted({str(item.bus_id) for item in topology_snapshot.equipment_bus_attachments})
+    for bus_id in bus_ids:
+        bus = network.get_by_identity(bus_id)
+        nominal_kv = getattr(bus, "nominal_voltage_kv", None)
+        if isinstance(nominal_kv, (int, float)) and not isinstance(nominal_kv, bool) and math.isfinite(float(nominal_kv)) and float(nominal_kv) > 0.0:
+            bus_voltage_base_kv[bus_id] = float(nominal_kv)
+
     return build_phase_domain_conductor_network(
         project_id=topology_snapshot.project_id,
         activation_generation=topology_snapshot.activation_generation,
         topology_revision=topology_snapshot.topology_revision,
         nodes=tuple(nodes.values()),
         connections=tuple(connections.values()),
+        bus_voltage_base_kv=bus_voltage_base_kv,
     )
 
 
