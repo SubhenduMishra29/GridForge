@@ -10333,10 +10333,13 @@ class Application:
         }
         snapshot = json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         fingerprint = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
-        history = tuple(
-            item for item in service.inventory.commissioning_records
-            if item.instrument_id == instrument.id
-        )
+        history = tuple(sorted(
+            (
+                item for item in service.inventory.commissioning_records
+                if item.instrument_id == instrument.id
+            ),
+            key=lambda item: item.revision,
+        ))
         evidence_revision = max((item.evidence_revision for item in history), default=0) + 1
         return instrument, snapshot, fingerprint, evidence_revision
 
