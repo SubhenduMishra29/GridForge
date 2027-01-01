@@ -682,6 +682,7 @@ class PhaseDomainShortCircuitSolver:
         transformer_loop_indices = {}
         constraints: list[np.ndarray] = []
         constraint_values: list[complex] = []
+        ideal_switch_constraint_ids: list[str] = []
 
         for source in case.sources:
             if isinstance(source, PhaseDomainSourceEquivalent):
@@ -741,6 +742,22 @@ class PhaseDomainShortCircuitSolver:
                 y[np.ix_(loop_indices, loop_indices)] -= loop_impedance
                 loop_cursor += count
 
+        # Exact ideal Breaker pole constraints are kept separate from the
+        # contracted ideal continuity network so their Lagrange multipliers
+        # remain available as physical pole currents.
+        for connection_id in snapshot.ideal_switch_connection_ids:
+            edge = next(item for item in case.graph.connections if item.connection_id == connection_id)
+            i = snapshot.source_node_to_index[edge.from_node_id]
+            j = snapshot.source_node_to_index[edge.to_node_id]
+            if i is None or j is None or i == j:
+                raise ValueError(f"Breaker pole constraint {connection_id!r} has collapsed or fixed terminal nodes.")
+            row = np.zeros(solve_size, dtype=complex)
+            row[i] += 1.0
+            row[j] -= 1.0
+            constraints.append(row)
+            constraint_values.append(0j)
+            ideal_switch_constraint_ids.append(connection_id)
+
         for fault in case.faults:
             i = snapshot.source_node_to_index[fault.from_node_id]
             j = snapshot.source_node_to_index[fault.to_node_id]
@@ -768,6 +785,10 @@ class PhaseDomainShortCircuitSolver:
         constraint_reaction = np.zeros(solve_size, dtype=complex)
         if constraints:
             c = np.vstack(constraints)
+            if np.linalg.matrix_rank(c) != len(constraints):
+                raise ValueError(
+                    "Ideal Breaker/fault constraints are linearly dependent; individual pole/fault current division is indeterminate."
+                )
             saddle = np.block([
                 [y, c.conjugate().T],
                 [c, np.zeros((len(constraints), len(constraints)), dtype=complex)],
@@ -834,18 +855,27 @@ class PhaseDomainShortCircuitSolver:
             else:
                 fault_currents[fault.connection_id] = delta / fault.impedance_ohm
 
-        # Lagrange multipliers are the exact currents through bolted-fault constraints.
+        # Lagrange multipliers are exact currents through both preserved
+        # ideal Breaker pole paths and bolted-fault constraints. Breaker
+        # multipliers are inserted first, in the same deterministic order.
+        ideal_switch_currents = {
+            connection_id: complex(multipliers[index])
+            for index, connection_id in enumerate(ideal_switch_constraint_ids)
+        }
         if constraints:
             zero_fault_ids = [x.connection_id for x in case.faults if x.impedance_ohm == 0j]
-            for fault_id, current in zip(zero_fault_ids, multipliers):
-                fault_currents[fault_id] = complex(current)
+            fault_offset = len(ideal_switch_constraint_ids)
+            for offset, fault_id in enumerate(zero_fault_ids):
+                fault_currents[fault_id] = complex(multipliers[fault_offset + offset])
 
-        connection_currents: dict[str, complex] = {}
+        connection_currents: dict[str, complex] = dict(ideal_switch_currents)
         connection_diagnostics: list[str] = []
         for edge in case.graph.connections:
             if not edge.in_service:
                 continue
             if edge.impedance_ohm == 0j:
+                if edge.connection_id in ideal_switch_currents:
+                    continue
                 connection_diagnostics.append(
                     f"Connection {edge.connection_id!r} is an ideal zero-ohm bond; its individual current is indeterminate in an ideal parallel network."
                 )
@@ -927,6 +957,91 @@ class PhaseDomainShortCircuitSolver:
                         },
                     )
                     conductor_records[record.record_id] = record
+        # Publish exact Breaker pole currents at both canonical physical
+        # terminals. Positive current is INTO the Breaker at each terminal;
+        # the opposite signs are therefore intentional. No adjacent branch,
+        # busbar aggregate or fault current is used as a substitute.
+        for edge in case.graph.connections:
+            source = edge.source_reference
+            if not isinstance(source, str) or not source.startswith("BREAKER-INTERNAL:"):
+                continue
+            parts = source.split(":")
+            if len(parts) < 4 or parts[-1] != "CONDUCTING":
+                raise ValueError(f"Breaker internal-path provenance is malformed: {source!r}.")
+            left = case.graph.node(edge.from_node_id)
+            right = case.graph.node(edge.to_node_id)
+            breaker_id = left.equipment_id
+            if (
+                left.kind is not PhaseDomainNodeKind.EQUIPMENT_TERMINAL
+                or right.kind is not PhaseDomainNodeKind.EQUIPMENT_TERMINAL
+                or not breaker_id or left.equipment_id != right.equipment_id
+                or left.conductor_role != right.conductor_role
+                or left.conductor_id is None or right.conductor_id is None
+                or left.conductor_id != right.conductor_id
+                or str(left.terminal_role).casefold() != "from"
+                or str(right.terminal_role).casefold() != "to"
+                or parts[-2].strip().upper() != left.conductor_role
+            ):
+                raise ValueError(f"Breaker {breaker_id!r} internal path lacks exact FROM/TO conductor terminal identity.")
+            if edge.connection_id not in connection_currents:
+                connection_diagnostics.append(
+                    f"Breaker {breaker_id!r} pole {left.conductor_role!r} has no solved internal-path current; duty evidence omitted."
+                )
+                continue
+            edge_current_a = connection_currents[edge.connection_id]
+            for node in (left, right):
+                terminal_role = str(node.terminal_role).strip().upper()
+                if terminal_role not in {"FROM", "TO"} or not node.bus_id:
+                    raise ValueError(f"Breaker {breaker_id!r} terminal role/Bus identity is not canonical.")
+                voltage_base_kv = case.graph.bus_voltage_base_kv.get(node.bus_id)
+                if voltage_base_kv is None or not math.isfinite(float(voltage_base_kv)) or float(voltage_base_kv) <= 0.0:
+                    connection_diagnostics.append(
+                        f"Breaker {breaker_id!r} terminal {terminal_role} has no canonical Bus nominal voltage base; exact duty record omitted."
+                    )
+                    continue
+                adjacent_branch_bases = {
+                    branch.base_voltage_kv for branch in case.impedances.branches
+                    if node.bus_id in {branch.from_bus_id, branch.to_bus_id}
+                }
+                if any(
+                    not math.isclose(float(branch_base), float(voltage_base_kv), rel_tol=1e-6, abs_tol=1e-6)
+                    for branch_base in adjacent_branch_bases
+                ):
+                    raise ValueError(
+                        f"Breaker {breaker_id!r} terminal {terminal_role} Bus nominal voltage base conflicts with an adjacent physical branch base."
+                    )
+                voltage_base_kv = float(voltage_base_kv)
+                current_into_breaker_a = edge_current_a if node is left else -edge_current_a
+                current_base_a = case.base_mva * 1.0e6 / (math.sqrt(3.0) * voltage_base_kv * 1.0e3)
+                record = ShortCircuitConductorCurrent(
+                    conductor_id=node.conductor_id,
+                    equipment_id=breaker_id,
+                    equipment_type="breaker",
+                    terminal_role=terminal_role,
+                    bus_id=node.bus_id,
+                    phase_or_sequence=node.conductor_role,
+                    current=current_into_breaker_a / current_base_a,
+                    topology_revision=case.graph.topology_revision,
+                    base_mva=case.base_mva,
+                    voltage_base_kv=voltage_base_kv,
+                    reference_direction="INTO_EQUIPMENT",
+                    current_units="per_unit",
+                    provenance={
+                        "domain": "PHASE_DOMAIN",
+                        "current_a": complex(current_into_breaker_a),
+                        "physical_node_id": node.node_id,
+                        "internal_path_connection_id": edge.connection_id,
+                        "internal_path_source_reference": source,
+                        "project_id": case.graph.project_id,
+                        "activation_generation": case.graph.activation_generation,
+                        "topology_revision": case.graph.topology_revision,
+                        "current_origin": "BREAKER_INTERNAL_PATH_CONSTRAINT" if edge.impedance_ohm == 0j else "BREAKER_INTERNAL_PATH_IMPEDANCE",
+                    },
+                )
+                if record.record_id in conductor_records:
+                    raise ValueError(f"Duplicate canonical Breaker conductor-current identity {record.record_id!r}.")
+                conductor_records[record.record_id] = record
+
         # Emit signed currents at explicitly modeled equipment terminals as well
         # as at Line/Cable branch terminals. An equipment-terminal current is
         # defined only when every incident physical path has a finite, known
@@ -944,6 +1059,15 @@ class PhaseDomainShortCircuitSolver:
                 edge for edge in case.graph.connections
                 if edge.in_service and node.node_id in {edge.from_node_id, edge.to_node_id}
             ]
+            # Breaker pole currents are emitted above from the exact internal
+            # path. Do not overwrite those records with the generic terminal
+            # cut estimate (which has a different provenance/type).
+            if any(
+                isinstance(edge.source_reference, str)
+                and edge.source_reference.startswith("BREAKER-INTERNAL:")
+                for edge in incident
+            ):
+                continue
             if len(incident) != 1 or incident[0].impedance_ohm == 0j:
                 connection_diagnostics.append(
                     f"Equipment terminal {node.equipment_id}:{node.terminal_role}:{node.conductor_id} "
