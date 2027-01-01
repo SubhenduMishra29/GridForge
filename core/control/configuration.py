@@ -625,7 +625,9 @@ class ControlConfiguration:
             dependency["source_component_instance_id"] = incarnation_map[str(dependency["source_component_instance_id"])]
             dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
         for binding in payload["action_bindings"]:
-            binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
+            source_instance_id = binding.get("source_component_instance_id")
+            if source_instance_id:
+                binding["source_component_instance_id"] = incarnation_map[str(source_instance_id)]
         for interlock in payload["interlocks"]:
             metadata = dict(interlock.get("metadata") or {})
             source_component_id = metadata.get("source_component_id")
@@ -661,18 +663,41 @@ class ControlConfiguration:
         for item in self.feedback_bindings:
             if item.control_id not in action_ids:
                 raise ValueError(f"Feedback binding {item.control_id!r} references no configured Control action.")
-        component_ids = {record.component_id for record in self.program.engine.records()}
+        records = tuple(self.program.engine.records())
+        component_ids = {record.component_id for record in records}
+        instance_ids = {record.component_instance_id for record in records}
+        if len(instance_ids) != len(records):
+            raise ValueError("Control component_instance_id values must be unique within a program.")
         fbd_nodes = {
             self.fbd_runtime_component_id(self.fbd_document.document_id, node.node_id): node
             for page in self.fbd_document.pages for node in page.nodes
         } if self.fbd_document is not None else {}
         interlock_ids = {item.interlock_id for item in self.interlocks}
+        for interlock in self.interlocks:
+            metadata = dict(interlock.metadata or {})
+            source_component_id = metadata.get("source_component_id")
+            source_instance_id = metadata.get("source_component_instance_id")
+            if source_component_id is not None or source_instance_id is not None:
+                if not source_component_id or not source_instance_id:
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} requires both source component ID and incarnation UUID."
+                    )
+                if source_component_id not in component_ids:
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} references a missing source component."
+                    )
+                if str(source_instance_id) != self.program.engine.component_instance_id(str(source_component_id)):
+                    raise ValueError(
+                        f"Interlock {interlock.interlock_id!r} references a stale source component incarnation."
+                    )
         for binding in self.action_bindings:
             if binding.source_component in fbd_nodes:
                 available_outputs = set(fbd_nodes[binding.source_component].output_ports)
             elif binding.source_component in component_ids:
                 source_component = self.program.engine.get(binding.source_component)
                 available_outputs = set(source_component.output_names)
+                if binding.source_component_instance_id != self.program.engine.component_instance_id(binding.source_component):
+                    raise ValueError(f"Action binding {binding.control_id!r} references a stale component incarnation.")
             else:
                 raise ValueError(f"Action binding {binding.control_id!r} references a missing source component.")
             if binding.source_output not in available_outputs:
@@ -682,10 +707,28 @@ class ControlConfiguration:
                 )
             if binding.interlock_id is not None and binding.interlock_id not in interlock_ids:
                 raise ValueError(f"Action binding {binding.control_id!r} references missing interlock {binding.interlock_id!r}.")
+        for dependency in self.program.engine.explicit_dependencies():
+            if dependency.source_component not in component_ids or dependency.target_component not in component_ids:
+                raise ValueError("Control dependency references a missing component.")
+            if (
+                dependency.source_component_instance_id != self.program.engine.component_instance_id(dependency.source_component)
+                or dependency.target_component_instance_id != self.program.engine.component_instance_id(dependency.target_component)
+            ):
+                raise ValueError("Control dependency references a stale component incarnation.")
+        for connection in self.program.connections():
+            if (
+                connection.source_component_instance_id != self.program.engine.component_instance_id(connection.source_component)
+                or connection.target_component_instance_id != self.program.engine.component_instance_id(connection.target_component)
+            ):
+                raise ValueError("Control connection references a stale component incarnation.")
         for rung in self.program.rungs():
             for element in rung.elements:
                 if element.component_id not in component_ids:
                     raise ValueError(f"Rung {rung.rung_id!r} references missing component {element.component_id!r}.")
+                if element.component_instance_id != self.program.engine.component_instance_id(element.component_id):
+                    raise ValueError(
+                        f"Rung {rung.rung_id!r} contains a stale component incarnation reference for {element.component_id!r}."
+                    )
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
@@ -876,6 +919,18 @@ class ControlConfiguration:
             not item.get("source_component_instance_id") for item in binding_data
         ):
             raise ValueError("Schema v2 Control action binding is missing component incarnation identity.")
+        fbd_data = data.get("fbd_document")
+        fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
+        fbd_runtime_ids = {
+            cls.fbd_runtime_component_id(fbd_document.document_id, node.node_id)
+            for page in fbd_document.pages for node in page.nodes
+        } if fbd_document is not None else set()
+        if schema_version == 2 and any(
+            not item.get("source_component_instance_id")
+            and str(item.get("source_component", "")) not in fbd_runtime_ids
+            for item in binding_data
+        ):
+            raise ValueError("Schema v2 Control action binding is missing component incarnation identity.")
         bindings = tuple(
             ControlActionBinding(
                 control_id=str(item["control_id"]),
@@ -888,7 +943,10 @@ class ControlConfiguration:
                 interlock_id=item.get("interlock_id"),
                 source_component_instance_id=(
                     program.engine.component_instance_id(str(item["source_component"]))
-                    if schema_version == 1 else item.get("source_component_instance_id")
+                    if schema_version == 1 and str(item["source_component"]) in {
+                        record.component_id for record in program.engine.records()
+                    }
+                    else item.get("source_component_instance_id")
                 ),
             )
             for item in binding_data
@@ -902,8 +960,6 @@ class ControlConfiguration:
             ControlFeedbackBinding.from_dict(item)
             for item in data.get("feedback_bindings", ())
         )
-        fbd_data = data.get("fbd_document")
-        fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
         return cls(
             project_id=project_id,
             program=program,
