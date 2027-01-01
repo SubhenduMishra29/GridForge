@@ -99,6 +99,8 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
         self.setMouseTracking(True)
         self._application = application
         self._selection_manager = selection_manager
+        self._selection_changed_signal = selection_manager.selection_state_changed
+        self._scene_selection_signal = self._scene.selectionChanged
         self._adapter = adapter
         self._interaction = interaction
         self._presentation = presentation
@@ -112,19 +114,28 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
             return
-        self._selection_manager.selection_state_changed.connect(self._on_canonical_selection)
+        self._selection_changed_signal.connect(self._on_canonical_selection)
         self._selection_bound = True
 
     def dispose(self) -> None:
-        if self._disposed:
+        """Release exact selection and scene callbacks before base canvas teardown."""
+        if (
+            self._disposed
+            and not self._selection_bound
+            and self._selection_changed_signal is None
+            and self._scene_selection_signal is None
+        ):
             return
         self._disposed = True
         if self._selection_bound:
-            try:
-                self._selection_manager.selection_state_changed.disconnect(self._on_canonical_selection)
-            except (RuntimeError, TypeError):
-                pass
+            self._selection_changed_signal.disconnect(self._on_canonical_selection)
             self._selection_bound = False
+        if self._scene_selection_signal is not None:
+            self._scene_selection_signal.disconnect(self._on_scene_selection)
+            self._scene_selection_signal = None
+        self._selection_changed_signal = None
+        self._selection_manager = None
+        self._application = None
         super().dispose()
 
     @property
@@ -132,6 +143,8 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
         return self._presentation
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._scene.clear()
         self._nodes.clear()
         self._preview_line = None
@@ -501,7 +514,7 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
 
     def _on_scene_selection(self) -> None:
         """Keep canvas and canonical Protection selection in both directions."""
-        if self._interaction.active_tool != "select":
+        if self._disposed or self._interaction.active_tool != "select":
             return
         selected = [
             item
@@ -519,6 +532,8 @@ class ProtectionGraphicsSurface(EngineeringCanvasView):
         )
 
     def _on_canonical_selection(self, _selection_state: object) -> None:
+        if self._disposed or self._selection_manager is None:
+            return
         selected = {
             str(value)
             for value in self._selection_manager.get_selected_ids(
