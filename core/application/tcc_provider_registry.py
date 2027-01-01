@@ -268,6 +268,21 @@ class TCCProviderRegistry:
             raise TCCProviderResolutionError(
                 "TCC result request identity does not exactly match device, project, family and configuration revision."
             )
+        expected_catalogue_provenance = (
+            ("request_manufacturer", request.manufacturer),
+            ("request_equipment_model", request.equipment_model),
+            ("request_characteristic_id", request.characteristic_id),
+            ("request_catalogue_revision", request.catalogue_revision),
+        )
+        mismatches = tuple(
+            field_name for field_name, expected_value in expected_catalogue_provenance
+            if getattr(result, field_name) != expected_value
+        )
+        if mismatches:
+            raise TCCProviderResolutionError(
+                "TCC result is not bound to the exact requested manufacturer/model/characteristic/catalogue identity: "
+                + ", ".join(mismatches) + "."
+            )
         if result.characteristic_id != request.characteristic_id:
             raise TCCProviderResolutionError(
                 "TCC result characteristic does not match the exact requested catalogue characteristic."
