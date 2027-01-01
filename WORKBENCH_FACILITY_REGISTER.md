@@ -1047,3 +1047,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 
 
 WB-121 continuation: the Application TCC configuration service now exposes a transaction-journalled aggregate replacement boundary fenced to exact project and activation generation. Existing device/family identities cannot be silently removed; changed records must preserve configuration identity and advance revision exactly once. Command registration and user-facing create/update/commission/revoke workflows remain pending. Tests authored but not executed.
+
+
+### WB-124 — commissioned-only TCC calculation engine — 2027-01-01
+
+**Status: APPLICATION CALCULATION SERVICE IMPLEMENTED; COMPOSITION-ROOT/UI WIRING PENDING.** The new service calculates only exact commissioned TCC device configurations for the active project generation, validates canonical Protection association and exact provider/plugin/version/family/catalogue identity, preserves provider source evidence and rejects stale state after provider execution. Results are composed with the existing Protection Study coordination engine and breaker timing evidence. No inferred settings, generated manufacturer data, CT scaling or clearing-time assumptions are introduced. Runtime/test/GUI/numerical acceptance has not been performed.
