@@ -1267,6 +1267,64 @@ class ProtectionConfigurationService:
                 identities.add(value.strip())
         return frozenset(identities)
 
+    @staticmethod
+    def _protection_zone_equipment_components(
+        resolver: ConnectivityResolver,
+        equipment: Any,
+    ) -> tuple[frozenset[TopologyEndpointReference], ...]:
+        """Resolve every explicit electrical endpoint component owned by equipment.
+
+        Bus objects participate through their canonical Bus attachment vertices;
+        terminal-owning equipment participates through its declared Core terminal
+        roles. No equipment-name, display-order or inferred adjacency is used.
+        """
+        if isinstance(equipment, Bus):
+            bus_references = {
+                reference
+                for source, targets in resolver.resolve().topology_adjacency
+                for reference in (source, *targets)
+                if reference.is_bus
+                and reference.bus_reference.object_id == equipment.id
+            }
+            return tuple(
+                frozenset(resolver.topology_component(reference))
+                for reference in sorted(bus_references, key=lambda item: str(item))
+            )
+
+        terminals = tuple(getattr(equipment, "terminals", ()))
+        components = []
+        for terminal in terminals:
+            owner = terminal.owner
+            if owner is not equipment:
+                raise ValueError("Equipment terminal owner does not match the canonical equipment identity.")
+            equipment_type = EquipmentType(str(equipment.element_type).strip().lower())
+            endpoint = EndpointReference.terminal(
+                equipment_type=equipment_type,
+                equipment_id=equipment.id,
+                terminal_role=terminal.role,
+            )
+            components.append(
+                frozenset(
+                    resolver.topology_component(
+                        TopologyEndpointReference.from_terminal(endpoint)
+                    )
+                )
+            )
+        return tuple(components)
+
+    @staticmethod
+    def _protection_zone_binding_component(
+        resolver: ConnectivityResolver,
+        binding: ProtectionMeasurementBinding,
+    ) -> frozenset[TopologyEndpointReference]:
+        endpoint = binding.source_endpoint_reference
+        topology_endpoint = (
+            TopologyEndpointReference.from_bus(endpoint)
+            if endpoint.is_bus
+            else TopologyEndpointReference.from_terminal(endpoint)
+        )
+        return frozenset(resolver.topology_component(topology_endpoint))
+
     def _validate_protection_zone_target(
         self, zone: ProtectionZoneConfiguration
     ) -> None:
@@ -1405,6 +1463,84 @@ class ProtectionConfigurationService:
                             "diagnostics": matching,
                         },
                     )
+
+            # WB-135: validate the actual endpoint graph, not just the
+            # existence of equipment IDs and an unchanged topology revision.
+            # Every member function must have its own current boundary binding,
+            # and each binding's CT primary component must touch the protected
+            # object's explicit electrical component.
+            bindings_by_element = {
+                element.element_id: tuple(
+                    binding for binding in bindings
+                    if binding.protection_element_id == element.element_id
+                )
+                for element in member_elements
+            }
+            uncovered_elements = tuple(
+                element_id for element_id, element_bindings in bindings_by_element.items()
+                if not element_bindings
+            )
+            if uncovered_elements:
+                raise DomainError(
+                    code="PROTECTION_ZONE_ELEMENT_BOUNDARY_UNCOVERED",
+                    message="Every commissioned Protection function requires an explicit current-measurement boundary binding.",
+                    details={"zone_id": zone.zone_id, "protection_element_ids": uncovered_elements},
+                )
+            try:
+                resolver = ConnectivityResolver(network)
+                protected_components = self._protection_zone_equipment_components(
+                    resolver, protected_object
+                )
+                protected_endpoints = frozenset(
+                    endpoint for component in protected_components for endpoint in component
+                )
+                if not protected_endpoints:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_PROTECTED_OBJECT_UNCONNECTED",
+                        message="The protected object has no explicit endpoint in the authoritative topology graph.",
+                        details={"zone_id": zone.zone_id, "protected_object_id": zone.protected_object_id},
+                    )
+                for binding in bindings:
+                    binding_component = self._protection_zone_binding_component(
+                        resolver, binding
+                    )
+                    if not binding_component.intersection(protected_endpoints):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_MEASUREMENT_OUTSIDE_BOUNDARY",
+                            message="A commissioned CT measurement boundary is not electrically connected to the declared protected object.",
+                            details={
+                                "zone_id": zone.zone_id,
+                                "binding_id": binding.binding_id,
+                                "protection_element_id": binding.protection_element_id,
+                                "protected_object_id": zone.protected_object_id,
+                            },
+                        )
+                for breaker_id in zone.trip_target_ids:
+                    breaker = network.get_by_identity(breaker_id)
+                    breaker_components = self._protection_zone_equipment_components(
+                        resolver, breaker
+                    )
+                    if not any(
+                        component.intersection(protected_endpoints)
+                        for component in breaker_components
+                    ):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TRIP_PATH_UNREACHABLE",
+                            message="A declared breaker trip target has no explicit electrical terminal path to the protected object's topology component.",
+                            details={
+                                "zone_id": zone.zone_id,
+                                "breaker_id": breaker_id,
+                                "protected_object_id": zone.protected_object_id,
+                            },
+                        )
+            except DomainError:
+                raise
+            except (TypeError, ValueError, KeyError, AttributeError, RuntimeError) as exc:
+                raise DomainError(
+                    code="PROTECTION_ZONE_TOPOLOGY_RESOLUTION_FAILED",
+                    message="Protection zone endpoint reachability could not be proven from the authoritative Core topology.",
+                    details={"zone_id": zone.zone_id, "reason": str(exc)},
+                ) from exc
 
     @staticmethod
     def _protection_zone_result(
