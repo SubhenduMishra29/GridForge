@@ -11315,6 +11315,25 @@ class Application:
             ))
         return tuple(result)
 
+    def read_tcc_device_configurations(self):
+        """Return detached immutable TCC device configurations for the active project."""
+        lifecycle = self.project_lifecycle
+        context = lifecycle.context
+        if (
+            not lifecycle.has_project
+            or lifecycle.state != "ACTIVE"
+            or context is None
+        ):
+            raise RuntimeError("TCC configuration read requires an active project.")
+        service = getattr(self, "tcc_device_configuration_service", None)
+        if service is None:
+            raise RuntimeError("Application TCC device configuration service is unavailable.")
+        snapshot = service.snapshot(
+            str(context.project_id),
+            int(lifecycle.activation_generation),
+        )
+        return tuple(snapshot.devices)
+
     def read_physical_relay_configuration(
         self, relay_id: str
     ) -> PhysicalRelayConfigurationReadModel:
