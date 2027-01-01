@@ -5252,3 +5252,27 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Verification remains source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
 
 - [x] Add immutable accepted fuel-flow history, time interpolation, initial steady-state prehistory and method-of-steps `dt <= Teng` fencing for positive engine transport delay.
+
+
+## WB-136 — Protection Zone end-to-end commissioning — source implemented 2027-01-01
+- [x] Preserve ideal Breaker pole paths in phase-domain admittance preparation as explicit MNA constraints; extract exact pole-current multipliers rather than using adjacent branch or fault-bus currents.
+- [x] Emit canonical Breaker A/B/C conductor-current records at exact FROM/TO terminal identities with project, activation generation, topology, physical node and internal pole-path provenance.
+- [x] Derive per-scenario symmetrical RMS interrupting duty from exact Breaker terminal records and revalidate against the current Study and live Breaker rating/voltage.
+- [x] Add sealed, calculated-scenario ANSI 67 voltage/current phasor snapshots and preserve actual comparator direction, phase pair, channel IDs, physical CT/PT-CVT reference basis, polarity and operating/trip state in immutable evidence.
+- [x] Evaluate polarized direction even when current pickup is absent; keep calculated Study snapshots distinct from live telemetry/acquisition frames.
+- [x] Validate each primary/backup ANSI 67 decision against the exact Study scenario and reject missing, stale, tampered or direction-mismatched evidence. Instantaneous ANSI 67 selectivity is not represented as inverse-time 51/51N CTI.
+- [x] Add Application-side detached commissioning-candidate preparation; final persistence is through `UpdateProtectionZoneCommand` and the transactional commissioning validator.
+- [x] Extend the native Protection Zones panel with exact feeder-root terminal selection, ordered CT sequence, directional relationship entry and Study-backed commissioning action.
+- [ ] Run focused solver/protection tests, import/compile checks and authorized numerical, GUI, save/reopen, undo/redo and engineering acceptance. These checks were not run in this source-only tranche.
+- **Disposition:** Source implementation on a fresh branch from the latest #2022 head. End-to-end numerical/runtime/GUI acceptance is not claimed.
+
+- **PR disposition:** Draft PR #2256 is open and mergeable against the #2022 continuation branch at base `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; no root-main merge was performed. Earlier WB-136 drafts remain preserved.
+
+- [x] Source exact Breaker current bases from canonical Bus nominal voltage; cross-check adjacent physical branch bases and reject ambiguous/mismatched ideal parallel paths.
+
+
+### WB-136 continuation reconciliation — 2027-01-01
+- [x] Preserve both concurrent #2022 commits (`b440f3a`, `28b85ac`) through non-destructive merge commit `bff5981eafd7e7b35b8521066ff5419cc946eaa3`.
+- [x] Carry forward the canonical accepted-step observer implementation in `core/solver/dynamics/integrator.py` and the WB-125 register entry without dropping WB-136 records.
+- [x] Verify branch graph against current #2022: 42 commits ahead, 0 behind; PR #2256 remains open/Draft and mergeable.
+- [ ] Focused solver/protection tests, numerical current-direction and phasor acceptance, GUI and save/reopen/undo/redo acceptance remain outstanding and were not run.
