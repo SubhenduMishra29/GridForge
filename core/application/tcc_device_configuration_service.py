@@ -241,6 +241,7 @@ class TCCDeviceConfigurationService:
             status=TCCConfigurationStatus.REVOKED,
             revoked_by=authorization.authenticated_principal_id,
             revocation_record_id=authorization.authorization_id,
+            revocation_reason=reason.strip(),
         )
         replacement = TCCProjectConfiguration(project_id, tuple(
             revoked if item.configuration_id == configuration_id else item for item in current.devices
