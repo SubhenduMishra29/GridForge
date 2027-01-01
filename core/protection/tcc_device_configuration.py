@@ -76,6 +76,9 @@ class TCCConfigurationEvidence:
     def from_dict(cls, data: Mapping[str, Any]) -> "TCCConfigurationEvidence":
         if not isinstance(data, Mapping):
             raise TypeError("TCC evidence must be an object.")
+        expected = {"evidence_id", "source_kind", "document_title", "document_revision", "page_reference", "locator", "source_uri"}
+        if set(data) != expected:
+            raise ValueError("TCC evidence fields do not match the mandatory schema-14 contract.")
         return cls(
             evidence_id=data["evidence_id"], source_kind=TCCInputSourceKind(data["source_kind"]),
             document_title=data["document_title"], document_revision=data["document_revision"],
@@ -122,8 +125,11 @@ class TCCConfiguredInput:
     def from_dict(cls, data: Mapping[str, Any]) -> "TCCConfiguredInput":
         if not isinstance(data, Mapping):
             raise TypeError("TCC configured input must be an object.")
+        expected = {"name", "value", "unit", "source_kind", "evidence_ids"}
+        if set(data) != expected:
+            raise ValueError("TCC configured-input fields do not match the mandatory schema-14 contract.")
         return cls(data["name"], data["value"], data["unit"],
-                   TCCInputSourceKind(data["source_kind"]), tuple(data.get("evidence_ids", ())))
+                   TCCInputSourceKind(data["source_kind"]), tuple(data["evidence_ids"]))
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +153,7 @@ class TCCDeviceConfiguration:
     evidence: tuple[TCCConfigurationEvidence, ...] = ()
     status: TCCConfigurationStatus = TCCConfigurationStatus.DRAFT
     prepared_by: str | None = None
+    verified_by: str | None = None
     commissioned_by: str | None = None
     commissioning_record_id: str | None = None
     revoked_by: str | None = None
@@ -189,26 +196,26 @@ class TCCDeviceConfiguration:
             raise ValueError("TCC configuration evidence IDs must be unique.")
         object.__setattr__(self, "evidence", evidence)
         available_evidence = set(evidence_ids)
+        evidence_by_id = {item.evidence_id: item for item in evidence}
         for item in inputs:
             if not set(item.evidence_ids).issubset(available_evidence):
                 raise ValueError(f"TCC input {item.name!r} references evidence absent from this configuration.")
-        for field_name in ("prepared_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"):
+            if item.source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not item.evidence_ids:
+                raise ValueError(f"TCC input {item.name!r} has no evidence supporting its configured value.")
+            for evidence_id in item.evidence_ids:
+                source = evidence_by_id[evidence_id]
+                if source.source_kind is not item.source_kind:
+                    raise ValueError(f"TCC input {item.name!r} source kind does not match referenced evidence {evidence_id!r}.")
+        for field_name in ("prepared_by", "verified_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"):
             value = getattr(self, field_name)
             if value is not None:
                 object.__setattr__(self, field_name, _text(value, field_name))
         if self.status in {TCCConfigurationStatus.COMMISSIONED, TCCConfigurationStatus.REVOKED}:
-            if not self.commissioned_by or not self.commissioning_record_id:
-                raise ValueError("Commissioned/revoked TCC configuration requires engineer and commissioning-record identity.")
-            if not any(
-                item.source_kind in {
-                    TCCInputSourceKind.MANUFACTURER_PUBLICATION,
-                    TCCInputSourceKind.STANDARD_PUBLICATION,
-                    TCCInputSourceKind.COMMISSIONING_TEST,
-                }
-                for item in evidence
-            ):
-                raise ValueError("Commissioned/revoked TCC configuration requires manufacturer, standard, or commissioning-test evidence.")
-        elif self.commissioned_by is not None or self.commissioning_record_id is not None:
+            if not self.prepared_by or not self.verified_by or not self.commissioned_by or not self.commissioning_record_id:
+                raise ValueError("Commissioned/revoked TCC configuration requires prepared, verified, approved and commissioning-record identities.")
+            if any(item.source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not item.evidence_ids for item in inputs):
+                raise ValueError("Every publication/test-derived commissioned input requires directly linked evidence.")
+        elif self.prepared_by is not None or self.verified_by is not None or self.commissioned_by is not None or self.commissioning_record_id is not None:
             raise ValueError("Draft TCC configuration cannot carry commissioning disposition fields.")
         if self.status is TCCConfigurationStatus.REVOKED:
             if not self.revoked_by or not self.revocation_record_id or not self.revocation_reason:
@@ -227,7 +234,7 @@ class TCCDeviceConfiguration:
             "characteristic_id": self.characteristic_id, "catalogue_revision": self.catalogue_revision,
             "inputs": [item.to_dict() for item in self.inputs],
             "evidence": [item.to_dict() for item in self.evidence], "status": self.status.value,
-            "prepared_by": self.prepared_by, "commissioned_by": self.commissioned_by,
+            "prepared_by": self.prepared_by, "verified_by": self.verified_by, "commissioned_by": self.commissioned_by,
             "commissioning_record_id": self.commissioning_record_id,
             "revoked_by": self.revoked_by, "revocation_record_id": self.revocation_record_id,
             "revocation_reason": self.revocation_reason,
@@ -237,6 +244,9 @@ class TCCDeviceConfiguration:
     def from_dict(cls, data: Mapping[str, Any]) -> "TCCDeviceConfiguration":
         if not isinstance(data, Mapping):
             raise TypeError("TCC device configuration must be an object.")
+        expected = {"configuration_id", "project_id", "equipment_id", "configuration_revision", "device_family", "provider_id", "provider_version", "plugin_id", "manufacturer", "model", "characteristic_id", "catalogue_revision", "inputs", "protection_element_id", "evidence", "status", "prepared_by", "verified_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"}
+        if set(data) != expected:
+            raise ValueError("TCC device fields do not match the mandatory schema-14 contract.")
         return cls(
             configuration_id=data["configuration_id"], project_id=data["project_id"],
             equipment_id=data["equipment_id"], protection_element_id=data.get("protection_element_id"),
@@ -248,7 +258,7 @@ class TCCDeviceConfiguration:
             inputs=tuple(TCCConfiguredInput.from_dict(item) for item in data["inputs"]),
             evidence=tuple(TCCConfigurationEvidence.from_dict(item) for item in data.get("evidence", ())),
             status=TCCConfigurationStatus(data.get("status", "draft")),
-            prepared_by=data.get("prepared_by"), commissioned_by=data.get("commissioned_by"),
+            prepared_by=data["prepared_by"], verified_by=data["verified_by"], commissioned_by=data["commissioned_by"],
             commissioning_record_id=data.get("commissioning_record_id"),
             revoked_by=data.get("revoked_by"), revocation_record_id=data.get("revocation_record_id"),
             revocation_reason=data.get("revocation_reason"),
@@ -284,7 +294,9 @@ class TCCProjectConfiguration:
     def from_dict(cls, data: Mapping[str, Any]) -> "TCCProjectConfiguration":
         if not isinstance(data, Mapping):
             raise TypeError("TCC project configuration must be an object.")
-        return cls(data["project_id"], tuple(TCCDeviceConfiguration.from_dict(item) for item in data.get("devices", ())))
+        if set(data) != {"project_id", "devices"}:
+            raise ValueError("TCC project fields do not match the mandatory schema-14 contract.")
+        return cls(data["project_id"], tuple(TCCDeviceConfiguration.from_dict(item) for item in data["devices"]))
 
 
 __all__ = [
