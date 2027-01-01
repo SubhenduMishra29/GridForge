@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
-from uuid import uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from .action import ControlActionBinding
 from .decision import ControlActionType
@@ -95,7 +95,7 @@ class DynamicControlAssociation:
     input_mappings: Mapping[str, str] = field(default_factory=dict)
     output_mappings: Mapping[str, str] = field(default_factory=dict)
     initialization_policy: str = "operating_point"
-    schema_version: int = 1
+    schema_version: int = 2
 
     def __post_init__(self) -> None:
         for name in ("association_id", "machine_id", "controller_id", "controller_type", "plugin_id"):
@@ -693,46 +693,226 @@ class ControlConfiguration:
         ladder_ids = {
             element.component_id for rung in self.program.rungs() for element in rung.elements
         }
-        components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records() if record.component_id in ladder_ids and record.component_id not in fbd_ids]
-        rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
+        components = [
+            {
+                "component_id": record.component_id,
+                "component_instance_id": record.component_instance_id,
+                "component_type": record.component_type,
+                "order": record.order,
+                "configuration": _component_configuration(record.component),
+            }
+            for record in self.program.engine.records()
+            if record.component_id in ladder_ids and record.component_id not in fbd_ids
+        ]
+        rungs = [
+            {
+                "rung_id": rung.rung_id,
+                "order": rung.order,
+                "enabled": rung.enabled,
+                "elements": [
+                    {
+                        "component_id": element.component_id,
+                        "component_instance_id": self.program.engine.component_instance_id(element.component_id),
+                        "position": element.position,
+                    }
+                    for element in rung.elements
+                ],
+            }
+            for rung in self.program.rungs()
+        ]
         fbd_document_data = self.fbd_document.to_dict() if self.fbd_document is not None else None
         if fbd_document_data is not None:
             # FBD node coordinates are presentation state owned by ControlFBDLayout.
-            # Keep the engineering graph free of canvas geometry in every package write.
             for page in fbd_document_data.get("pages", ()):
                 for node in page.get("nodes", ()):
                     node.pop("x", None)
                     node.pop("y", None)
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings], "fbd_document": fbd_document_data}
+        return {
+            "schema_version": 2,
+            "project_id": self.project_id,
+            "program": {
+                "program_id": self.program.program_id,
+                "rungs": rungs,
+                "components": components,
+                "connections": [
+                    {
+                        "source_component": item.source_component,
+                        "source_output": item.source_output,
+                        "target_component": item.target_component,
+                        "target_input": item.target_input,
+                        "source_component_instance_id": item.source_component_instance_id,
+                        "target_component_instance_id": item.target_component_instance_id,
+                    }
+                    for item in self.program.connections()
+                    if item.source_component in ladder_ids and item.target_component in ladder_ids
+                ],
+                "dependencies": [
+                    {
+                        "source_component": item.source_component,
+                        "target_component": item.target_component,
+                        "source_component_instance_id": item.source_component_instance_id,
+                        "target_component_instance_id": item.target_component_instance_id,
+                    }
+                    for item in self.program.engine.explicit_dependencies()
+                    if item.source_component in ladder_ids and item.target_component in ladder_ids
+                ],
+            },
+            "action_bindings": [
+                {
+                    "control_id": item.control_id,
+                    "source_component": item.source_component,
+                    "source_output": item.source_output,
+                    "target_equipment_id": item.target_equipment_id,
+                    "action_type": item.action_type.value,
+                    "reason": item.reason,
+                    "target_equipment_type": item.target_equipment_type,
+                    "interlock_id": item.interlock_id,
+                    "source_component_instance_id": item.source_component_instance_id,
+                }
+                for item in self.action_bindings
+            ],
+            "interlocks": [item.to_dict() for item in self.interlocks],
+            "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations],
+            "feedback_bindings": [item.to_dict() for item in self.feedback_bindings],
+            "fbd_document": fbd_document_data,
+        }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
+        if not isinstance(data, Mapping):
+            raise TypeError("Control configuration data must be a mapping.")
+        schema_version = data.get("schema_version", 1)
+        if type(schema_version) is not int or schema_version not in (1, 2):
+            raise ValueError(
+                f"Unsupported Control configuration schema_version {schema_version}; supported versions are 1 and 2."
+            )
         project_id = str(data["project_id"]).strip()
         program_data = dict(data.get("program") or {})
-        program = LadderProgram(str(program_data.get("program_id", "control")))
+        program_id = str(program_data.get("program_id", "control"))
+        program = LadderProgram(program_id)
         rung_data = tuple(program_data.get("rungs", ()))
         for rung in sorted(rung_data, key=lambda item: (int(item["order"]), str(item["rung_id"]))):
-            program.add_rung(str(rung["rung_id"]), order=int(rung["order"]), enabled=bool(rung.get("enabled", True)))
-        for item in sorted(program_data.get("components", ()), key=lambda item: (int(item.get("order", 0)), str(item["component_id"]))):
+            program.add_rung(
+                str(rung["rung_id"]),
+                order=int(rung["order"]),
+                enabled=bool(rung.get("enabled", True)),
+            )
+        for item in sorted(
+            program_data.get("components", ()),
+            key=lambda item: (int(item.get("order", 0)), str(item["component_id"])),
+        ):
             component_id = str(item["component_id"])
             component_type = str(item["component_type"])
             configuration = dict(item.get("configuration") or {})
+            if schema_version == 1:
+                component_instance_id = str(
+                    uuid5(NAMESPACE_URL, f"gridforge:control:v1:{project_id}:{program_id}:{component_id}")
+                )
+            else:
+                try:
+                    component_instance_id = str(UUID(str(item["component_instance_id"])))
+                except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                    raise ValueError(
+                        f"Persisted Control component {component_id!r} has an invalid component_instance_id."
+                    ) from exc
             component = _create_logic_component(component_id, component_type, configuration)
-            rung = next((r for r in rung_data if any(str(e["component_id"]) == component_id for e in r.get("elements", ()))), None)
+            rung = next(
+                (
+                    candidate for candidate in rung_data
+                    if any(str(element["component_id"]) == component_id for element in candidate.get("elements", ()))
+                ),
+                None,
+            )
             if rung is None:
                 raise ValueError(f"Persisted Control component {component_id!r} is not placed in a rung.")
-            element = next(e for e in rung.get("elements", ()) if str(e["component_id"]) == component_id)
-            program.restore_component(component, rung_id=str(rung["rung_id"]), position=int(element["position"]), order=int(item.get("order", 0)), state=component.initial_state())
+            element = next(
+                element for element in rung.get("elements", ())
+                if str(element["component_id"]) == component_id
+            )
+            if schema_version == 2 and str(element.get("component_instance_id", "")) != component_instance_id:
+                raise ValueError(
+                    f"Ladder reference for {component_id!r} has a mismatched component_instance_id."
+                )
+            program.restore_component(
+                component,
+                rung_id=str(rung["rung_id"]),
+                position=int(element["position"]),
+                order=int(item.get("order", 0)),
+                state=component.initial_state(),
+                component_instance_id=component_instance_id,
+            )
         for connection in program_data.get("connections", ()):
-            program.engine.connect(**dict(connection))
+            connection_data = dict(connection)
+            if schema_version == 2 and any(
+                not connection_data.get(key)
+                for key in ("source_component_instance_id", "target_component_instance_id")
+            ):
+                raise ValueError("Schema v2 Control connection is missing component incarnation identity.")
+            if schema_version == 1:
+                connection_data["source_component_instance_id"] = program.engine.component_instance_id(
+                    connection_data["source_component"]
+                )
+                connection_data["target_component_instance_id"] = program.engine.component_instance_id(
+                    connection_data["target_component"]
+                )
+            program.engine.connect(**connection_data)
         for dependency in program_data.get("dependencies", ()):
-            program.engine.add_dependency(**dict(dependency))
-        bindings = tuple(ControlActionBinding(control_id=str(item["control_id"]), source_component=str(item["source_component"]), source_output=str(item["source_output"]), target_equipment_id=str(item["target_equipment_id"]), action_type=ControlActionType(item["action_type"]), reason=str(item.get("reason", "Control action")), target_equipment_type=str(item.get("target_equipment_type", "breaker")), interlock_id=item.get("interlock_id")) for item in data.get("action_bindings", ()))
+            dependency_data = dict(dependency)
+            if schema_version == 2 and any(
+                not dependency_data.get(key)
+                for key in ("source_component_instance_id", "target_component_instance_id")
+            ):
+                raise ValueError("Schema v2 Control dependency is missing component incarnation identity.")
+            if schema_version == 1:
+                dependency_data["source_component_instance_id"] = program.engine.component_instance_id(
+                    dependency_data["source_component"]
+                )
+                dependency_data["target_component_instance_id"] = program.engine.component_instance_id(
+                    dependency_data["target_component"]
+                )
+            program.engine.add_dependency(**dependency_data)
+        binding_data = tuple(data.get("action_bindings", ()))
+        if schema_version == 2 and any(
+            not item.get("source_component_instance_id") for item in binding_data
+        ):
+            raise ValueError("Schema v2 Control action binding is missing component incarnation identity.")
+        bindings = tuple(
+            ControlActionBinding(
+                control_id=str(item["control_id"]),
+                source_component=str(item["source_component"]),
+                source_output=str(item["source_output"]),
+                target_equipment_id=str(item["target_equipment_id"]),
+                action_type=ControlActionType(item["action_type"]),
+                reason=str(item.get("reason", "Control action")),
+                target_equipment_type=str(item.get("target_equipment_type", "breaker")),
+                interlock_id=item.get("interlock_id"),
+                source_component_instance_id=(
+                    program.engine.component_instance_id(str(item["source_component"]))
+                    if schema_version == 1 else item.get("source_component_instance_id")
+                ),
+            )
+            for item in binding_data
+        )
         interlocks = tuple(InterlockConfiguration.from_dict(item) for item in data.get("interlocks", ()))
-        associations = tuple(DynamicControlAssociation.from_dict(item) for item in data.get("dynamic_control_associations", ()))
-        feedback_bindings = tuple(ControlFeedbackBinding.from_dict(item) for item in data.get("feedback_bindings", ()))
+        associations = tuple(
+            DynamicControlAssociation.from_dict(item)
+            for item in data.get("dynamic_control_associations", ())
+        )
+        feedback_bindings = tuple(
+            ControlFeedbackBinding.from_dict(item)
+            for item in data.get("feedback_bindings", ())
+        )
         fbd_data = data.get("fbd_document")
         fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
-        return cls(project_id=project_id, program=program, fbd_document=fbd_document, action_bindings=bindings, interlocks=interlocks, dynamic_control_associations=associations, feedback_bindings=feedback_bindings, schema_version=int(data.get("schema_version", 1)))
+        return cls(
+            project_id=project_id,
+            program=program,
+            fbd_document=fbd_document,
+            action_bindings=bindings,
+            interlocks=interlocks,
+            dynamic_control_associations=associations,
+            feedback_bindings=feedback_bindings,
+            schema_version=2,
+        )
 
 __all__ = ["ControlConfiguration", "InterlockConfiguration", "DynamicControlAssociation", "ControlFeedbackBinding", "SUPPORTED_CONTROL_COMPONENT_TYPES"]
