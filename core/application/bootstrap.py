@@ -73,6 +73,7 @@ from .breaker_timing_commissioning import (
     BreakerTimingEvidenceApplicationService,
 )
 from .tcc_coordination import TCCCoordinationApplicationService
+from .tcc_calculation_service import TCCCalculationApplicationService
 from .tcc_device_configuration_service import TCCDeviceConfigurationService
 from .tcc_device_configuration_handlers import TCCDeviceConfigurationCommandHandlers
 from .command import Command
@@ -1521,6 +1522,14 @@ def create_application(
         # protection target or recloser model identity. Keep those families
         # non-commissionable until their canonical association is modelled.
         return False
+
+    application.tcc_calculation_service = TCCCalculationApplicationService(
+        configuration_service=application.tcc_device_configuration_service,
+        provider_registry=application.tcc_provider_registry,
+        scope_provider=active_project_scope,
+        association_validator=validate_tcc_configuration_association,
+        breaker_timing_evidence_service=application.breaker_timing_evidence_service,
+    )
 
     application.register_extension_handler_factory(
         "tcc_device_configuration",
