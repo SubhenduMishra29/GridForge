@@ -44,3 +44,10 @@
 - Changed files were fetched back from the implementation branch after writes.
 - No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI/event-loop, visual, numerical or engineering acceptance checks were run.
 - Status: **implemented in source / acceptance pending**.
+
+## Follow-up correction — action-target alias normalization
+
+- Centralized action-target type normalization for TCC/SLD association checks. Canonical lower-case, underscore, hyphen and whitespace spellings are normalized consistently.
+- Recognized explicit SLD trip-device target families include breaker/circuit-breaker, switch, disconnector, fuse, motor/motor-protection and trip-unit aliases.
+- Provider request metadata, SLD-to-relay resolution, curve-to-SLD mapping and breaker evidence association now use the same normalized type policy. This removes the previous inconsistency where a circuit-breaker alias could be retained as breaker evidence but missed by linked SLD selection.
+- Source fetch-back confirms the shared helper is used at each of those call sites. No tests or runtime checks were run.
