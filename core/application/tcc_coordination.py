@@ -96,9 +96,11 @@ class TCCCoordinationSnapshot:
             raise TypeError("grades must contain CoordinationGrade values.")
         if any(not isinstance(item, BreakerTimingEvidence) for item in evidence):
             raise TypeError("breaker_timing_evidence must contain typed evidence records.")
-        device_ids = [item.device_id for item in curves]
-        if len(device_ids) != len(set(device_ids)):
-            raise ValueError("TCC curves must have unique canonical device identities.")
+        device_function_keys = [(item.device_id, item.function_id) for item in curves]
+        if len(device_function_keys) != len(set(device_function_keys)):
+            raise ValueError(
+                "TCC curves must have unique canonical device/Protection-function identities."
+            )
         function_ids = [item.function_id for item in curves if item.function_id is not None]
         if len(function_ids) != len(set(function_ids)):
             raise ValueError("A Protection function may have only one displayed characteristic.")
