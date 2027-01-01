@@ -228,7 +228,7 @@ class ControlConfiguration:
     action_bindings: tuple[ControlActionBinding, ...] = ()
     interlocks: tuple[InterlockConfiguration, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
-    schema_version: int = 1
+    schema_version: int = 2
     fbd_document: FBDDocument | None = None
     feedback_bindings: tuple[ControlFeedbackBinding, ...] = ()
 
