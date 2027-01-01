@@ -1824,6 +1824,9 @@ class ProtectionConfigurationService:
             study is None or network is None
             or getattr(study, "project_id", None) != active.project_id
             or getattr(study, "topology_revision", None) != getattr(network, "topology_revision", None)
+            or zone.topology_revision != getattr(network, "topology_revision", None)
+            or not bool(getattr(network, "topology_valid", False))
+            or bool(getattr(network, "topology_dirty", True))
             or getattr(study, "measurement_snapshot_evaluated", True)
             or not getattr(study, "fault_scenarios", ())
         ):
