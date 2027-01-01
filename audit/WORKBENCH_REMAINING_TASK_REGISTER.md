@@ -5135,3 +5135,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve and validate FBD page/node geometry through project clone and fork.
 - [x] Restore Control schema-v2 component-incarnation persistence and clone/fork remapping required by the whole-project duplication path.
 - [ ] Execute authorized FBD save/reopen, clone/fork geometry, commissioning UI, provider authorization and accessibility acceptance. Tests/imports/compilation/CI/runtime/GUI/numerical checks were not run.
+
+
+## WB-133/WB-134 — TCC and Protection Zone integrity — 2027-01-01
+
+- [x] Reapply WB-133 to refreshed #2022 head `eede714424a25b6efdbda8e016ece43d08f904c6`: require exact current-measurement binding and live CT P1/P2 commissioning/topology validation for the selected TCC Protection function.
+- [x] Require commissioned Protection Zones to match the active Core Network topology revision.
+- [x] Require explicit breaker trip/open action mappings for every member Protection function and exact equality with the zone trip-target set.
+- [x] Require current-measurement boundary bindings and revalidate their exact CT association evidence before zone commissioning/update.
+- [ ] Add and run focused tests for stale topology, incomplete/mismatched action targets, invalid CT associations, and draft-zone compatibility.
+- [ ] Implement explicit protected-object/terminal reachability and selective grading only after the canonical Core topology contract can prove the relationship without inference.
+- [ ] Complete zone authoring UI, project switch/save-reopen, undo/redo and engineering acceptance.
+- **Disposition:** source-only implementation on `protection/wb133-wb134-zone-integrity-2027-01-01`, based on refreshed #2022 head `eede714424a25b6efdbda8e016ece43d08f904c6`. FBD remains paused.
