@@ -2948,6 +2948,7 @@ class ProtectionWorkspace(QWidget):
                 ("Protection zoom listener", lambda: self._canvas.navigation_controller.remove_zoom_changed_listener(self._zoom_changed_listener)),
                 ("Protection canvas", self._canvas.dispose),
                 ("Protection inspector", self._inspector.dispose),
+                ("Protection measurement binding editor", self._binding_editor.dispose),
                 ("Protection zone panel", self._zone_panel.dispose),
                 ("Protection status", self._status.dispose),
                 ("Protection diagnostics", self._diagnostics.dispose),
