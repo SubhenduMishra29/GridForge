@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from ui.core.qt import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
+from ui.core.qt import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
@@ -53,6 +53,28 @@ class InstrumentationWorkspace(QWidget):
         self._scope_label.setObjectName("InstrumentationProjectScope")
         self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
         self._refresh_button.clicked.connect(self.refresh)
+        self._instrument_selector = QComboBox(self)
+        self._instrument_selector.setObjectName("TemperatureCommissioningInstrumentSelector")
+        self._instrument_selector.setAccessibleName("Temperature instrument for commissioning")
+        self._instrument_selector.setAccessibleDescription(
+            "Select an existing temperature instrument to inspect and manage its commissioning record."
+        )
+        self._commissioning_status = QLabel("No temperature instrument selected.", self)
+        self._commissioning_status.setObjectName("TemperatureCommissioningStatus")
+        self._commissioning_status.setAccessibleName("Temperature instrument commissioning status")
+        self._commissioning_status.setWordWrap(True)
+        self._commissioning_reason = QLineEdit(self)
+        self._commissioning_reason.setObjectName("TemperatureCommissioningRevocationReason")
+        self._commissioning_reason.setPlaceholderText("Reason required for revocation")
+        self._commissioning_reason.setAccessibleName("Temperature commissioning revocation reason")
+        self._approve_commissioning = QPushButton("Approve commissioning", self)
+        self._approve_commissioning.setObjectName("ApproveTemperatureCommissioning")
+        self._revoke_commissioning = QPushButton("Revoke commissioning", self)
+        self._revoke_commissioning.setObjectName("RevokeTemperatureCommissioning")
+        self._instrument_details: dict[str, Any] = {}
+        self._instrument_selector.currentIndexChanged.connect(self._update_commissioning_controls)
+        self._approve_commissioning.clicked.connect(self._approve_selected_instrument)
+        self._revoke_commissioning.clicked.connect(self._revoke_selected_instrument)
         self._table = QTableWidget(0, 32, self)
         self._table.setObjectName("InstrumentationEquipmentTerminalTable")
         self._table.setHorizontalHeaderLabels((
@@ -75,6 +97,16 @@ class InstrumentationWorkspace(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._scope_label)
         layout.addWidget(self._refresh_button)
+        commissioning_selection = QHBoxLayout()
+        commissioning_selection.addWidget(QLabel("Temperature instrument", self))
+        commissioning_selection.addWidget(self._instrument_selector, 1)
+        commissioning_selection.addWidget(self._commissioning_status, 2)
+        layout.addLayout(commissioning_selection)
+        commissioning_actions = QHBoxLayout()
+        commissioning_actions.addWidget(self._commissioning_reason, 2)
+        commissioning_actions.addWidget(self._approve_commissioning)
+        commissioning_actions.addWidget(self._revoke_commissioning)
+        layout.addLayout(commissioning_actions)
         layout.addWidget(self._table)
         self.refresh_requested.connect(self.refresh)
         event_bus = getattr(application, "event_bus", None)
@@ -101,6 +133,7 @@ class InstrumentationWorkspace(QWidget):
         except RuntimeError:
             self._table.setRowCount(0)
             self._scope_label.setText("No active instrumentation project")
+            self._populate_commissioning_instruments(())
             return
         try:
             acquisition_snapshot = self._application.read_instrumentation_acquisition_status()
@@ -132,6 +165,7 @@ class InstrumentationWorkspace(QWidget):
         except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
             instrument_details = ()
             instrument_details_error = str(exc)
+        self._populate_commissioning_instruments(instrument_details)
         by_instrument_sensor: dict[str, list[Any]] = {}
         for item in instrument_details:
             by_instrument_sensor.setdefault(item.sensor_equipment_id, []).append(item)
@@ -263,6 +297,107 @@ class InstrumentationWorkspace(QWidget):
                         cell.setToolTip("\n".join(tooltip_parts))
                 self._table.setItem(row, column, cell)
         self._table.resizeColumnsToContents()
+
+    def _populate_commissioning_instruments(self, instruments: object) -> None:
+        """Refresh the selector from the active Application temperature read models."""
+        records = tuple(instruments or ())
+        previous_id = self._instrument_selector.currentData()
+        self._instrument_details = {
+            str(item.instrument_id): item
+            for item in records
+            if isinstance(getattr(item, "instrument_id", None), str)
+        }
+        self._instrument_selector.blockSignals(True)
+        self._instrument_selector.clear()
+        for item in records:
+            instrument_id = str(getattr(item, "instrument_id", "")).strip()
+            if not instrument_id:
+                continue
+            label = (
+                f"{getattr(item, 'tag', instrument_id)} · "
+                f"{getattr(item, 'service', 'Temperature')} · {instrument_id}"
+            )
+            self._instrument_selector.addItem(label, instrument_id)
+        selected_index = 0
+        if previous_id:
+            for index in range(self._instrument_selector.count()):
+                if self._instrument_selector.itemData(index) == previous_id:
+                    selected_index = index
+                    break
+        if self._instrument_selector.count():
+            self._instrument_selector.setCurrentIndex(selected_index)
+        self._instrument_selector.blockSignals(False)
+        self._update_commissioning_controls()
+
+    def _update_commissioning_controls(self, *_args: object) -> None:
+        """Project trusted Application qualification and enforce the Edit Mode affordance."""
+        instrument_id = self._instrument_selector.currentData()
+        detail = self._instrument_details.get(str(instrument_id)) if instrument_id else None
+        if detail is None:
+            self._commissioning_status.setText("No temperature instrument is available for commissioning.")
+            self._commissioning_status.setToolTip("")
+            self._approve_commissioning.setEnabled(False)
+            self._revoke_commissioning.setEnabled(False)
+            self._commissioning_reason.setEnabled(False)
+            return
+        history = tuple(getattr(detail, "commissioning_history", ()))
+        latest = max(history, key=lambda item: int(item.get("revision", 0))) if history else None
+        qualification = str(getattr(detail, "channel_commissioning_status", "NOT COMMISSIONED"))
+        latest_text = (
+            f"Latest record r{latest.get('revision')}: {latest.get('action')}"
+            if latest is not None else "No provider-attested commissioning record"
+        )
+        diagnostics = tuple(getattr(detail, "channel_commissioning_diagnostics", ()))
+        self._commissioning_status.setText(f"{qualification} · {latest_text}")
+        self._commissioning_status.setToolTip("\n".join(str(item) for item in diagnostics))
+        mode = getattr(self._application, "workbench_mode", None)
+        mode_value = str(getattr(mode, "value", mode)).strip().lower()
+        edit_mode = mode_value == "edit"
+        self._instrument_selector.setEnabled(True)
+        self._approve_commissioning.setEnabled(edit_mode)
+        self._revoke_commissioning.setEnabled(
+            edit_mode and latest is not None and str(latest.get("action", "")).upper() == "APPROVED"
+        )
+        self._commissioning_reason.setEnabled(
+            edit_mode and latest is not None and str(latest.get("action", "")).upper() == "APPROVED"
+        )
+
+    def _approve_selected_instrument(self) -> None:
+        instrument_id = self._instrument_selector.currentData()
+        if not instrument_id:
+            self._commissioning_status.setText("Select a temperature instrument before approval.")
+            return
+        try:
+            record = self._application.approve_temperature_instrument_commissioning(str(instrument_id))
+        except Exception as exc:
+            self._commissioning_status.setText(f"Approval rejected: {exc}")
+            return
+        self._commissioning_status.setText(
+            f"Approval record r{record.revision} appended for {record.instrument_id}."
+        )
+        self.refresh()
+
+    def _revoke_selected_instrument(self) -> None:
+        instrument_id = self._instrument_selector.currentData()
+        reason = self._commissioning_reason.text().strip()
+        if not instrument_id:
+            self._commissioning_status.setText("Select a temperature instrument before revocation.")
+            return
+        if not reason:
+            self._commissioning_status.setText("A reason is required to revoke commissioning.")
+            return
+        try:
+            record = self._application.revoke_temperature_instrument_commissioning(
+                str(instrument_id), reason
+            )
+        except Exception as exc:
+            self._commissioning_status.setText(f"Revocation rejected: {exc}")
+            return
+        self._commissioning_reason.clear()
+        self._commissioning_status.setText(
+            f"Revocation record r{record.revision} appended for {record.instrument_id}."
+        )
+        self.refresh()
 
     def dispose(self) -> None:
         """Release only this projection's event subscriptions."""
