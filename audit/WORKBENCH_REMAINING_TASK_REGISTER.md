@@ -5148,7 +5148,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add focused tests for missing bindings, stale CT component fingerprints, missing commissioning evidence, unrelated invalid bindings and project/network activation changes.
 - [ ] Confirm protected-object/action-target/zone semantics for each supported TCC family before claiming complete physical protection-zone reachability.
 - [ ] Complete family-specific provider/editor workflows and authorized persistence, GUI, numerical and engineering acceptance.
-- **Disposition:** WB-133 source correction integrated into canonical #2022 continuation branch after rebasing/reapplying against current head. Madhuri's original #2248 branch and history are retained; PR #2248 is superseded and closed after canonical source reconciliation. Verification remains pending.
+- **Disposition:** WB-133 source correction integrated into canonical #2022 continuation branch after rebasing/reapplying against current head. Madhuri's original #2248 branch and history are retained; PR #2248 is closed unmerged (closed at 2027-01-01 09:11 UTC). Its source correction was separately reconciled onto the canonical continuation branch. Verification remains pending.
 
 
 ## WB-133 — Topology-aware Protection/TCC association gate — integrated 2027-01-01
