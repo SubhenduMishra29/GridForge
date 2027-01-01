@@ -101,6 +101,7 @@ class TCCDeviceConfigurationDialog(QDialog):
             self._source_kind.addItem(label, value)
         self._form.addRow("Scalar input source", self._source_kind)
         for name, label in (
+            ("evidence_id", "Exact evidence identity (must match provider source ID)"),
             ("document_title", "Evidence document title"),
             ("document_revision", "Evidence document revision"),
             ("page_reference", "Page / clause reference"),
@@ -231,10 +232,12 @@ class TCCDeviceConfigurationDialog(QDialog):
             evidence = ()
             evidence_ids: tuple[str, ...] = ()
             evidence_values = {name: edit.text().strip() for name, edit in self._evidence_edits.items()}
-            if any(evidence_values[name] for name in ("document_title", "document_revision", "page_reference", "locator", "source_uri")):
-                if not all(evidence_values[name] for name in ("document_title", "document_revision", "page_reference", "locator")):
-                    raise ValueError("Evidence requires document title, revision, page/clause and table/figure locator.")
-                evidence_id = f"tcc-evidence-{uuid4()}"
+            if any(evidence_values[name] for name in ("evidence_id", "document_title", "document_revision", "page_reference", "locator", "source_uri")):
+                if not all(evidence_values[name] for name in ("evidence_id", "document_title", "document_revision", "page_reference", "locator")):
+                    raise ValueError(
+                        "Evidence requires its exact identity, document title, revision, page/clause and table/figure locator."
+                    )
+                evidence_id = evidence_values["evidence_id"]
                 evidence_ids = (evidence_id,)
                 evidence = (TCCConfigurationEvidence(
                     evidence_id=evidence_id, source_kind=source_kind,
