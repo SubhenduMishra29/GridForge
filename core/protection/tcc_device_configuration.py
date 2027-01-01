@@ -162,10 +162,10 @@ class TCCDeviceConfiguration:
     provider_id: str
     provider_version: str
     plugin_id: str
-    manufacturer: str
-    model: str
+    manufacturer: str | None
+    model: str | None
     characteristic_id: str
-    catalogue_revision: str
+    catalogue_revision: str | None
     inputs: tuple[TCCConfiguredInput, ...]
     protection_element_id: str | None = None
     attributes: tuple[TCCConfiguredTextInput, ...] = ()
@@ -182,10 +182,17 @@ class TCCDeviceConfiguration:
     def __post_init__(self) -> None:
         for field_name in (
             "configuration_id", "project_id", "equipment_id", "device_family",
-            "provider_id", "provider_version", "plugin_id", "manufacturer",
-            "model", "characteristic_id", "catalogue_revision",
+            "provider_id", "provider_version", "plugin_id", "characteristic_id",
         ):
             object.__setattr__(self, field_name, _text(getattr(self, field_name), field_name))
+        catalogue_fields = ("manufacturer", "model", "catalogue_revision")
+        for field_name in catalogue_fields:
+            value = getattr(self, field_name)
+            if value is not None:
+                object.__setattr__(self, field_name, _text(value, field_name))
+        catalogue_identity = tuple(getattr(self, field_name) is not None for field_name in catalogue_fields)
+        if any(catalogue_identity) and not all(catalogue_identity):
+            raise ValueError("manufacturer, model and catalogue_revision must be supplied together.")
         if self.protection_element_id is not None:
             object.__setattr__(self, "protection_element_id", _text(self.protection_element_id, "protection_element_id"))
         _positive_integer(self.configuration_revision, "configuration_revision")
