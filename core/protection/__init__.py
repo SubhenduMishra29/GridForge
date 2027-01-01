@@ -10,6 +10,10 @@ from .tcc_manufacturer_catalog import (
     TCCManufacturerCurveProfile,
     TCCManufacturerCatalogue,
 )
+from .tcc_device_configuration import (
+    TCCConfigurationStatus, TCCInputSourceKind, TCCConfigurationEvidence,
+    TCCConfiguredInput, TCCDeviceConfiguration, TCCProjectConfiguration,
+)
 from .decision import ProtectionDecision
 from .relay_input import DerivedRelayMeasurement, RelayInput
 from .relay_base import RelayBase
@@ -87,6 +91,8 @@ __all__ = [
     "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
     "TCCCharacteristicResult", "TCCCharacteristicProvider",
+    "TCCConfigurationStatus", "TCCInputSourceKind", "TCCConfigurationEvidence",
+    "TCCConfiguredInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
     "TCCManufacturerCurveProfile", "TCCManufacturerCatalogue",
     "ProtectionContext", "ProtectionDecision", "RelayInput", "DerivedRelayMeasurement", "RelayBase",
     "ProtectionElement", "ProtectionElementState", "ProtectionSystem",
