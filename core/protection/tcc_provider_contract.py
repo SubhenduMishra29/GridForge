@@ -122,7 +122,11 @@ class TCCProviderFamilyInputContract:
         object.__setattr__(self, "inputs", values)
 
     def validate(self, values: tuple[TCCScalarInput, ...]) -> None:
+        if not isinstance(values, (tuple, list)):
+            raise TypeError("provider input values must be a tuple or list.")
         supplied = tuple(values)
+        if any(not isinstance(item, TCCScalarInput) for item in supplied):
+            raise TypeError("provider input values must contain TCCScalarInput values.")
         expected_names = tuple(item.name.casefold() for item in self.inputs)
         supplied_names = tuple(item.name.casefold() for item in supplied)
         if len(supplied_names) != len(set(supplied_names)):
