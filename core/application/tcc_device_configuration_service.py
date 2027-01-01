@@ -193,6 +193,10 @@ class TCCDeviceConfigurationService:
             raise RuntimeError("Only the exact current draft revision can be commissioned.")
         if not existing.protection_element_id:
             raise RuntimeError("TCC commissioning requires an explicit Protection-function identity.")
+        if any(not item.evidence_ids for item in existing.inputs):
+            raise RuntimeError(
+                "TCC commissioning is blocked: every scalar input must have directly linked evidence."
+            )
         if provider_registry is None:
             raise RuntimeError("TCC commissioning is blocked until the canonical Application TCC provider registry is available.")
         descriptor = provider_registry.descriptor(existing.provider_id)
