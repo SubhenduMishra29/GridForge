@@ -1132,3 +1132,9 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Current UI supports one evidence record per scalar input; multiple evidence IDs for a single input remain a follow-up. No synthetic source IDs or evidence are generated.
 
 - WB-130 merge: PR #2244 merged into the #2022 continuation branch at `fb54f662b902ec5d6d3eec2754078613c19a190f`; #2022 remains open/Draft against `main`.
+
+### WB-131 — Multiple TCC evidence records per scalar input (2027-01-01)
+- Each provider scalar input can now hold multiple independent evidence records with add/remove controls.
+- Existing draft load and save preserve the complete evidence-ID tuple for each input. A shared evidence ID across inputs is stored once only when every provenance field is identical; conflicting reuse is rejected.
+- Publication/standard/test source kinds require at least one complete evidence record for the input. Engineer-entered inputs may remain evidence-free drafts but cannot be commissioned.
+- The existing scrollable per-input editor contains the complete evidence list; no synthetic evidence IDs or document details are generated.
