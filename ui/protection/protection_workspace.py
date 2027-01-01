@@ -2563,7 +2563,7 @@ class ProtectionWorkspace(QWidget):
 
     def navigate_diagnostic_target(self, target: dict[str, Any]) -> bool:
         """Resolve a shared Messages target and restore focus to the selected Protection canvas item."""
-        if not self._diagnostics.navigate_target(target):
+        if self._disposed or not self._diagnostics.navigate_target(target):
             return False
         self._canvas.setFocus()
         return True
@@ -2582,6 +2582,8 @@ class ProtectionWorkspace(QWidget):
 
     def activate_tool_id(self, tool_id: str) -> None:
         """Activate a Protection tool by its canonical ToolDefinition ID."""
+        if self._disposed:
+            return
         normalized = str(tool_id).strip().lower().replace(" ", "_")
         self._interaction.activate(normalized)
         if normalized == "fit":
@@ -2613,10 +2615,14 @@ class ProtectionWorkspace(QWidget):
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the shared Application-backed SLD wiring navigator."""
+        if self._disposed and navigator is not None:
+            return
         self._inspector.bind_instrumentation_navigator(navigator)
 
     def _navigate_to_measurement_bindings(self, element_id: str) -> str:
         """Open the binding Inspector on the selected function using read-only identity."""
+        if self._disposed:
+            return "Protection workspace is no longer active."
         selected_element_id = str(element_id).strip()
         if not selected_element_id:
             raise ValueError("A Protection element identity is required.")
@@ -2638,6 +2644,8 @@ class ProtectionWorkspace(QWidget):
         return self._presentation
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._explorer.refresh()
         self._canvas.refresh()
         self._inspector.refresh()
