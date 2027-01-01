@@ -653,16 +653,26 @@ class ProtectionTCCPanel(QGroupBox):
                 f"{item.provider_id} · {item.characteristic_id}"
             )
             self._device_config_selector.addItem(label, item.configuration_id)
+        active_matching = tuple(
+            item for item in matching if item.status is not TCCConfigurationStatus.REVOKED
+        )
         if not matching:
             self._device_config_selector.addItem("No device TCC configuration for this function", None)
-            self._configure_device_button.setEnabled(True)
             self._device_config_status.setText(
                 "No device-specific configuration exists for this exact relay/Protection-function pair. "
                 "Create a draft; it will not be executable until trusted commissioning succeeds."
             )
+        elif not active_matching:
+            self._device_config_status.setText(
+                "The previous configuration is revoked and retained in history. "
+                "A new revision-one successor draft may now be created for this exact Protection function."
+            )
         else:
-            self._device_config_selector.setCurrentIndex(0)
-            self._configure_device_button.setEnabled(False)
+            active_id = active_matching[0].configuration_id
+            self._device_config_selector.setCurrentIndex(
+                self._device_config_selector.findData(active_id)
+            )
+        self._configure_device_button.setEnabled(not active_matching)
         self._device_config_selector.blockSignals(False)
         self._update_device_configuration_actions()
 
