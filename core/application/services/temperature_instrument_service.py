@@ -762,6 +762,8 @@ class TemperatureInstrumentService:
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Temperature instrument mutations require an active transaction.")
         if isinstance(command, AppendTemperatureInstrumentCommissioningRecordCommand):
+            if getattr(context, "network", None) is not self._network:
+                raise RuntimeError("Commissioning command does not target the active canonical Network.")
             record = command.payload["record"]
             updated = self._append_authorized_commissioning_record(
                 record,
