@@ -5298,3 +5298,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Resolve whether Protection Zone authoring commands should advance numerical Study model freshness; current generic mutating-command revision path appears to include them.
 - [ ] Wire eligibility into the authoritative Zone operational-use boundary. ProtectionRuntime currently composes relay protection elements/channels but does not consume Zones; avoid whole-runtime shutdown.
 - Verification pending: source-only inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run.
+
+
+## WB-130 — typed Protection Zone feeder-root endpoint — 2027-01-01
+- [x] Reconcile Madhuri PR #2258 without copying its duplicate `EndpointReference` field over the existing `TopologyEndpointReference` model.
+- [x] Require terminal-kind feeder-root references; reject Bus and Junction roots.
+- [x] Validate root equipment exists in the active Network, canonical equipment type matches, and exactly one declared terminal is owned by that equipment.
+- [x] Preserve existing CT feeder sequence, project/generation/topology provenance and ordered CT identity checks.
+- [ ] Focused tests for serialization round-trip, absent/wrong-type equipment, missing/duplicate terminal ownership, Bus/Junction rejection, disconnected roots, CT ordering, legacy records and commissioning workflow.
+- [ ] Authorized runtime/numerical/engineering acceptance remains pending. PR #2258 remains open/Draft/unmerged.
