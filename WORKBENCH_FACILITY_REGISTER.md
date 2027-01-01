@@ -1166,3 +1166,12 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each member function requires an owned current-measurement binding. The canonical Protection service revalidates CT P1/P2 component identity and commissioning evidence.
 - The canonical ConnectivityResolver is used to resolve protected-object terminals and Bus attachment components, CT measurement boundaries and trip-breaker terminals. Direct terminal-to-Bus attachments are included in the component mapping; Branch-derived equipment types follow the Core topology builder's concrete-class fallback.
 - This establishes component-level association only. Directional feeder reachability, interrupting duty, selectivity and time-current grading remain separate engineering requirements. Source-only implementation; verification pending.
+
+### WB-124 — mechanical-power component stage output — integrated 2027-01-01
+- Corrected the missing `dataclasses.field` import used by `DynamicStageContext`.
+- Added immutable, component-owned `DynamicMechanicalPowerOutput` records. The output is system-MVA-base pu with explicit positive-into-machine sign and exact project, activation-generation, topology-revision, machine and simulation-time provenance.
+- Added optional mechanical-power outputs to `DynamicComponentEvaluation` without changing existing two-argument construction. Component identity and duplicate machine publications are validated.
+- The coupled DAE path now passes the exact `DynamicComponentStageEvaluation` into `MultiMachineSystem.derivatives`. It rejects stale state fingerprints, Bus-voltage iterates, stage times, lifecycle provenance or system bases; duplicate/unknown machine targets fail closed.
+- Mechanical power is a stage-local replacement in the derivative call only. It is not committed as mutable component or Core state, so rejected integrator trial evaluations do not persist a value.
+- WB-125 remains open: control-only dynamic components without physical conductor injection need a separate provenance-bound stage contract. GGOV1 block-to-Core adaptation, turbine/system-base conversion and accepted-step-only feedback integration remain pending.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
