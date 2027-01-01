@@ -994,3 +994,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 ### WB-119 — Protection canvas lifecycle — 2027-01-01
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionGraphicsSurface retains exact SelectionManager and QGraphicsScene signal objects, disconnects only its own callbacks and keeps references if cleanup needs retry. Refresh and bidirectional selection callbacks are fenced after disposal. ProtectionWorkspace public refresh, tool activation, diagnostic navigation, measurement-binding navigation and instrumentation rebinding are fenced after disposal. Remaining Protection child widgets, base canvas teardown and runtime/event-loop acceptance remain open.
+
+
+### WB-119 — Protection Status and Diagnostics lifecycle — 2027-01-01
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionStatusPanel defers canonical SelectionManager subscription until the retained ProtectionWorkspace owner calls subscribe(), retains the exact signal/callback identity and disconnects it retryably. ProtectionDiagnosticsPanel disconnects only its exact owned Qt item callbacks, releases borrowed cross-workspace references and fences post-disposal navigation. Remaining child panels and runtime acceptance remain open.
