@@ -25,3 +25,5 @@
 ## Status
 
 Source change committed and audit/register updates recorded. Review and acceptance remain pending.
+
+- Provider result validation now checks exact echoed manufacturer/model/characteristic/catalogue revision in addition to device/project/family/configuration revision. Generic non-catalogue requests must echo the catalogue tuple as absent. This selectively integrates the complementary #2235 provenance correction.
