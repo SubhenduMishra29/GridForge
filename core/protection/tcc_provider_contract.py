@@ -270,6 +270,10 @@ class TCCCharacteristicResult:
     source_evidence_ids: tuple[str, ...] = ()
     source_evidence: tuple[TCCSourceEvidence, ...] = ()
     request_identity: TCCRequestIdentity | None = None
+    request_manufacturer: str | None = None
+    request_equipment_model: str | None = None
+    request_characteristic_id: str | None = None
+    request_catalogue_revision: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("provider_id", "provider_version", "standard", "characteristic_id"):
@@ -299,6 +303,16 @@ class TCCCharacteristicResult:
             raise ValueError("nominal operating time must lie inside its corresponding tolerance band.")
         if self.request_identity is not None and not isinstance(self.request_identity, TCCRequestIdentity):
             raise TypeError("request_identity must be a TCCRequestIdentity when supplied.")
+        for field_name in ("request_manufacturer", "request_equipment_model", "request_characteristic_id", "request_catalogue_revision"):
+            value = getattr(self, field_name)
+            if value is not None:
+                object.__setattr__(self, field_name, _required_text(value, field_name))
+        catalogue_identity = tuple(
+            getattr(self, field_name) is not None
+            for field_name in ("request_manufacturer", "request_equipment_model", "request_catalogue_revision")
+        )
+        if any(catalogue_identity) and not all(catalogue_identity):
+            raise ValueError("Echoed manufacturer, equipment model and catalogue revision must be supplied together.")
         if not isinstance(self.source_evidence_ids, (tuple, list)):
             raise TypeError("source_evidence_ids must be a tuple or list.")
         evidence_ids = tuple(self.source_evidence_ids)
