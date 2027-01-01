@@ -31,3 +31,5 @@ Date: 2027-01-01
 - The Protection TCC panel has not yet been switched to invoke this service; UI/read-projection wiring remains open. Draft configurations remain non-executable.
 - Generic characteristics may omit manufacturer/model/catalogue revision as a complete tuple; when catalogue identity is present, provider evidence manufacturer/model must match it. Exact characteristic identity and linked source-evidence IDs remain mandatory.
 - Source-only fetch-back; tests/imports/compilation/CI/runtime/GUI/numerical acceptance not run.
+
+- The editor now captures the exact provider source-evidence ID, allowing the commissioned calculation's evidence-ID subset check to succeed only when the engineer links the exact provider evidence record. It does not synthesize a provider evidence identity.
