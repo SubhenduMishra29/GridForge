@@ -57,6 +57,7 @@ from ui.core.qt import (
     QWidget,
 )
 from .tcc_settings_dialog import ProtectionTCCSettingsDialog
+from .tcc_device_configuration_dialog import TCCDeviceConfigurationDialog
 
 
 def _normalize_action_target_type(value: Any) -> str:
@@ -186,6 +187,15 @@ class ProtectionTCCPanel(QGroupBox):
         self._edit_button.setAccessibleDescription("Edit pickup, IEC or IEEE curve family and time dial using the canonical Protection configuration command.")
         self._edit_button.setEnabled(False)
         self._edit_button.clicked.connect(self._edit_selected_settings)
+        self._configure_device_button = QPushButton("Configure Device TCC…", self)
+        self._configure_device_button.setObjectName("ConfigureProtectionTCCDevice")
+        self._configure_device_button.setAccessibleName("Configure device-specific TCC settings")
+        self._configure_device_button.setAccessibleDescription(
+            "Create a project-scoped draft from an available provider-declared device-family input schema. "
+            "The draft is saved through the Application command transaction and is not treated as commissioned."
+        )
+        self._configure_device_button.setEnabled(False)
+        self._configure_device_button.clicked.connect(self._configure_selected_device_tcc)
         self._provider_selector = QComboBox(self)
         self._provider_selector.setObjectName("ProtectionTCCProviderSelector")
         self._provider_selector.setAccessibleName("TCC characteristic provider")
@@ -240,6 +250,7 @@ class ProtectionTCCPanel(QGroupBox):
         layout.addWidget(self._summary)
         layout.addWidget(self._edit_selector)
         layout.addWidget(self._edit_button)
+        layout.addWidget(self._configure_device_button)
         layout.addWidget(self._provider_selector)
         layout.addWidget(self._provider_summary)
         self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
@@ -325,6 +336,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._curve_controls_layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._curve_controls)
         self._curve_series: dict[str, QLineSeries] = {}
+        self._tcc_relay_by_element_id: dict[str, str] = {}
         self._curve_export_rows: list[tuple[str, ...]] = []
         self._curve_export_scope: tuple[str, int] | None = None
         self._envelope_series: list[QAreaSeries] = []
@@ -480,6 +492,36 @@ class ProtectionTCCPanel(QGroupBox):
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh()
+
+    def _configure_selected_device_tcc(self) -> None:
+        """Open the provider-schema-driven draft editor for the exact selected relay."""
+        if self._disposed or self._application is None:
+            return
+        element_id = self._edit_selector.currentData()
+        if not isinstance(element_id, str) or not element_id:
+            self._summary.setText("Select an exact Protection function before configuring its device TCC settings.")
+            return
+        relay_id = self._tcc_relay_by_element_id.get(element_id)
+        if not isinstance(relay_id, str) or not relay_id:
+            self._summary.setText("The selected Protection function no longer has a verified relay identity.")
+            return
+        scope = _active_project_scope(self._application)
+        if scope is None:
+            self._summary.setText("No active project; TCC configuration cannot be created.")
+            return
+        try:
+            from core.protection.tcc_provider_contract import TCCDeviceFamily
+            dialog = TCCDeviceConfigurationDialog(
+                application=self._application,
+                equipment_id=relay_id,
+                device_family=TCCDeviceFamily.OVERCURRENT_RELAY,
+                protection_element_id=element_id,
+                parent=self,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.refresh()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(f"Device TCC configuration unavailable: {type(exc).__name__}: {exc}")
 
     def _on_curve_table_cell_clicked(self, row: int, _column: int) -> None:
         if self._disposed or row < 0 or row >= self._table.rowCount():
@@ -794,6 +836,8 @@ class ProtectionTCCPanel(QGroupBox):
         self._clear_curve_controls()
         self._edit_selector.clear()
         self._edit_button.setEnabled(False)
+        self._configure_device_button.setEnabled(False)
+        self._tcc_relay_by_element_id.clear()
         self._annotation_series: list[QLineSeries] = []
         self._curve_export_rows = []
         self._curve_export_scope = None
@@ -871,11 +915,14 @@ class ProtectionTCCPanel(QGroupBox):
         for relay_id, curve_read_model in curve_read_models:
             code = str(curve_read_model.function_code).strip().upper()
             if code in {"51", "51N"}:
+                element_id = str(curve_read_model.element_id)
                 self._edit_selector.addItem(
-                    f"{relay_id} · ANSI {code} · {curve_read_model.element_id}",
-                    str(curve_read_model.element_id),
+                    f"{relay_id} · ANSI {code} · {element_id}",
+                    element_id,
                 )
+                self._tcc_relay_by_element_id[element_id] = relay_id
         self._edit_button.setEnabled(self._edit_selector.count() > 0)
+        self._configure_device_button.setEnabled(self._edit_selector.count() > 0)
 
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
