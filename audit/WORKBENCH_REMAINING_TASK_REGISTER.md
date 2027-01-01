@@ -5035,12 +5035,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Allow generic non-catalogue characteristics without inventing manufacturer/model/catalogue values; enforce all-or-none catalogue identity when present.
 - [x] Preserve mandatory exact characteristic identity and provider request/result binding.
 - [x] Wire commissioned-only TCC calculation service into the Application composition root using canonical association and breaker timing evidence services.
-- [ ] Connect the Protection TCC panel/read projection to commissioned-only calculation; draft configurations must never appear as executable curves.
+- [x] Connect the Protection Coordination Study panel/read projection to commissioned-only calculation; draft/revoked configurations are not executable (WB-127, merged PR #2239).
 - [ ] Complete remaining device-family provider/editor entry points and full SLD↔Protection↔TCC selection/read-model journey.
 - [ ] Run the separately authorized tests, persistence round-trip, GUI, numerical and engineering acceptance tranche. None was run in this source-only checkpoint.
 
 - [x] Capture exact provider source-evidence IDs in the TCC draft editor so configured evidence can be linked to returned provider evidence without synthetic identity substitution.
-- [ ] Extend the editor to support distinct provenance/evidence records per scalar input where settings originate from different sources; current editor applies one selected source kind/evidence record to the entered scalar set.
+- [x] Extend the editor to support distinct provenance/evidence records per scalar input, including multiple evidence IDs per input (WB-130/131, merged PRs #2244/#2245).
 
 - [x] Restore the QAreaSeries Qt compatibility export used by the TCC tolerance-envelope plot.
 - [x] Restore atomic cross-domain selection operations required for explicit SLD equipment ↔ Protection relay linking.
@@ -5051,7 +5051,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Merge corrected WB-121–WB-126 TCC stack into canonical #2022 continuation branch: PR #2238, merge commit `1256813af70b94627cf0ab23d43805798a689e32`.
 - [x] Close superseded TCC draft PRs after selective integration; retain their branch/commit history. PR #2226 remains open because its non-TCC transformer telemetry and dynamic-studies contributions were not included.
 - [x] Wire the Protection Coordination Study panel to the commissioned-only calculation service; draft/revoked configurations are not executed (WB-127, merged PR #2239).
-- [ ] Support distinct provenance/evidence per configured input and finish remaining device-family editor/provider workflows.
+- [x] Support distinct provenance/evidence per configured input, including multiple evidence IDs per scalar input (WB-130/131). [ ] Finish remaining device-family editor/provider workflows.
 - [ ] Complete topology reachability proof, SLD↔Protection↔TCC interactive journey, tests, save/reopen, undo/redo, GUI, accessibility, numerical and engineering acceptance. None was performed in this source-only merge.
 
 ## TCC PR cleanup disposition — 2027-01-01
@@ -5064,7 +5064,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Route the Protection Coordination Study panel through `Application.tcc_calculation_service.calculate(study)`.
 - [x] Remove the panel-level provider override; provider/version/plugin and source evidence are determined by the exact commissioned device configuration.
 - [x] Retain current Study eligibility, activation-generation fencing, exact Study binding checks, TCC curve and tolerance-envelope projection, and fail-closed diagnostics.
-- [ ] Verify multi-function relay/device identity semantics where one physical device has multiple Protection functions; do not merge multiple curves under a lossy device identity.
+- [x] Verify multi-function relay/device identity semantics where one physical device has multiple Protection functions; curves retain exact device/function identity (WB-128, merged PR #2240).
 - [ ] Complete GUI interaction, curve/evidence presentation, project switch/save-reopen and engineering acceptance. Tests, imports, compilation, CI, runtime, GUI and numerical checks were not run in this source-only tranche.
 
 - [x] Merge WB-127 commissioned-only TCC panel binding into canonical #2022 via PR #2239 (`5303435d58507e7a9382599d0f4c88a3c90aac5c`).
@@ -5098,7 +5098,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Deduplicate a shared evidence ID only when all provenance fields match; reject conflicting reuse.
 - [x] Round-trip mixed per-input provenance when editing existing drafts; refuse provider version/schema drift rather than migrating identity implicitly.
 - [x] Make the provider input/provenance region scrollable.
-- [ ] Support multiple independent evidence IDs per single scalar input where a provider contract requires composite evidence.
+- [x] Support multiple independent evidence IDs per single scalar input where a provider contract requires composite evidence (WB-131, merged PR #2245).
 - [ ] Add focused tests for mixed source kinds, evidence sharing/conflict, draft edit round-trip, commissioning eligibility and persistence; complete GUI/accessibility and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
 
 - [x] Merge WB-130 independent per-input TCC evidence provenance into canonical #2022 via PR #2244 (`fb54f662b902ec5d6d3eec2754078613c19a190f`).
