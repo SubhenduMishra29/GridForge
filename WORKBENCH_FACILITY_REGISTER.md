@@ -1138,3 +1138,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Existing draft load and save preserve the complete evidence-ID tuple for each input. A shared evidence ID across inputs is stored once only when every provenance field is identical; conflicting reuse is rejected.
 - Publication/standard/test source kinds require at least one complete evidence record for the input. Engineer-entered inputs may remain evidence-free drafts but cannot be commissioned.
 - The existing scrollable per-input editor contains the complete evidence list; no synthetic evidence IDs or document details are generated.
+
+- WB-131 merge: PR #2245 merged into the #2022 continuation branch at `7b5a6a02c0b0fcb2d7357d92333006a3f4dd053d`; #2022 remains open/Draft against `main`.
