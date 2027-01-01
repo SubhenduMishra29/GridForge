@@ -1623,6 +1623,9 @@ class ProtectionConfigurationService:
                         try:
                             recomputed_operating = ProtectionZoneDirectionalOperatingEvidence.from_decision(
                                 decision=matching_decisions[0],
+                                study_id=str(study.study_id),
+                                project_id=active.project_id,
+                                activation_generation=int(study.activation_generation),
                                 scenario_id=relationship.scenario_id,
                                 topology_revision=current_revision,
                             )
@@ -1852,7 +1855,10 @@ class ProtectionConfigurationService:
                     )
                 try:
                     evidence = ProtectionZoneDirectionalOperatingEvidence.from_decision(
-                        decision=decisions[0], scenario_id=relationship.scenario_id,
+                        decision=decisions[0], study_id=str(study.study_id),
+                        project_id=active.project_id,
+                        activation_generation=int(study.activation_generation),
+                        scenario_id=relationship.scenario_id,
                         topology_revision=study.topology_revision,
                     )
                 except (KeyError, TypeError, ValueError) as exc:
