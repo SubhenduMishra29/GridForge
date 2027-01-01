@@ -47,3 +47,9 @@ The canvas selection tranche adds incarnation identity to the graphics connectio
 
 
 The Control aggregate now exposes clone_for_project() (preserve incarnation UUIDs) and fork_for_project() (regenerate UUIDs through one mapping applied to all Control-owned references). Both rehydrate and validate the detached result before returning. The whole-project duplication entry point has not yet been connected to these methods.
+
+
+## FBD layout and project duplication boundary — 2027-01-01
+- FBD node coordinates are project presentation state owned by `ControlFBDLayout`; Control schema-v2 serialization omits node x/y. Legacy Control payloads with embedded x/y are migrated into the separate layout aggregate.
+- Project save/load persists the layout beside the Control engineering graph and validates its document/page/node identities. Clone preserves geometry; fork remaps Control component incarnation UUIDs without changing FBD document/page/node identities, then validates the retained geometry against the duplicated graph.
+- Control schema-v2 serialization records component incarnation UUIDs on components, Ladder references, connections, dependencies and action bindings. Legacy schema-v1 identities are deterministically reconstructed before the next schema-v2 save.
