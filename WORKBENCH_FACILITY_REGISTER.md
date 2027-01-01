@@ -1034,3 +1034,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+### WB-121 — provenance-aware TCC device configuration contract — 2027-01-01
+
+**Status: TYPED CONTRACT IMPLEMENTED; PROJECT PERSISTENCE AND EXECUTION PENDING.** Added immutable project-scoped TCC device configuration, exact equipment/family and provider/plugin identity, explicit manufacturer/model/characteristic/catalogue revision, unit-bearing input provenance and evidence records, and a fail-closed commissioned disposition contract. Public Protection exports and focused tests are authored. This tranche does not yet add canonical project-package persistence, lifecycle activation/rollback, Application commands, provider execution or UI binding. The existing Application TCCProviderRegistry remains the sole provider authority. No tests/imports/compilation/CI/runtime/GUI/numerical/engineering checks were run.
