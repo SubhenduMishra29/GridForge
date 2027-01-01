@@ -609,6 +609,8 @@ class ProtectionTCCPanel(QGroupBox):
     def _refresh_device_configuration_choices(self, *_: Any) -> None:
         if self._disposed or self._application is None:
             return
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
+
         element_id = self._edit_selector.currentData()
         relay_id = self._tcc_relay_by_element_id.get(element_id) if isinstance(element_id, str) else None
         self._device_configurations_by_id.clear()
