@@ -1034,3 +1034,42 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+### WB-121 — provenance-aware TCC device configuration contract — 2027-01-01
+
+**Status: TYPED CONTRACT IMPLEMENTED; PROJECT PERSISTENCE AND EXECUTION PENDING.** Added immutable project-scoped TCC device configuration, exact equipment/family and provider/plugin identity, explicit manufacturer/model/characteristic/catalogue revision, unit-bearing input provenance and evidence records, and a fail-closed commissioned disposition contract. Public Protection exports and focused tests are authored. This tranche does not yet add canonical project-package persistence, lifecycle activation/rollback, Application commands, provider execution or UI binding. The existing Application TCCProviderRegistry remains the sole provider authority. No tests/imports/compilation/CI/runtime/GUI/numerical/engineering checks were run.
+
+
+### WB-121 continuation — canonical persistence and lifecycle — 2027-01-01
+
+**Status: CONTRACT + PROJECT PERSISTENCE + LIFECYCLE SNAPSHOT INTEGRATION IMPLEMENTED; COMMAND WORKFLOW PENDING.** Canonical project schema advanced 13→14 with typed TCC configuration persistence, strict identity validation, migration defaults and clone/fork rebinding. Application project activation/rollback now installs the TCC configuration aggregate; ProjectLifecycleService captures and revalidates its immutable save snapshot. Transactional configuration commands, provider execution and UI binding remain pending. Focused tests authored but not run.
+
+
+WB-121 continuation: the Application TCC configuration service now exposes a transaction-journalled aggregate replacement boundary fenced to exact project and activation generation. Existing device/family identities cannot be silently removed; changed records must preserve configuration identity and advance revision exactly once. Command registration and user-facing create/update/commission/revoke workflows remain pending. Tests authored but not executed.
+
+
+### WB-124 — commissioned-only TCC calculation engine — 2027-01-01
+
+**Status: APPLICATION CALCULATION SERVICE IMPLEMENTED; COMPOSITION-ROOT/UI WIRING PENDING.** The new service calculates only exact commissioned TCC device configurations for the active project generation, validates canonical Protection association and exact provider/plugin/version/family/catalogue identity, preserves provider source evidence and rejects stale state after provider execution. Results are composed with the existing Protection Study coordination engine and breaker timing evidence. No inferred settings, generated manufacturer data, CT scaling or clearing-time assumptions are introduced. Runtime/test/GUI/numerical acceptance has not been performed.
+
+
+## 2027-01-01 — Canonical TCC contract and commissioning provenance reconciliation
+
+**Status: CONTRACT AND PERSISTENCE CORRECTIONS IMPLEMENTED IN SOURCE; UI/PROVIDER MIGRATION AND ENGINEERING ACCEPTANCE PENDING.** The canonical provider request combines WB-115 typed scalar/text inputs and family schemas with WB-119 exact catalogue identity. Results are bound to exact device/project/family/configuration revision and requested characteristic; nominal operating times must lie within their corresponding tolerance envelopes. WB-121 now stores typed text inputs, verifies source-kind/evidence linkage per configured input, persists Prepared/Verified/Approved identities, rejects unknown/missing schema-14 TCC fields, and refuses implicit defaults for missing mandatory schema-14 TCC data. WB-120 deep immutable equipment read projection from #2230 is retained. Core association checks validate exact Core equipment and Protection action-target identities for currently supported families; transformer/recloser and topology reachability remain fail-closed/pending. Existing WB-115 UI provider requests and provider implementations still need exact characteristic/request-identity migration. Tests authored, not run; no compile/CI/runtime/GUI/numerical acceptance claimed.
+
+## 2027-01-01 — WB-125 strict Protection TCC request identity
+
+- **Status: SOURCE CORRECTION IMPLEMENTED; ACCEPTANCE OPEN.** Relay provider requests now carry a deterministic exact characteristic identity derived from the configured curve standard and family.
+- Exact provider/project/device/family/configuration-revision binding remains enforced by the Application registry; provider results must echo the exact request identity and requested characteristic ID.
+- Atomic SLD↔Protection linked selection and provider-supplied tolerance envelopes from #2225 are preserved.
+- Remaining: migrate and verify all external relay providers; implement family-specific breaker/fuse/trip-unit/recloser/motor/transformer editors bound to canonical equipment and commissioned settings; prove broader equipment-to-Protection associations; run authorized acceptance.
+- Audit: `audit/WB125_PROTECTION_TCC_REQUEST_IDENTITY_INTEGRATION_2027-01-01.md`. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run.
+
+
+### 2027-01-01 — WB-125 TCC integration corrections
+
+- **Application composition:** commissioned-only TCC calculation is exposed by canonical bootstrap and reuses the Application provider registry, active project scope, Core/Protection association validator and breaker-timing evidence service.
+- **Identity:** generic standards-based characteristics retain exact characteristic identity without fabricated manufacturer/model/catalogue values; catalogue identity is optional but all-or-none. Immutable provider request identity includes exact characteristic and catalogue identity.
+- **Persistence:** project save fails closed when the captured TCC aggregate is absent; schema migration remains the only legacy empty-aggregate creation path.
+- **Acceptance:** source-only correction; tests/runtime/GUI/numerical/engineering acceptance remain pending. Transformer/recloser and physical topology association gates remain fail-closed.

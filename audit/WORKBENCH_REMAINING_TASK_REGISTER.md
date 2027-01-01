@@ -1,3 +1,18 @@
+## 2027-01-01 — WB-122 transactional TCC device configuration lifecycle
+
+- [x] Add immutable Application command contracts for TCC draft create/update and commissioning/revocation.
+- [x] Register handlers through the Application extension-handler factory so project runtime replacement rebuilds the handlers.
+- [x] Add project/activation-generation fencing, configuration identity preservation, revision compare-and-swap and transaction-journalled undo.
+- [x] Require trusted organisational authorization bound to the exact configuration fingerprint, project, activation generation and evidence revision for commission/revoke.
+- [x] Revalidate exact provider ID/version/plugin owner/family and availability against the existing Application-owned TCCProviderRegistry before commissioning.
+- [x] Fail closed when the canonical Core equipment/Protection association validator is absent or does not explicitly approve.
+- [ ] Implement and bind the canonical Core equipment/Protection-function association validator; TCC configuration currently lacks an explicit Protection-function identity field and this remains a schema/integration decision.
+- [ ] Add commissioned-only TCC provider calculation with exact configuration revision and project scope checks.
+- [ ] Link commissioned curves to Protection Study and breaker timing evidence; reconcile #2225 SLD↔TCC UI rather than duplicating it.
+- [ ] Add lifecycle activation rollback/save-race tests and run the agreed focused verification suite.
+- **Ownership/reconciliation:** Subhendu's #2211 settings-editor work and #2226 staging are preserved. #2225–#2229 remain open drafts at last refresh; no draft is represented as root-integrated.
+- **Verification:** source fetch-back only. Tests were authored but not run; no imports, compilation, lint/type checks, CI, runtime or GUI checks were run.
+
 ## 2026-12-27 — CAD-03G Drawing Manager action-error invalidation (GF-MASTER-0188)
 
 - [x] Add one shared action-error handler for DWG export, source navigation and register removal.
@@ -4937,3 +4952,77 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+### WB-121 — provenance-aware TCC device configuration contract — 2027-01-01
+
+- [x] Added immutable typed TCC device/project configuration records bound to exact project and canonical equipment identifiers, device family, configuration revision and provider/plugin identity.
+- [x] Added explicit manufacturer/model/characteristic/catalogue revision fields; no generic equipment attribute inference.
+- [x] Added typed unit-bearing inputs and explicit engineer-entered / manufacturer publication / standard publication / commissioning-test provenance.
+- [x] Added evidence references and commissioning disposition requirements; draft configuration is not treated as commissioned.
+- [x] Added exact project/equipment-family uniqueness and public Core Protection exports.
+- [x] Added focused source-level tests; tests have not been executed.
+- [ ] Persist TCC project configuration through canonical project package load/save, strict field validation, migration and clone/fork identity rebinding.
+- [ ] Integrate lifecycle snapshot, activation/rollback and save-race fencing.
+- [ ] Add Application-owned transactional commands, revision compare-and-swap, undo/redo and trusted commissioning authorisation.
+- [ ] Resolve canonical equipment family and exact provider identity/version against Core and the existing Application TCCProviderRegistry before execution.
+- [ ] Connect commissioned configuration to provider requests, Protection Study/breaker evidence and bidirectional SLD↔TCC UI.
+- **Disposition:** WB-121 contract tranche only; not yet persisted or executable. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/numerical/engineering acceptance.
+
+
+### WB-121 continuation — canonical persistence and lifecycle — 2027-01-01
+
+- [x] Added `tcc_configuration` to canonical `.gridforge/project.json` persistence.
+- [x] Advanced project schema 13→14 with deterministic empty project-scoped TCC configuration migration.
+- [x] Added strict load/save project identity validation and canonical TCC field validation.
+- [x] Added load/save round-trip tests and cross-project rejection tests.
+- [x] Added clone/fork TCC project identity rebinding and a regression test.
+- [x] Added Application-owned activation-fenced TCC configuration service.
+- [x] Integrated project activation and rollback installation.
+- [x] Added ProjectLifecycleService save snapshot capture, saver handoff and post-I/O revalidation.
+- [ ] Add transactional TCC create/update/commission/revoke commands, undo/redo and revision compare-and-swap.
+- [ ] Add provider-registry revalidation and commissioned-only provider execution.
+- [ ] Add lifecycle rollback/save-race tests and SLD↔TCC UI integration.
+- **Verification:** Tests authored, not run. No imports/compilation/lint/CI/runtime/GUI/engineering acceptance checks. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`.
+
+
+- [x] Added transaction-journalled TCC aggregate replacement boundary with exact project/generation fencing, stable configuration IDs, exactly-one revision advancement for changed records, and fail-closed prohibition on silent device removal (revocation required).
+- [x] Added tests for replacement/undo, stale generation, revision monotonicity and removal rejection; tests not executed.
+
+
+### TCC contract reconciliation — 2027-01-01
+
+- [x] Reconcile WB-115 typed scalar/text inputs and provider family schemas with WB-119 exact manufacturer catalogue identity without wholesale PR merges.
+- [x] Require provider result binding to exact device, project, family, configuration revision and requested characteristic; validate nominal samples inside corresponding operating envelopes.
+- [x] Correct WB-121 source-kind-to-evidence linkage and persist explicit Prepared/Verified/Approved identities under trusted policy-provider assignment rules.
+- [x] Reject unknown/missing TCC schema-14 persisted fields and require the mandatory project TCC configuration field after migration.
+- [x] Preserve #2230's deep-immutable WB-120 equipment read projection with `NOT_CONFIGURED` semantics.
+- [x] Add Core Network canonical identity/type and Protection action-target checks for currently supported families.
+- [ ] Migrate WB-115 UI request builders and provider implementations to exact characteristic/request identity; do not accept unbound legacy results.
+- [ ] Complete topology-aware association proof and explicit transformer/recloser Core identity contracts.
+- [ ] Complete family-specific UI editors, TCC read-projection wiring and end-to-end SLD↔TCC synchronization.
+- [ ] Run the authorized test/import/compile/CI/runtime/GUI/numerical/engineering acceptance tranche.
+- **Disposition:** dependent draft PR #2234; no wholesale merge or root-main commit. See `audit/TCC_CANONICAL_CONTRACT_PROVENANCE_RECONCILIATION_2027-01-01.md`.
+
+### WB-125 — Protection TCC request identity integration — 2027-01-01
+
+- [x] Selectively reconcile the latest #2225 Protection TCC UI contribution onto the #2234 contract/provenance stack.
+- [x] Add exact deterministic characteristic identity to relay provider requests.
+- [x] Retain Application registry enforcement of provider identity/version, exact request identity echo and exact characteristic identity.
+- [x] Preserve atomic SLD↔Protection linked selection and validated provider operating-band envelopes.
+- [ ] Migrate all external relay providers to echo the exact request identity and requested characteristic ID; reject nonconforming providers.
+- [ ] Implement family-specific provider input/configuration editors for breaker, fuse, trip unit, recloser, motor and transformer protection, bound to canonical equipment and commissioned settings.
+- [ ] Complete exact equipment-to-Protection association for currently unsupported families without fuzzy or inferred mapping.
+- [ ] Run tests and engineering acceptance when authorized.
+- **Disposition:** source-only implementation; review and acceptance pending.
+
+
+## 2027-01-01 — WB-125 TCC integration corrections
+
+- [x] Expose commissioned-only TCC calculation through canonical Application bootstrap and existing provider/coordination authorities.
+- [x] Bind immutable provider request identity to exact characteristic ID and optional all-or-none catalogue identity.
+- [x] Permit generic standards characteristics without fabricated manufacturer/model/catalogue identity.
+- [x] Reject project save when the exact TCC snapshot is missing; keep 13→14 migration as the only legacy empty aggregate creation path.
+- [ ] Migrate/verify all external provider implementations and non-relay family editors.
+- [ ] Implement authoritative transformer/recloser Core association contracts and topology reachability evidence.
+- [ ] Complete SLD↔TCC read projection and end-to-end engineer journeys; authorized test/GUI/numerical/engineering acceptance remains pending.
