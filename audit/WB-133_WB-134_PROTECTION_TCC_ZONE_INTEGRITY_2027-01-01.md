@@ -33,3 +33,14 @@ Date: 2027-01-01
 ## Verification
 
 Source fetch-back/static inspection only. No tests, imports, compilation, CI, startup, runtime, GUI, accessibility or numerical checks were run.
+
+
+## WB-135 — Explicit Protection Zone endpoint reachability
+
+- Resolve the protected object's explicit electrical endpoint components from the canonical Core connectivity graph.
+- For Bus targets, use only registered Bus attachment vertices; for terminal-owning equipment, use exact owner/type/terminal-role identities.
+- Require every member Protection function to own at least one current-measurement boundary binding.
+- Require each binding's selected CT primary-side endpoint component to intersect the declared protected object's component.
+- Require every declared breaker trip target to have at least one explicit terminal component intersecting the protected object's component.
+- Fail closed when endpoints are absent, disconnected, stale or cannot be resolved; no inferred adjacency or equipment-name matching is accepted.
+- This establishes component-level physical association only. It does not prove directional feeder reachability, interrupting duty, zone selectivity or time-current grading; those remain separate engineering acceptance requirements.
