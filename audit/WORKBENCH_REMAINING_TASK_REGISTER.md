@@ -5003,3 +5003,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete family-specific UI editors, TCC read-projection wiring and end-to-end SLD↔TCC synchronization.
 - [ ] Run the authorized test/import/compile/CI/runtime/GUI/numerical/engineering acceptance tranche.
 - **Disposition:** dependent draft PR #2234; no wholesale merge or root-main commit. See `audit/TCC_CANONICAL_CONTRACT_PROVENANCE_RECONCILIATION_2027-01-01.md`.
+
+### WB-125 — Protection TCC request identity integration — 2027-01-01
+
+- [x] Selectively reconcile the latest #2225 Protection TCC UI contribution onto the #2234 contract/provenance stack.
+- [x] Add exact deterministic characteristic identity to relay provider requests.
+- [x] Retain Application registry enforcement of provider identity/version, exact request identity echo and exact characteristic identity.
+- [x] Preserve atomic SLD↔Protection linked selection and validated provider operating-band envelopes.
+- [ ] Migrate all external relay providers to echo the exact request identity and requested characteristic ID; reject nonconforming providers.
+- [ ] Implement family-specific provider input/configuration editors for breaker, fuse, trip unit, recloser, motor and transformer protection, bound to canonical equipment and commissioned settings.
+- [ ] Complete exact equipment-to-Protection association for currently unsupported families without fuzzy or inferred mapping.
+- [ ] Run tests and engineering acceptance when authorized.
+- **Disposition:** source-only implementation; review and acceptance pending.
