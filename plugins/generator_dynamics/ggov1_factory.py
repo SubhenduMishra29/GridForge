@@ -127,8 +127,15 @@ class GGOV1DynamicComponentModelFactory:
     def create_component(self, association: DynamicComponentModelAssociation) -> GGOV1DynamicComponent:
         if not isinstance(association, DynamicComponentModelAssociation):
             raise TypeError("association must be DynamicComponentModelAssociation.")
+        if association.model_id != self.model_id or association.model_version != self.model_version:
+            raise ValueError(
+                "GGOV1 factory accepts only its exact registered model ID/version; "
+                f"received {association.model_id!r} version {association.model_version!r}."
+            )
         self.validate_configuration(association.configuration)
         cfg = association.configuration
+        if str(cfg["machine_id"]) != association.equipment_id:
+            raise ValueError("GGOV1 machine_id must equal the associated exact Core equipment identity.")
         parameters = GGOV1Parameters(**dict(cfg["parameters"]))
         states = GGOV1SampleStates(**{
             group: tuple(float(value) for value in cfg["initial_states"][group])
