@@ -39,6 +39,7 @@ from core.analysis.transient_stability import TransientStabilityAnalysis, Transi
 from core.network import Network
 from core.measurement.ct_saturation import CTTransientModelManager
 from core.model.breaker import Breaker
+from core.model import Fuse, Motor, Relay, Transformer
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
@@ -1463,7 +1464,13 @@ def create_application(
     )
 
     def validate_tcc_configuration_association(configuration):
-        """Validate exact TCC equipment ownership against canonical Protection configuration."""
+        """Validate Protection association against exact live Core equipment identities.
+
+        The Protection aggregate supplies the explicit function/action mapping;
+        the active Core Network must independently resolve every equipment and
+        relay identity to the expected canonical model type. No read-model
+        attributes or display-name matching are accepted.
+        """
         protection = protection_configuration_service.configuration
         if protection is None or configuration.project_id != protection.project_id:
             return False
@@ -1476,20 +1483,40 @@ def create_application(
         if len(matches) != 1:
             return False
         element = matches[0]
+        try:
+            relay = network.get_by_identity(element.relay_id)
+            target = network.get_by_identity(configuration.equipment_id)
+        except (KeyError, LookupError, ValueError):
+            return False
+        if not isinstance(relay, Relay):
+            return False
         family = configuration.device_family
-        if family in {"overcurrent_relay", "motor_protection", "transformer_protection"}:
-            return element.relay_id == configuration.equipment_id
+        if family == "overcurrent_relay":
+            return isinstance(target, Relay) and element.relay_id == configuration.equipment_id
         if family in {"breaker", "trip_unit"}:
             return (
-                element.action_target_type == "breaker"
-                and element.action_target_id == configuration.equipment_id
+                isinstance(target, Breaker)
+                and element.action_target_type == "breaker"
+                and element.action_target_id == target.id == configuration.equipment_id
                 and element.action_type in {"trip", "open"}
             )
-        if family in {"fuse", "recloser"}:
+        if family == "fuse":
             return (
-                element.action_target_id == configuration.equipment_id
+                isinstance(target, Fuse)
+                and element.action_target_type == "fuse"
+                and element.action_target_id == target.id == configuration.equipment_id
                 and element.action_type in {"trip", "open", "blow"}
             )
+        if family == "motor_protection":
+            return (
+                isinstance(target, Motor)
+                and element.action_target_type == "motor"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"stop", "trip"}
+            )
+        # The current Core/Protection action contract has no exact transformer
+        # protection target or recloser model identity. Keep those families
+        # non-commissionable until their canonical association is modelled.
         return False
 
     application.register_extension_handler_factory(
