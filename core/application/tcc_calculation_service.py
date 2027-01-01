@@ -77,6 +77,7 @@ class TCCCalculationApplicationService:
                 equipment_model=config.model,
                 characteristic_id=config.characteristic_id,
                 catalogue_revision=config.catalogue_revision,
+                attributes=tuple(__import__("core.protection.tcc_provider_contract", fromlist=["TCCTextInput"]).TCCTextInput(item.name, item.value) for item in config.attributes),
             )
             result = self._providers.calculate(request, provider_id=config.provider_id)
             if (result.provider_id, result.provider_version, result.characteristic_id) != (
