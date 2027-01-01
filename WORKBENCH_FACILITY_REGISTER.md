@@ -1104,3 +1104,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Provider identity is fixed by each commissioned device configuration; the coordination panel no longer offers a second provider selector that could override the commissioned provider.
 - Existing current/completed/evidence-eligible Protection Study filtering, project activation fences, Study binding validation, curve/tolerance-envelope plotting and refusal diagnostics are retained.
 - Draft, revoked, stale and unassociated configurations remain non-executable. This source change does not establish GUI or engineering acceptance.
+
+- WB-127 merge: PR #2239 merged into the #2022 continuation branch at `5303435d58507e7a9382599d0f4c88a3c90aac5c`. The canonical #2022 PR remains open/Draft against `main`; no merge to `main` occurred.
