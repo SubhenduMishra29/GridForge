@@ -1128,6 +1128,7 @@ __all__ = [
     "DynamicStageContext",
     "DynamicTerminalIdentity",
     "DynamicTerminalOutput",
+    "DynamicMechanicalPowerOutput",
     "DynamicCurrentBaseConversion",
     "DynamicConductorCurrentInjection",
     "DynamicPositiveSequenceCurrentInjection",
