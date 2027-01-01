@@ -1098,3 +1098,9 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Closed stale/diverged TCC drafts #2210–#2213, #2216–#2217, #2219–#2222 as superseded by the current #2022 baseline and merged #2238 integration. Their branches/commit histories remain preserved.
 - #2218 is deliberately retained as a tests-only PR for the separately authorized tests-later tranche; no tests were run.
 - #2226 remains open for its non-TCC transformer telemetry and dynamic-studies work. Non-TCC audit/reconciliation PRs #2214, #2215 and #2224 remain separate.
+
+### WB-127 — Commissioned-only TCC coordination panel binding (2027-01-01)
+- The Protection Coordination Study panel now invokes the Application-owned commissioned-only TCC calculation service instead of constructing provider requests from ordinary Protection relay settings and calling the registry directly.
+- Provider identity is fixed by each commissioned device configuration; the coordination panel no longer offers a second provider selector that could override the commissioned provider.
+- Existing current/completed/evidence-eligible Protection Study filtering, project activation fences, Study binding validation, curve/tolerance-envelope plotting and refusal diagnostics are retained.
+- Draft, revoked, stale and unassociated configurations remain non-executable. This source change does not establish GUI or engineering acceptance.
