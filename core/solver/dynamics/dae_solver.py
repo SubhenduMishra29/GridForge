@@ -830,10 +830,9 @@ class DAESolver:
                         for context in control_component_stage.component_contexts.values()
                     ):
                         raise ValueError("Control-only stage was not evaluated from the exact accepted Bus-voltage solution.")
-                    if (
-                        algebraic_solution.topology_revision is not None
-                        and control_component_stage.topology_revision != algebraic_solution.topology_revision
-                    ):
+                    if algebraic_solution.topology_revision is None:
+                        raise ValueError("Control-only stage requires an algebraic solution with an exact topology revision.")
+                    if control_component_stage.topology_revision != algebraic_solution.topology_revision:
                         raise ValueError("Control-only stage topology revision differs from the algebraic solution.")
                     component_contexts = control_component_stage.component_contexts
                     component_evaluations = control_component_stage.component_evaluations
