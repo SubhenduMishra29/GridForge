@@ -4952,3 +4952,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Supply and validate real manufacturer provider implementations/publication data; catalogue metadata alone does not authenticate source curves.
 - [ ] Run focused tests, GUI/event-loop, visual, numerical and engineering acceptance when authorized.
 - **Disposition:** source implementation fetched back; acceptance pending. See `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`.
+
+- [x] Follow-up: normalize action-target type aliases once and use the same explicit SLD trip-target allow-list for provider metadata, SLD→TCC lookup, TCC→SLD selection and breaker evidence association. Source fetch-back only; acceptance remains open.
