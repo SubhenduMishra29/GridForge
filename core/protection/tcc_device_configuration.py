@@ -306,7 +306,7 @@ class TCCDeviceConfiguration:
 
 @dataclass(frozen=True, slots=True)
 class TCCProjectConfiguration:
-    """Immutable project aggregate with exact equipment/family/Protection-function uniqueness."""
+    """Immutable project aggregate retaining revoked history and one active record per device function."""
 
     project_id: str
     devices: tuple[TCCDeviceConfiguration, ...] = ()
@@ -321,13 +321,15 @@ class TCCProjectConfiguration:
         if any(item.project_id != self.project_id for item in devices):
             raise ValueError("TCC device configuration belongs to a different project.")
         ids = tuple(item.configuration_id for item in devices)
-        equipment_function_keys = tuple(
+        active_equipment_function_keys = tuple(
             (item.equipment_id, item.device_family, item.protection_element_id)
             for item in devices
+            if item.status is not TCCConfigurationStatus.REVOKED
         )
-        if len(ids) != len(set(ids)) or len(equipment_function_keys) != len(set(equipment_function_keys)):
+        if len(ids) != len(set(ids)) or len(active_equipment_function_keys) != len(set(active_equipment_function_keys)):
             raise ValueError(
-                "TCC project configuration contains duplicate configuration or equipment/family/Protection-function identities."
+                "TCC project configuration contains duplicate configuration IDs or multiple active "
+                "records for one equipment/family/Protection-function identity."
             )
         object.__setattr__(self, "devices", devices)
 
