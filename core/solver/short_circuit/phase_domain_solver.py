@@ -1047,6 +1047,15 @@ class PhaseDomainShortCircuitSolver:
                 edge for edge in case.graph.connections
                 if edge.in_service and node.node_id in {edge.from_node_id, edge.to_node_id}
             ]
+            # Breaker pole currents are emitted above from the exact internal
+            # path. Do not overwrite those records with the generic terminal
+            # cut estimate (which has a different provenance/type).
+            if any(
+                isinstance(edge.source_reference, str)
+                and edge.source_reference.startswith("BREAKER-INTERNAL:")
+                for edge in incident
+            ):
+                continue
             if len(incident) != 1 or incident[0].impedance_ohm == 0j:
                 connection_diagnostics.append(
                     f"Equipment terminal {node.equipment_id}:{node.terminal_role}:{node.conductor_id} "
