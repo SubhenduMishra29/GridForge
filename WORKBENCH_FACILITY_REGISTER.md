@@ -1112,3 +1112,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Transactional aggregate replacement, creation uniqueness and draft update identity fencing use the same composite identity. A draft cannot silently retarget another Protection function.
 - Coordination snapshots now accept multiple curves for one physical device when each has a distinct Protection-function identity; duplicate device/function pairs and duplicate function identities remain rejected.
 - TCC plot labels include the exact Protection-function identity. Existing persisted `protection_element_id` field is reused; no schema migration or second configuration store was added.
+
+### WB-129 — TCC per-function configuration lifecycle UI (2027-01-01)
+- The existing Protection TCC panel now reads detached TCC configuration records through the Application facade and lists each exact equipment/Protection-function record with revision, provider, characteristic, status and evidence counts.
+- Drafts can be edited through revision compare-and-swap while preserving configuration ID and equipment/family/function/provider identity. Editing is refused if the original provider schema has drifted or the current single-evidence editor cannot preserve per-input provenance.
+- Evidence-complete drafts can be submitted to the trusted organisational commissioning provider. Engineer-entered inputs without evidence cannot be commissioned; the UI disables the action and the Application service independently preflights it.
+- Commissioned records can be revoked only through trusted authorisation and a mandatory reason. Revoked history is retained, and a new draft successor may be created for the same equipment/family/function after revocation.
+- All actions remain inside the existing Protection workbench. No standalone TCC workspace, second store or local authorization mechanism is introduced.
