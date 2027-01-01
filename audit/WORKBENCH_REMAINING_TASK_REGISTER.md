@@ -4870,7 +4870,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Defer Status selection subscription acquisition in the canonical ProtectionWorkspace until subscribe(), after the composition root has retained the workspace owner; standalone construction retains auto-bind compatibility.
 - [x] Status disposal disconnects only its exact callback, keeps references on unexpected failure for retry, and fences refresh/callback ingress after disposal.
 - [x] ProtectionDiagnosticsPanel retains its exact itemClicked/itemActivated signal and callback identities, disconnects only those owned callbacks, releases diagnostic sink/router/Application/SelectionManager references, and fences navigation/binding after disposal.
-- [ ] Continue binding editor, zone/catalogue/analysis panels, base canvas and any queued/asynchronous work inventory; runtime/fault-injection acceptance remains separately pending.
+- [x] Complete binding editor, Protection zone panel and base-canvas disposal source review; add binding-editor cleanup to the workspace retry queue and retain existing zone/base-canvas cleanup ownership.
+- [ ] Finish the remaining static catalogue/analysis panel and UI-owned delayed/asynchronous work inventory; runtime/fault-injection acceptance remains separately pending.
 - **Disposition:** source corrections committed and fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
 
 
