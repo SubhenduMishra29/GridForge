@@ -5135,3 +5135,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve and validate FBD page/node geometry through project clone and fork.
 - [x] Restore Control schema-v2 component-incarnation persistence and clone/fork remapping required by the whole-project duplication path.
 - [ ] Execute authorized FBD save/reopen, clone/fork geometry, commissioning UI, provider authorization and accessibility acceptance. Tests/imports/compilation/CI/runtime/GUI/numerical checks were not run.
+
+
+## WB-133 — Topology-aware Protection/TCC association gate — integrated 2027-01-01
+
+- [x] Require a current-measurement binding owned by the exact selected Protection element.
+- [x] Resolve exact source equipment and endpoint identity through the active canonical Core Network.
+- [x] Reuse the existing Protection CT P1/P2 component-fingerprint and commissioning-evidence validator.
+- [x] Scope returned diagnostics to the exact selected binding/Protection-element identity; unrelated binding diagnostics do not reject the selected TCC association.
+- [x] Fail closed on missing bindings, unresolved source identity, stale CT topology, invalid commissioning evidence or Application validation errors.
+- [x] Remove the misplaced duplicate ANSI 64REF validation block from the CT topology helper; its proper validation path remains unchanged.
+- [ ] Add focused tests for missing bindings, stale CT component fingerprints, missing commissioning evidence, unrelated invalid bindings and project/network activation changes.
+- [ ] Confirm protected-object/action-target/zone semantics for each supported TCC family before claiming complete physical protection-zone reachability.
+- [ ] Complete family-specific provider/editor workflows and authorized persistence, GUI, numerical and engineering acceptance.
+- **Disposition:** WB-133 source correction integrated into canonical #2022 continuation branch after rebasing/reapplying against current head. Madhuri's original #2248 branch and history are retained; PR #2248 is superseded and closed after canonical source reconciliation. Verification remains pending.
