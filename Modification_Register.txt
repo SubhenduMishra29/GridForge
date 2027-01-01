@@ -26413,3 +26413,8 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 [2027-01-01] Madhuri PR #278 Protection Study evidence — explicit absence states
 
 Added explicit per-scenario presentation when no calculated measurement samples or no relay decisions are recorded. This is an absence indicator only; it does not infer cause, invalidate a scenario, manufacture diagnostics, or change Protection Study grading authority. Live and archive paths use the existing shared result accessor. Source-only fetch-back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+[2027-01-01] Madhuri TCC provider request and SLD identity reconciliation
+
+Extended TCCCharacteristicRequest with immutable, uniquely named TCCTextInput attributes; added optional SLD equipment identity to TCCDeviceCurve; ProtectionTCCPanel now requires an explicitly selected, available provider declaring OVERCURRENT_RELAY, builds a project/activation/configuration fingerprint, sends validated pickup/time-dial inputs plus function and SLD target identity, isolates ordinary provider exceptions per device, and labels overlays with the associated SLD equipment ID. Provider choice triggers immediate projection refresh. Provider outputs remain provider-authored; no manufacturer curves or tolerances are fabricated. Exact family selection beyond overcurrent relays and full bidirectional SLD selection remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
