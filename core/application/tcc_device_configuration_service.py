@@ -177,6 +177,8 @@ class TCCDeviceConfigurationService:
             raise KeyError("Unknown TCC configuration identity.")
         if existing.configuration_revision != expected_revision or existing.status is not TCCConfigurationStatus.DRAFT:
             raise RuntimeError("Only the exact current draft revision can be commissioned.")
+        if not existing.protection_element_id:
+            raise RuntimeError("TCC commissioning requires an explicit Protection-function identity.")
         if provider_registry is None:
             raise RuntimeError("TCC commissioning is blocked until the canonical Application TCC provider registry is available.")
         descriptor = provider_registry.descriptor(existing.provider_id)
