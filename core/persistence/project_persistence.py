@@ -45,6 +45,7 @@ from core.application.draft import DraftNetwork, DraftNetworkCollection
 from core.control.configuration import ControlConfiguration
 from core.network import Network
 from core.protection.project_configuration import ProtectionProjectConfiguration, ProtectionProjectConfigurationSnapshot
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
 from core.application.protection_runtime_state import ProtectionRuntimeStateSnapshot
 from core.application.services.validation_service import ValidationService, ValidationSeverity
 
@@ -117,6 +118,7 @@ class LoadedProject:
     control_runtime_state: Mapping[str, Any] | None = None
     drawing_register: DrawingRegister | None = None
     dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
+    tcc_configuration: TCCProjectConfiguration | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -476,6 +478,9 @@ class ProjectPersistenceService:
             drawing_register=drawing_register,
             project_history=project_history,
             project_history_archive=project_history_archive,
+            tcc_configuration=TCCProjectConfiguration.from_dict(
+                project.get("tcc_configuration", {"project_id": project_id, "devices": []})
+            ),
         )
 
     def duplicate_project(
@@ -659,6 +664,7 @@ class ProjectPersistenceService:
              ct_transient_models: Sequence[CTTransientModel] = (),
              ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = (),
              breaker_timing_evidence: Sequence[BreakerTimingEvidence] = (),
+             tcc_configuration: TCCProjectConfiguration | None = None,
              protection_runtime_state: Sequence[Mapping[str, Any]] = (),
              engineering_report_documents: Sequence[EngineeringReportDocument] = (),
              drawing_register: DrawingRegister | Mapping[str, Any] | None = None,
@@ -739,6 +745,12 @@ class ProjectPersistenceService:
             raise TypeError("ct_commissioning_evidence must be a sequence of CTCommissioningEvidence values.")
         if any(item.project_id != context.project_id for item in ct_commissioning_evidence):
             raise ProjectPersistenceError("ct_commissioning_evidence contains evidence for a different project.")
+        if tcc_configuration is None:
+            tcc_configuration = TCCProjectConfiguration(context.project_id)
+        if not isinstance(tcc_configuration, TCCProjectConfiguration):
+            raise TypeError("tcc_configuration must be a TCCProjectConfiguration or None.")
+        if tcc_configuration.project_id != context.project_id:
+            raise ProjectPersistenceError("TCC configuration project_id does not match the project being saved.")
         evidence_ids = [item.evidence_id for item in ct_commissioning_evidence]
         if len(evidence_ids) != len(set(evidence_ids)):
             raise ProjectPersistenceError("ct_commissioning_evidence contains duplicate evidence identities.")
@@ -965,6 +977,7 @@ class ProjectPersistenceService:
             "breaker_timing_evidence": [
                 item.to_dict() for item in sorted(breaker_timing_evidence, key=lambda item: item.evidence_id)
             ],
+            "tcc_configuration": tcc_configuration.to_dict(),
             "engineering_reports": [
                 item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
             ],
@@ -1786,7 +1799,7 @@ class ProjectPersistenceService:
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
             "instrumentation",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
-            "ct_transient_models", "ct_commissioning_evidence", "breaker_timing_evidence", "protection_runtime_state",
+            "ct_transient_models", "ct_commissioning_evidence", "breaker_timing_evidence", "tcc_configuration", "protection_runtime_state",
             "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
@@ -1821,6 +1834,14 @@ class ProjectPersistenceService:
         ProjectPersistenceService._deserialize_ct_commissioning_evidence(
             project.get("ct_commissioning_evidence", []), evidence_project_id
         )
+        try:
+            tcc_configuration = TCCProjectConfiguration.from_dict(
+                project.get("tcc_configuration", {"project_id": evidence_project_id, "devices": []})
+            )
+            if tcc_configuration.project_id != evidence_project_id:
+                raise ValueError("TCC configuration project_id does not match project metadata.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical TCC configuration: {exc}") from exc
         configuration_reviews = project.get("configuration_reviews")
         if not isinstance(configuration_reviews, list) or any(not isinstance(item, Mapping) for item in configuration_reviews):
             raise ProjectPersistenceError("Canonical configuration_reviews must be an array of objects.")
