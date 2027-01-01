@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
+from uuid import uuid4
 
 from .action import ControlActionBinding
 from .decision import ControlActionType
@@ -583,6 +584,68 @@ class ControlConfiguration:
                     )
         return outputs
 
+    def clone_for_project(self, project_id: str) -> "ControlConfiguration":
+        """Create a detached project clone while preserving component incarnations."""
+        target_project_id = str(project_id).strip()
+        if not target_project_id or target_project_id == self.project_id:
+            raise ValueError("A cloned Control configuration requires a distinct non-empty project_id.")
+        payload = self.to_dict()
+        payload["project_id"] = target_project_id
+        return type(self).from_dict(payload)
+
+    def fork_for_project(self, project_id: str) -> "ControlConfiguration":
+        """Create an independent fork with one atomic UUID remap across all Control references.
+
+        Semantic component IDs, rung IDs, action IDs, and external equipment/channel
+        identifiers are deliberately preserved. Only component incarnation UUIDs
+        are regenerated, using one mapping for every Control-owned reference.
+        """
+        target_project_id = str(project_id).strip()
+        if not target_project_id or target_project_id == self.project_id:
+            raise ValueError("An independent Control fork requires a distinct non-empty project_id.")
+        payload = self.to_dict()
+        program_data = payload["program"]
+        incarnation_map = {
+            str(item["component_instance_id"]): str(uuid4())
+            for item in program_data["components"]
+        }
+        source_component_instances = {
+            str(item["component_id"]): str(item["component_instance_id"])
+            for item in program_data["components"]
+        }
+        for component in program_data["components"]:
+            component["component_instance_id"] = incarnation_map[str(component["component_instance_id"])]
+        for rung in program_data["rungs"]:
+            for element in rung["elements"]:
+                element["component_instance_id"] = incarnation_map[str(element["component_instance_id"])]
+        for connection in program_data["connections"]:
+            connection["source_component_instance_id"] = incarnation_map[str(connection["source_component_instance_id"])]
+            connection["target_component_instance_id"] = incarnation_map[str(connection["target_component_instance_id"])]
+        for dependency in program_data["dependencies"]:
+            dependency["source_component_instance_id"] = incarnation_map[str(dependency["source_component_instance_id"])]
+            dependency["target_component_instance_id"] = incarnation_map[str(dependency["target_component_instance_id"])]
+        for binding in payload["action_bindings"]:
+            binding["source_component_instance_id"] = incarnation_map[str(binding["source_component_instance_id"])]
+        for interlock in payload["interlocks"]:
+            metadata = dict(interlock.get("metadata") or {})
+            source_component_id = metadata.get("source_component_id")
+            source_instance_id = metadata.get("source_component_instance_id")
+            if source_component_id is not None or source_instance_id is not None:
+                if not source_component_id or not source_instance_id:
+                    raise ValueError(
+                        "Source-owned Control interlocks require both source component ID and incarnation UUID."
+                    )
+                expected_source_instance_id = source_component_instances.get(str(source_component_id))
+                if expected_source_instance_id is None or str(source_instance_id) != expected_source_instance_id:
+                    raise ValueError(
+                        "Control interlock metadata references a missing or stale source component incarnation."
+                    )
+                metadata["source_component_instance_id"] = incarnation_map[str(source_instance_id)]
+                interlock["metadata"] = metadata
+        payload["project_id"] = target_project_id
+        # Rehydrate and validate the detached aggregate before publishing it.
+        return type(self).from_dict(payload)
+
     def validate(self) -> None:
         if self.fbd_document is not None and self.fbd_document.program_id != self.program.program_id:
             raise ValueError("FBD document program_id must match the active Control program.")
@@ -632,7 +695,15 @@ class ControlConfiguration:
         }
         components = [{"component_id": record.component_id, "component_type": record.component_type, "order": record.order, "configuration": _component_configuration(record.component)} for record in self.program.engine.records() if record.component_id in ladder_ids and record.component_id not in fbd_ids]
         rungs = [{"rung_id": rung.rung_id, "order": rung.order, "enabled": rung.enabled, "elements": [{"component_id": e.component_id, "position": e.position} for e in rung.elements]} for rung in self.program.rungs()]
-        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings], "fbd_document": self.fbd_document.to_dict() if self.fbd_document is not None else None}
+        fbd_document_data = self.fbd_document.to_dict() if self.fbd_document is not None else None
+        if fbd_document_data is not None:
+            # FBD node coordinates are presentation state owned by ControlFBDLayout.
+            # Keep the engineering graph free of canvas geometry in every package write.
+            for page in fbd_document_data.get("pages", ()):
+                for node in page.get("nodes", ()):
+                    node.pop("x", None)
+                    node.pop("y", None)
+        return {"schema_version": self.schema_version, "project_id": self.project_id, "program": {"program_id": self.program.program_id, "rungs": rungs, "components": components, "connections": [{"source_component": c.source_component, "source_output": c.source_output, "target_component": c.target_component, "target_input": c.target_input} for c in self.program.connections() if c.source_component in ladder_ids and c.target_component in ladder_ids], "dependencies": [{"source_component": d.source_component, "target_component": d.target_component} for d in self.program.engine.explicit_dependencies() if d.source_component in ladder_ids and d.target_component in ladder_ids]}, "action_bindings": [{"control_id": b.control_id, "source_component": b.source_component, "source_output": b.source_output, "target_equipment_id": b.target_equipment_id, "action_type": b.action_type.value, "reason": b.reason, "target_equipment_type": b.target_equipment_type, "interlock_id": b.interlock_id} for b in self.action_bindings], "interlocks": [item.to_dict() for item in self.interlocks], "dynamic_control_associations": [item.to_dict() for item in self.dynamic_control_associations], "feedback_bindings": [item.to_dict() for item in self.feedback_bindings], "fbd_document": fbd_document_data}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
