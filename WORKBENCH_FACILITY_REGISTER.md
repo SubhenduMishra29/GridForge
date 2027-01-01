@@ -1042,3 +1042,10 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - **Already represented in #2022:** SLD optional standard-reference persistence (#262), headless SLD history document scope (#263), optional transient telemetry channels (#264; target has stricter None/length guards), plugin lifecycle dependency/cleanup/observer isolation (#281), Reports QHBoxLayout import (#283), and Protection Study evidence/projection foundation (#278).
 - **Still pending source reconciliation:** instrumentation wiring/measurement source and service integration (#231/#232/#257); generator and motor dynamics; transformer telemetry; DraftNetwork revision fencing; DWG export; remaining CT phase-channel boundary; TCC provider UI contract. Test-only PRs #265–#267 deferred.
 - **Policy:** preserve Madhuri PRs and branch history; integrate only deltas absent from #2022; no wholesale fork synchronization. No tests/runtime checks.
+
+
+### TCC provider UI integration — Madhuri reconciliation
+
+
+
+The existing Protection TCC panel now invokes only an explicitly selected, available Application-registered provider declaring the overcurrent-relay family. Requests carry project/activation scope, a deterministic fingerprint over relay/function/target/curve/pickup/time-dial configuration, typed scalar inputs, and textual Protection/SLD identity attributes. TCCDeviceCurve retains the exact SLD equipment identity and the chart labels it. Plugin failures are isolated per device at the provider boundary. This is not yet a complete multi-family catalogue or bidirectional SLD-selection workflow; provider source evidence and tolerance envelopes remain sourced from validated provider results. No manufacturer characteristic is fabricated.
