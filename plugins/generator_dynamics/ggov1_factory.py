@@ -116,10 +116,10 @@ class GGOV1DynamicComponentModelFactory:
             raise ValueError("GGOV1 initial and runtime power_reference_pu values must match.")
         if not math.isclose(float(inputs["supervisory_power_setpoint_pu"]), float(configuration["supervisory_power_setpoint_pu"]), rel_tol=1e-9, abs_tol=1e-12):
             raise ValueError("GGOV1 initial and runtime supervisory setpoints must match.")
-        if parameters.engine_transport_time_constant_s > 0.0:
+        if parameters.engine_transport_time_constant_s > 0.0 and "delayed_fuel_flow_pu" not in inputs:
             raise ValueError(
-                "This registered GGOV1 version requires a solver-owned transport-delay history, "
-                "which is not yet part of the transient DAE contract; Teng must be zero."
+                "GGOV1 Teng > 0 requires an explicit initial delayed_fuel_flow_pu "
+                "consistent with the steady-state actuator fuel-flow signal."
             )
         if "delayed_fuel_flow_pu" in inputs:
             _finite_number(inputs["delayed_fuel_flow_pu"], "initial_inputs.delayed_fuel_flow_pu")
@@ -204,6 +204,15 @@ class GGOV1DynamicComponentModelFactory:
             from .ggov1_execution import GGOV1SampleInputs
             if abs(float(inputs["speed_deviation_pu"])) > float(cfg["equilibrium_tolerance"]):
                 raise ValueError("GGOV1 Power Flow equilibrium initialization requires nominal machine speed (zero speed deviation).")
+            if parameters.engine_transport_time_constant_s > 0.0:
+                initial_fuel_flow = execution.actuator.output(states.actuator) * parameters.fuel_speed_multiplier(
+                    1.0 + float(inputs["speed_deviation_pu"])
+                )
+                if not math.isclose(
+                    float(inputs["delayed_fuel_flow_pu"]), initial_fuel_flow,
+                    rel_tol=1e-9, abs_tol=float(cfg["equilibrium_tolerance"]),
+                ):
+                    raise ValueError("GGOV1 initial delayed fuel flow must equal the steady-state actuator fuel-flow signal.")
             sample = execution.evaluate_sample(states, GGOV1SampleInputs(
                 electrical_power_pu=float(inputs["electrical_power_pu"]),
                 speed_deviation_pu=float(inputs["speed_deviation_pu"]),
