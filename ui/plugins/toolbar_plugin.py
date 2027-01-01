@@ -556,8 +556,8 @@ class ToolbarPlugin(QObject):
 
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
-        toolbar.setIconSize(QSize(16, 16))
-        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        toolbar.setIconSize(QSize(18, 18))
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         tokens = resolve_style_tokens()
         toolbar.setMinimumHeight(tokens.toolbar_min_height_px)
         toolbar.setMaximumHeight(tokens.toolbar_max_height_px)
@@ -664,10 +664,13 @@ class ToolbarPlugin(QObject):
         if spec.shortcut:
             action.setShortcut(spec.shortcut)
 
-        if spec.icon is not None:
-            action.setIcon(
-                spec.icon
-            )
+        icon = spec.icon
+        if icon is None and self._context is not None:
+            icon_provider = self._context.metadata.get("action_icon_provider")
+            if callable(icon_provider):
+                icon = icon_provider(definition)
+        if icon is not None and not icon.isNull():
+            action.setIcon(icon)
 
         action.triggered.connect(
             lambda _checked=False,
@@ -684,6 +687,16 @@ class ToolbarPlugin(QObject):
         ] = spec
 
         self._toolbar.addAction(action)
+        button = self._toolbar.widgetForAction(action)
+        if button is not None:
+            button.setToolButtonStyle(
+                Qt.ToolButtonStyle.ToolButtonIconOnly
+                if not action.icon().isNull()
+                else Qt.ToolButtonStyle.ToolButtonTextOnly
+            )
+            button.setAccessibleName(spec.text)
+            button.setAccessibleDescription(tooltip)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         try:
             if spec.tool_id is not None:
