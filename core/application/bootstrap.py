@@ -304,10 +304,14 @@ def create_application(
         getattr(protection_operator_authorization_audit_sink, "append_authorization_record", None)
     ):
         raise TypeError("protection_operator_authorization_audit_sink must implement append_authorization_record.")
-    if commissioning_identity_provider is not None and not callable(
-        getattr(commissioning_identity_provider, "authorize_commissioning", None)
+    if commissioning_identity_provider is not None and any(
+        not callable(getattr(commissioning_identity_provider, name, None))
+        for name in ("authorize_commissioning", "verify_commissioning_authorization")
     ):
-        raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
+        raise TypeError(
+            "commissioning_identity_provider must implement both authorize_commissioning "
+            "and verify_commissioning_authorization or be None."
+        )
     if transformer_revision_provider is not None and not callable(transformer_revision_provider):
         raise TypeError("transformer_revision_provider must be callable when supplied.")
     if (protection_audit_checkpoint_signer is None) != (protection_audit_checkpoint_repository is None):

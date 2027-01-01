@@ -204,10 +204,14 @@ class Application:
             project_instrumentation_service, ProjectInstrumentationService
         ):
             raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
-        if commissioning_identity_provider is not None and not callable(
-            getattr(commissioning_identity_provider, "authorize_commissioning", None)
+        if commissioning_identity_provider is not None and any(
+            not callable(getattr(commissioning_identity_provider, name, None))
+            for name in ("authorize_commissioning", "verify_commissioning_authorization")
         ):
-            raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
+            raise TypeError(
+                "commissioning_identity_provider must implement both authorize_commissioning "
+                "and verify_commissioning_authorization or be None."
+            )
         if protection_execution_audit_store is not None and not isinstance(protection_execution_audit_store, ProtectionExecutionAuditStore):
             raise TypeError("protection_execution_audit_store must be a ProtectionExecutionAuditStore or None.")
         self._protection_execution_audit_store = protection_execution_audit_store
