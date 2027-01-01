@@ -782,6 +782,11 @@ class PreparedTransientStability:
         state: np.ndarray,
         simulation_time: float,
         bus_voltages_pu: Mapping[str, complex],
+        *,
+        external_inputs_provider: Callable[
+            [str, np.ndarray, float, Mapping[str, complex], DynamicStageContext],
+            Mapping[str, float],
+        ] | None = None,
     ) -> DynamicComponentStageEvaluation:
         """Evaluate every prepared component once and retain both DAE equation outputs.
 
@@ -808,6 +813,22 @@ class PreparedTransientStability:
                 stage_time,
                 voltage_iterate,
             )
+            if external_inputs_provider is not None:
+                supplied = external_inputs_provider(
+                    component_id, state_vector.copy(), stage_time, voltage_iterate, context
+                )
+                if not isinstance(supplied, Mapping):
+                    raise TypeError("Unified component-stage external input provider must return a mapping.")
+                merged_inputs = dict(context.external_inputs_pu)
+                for key, value in supplied.items():
+                    name = str(key).strip()
+                    number = float(value)
+                    if not name or not np.isfinite(number):
+                        raise ValueError("Unified stage external inputs require exact names and finite values.")
+                    if name in merged_inputs:
+                        raise ValueError(f"Unified stage external input {name!r} was supplied more than once.")
+                    merged_inputs[name] = number
+                context = replace(context, external_inputs_pu=merged_inputs)
             evaluation = component.evaluate(context, component_states[component_id])
             if not isinstance(evaluation, DynamicComponentEvaluation):
                 raise TypeError(
