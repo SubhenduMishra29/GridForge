@@ -1140,3 +1140,13 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - The existing scrollable per-input editor contains the complete evidence list; no synthetic evidence IDs or document details are generated.
 
 - WB-131 merge: PR #2245 merged into the #2022 continuation branch at `7b5a6a02c0b0fcb2d7357d92333006a3f4dd053d`; #2022 remains open/Draft against `main`.
+
+### WB-132 — FBD layout persistence and temperature commissioning lifecycle (2027-01-01)
+- Selectively integrated Madhuri #2241 into the current #2022 baseline. FBD page/node coordinates are stored in the separate `control_fbd_layout` project payload; `control.fbd_document` persists engineering graph data without x/y. Legacy packages can still derive layout from historical node coordinates.
+- Temperature commissioning captures a deterministic evidence snapshot spanning instrument configuration, interface/receiver, calibration, incarnation-qualified terminals, physical wiring carriers, MeasurementChannel identity/source/unit/type and healthy continuity.
+- Approval and revocation require the configured organisational provider to authorize and verify its attestation. Append command independently verifies provider attestation, active project/activation, exact scope/evidence/role fields and Edit Mode.
+- Append-only records have transaction rollback compensation but are blocked from user undo/redo. Revocation requires a reason, can revoke only the latest approved record, and remains possible after the source/MeasurementChannel has changed; prior approval history is retained.
+- Persisted record fields are cross-checked against their immutable evidence snapshot and provider attestation. Legacy records without provider attestation remain unqualified.
+- No new workspace was created. Temperature commissioning UI integration into the existing Instrumentation/Control workbench remains pending, as do save/reopen, clone/fork, tests, GUI and engineering acceptance.
+
+- WB-132 evidence completeness correction: the fingerprint also captures the active typed acquisition profile definition, runtime adapter identity/registration, channel quality/validity/freshness and physical acquisition source, plus any bound sampling-filter profile parameters/revision. Approval requires a current non-expired instrument calibration record and a GOOD/VALID fresh acquisition sample from the registered adapter. Absence of a sampling filter is recorded explicitly rather than fabricated.

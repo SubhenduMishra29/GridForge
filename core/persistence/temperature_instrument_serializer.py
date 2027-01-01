@@ -113,7 +113,7 @@ def serialize_temperature_instruments(inventory: TemperatureInstrumentInventory)
             "policy_id": x.policy_id, "actor_id": x.actor_id,
             "recorded_at": x.recorded_at, "prepared_by": x.prepared_by,
             "verified_by": x.verified_by, "approved_by": x.approved_by,
-            "reason": x.reason,
+            "reason": x.reason, "authorization_json": x.authorization_json,
         } for x in inventory.commissioning_records],
         "alarm_trip_bindings": [{
             "id": x.id, "instrument_id": x.instrument_id, "signal_id": x.signal_id,
@@ -240,7 +240,7 @@ def deserialize_temperature_instruments(data: Mapping[str, Any] | None) -> Tempe
                     "revision", "evidence_revision", "evidence_snapshot_json",
                     "evidence_fingerprint", "policy_id", "actor_id", "recorded_at",
                 },
-                {"prepared_by", "verified_by", "approved_by", "reason"},
+                {"prepared_by", "verified_by", "approved_by", "reason", "authorization_json"},
                 "TemperatureInstrumentCommissioningRecord",
             )
             commissioning_records.append(TemperatureInstrumentCommissioningRecord(
@@ -253,7 +253,7 @@ def deserialize_temperature_instruments(data: Mapping[str, Any] | None) -> Tempe
                 policy_id=x["policy_id"], actor_id=x["actor_id"],
                 recorded_at=x["recorded_at"], prepared_by=x.get("prepared_by"),
                 verified_by=x.get("verified_by"), approved_by=x.get("approved_by"),
-                reason=x.get("reason"),
+                reason=x.get("reason"), authorization_json=x.get("authorization_json"),
             ))
         return TemperatureInstrumentInventory(
             tuple(instruments), tuple(interfaces), tuple(receiver_inputs),

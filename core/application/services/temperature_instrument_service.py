@@ -7,6 +7,7 @@ from typing import Any
 from core.application.command import Command
 from core.application.commands.temperature_instrument_commands import (
     SET_TEMPERATURE_INSTRUMENT_INVENTORY, SetTemperatureInstrumentInventoryCommand,
+    APPEND_TEMPERATURE_COMMISSIONING_RECORD, AppendTemperatureInstrumentCommissioningRecordCommand,
 )
 from core.application.results import ApplicationResult
 from core.application.read_models import TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel
@@ -37,6 +38,24 @@ class TemperatureInstrumentService:
         self._activation_generation = 0
         self._network: Any | None = None
         self._inventory = TemperatureInstrumentInventory()
+        self._commissioning_authorization_verifier: Any | None = None
+        self._workbench_mode_provider: Any | None = None
+
+    def bind_workbench_mode_provider(self, provider: Any) -> None:
+        if not callable(provider):
+            raise TypeError("workbench mode provider must be callable.")
+        self._workbench_mode_provider = provider
+
+    def bind_commissioning_authorization_verifier(self, verifier: Any) -> None:
+        if not callable(verifier):
+            raise TypeError("commissioning authorization verifier must be callable.")
+        self._commissioning_authorization_verifier = verifier
+
+    @property
+    def instrumentation_wiring_inventory(self) -> Any | None:
+        """Return the immutable canonical wiring inventory used for continuity evidence."""
+        service = self._instrumentation_wiring_service
+        return service.inventory if service is not None else None
 
     def bind_measurement_channels_provider(self, provider: Any | None) -> None:
         if provider is not None and not callable(provider):
@@ -704,14 +723,139 @@ class TemperatureInstrumentService:
             raise KeyError(f"Temperature record {record_id!r} does not exist.")
         return self.create_replace_command(replace(self._inventory, **{field: remaining}))
 
+    def _append_authorized_commissioning_record(
+        self, record: Any, *, expected_inventory: TemperatureInstrumentInventory,
+        project_id: str, activation_generation: int,
+    ) -> TemperatureInstrumentInventory:
+        """Append one provider-authorized record without exposing history replacement."""
+        from core.model.temperature_instrument import TemperatureInstrumentCommissioningRecord
+        if not isinstance(record, TemperatureInstrumentCommissioningRecord):
+            raise TypeError("record must be a TemperatureInstrumentCommissioningRecord.")
+        if expected_inventory is not self._inventory:
+            raise RuntimeError("Temperature inventory changed during commissioning authorization.")
+        if self._project_id != project_id or self._activation_generation != activation_generation:
+            raise RuntimeError("Commissioning authorization belongs to a stale project activation.")
+        if not record.authorization_json:
+            raise PermissionError("Commissioning record has no trusted provider attestation.")
+        import json
+        try:
+            authorization = json.loads(record.authorization_json)
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("Commissioning provider attestation is malformed.") from exc
+        expected_action = "APPROVE" if record.action == "APPROVED" else "REVOKE"
+        if (
+            authorization.get("action") != expected_action
+            or authorization.get("project_id") != project_id
+            or authorization.get("activation_generation") != activation_generation
+            or authorization.get("scope_type") != "temperature_instrument"
+            or authorization.get("scope_id") != record.instrument_id
+            or authorization.get("evidence_revision") != record.evidence_revision
+            or authorization.get("evidence_fingerprint") != record.evidence_fingerprint
+            or authorization.get("policy_id") != record.policy_id
+            or authorization.get("authenticated_principal_id") != record.actor_id
+            or authorization.get("prepared_by") != record.prepared_by
+            or authorization.get("verified_by") != record.verified_by
+            or authorization.get("approved_by") != record.approved_by
+            or authorization.get("issued_at") != record.recorded_at
+            or not authorization.get("authorization_id")
+            or not authorization.get("provider_reference")
+        ):
+            raise PermissionError("Commissioning provider attestation does not match the append-only record.")
+        from core.application.commissioning_authorization import CommissioningAuthorization
+        verifier = self._commissioning_authorization_verifier
+        try:
+            attestation = CommissioningAuthorization(**authorization)
+            verified = verifier(attestation) if callable(verifier) else False
+        except (TypeError, ValueError, RuntimeError):
+            verified = False
+        if verified is not True:
+            raise PermissionError(
+                "Temperature commissioning append requires verification by the configured organisational provider."
+            )
+        instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
+        if instrument is None:
+            raise ValueError("Commissioning record does not match an active temperature instrument.")
+        history = tuple(sorted(
+            (
+                item for item in self._inventory.commissioning_records
+                if item.instrument_id == record.instrument_id
+            ),
+            key=lambda item: item.revision,
+        ))
+        if record.action == "APPROVED":
+            if instrument.measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Approval record does not match the instrument's current MeasurementChannel.")
+        else:
+            if not history or history[-1].action != "APPROVED":
+                raise ValueError("Only the current approved commissioning record can be revoked.")
+            if history[-1].measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Revocation must identify the MeasurementChannel of the approval being revoked.")
+        if record.revision != max((item.revision for item in history), default=0) + 1:
+            raise RuntimeError("Commissioning record revision is stale or non-contiguous.")
+        if history and record.evidence_revision <= history[-1].evidence_revision:
+            raise RuntimeError("Commissioning evidence revision must advance monotonically.")
+        replacement = replace(self._inventory, commissioning_records=self._inventory.commissioning_records + (record,))
+        self._validate_inventory(self._network, replacement, (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        ))
+        self._inventory = replacement
+        return replacement
+
     def supports(self, command: Command) -> bool:
-        return command.command_type == SET_TEMPERATURE_INSTRUMENT_INVENTORY
+        return command.command_type in {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD,
+        }
 
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
-        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
-            raise TypeError("command must be SetTemperatureInstrumentInventoryCommand.")
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Temperature instrument mutations require an active transaction.")
+        if isinstance(command, AppendTemperatureInstrumentCommissioningRecordCommand):
+            from core.application.workbench_mode import WorkbenchMode
+            if (
+                not callable(self._workbench_mode_provider)
+                or self._workbench_mode_provider() is not WorkbenchMode.EDIT
+            ):
+                raise PermissionError("Temperature commissioning records can only be appended in Edit Mode.")
+            if getattr(context, "network", None) is not self._network:
+                raise RuntimeError("Commissioning command does not target the active canonical Network.")
+            record = command.payload["record"]
+            previous_inventory = self._inventory
+            project_id = command.payload["project_id"]
+            generation = command.payload["activation_generation"]
+            updated = self._append_authorized_commissioning_record(
+                record,
+                expected_inventory=command.payload["expected_inventory"],
+                project_id=project_id,
+                activation_generation=generation,
+            )
+
+            def rollback_append() -> None:
+                if (
+                    self._project_id != project_id
+                    or self._activation_generation != generation
+                    or self._network is not context.network
+                    or self._inventory is not updated
+                ):
+                    raise RuntimeError("Stale temperature commissioning transaction rollback rejected.")
+                self._inventory = previous_inventory
+
+            try:
+                transaction.record_undo(rollback_append)
+            except Exception:
+                self._inventory = previous_inventory
+                raise
+            return ApplicationResult.success_result(
+                value=record, message="Temperature commissioning record appended.",
+                metadata={"project_id": command.payload["project_id"],
+                          "activation_generation": command.payload["activation_generation"],
+                          "instrument_id": record.instrument_id, "record_id": record.id,
+                          "changed_collections": ("commissioning_records",),
+                          "append_only": True},
+            )
+        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
+            raise TypeError("command must be a supported temperature instrument command.")
         network = getattr(context, "network", None)
         if self._project_id is None or network is not self._network:
             raise ValueError("Temperature command does not target the active project Network.")
@@ -762,7 +906,10 @@ class TemperatureInstrumentService:
         )
 
     def handlers(self) -> dict[str, Any]:
-        return {SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute}
+        return {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD: self.execute,
+        }
 
     def activate(self, context: Any | None, inventory: TemperatureInstrumentInventory | None = None,
                  *, network: Any | None = None, generation: int = 0) -> TemperatureInstrumentServiceState:

@@ -5111,3 +5111,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add focused tests for multi-evidence round-trip, shared evidence deduplication, conflicting IDs, commissioning gate and persistence; complete GUI/accessibility and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
 
 - [x] Merge WB-131 multi-evidence per-input TCC provenance into canonical #2022 via PR #2245 (`7b5a6a02c0b0fcb2d7357d92333006a3f4dd053d`).
+
+## WB-132 — FBD layout persistence and temperature commissioning lifecycle
+- [x] Persist FBD page/node geometry in the separate project-owned `control_fbd_layout` payload and omit x/y from the persisted Control engineering graph; retain legacy layout fallback.
+- [x] Add provider-attested temperature approval/revocation records with exact project, activation, scope, evidence revision/fingerprint, actor and role binding.
+- [x] Verify provider authorization both before append and when qualifying persisted commissioning records; reject providers without persisted-attestation verification.
+- [x] Bind commissioning evidence to exact TEMPERATURE MeasurementChannel type, source, unit, incarnation-qualified source terminal, calibration and healthy physical wiring continuity.
+- [x] Keep commissioning audit records append-only: block user undo/redo while providing transaction rollback compensation if the enclosing Application command fails.
+- [x] Permit revocation only of the latest approved record, require a reason, and allow revocation after source/MeasurementChannel changes without rewriting prior approval.
+- [ ] Integrate temperature commissioning status/approve/revoke controls into the existing Instrumentation/Control workbench; do not create a separate temperature workspace.
+- [ ] Complete FBD save/reopen and project clone/fork geometry acceptance, commissioning persistence round-trip, UI/accessibility, tests and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Include active acquisition profile definition, registered adapter identity/status, channel quality/validity/freshness, physical source and sampling-filter profile revision in the commissioning fingerprint; record explicit no-filter state where none is configured.
+- [x] Block approval when calibration is absent/expired, adapter is unregistered, sample is unavailable/stale/non-GOOD/non-VALID, or physical source/channel/terminal identity is mismatched.

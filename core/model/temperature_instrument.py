@@ -474,6 +474,7 @@ class TemperatureInstrumentCommissioningRecord:
     verified_by: Optional[str] = None
     approved_by: Optional[str] = None
     reason: Optional[str] = None
+    authorization_json: Optional[str] = None
 
     def __post_init__(self) -> None:
         for field in (
@@ -503,6 +504,70 @@ class TemperatureInstrumentCommissioningRecord:
             raise ValueError("Commissioning evidence fingerprint does not match its immutable snapshot.")
         for field in ("prepared_by", "verified_by", "approved_by", "reason"):
             object.__setattr__(self, field, _optional(getattr(self, field), field))
+        authorization_json = _optional(self.authorization_json, "authorization_json")
+        if authorization_json is not None:
+            try:
+                authorization = json.loads(authorization_json)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Commissioning authorization attestation must be valid JSON.") from exc
+            if not isinstance(authorization, dict) or json.dumps(authorization, sort_keys=True, separators=(",", ":")) != authorization_json:
+                raise ValueError("Commissioning authorization attestation must be a canonical JSON object.")
+            expected_action = "APPROVE" if action == "APPROVED" else "REVOKE"
+            expected_attestation = {
+                "action": expected_action,
+                "scope_type": "temperature_instrument",
+                "scope_id": self.instrument_id,
+                "evidence_revision": self.evidence_revision,
+                "evidence_fingerprint": self.evidence_fingerprint,
+                "policy_id": self.policy_id,
+                "authenticated_principal_id": self.actor_id,
+                "prepared_by": self.prepared_by,
+                "verified_by": self.verified_by,
+                "approved_by": self.approved_by,
+                "issued_at": self.recorded_at,
+            }
+            if any(authorization.get(name) != value for name, value in expected_attestation.items()):
+                raise ValueError(
+                    "Commissioning record fields do not match the persisted provider authorization attestation."
+                )
+            if snapshot.get("schema") != 1:
+                raise ValueError("Provider-attested temperature commissioning evidence must use schema 1.")
+            if authorization.get("project_id") != snapshot.get("project_id"):
+                raise ValueError("Commissioning attestation project does not match its evidence snapshot.")
+            if action == "APPROVED":
+                snapshot_instrument = snapshot.get("instrument")
+                snapshot_channel = snapshot.get("measurement_channel")
+                if (
+                    not isinstance(snapshot_instrument, dict)
+                    or snapshot_instrument.get("id") != self.instrument_id
+                    or not isinstance(snapshot_channel, dict)
+                    or snapshot_channel.get("id") != self.measurement_channel_id
+                ):
+                    raise ValueError("Approval record identity does not match its immutable instrument/channel evidence.")
+            elif (
+                snapshot.get("action") != "REVOKE"
+                or snapshot.get("instrument_id") != self.instrument_id
+                or snapshot.get("approved_measurement_channel_id") != self.measurement_channel_id
+                or snapshot.get("reason") != self.reason
+                or not snapshot.get("revoked_record_id")
+            ):
+                raise ValueError("Revocation record identity does not match its immutable revocation evidence.")
+            if (
+                not isinstance(authorization.get("project_id"), str)
+                or not authorization.get("project_id").strip()
+                or not isinstance(authorization.get("authorization_id"), str)
+                or not authorization.get("authorization_id").strip()
+                or not isinstance(authorization.get("provider_reference"), str)
+                or not authorization.get("provider_reference").strip()
+                or isinstance(authorization.get("evidence_revision"), bool)
+                or not isinstance(authorization.get("evidence_revision"), int)
+                or authorization.get("evidence_revision") < 1
+                or isinstance(authorization.get("activation_generation"), bool)
+                or not isinstance(authorization.get("activation_generation"), int)
+                or authorization.get("activation_generation") < 1
+            ):
+                raise ValueError("Commissioning provider attestation is missing its project, activation or issuer identity.")
+        object.__setattr__(self, "authorization_json", authorization_json)
         if action == "APPROVED" and not all(
             getattr(self, field) for field in ("prepared_by", "verified_by", "approved_by")
         ):
