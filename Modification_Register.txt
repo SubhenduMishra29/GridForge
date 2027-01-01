@@ -26391,3 +26391,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 [2027-01-01] WB-119 Protection Status/Diagnostics lifecycle: ProtectionStatusPanel retains exact SelectionManager signal/callback identity, defers canonical subscription until ProtectionWorkspace.subscribe() after owner registration, and has retryable exact-callback disposal plus post-disposal refresh fencing. ProtectionDiagnosticsPanel retains exact itemClicked/itemActivated signals and callback identities, disconnects only owned callbacks, releases borrowed diagnostic sink/router/Application/SelectionManager references, and fences navigation after disposal. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+[2027-01-01] WB-119 Protection binding/coordination panels: ProtectionMeasurementBindingEditor now fences post-disposal refresh, selection, create and commissioning callbacks, clears project-scoped read-model caches and releases its Application reference; workspace disposal owns it as a retryable step. ProtectionCoordinationStudyPanel now fences refresh/study markers and releases its Application reference through workspace-owned retryable teardown. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
