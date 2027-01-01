@@ -453,6 +453,8 @@ class DAESolver:
         self.accepted_step_observer = accepted_step_observer
         self._last_component_stage_evaluation = None
         self._active_step_interval_s: float | None = None
+        self._active_step_start_time_s: float | None = None
+        self._active_step_start_state: np.ndarray | None = None
         self.component_context_provider = component_context_provider
         if component_context_provider is not None and not callable(component_context_provider):
             raise DAEConfigurationError("component_context_provider must be callable when supplied.")
@@ -507,6 +509,20 @@ class DAESolver:
     def active_step_interval_s(self) -> float | None:
         """Return the host step interval visible to same-stage sampled components."""
         return self._active_step_interval_s
+
+    @property
+    def active_step_start_time_s(self) -> float | None:
+        """Return the committed time from which the current DAE step started."""
+        return self._active_step_start_time_s
+
+    @property
+    def active_step_start_state(self) -> np.ndarray | None:
+        """Return a detached read-only copy of the current step's accepted start state."""
+        if self._active_step_start_state is None:
+            return None
+        snapshot = self._active_step_start_state.copy()
+        snapshot.setflags(write=False)
+        return snapshot
 
     @property
     def state_size(self) -> int:
@@ -1025,6 +1041,8 @@ class DAESolver:
         if not np.isfinite(new_time):
             raise DAEConfigurationError("Integration endpoint time must remain finite.")
         self._active_step_interval_s = dt
+        self._active_step_start_time_s = time
+        self._active_step_start_state = accepted_state_snapshot.copy()
 
         # --------------------------------------------------------------
         # Full derivative callback.
@@ -1058,6 +1076,8 @@ class DAESolver:
 
         except Exception as exc:
             self._active_step_interval_s = None
+            self._active_step_start_time_s = None
+            self._active_step_start_state = None
             raise DAENumericalError(
                 "DAE integration failed "
                 f"for interval "
@@ -1073,6 +1093,8 @@ class DAESolver:
             ).copy()
         except Exception:
             self._active_step_interval_s = None
+            self._active_step_start_time_s = None
+            self._active_step_start_state = None
             raise
 
         # --------------------------------------------------------------
@@ -1102,6 +1124,8 @@ class DAESolver:
             return endpoint
         finally:
             self._active_step_interval_s = None
+            self._active_step_start_time_s = None
+            self._active_step_start_state = None
 
     # ==================================================================
     # EXTERNAL INPUT UPDATE
