@@ -482,10 +482,17 @@ class ProtectionStatusPanel(QGroupBox):
         application: Any,
         selection_manager: Any,
         parent: QWidget | None = None,
+        auto_bind: bool = True,
     ) -> None:
         super().__init__("Protection Status", parent)
+        if not isinstance(auto_bind, bool):
+            raise TypeError("auto_bind must be bool.")
         self._application = application
         self._selection_manager = selection_manager
+        self._selection_changed_signal = selection_manager.selection_changed
+        self._selection_changed_callback = self._on_selection_changed
+        self._selection_bound = False
+        self._disposed = False
         self._summary = QLabel("Protection status has not been refreshed.", self)
         self._summary.setWordWrap(True)
         self._zoom = QLabel("Canvas zoom: 100%", self)
@@ -494,23 +501,39 @@ class ProtectionStatusPanel(QGroupBox):
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
         layout.addWidget(self._zoom)
-        self._selection_manager.selection_changed.connect(self._on_selection_changed)
+        if auto_bind:
+            self.bind_selection_manager()
         self.refresh()
+
+    def bind_selection_manager(self) -> None:
+        if self._disposed or self._selection_bound:
+            return
+        self._selection_changed_signal.connect(self._selection_changed_callback)
+        self._selection_bound = True
 
     def set_zoom_level(self, level: float) -> None:
         """Project the canonical Protection canvas scale as a percentage."""
         self._zoom.setText(f"Canvas zoom: {int(round(float(level) * 100.0))}%")
 
     def _on_selection_changed(self, _selected: Any) -> None:
-        self.refresh()
+        if not self._disposed:
+            self.refresh()
 
     def dispose(self) -> None:
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
-        except (RuntimeError, TypeError):
-            pass
+        """Release the exact borrowed SelectionManager callback; retain failed cleanup for retry."""
+        if self._disposed and not self._selection_bound and self._selection_changed_signal is None:
+            return
+        self._disposed = True
+        if self._selection_bound:
+            self._selection_changed_signal.disconnect(self._selection_changed_callback)
+            self._selection_bound = False
+        self._selection_changed_signal = None
+        self._selection_manager = None
+        self._application = None
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         scope = _active_project_scope(self._application)
         if scope is None:
             self._summary.setText("No active project · Protection is idle.")
