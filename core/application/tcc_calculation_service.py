@@ -92,12 +92,12 @@ class TCCCalculationApplicationService:
             configured_evidence_ids = {item.evidence_id for item in config.evidence}
             if not returned_evidence_ids.issubset(configured_evidence_ids):
                 raise RuntimeError("TCC provider source evidence is not linked to this commissioned configuration.")
-            if any(
+            if config.manufacturer is not None and any(
                 item.manufacturer.casefold() != config.manufacturer.casefold()
                 or item.equipment_model.casefold() != config.model.casefold()
                 for item in result.source_evidence
             ):
-                raise RuntimeError("TCC provider source evidence manufacturer/model does not match the commissioned configuration.")
+                raise RuntimeError("TCC provider source evidence manufacturer/model does not match the commissioned catalogue identity.")
             if family in {TCCDeviceFamily.OVERCURRENT_RELAY, TCCDeviceFamily.TRIP_UNIT} and not config.protection_element_id:
                 raise RuntimeError("Relay/trip-unit TCC curve requires an exact Protection function identity.")
             curves.append(TCCDeviceCurve(
