@@ -1074,3 +1074,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Publication/test-derived scalar inputs require directly linked evidence. Engineer-entered values without evidence remain draft-only and cannot pass the existing commissioning gate.
 - Protection TCC panel opens the editor for the selected ANSI 51/51N relay. Other family entry points and actual providers remain dependent on provider availability and canonical equipment association.
 - Audit: `audit/WB126_PROVIDER_SCHEMA_TCC_DEVICE_CONFIGURATION_2027-01-01.md`. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
+
+
+### WB-126 integration correction — 2027-01-01
+- Corrected generic characteristic support: manufacturer, exact model and catalogue revision are optional as a complete tuple; partial catalogue identity is rejected. Exact characteristic ID remains mandatory.
+- TCC calculation now has an Application composition-root service bound to the existing TCC configuration service, provider registry, canonical Core/Protection association validator and breaker timing evidence service.
+- The Protection TCC panel still requires invocation of the commissioned-only calculation service and a commissioned-configuration read projection; no end-to-end UI claim is made.
+- Source-only fetch-back. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
