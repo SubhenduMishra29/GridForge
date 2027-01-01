@@ -530,6 +530,8 @@ class TemperatureInstrumentCommissioningRecord:
                 raise ValueError(
                     "Commissioning record fields do not match the persisted provider authorization attestation."
                 )
+            if snapshot.get("schema") != 1:
+                raise ValueError("Provider-attested temperature commissioning evidence must use schema 1.")
             if authorization.get("project_id") != snapshot.get("project_id"):
                 raise ValueError("Commissioning attestation project does not match its evidence snapshot.")
             if action == "APPROVED":
