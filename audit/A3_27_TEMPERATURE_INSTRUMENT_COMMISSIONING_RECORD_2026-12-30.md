@@ -64,3 +64,9 @@ Source fetch-back and static source inspection only. No tests, imports, compilat
 - UI wiring, save/reopen, project-switch, clone/fork, tests, accessibility and engineering acceptance remain pending. Source-only integration; no tests/imports/compilation/CI/runtime/GUI/numerical checks run.
 
 - Evidence completeness correction: the immutable snapshot now includes the active acquisition profile definition, runtime adapter identity/registration, channel quality/validity/freshness and physical source, plus sampling-filter profile parameters/revision or an explicit no-filter state. Approval requires a present, non-expired calibration record and a registered adapter with a GOOD/VALID fresh sample.
+
+
+## WB-132 UI integration checkpoint — 2027-01-01
+- Commissioning approval/revocation is exposed in the existing Instrumentation workspace, alongside the existing instrument/acquisition/physical-route projection. The selector is project-scoped; approval/revocation actions call Application APIs, and revocation requires an explicit reason. UI affordances are disabled outside Edit Mode; provider authorization and Edit Mode are re-enforced by Application/service boundaries.
+- Status uses the Application MeasurementChannel commissioning qualification and diagnostics, while the latest instrument commissioning record/revision is shown separately. Legacy or invalid records are not represented as approved merely because a historical record exists.
+- UI acceptance, provider integration and accessibility verification remain pending; source-only changes were not executed.
