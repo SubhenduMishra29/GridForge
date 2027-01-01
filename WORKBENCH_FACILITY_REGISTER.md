@@ -1246,3 +1246,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Added bounded retention for each GGOV1 transport-delay history. At an accepted endpoint, retain the latest sample at or before `endpoint - Teng` plus all newer samples. The predecessor remains as the left interpolation anchor for the earliest RK-stage query in the next DAE step.
 - Retention is applied only after a fully accepted DAE endpoint and independently for each controller's configured `Teng`. The pre-start steady-state seed remains available while the cutoff precedes the first accepted sample.
 - Source-only implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run; focused delay interpolation/retention verification remains pending.
+
+- **Contribution provenance:** selectively reconciled Madhuri PR #2257 (`fix/ggov1-delay-history-window`) from its exact #2022 base `944411c12fc4a384d633c1f53a49f70aedb95253`; original PR #2257 remains open/Draft and unmerged.
