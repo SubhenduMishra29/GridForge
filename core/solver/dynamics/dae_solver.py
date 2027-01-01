@@ -1065,11 +1065,15 @@ class DAESolver:
                 f"{time + dt:.12g}] s."
             ) from exc
 
-        new_state = (
-            self.machine_system.validate_global_state(
-                new_state
-            )
-        ).copy()
+        try:
+            new_state = (
+                self.machine_system.validate_global_state(
+                    new_state
+                )
+            ).copy()
+        except Exception:
+            self._active_step_interval_s = None
+            raise
 
         # --------------------------------------------------------------
         # Evaluate the algebraic system at the NEW state. The accepted
