@@ -5307,3 +5307,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Display an explicit no-samples status when a Protection Study scenario retains no calculated measurement samples.
 - [x] Display an explicit no-decisions status when a Protection Study scenario has no relay decisions.
 - [ ] GUI/accessibility acceptance remains pending.
+
+
+## #2022 post-reconciliation checkpoint — 2027-01-01
+- Pre-register head: `099f40ae05d7da090ceb4fb9601f2a4d7c4e2899`; comparison: 3,052 ahead / 3 behind `main`; merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`; 492 changed files; PR #2022 open/Draft.
+- Selective source reconciliation completed for WB-129/#2257, WB-131/#2259, consolidated WB-136/#2256, and the transformer-monitoring / Study Cases subset of Madhuri #2226. WB-130/#2258 and earlier WB-136 drafts remain open with comments; no source PR was merged or closed.
+- 45 open PRs remain in the repository. Lifecycle/editor ownership (#2203), transformer 87T and other source contributions still require separate review. Tests-only contributions remain deferred.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance were performed.
