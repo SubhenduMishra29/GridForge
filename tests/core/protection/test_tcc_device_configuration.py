@@ -72,12 +72,19 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
                 TCCInputSourceKind.MANUFACTURER_PUBLICATION, (),
             )
 
-    def test_engineer_entered_input_is_not_misrepresented_as_source_evidence(self):
-        with self.assertRaisesRegex(ValueError, "cannot be represented"):
-            TCCConfiguredInput(
+    def test_engineer_entered_input_may_reference_only_engineer_entered_evidence(self):
+        evidence = TCCConfigurationEvidence(
+            "ev-engineer-1", TCCInputSourceKind.ENGINEER_ENTERED,
+            "Engineering setting worksheet", "Rev 1", "p. 1", "pickup-current row",
+        )
+        item = _device(
+            inputs=(TCCConfiguredInput(
                 "pickup_current", 800.0, "A",
-                TCCInputSourceKind.ENGINEER_ENTERED, ("ev-1",),
-            )
+                TCCInputSourceKind.ENGINEER_ENTERED, ("ev-engineer-1",),
+            ),),
+            evidence=(evidence,),
+        )
+        self.assertEqual(item.inputs[0].evidence_ids, ("ev-engineer-1",))
 
     def test_missing_evidence_reference_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "absent from this configuration"):
