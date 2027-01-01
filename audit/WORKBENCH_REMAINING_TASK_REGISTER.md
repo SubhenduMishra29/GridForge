@@ -4937,3 +4937,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+### WB-121 — provenance-aware TCC device configuration contract — 2027-01-01
+
+- [x] Added immutable typed TCC device/project configuration records bound to exact project and canonical equipment identifiers, device family, configuration revision and provider/plugin identity.
+- [x] Added explicit manufacturer/model/characteristic/catalogue revision fields; no generic equipment attribute inference.
+- [x] Added typed unit-bearing inputs and explicit engineer-entered / manufacturer publication / standard publication / commissioning-test provenance.
+- [x] Added evidence references and commissioning disposition requirements; draft configuration is not treated as commissioned.
+- [x] Added exact project/equipment-family uniqueness and public Core Protection exports.
+- [x] Added focused source-level tests; tests have not been executed.
+- [ ] Persist TCC project configuration through canonical project package load/save, strict field validation, migration and clone/fork identity rebinding.
+- [ ] Integrate lifecycle snapshot, activation/rollback and save-race fencing.
+- [ ] Add Application-owned transactional commands, revision compare-and-swap, undo/redo and trusted commissioning authorisation.
+- [ ] Resolve canonical equipment family and exact provider identity/version against Core and the existing Application TCCProviderRegistry before execution.
+- [ ] Connect commissioned configuration to provider requests, Protection Study/breaker evidence and bidirectional SLD↔TCC UI.
+- **Disposition:** WB-121 contract tranche only; not yet persisted or executable. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/numerical/engineering acceptance.
