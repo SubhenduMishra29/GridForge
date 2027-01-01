@@ -46,12 +46,15 @@ from core.protection.project_configuration import (
 class ProtectionConfigurationService:
     """Own mutable project association state without owning physical equipment."""
 
-    def __init__(self, configuration: ProtectionProjectConfiguration, network_provider: Callable[[], Network | None] | None = None, measurement_channel_provider: Callable[[], Mapping[str, MeasurementChannel]] | None = None) -> None:
+    def __init__(self, configuration: ProtectionProjectConfiguration, network_provider: Callable[[], Network | None] | None = None, measurement_channel_provider: Callable[[], Mapping[str, MeasurementChannel]] | None = None, protection_study_result_provider: Callable[[str], Any] | None = None) -> None:
         self._configuration: ProtectionProjectConfiguration | None = None
         if network_provider is not None and not callable(network_provider): raise TypeError("network_provider must be callable.")
         if measurement_channel_provider is not None and not callable(measurement_channel_provider): raise TypeError("measurement_channel_provider must be callable.")
+        if protection_study_result_provider is not None and not callable(protection_study_result_provider): raise TypeError("protection_study_result_provider must be callable.")
         self._network_provider = network_provider
-        self._measurement_channel_provider = measurement_channel_provider; self.activate(configuration)
+        self._measurement_channel_provider = measurement_channel_provider
+        self._protection_study_result_provider = protection_study_result_provider
+        self.activate(configuration)
 
     @property
     def configuration(self) -> ProtectionProjectConfiguration | None: return self._configuration
@@ -1533,6 +1536,69 @@ class ProtectionConfigurationService:
                         message="Commissioning requires explicit primary/backup directional grading evidence.",
                         details={"zone_id": zone.zone_id},
                     )
+
+                # Bind the authored grading assertions to the authoritative
+                # Protection Study fault-scenario grades. A stored margin is
+                # not accepted as proof unless it matches a completed study.
+                if self._protection_study_result_provider is None:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_STUDY_EVIDENCE_UNAVAILABLE",
+                        message="Directional grading commissioning requires the active-project Protection Study result provider.",
+                        details={"zone_id": zone.zone_id},
+                    )
+                study = self._protection_study_result_provider(active.project_id)
+                if (
+                    study is None
+                    or getattr(study, "project_id", None) != active.project_id
+                    or getattr(study, "topology_revision", None) != current_revision
+                    or getattr(study, "measurement_snapshot_evaluated", True)
+                    or not getattr(study, "fault_scenarios", ())
+                ):
+                    raise DomainError(
+                        code="PROTECTION_ZONE_STUDY_EVIDENCE_STALE",
+                        message="A current, project-matched Protection Study with explicit fault scenarios is required.",
+                        details={"zone_id": zone.zone_id, "project_id": active.project_id,
+                                 "topology_revision": current_revision},
+                    )
+                grades = tuple(
+                    grade
+                    for scenario in study.fault_scenarios
+                    for grade in (
+                        scenario.coordination_report.grades
+                        if scenario.coordination_report is not None else ()
+                    )
+                )
+                for relationship in zone.directional_grading:
+                    matching_grades = tuple(
+                        grade for grade in grades
+                        if grade.downstream_function_id == relationship.primary_element_id
+                        and grade.upstream_function_id == relationship.backup_element_id
+                        and grade.scenario_id == relationship.scenario_id
+                    )
+                    if len(matching_grades) != 1:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_GRADING_STUDY_GRADE_MISSING",
+                            message="Each primary/backup/scenario relationship must match exactly one authoritative Protection Study grade.",
+                            details={"zone_id": zone.zone_id, "primary_element_id": relationship.primary_element_id,
+                                     "backup_element_id": relationship.backup_element_id,
+                                     "scenario_id": relationship.scenario_id, "matching_grades": len(matching_grades)},
+                        )
+                    grade = matching_grades[0]
+                    available = grade.available_cti_s
+                    if (
+                        grade.status != "COORDINATED"
+                        or available is None
+                        or abs(float(available) - relationship.evaluated_margin_s) > 1e-6
+                        or float(available) < relationship.minimum_margin_s
+                    ):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_GRADING_STUDY_NOT_COORDINATED",
+                            message="Protection Study grading is not coordinated or does not match the commissioned margin.",
+                            details={"zone_id": zone.zone_id, "scenario_id": relationship.scenario_id,
+                                     "grade_status": grade.status, "available_cti_s": available,
+                                     "recorded_margin_s": relationship.evaluated_margin_s,
+                                     "required_margin_s": relationship.minimum_margin_s},
+                        )
 
                 # Compare study evidence with the live Breaker rating and the
                 # current topology. The evidence record uses symmetrical RMS kA;
