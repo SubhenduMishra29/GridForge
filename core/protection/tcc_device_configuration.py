@@ -143,6 +143,7 @@ class TCCDeviceConfiguration:
     characteristic_id: str
     catalogue_revision: str
     inputs: tuple[TCCConfiguredInput, ...]
+    protection_element_id: str | None = None
     evidence: tuple[TCCConfigurationEvidence, ...] = ()
     status: TCCConfigurationStatus = TCCConfigurationStatus.DRAFT
     prepared_by: str | None = None
@@ -159,6 +160,8 @@ class TCCDeviceConfiguration:
             "model", "characteristic_id", "catalogue_revision",
         ):
             object.__setattr__(self, field_name, _text(getattr(self, field_name), field_name))
+        if self.protection_element_id is not None:
+            object.__setattr__(self, "protection_element_id", _text(self.protection_element_id, "protection_element_id"))
         _positive_integer(self.configuration_revision, "configuration_revision")
         if self.device_family not in {item.value for item in TCCDeviceFamily}:
             raise ValueError("device_family must be an exact TCCDeviceFamily value.")
@@ -216,7 +219,8 @@ class TCCDeviceConfiguration:
     def to_dict(self) -> dict[str, Any]:
         return {
             "configuration_id": self.configuration_id, "project_id": self.project_id,
-            "equipment_id": self.equipment_id, "configuration_revision": self.configuration_revision,
+            "equipment_id": self.equipment_id, "protection_element_id": self.protection_element_id,
+            "configuration_revision": self.configuration_revision,
             "device_family": self.device_family, "provider_id": self.provider_id,
             "provider_version": self.provider_version, "plugin_id": self.plugin_id,
             "manufacturer": self.manufacturer, "model": self.model,
@@ -235,7 +239,8 @@ class TCCDeviceConfiguration:
             raise TypeError("TCC device configuration must be an object.")
         return cls(
             configuration_id=data["configuration_id"], project_id=data["project_id"],
-            equipment_id=data["equipment_id"], configuration_revision=data["configuration_revision"],
+            equipment_id=data["equipment_id"], protection_element_id=data.get("protection_element_id"),
+            configuration_revision=data["configuration_revision"],
             device_family=data["device_family"], provider_id=data["provider_id"],
             provider_version=data["provider_version"], plugin_id=data["plugin_id"],
             manufacturer=data["manufacturer"], model=data["model"],
