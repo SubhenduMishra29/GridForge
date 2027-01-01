@@ -1220,3 +1220,13 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
+
+
+## WB-130 — typed Protection Zone feeder-root endpoint
+
+- Added an optional canonical `EndpointReference` feeder-root terminal to the existing immutable `ProtectionZoneConfiguration`; Bus attachments are rejected because the association must identify an equipment terminal.
+- Preserved the typed endpoint through zone mapping serialization and deserialization using the existing Core endpoint identity contract.
+- Extended the existing Application Protection Configuration Service validation: root equipment must resolve in the active Core Network, match the endpoint's canonical equipment type, and own exactly one terminal with the declared role.
+- Commissioned zones now require an explicit root endpoint. The authoritative `ConnectivityResolver` must resolve the terminal into the topology; commissioned root endpoints must connect to the declared protected-object boundary.
+- Existing create/update commands and transactional handlers remain the single authoring authority; no parallel CRUD path was introduced.
+- Verification boundary: source edits and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Focused serialization, topology, commissioning and migration tests remain required in an explicitly authorized verification tranche.
