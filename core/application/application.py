@@ -10209,9 +10209,10 @@ class Application:
                 "Commissioning requires healthy incarnation-qualified physical continuity: "
                 + "; ".join(diagnostics)
             )
+        direct = instrument.input_mode.value == "DIRECT_SENSOR"
         expected_source = (
             instrument.sensor_equipment_id
-            if instrument.input_mode.value == "DIRECT_SENSOR"
+            if direct
             else instrument.interface_equipment_id
         )
         if getattr(channel, "source_id", None) != expected_source or getattr(channel, "unit", None) != instrument.unit:
