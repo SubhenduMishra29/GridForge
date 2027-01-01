@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from math import isclose, isfinite
 import json
-from typing import Sequence
+from typing import Callable, Sequence
 
 from core.solver.dynamics.component_contract import (
     DynamicComponentEvaluation,
@@ -62,7 +62,8 @@ class GGOV1DynamicComponent:
         binding: GGOV1GeneratorBinding,
         execution: GGOV1SampledExecutionAdapter,
         initial_states: GGOV1SampleStates,
-        initialization: DynamicInitializationResult,
+        initialization_provider: Callable[[DynamicStageContext], DynamicInitializationResult],
+        initialization_source: str,
     ) -> None:
         if not isinstance(binding, GGOV1GeneratorBinding):
             raise TypeError("binding must be GGOV1GeneratorBinding")
@@ -70,8 +71,10 @@ class GGOV1DynamicComponent:
             raise TypeError("execution must be GGOV1SampledExecutionAdapter")
         if not isinstance(initial_states, GGOV1SampleStates):
             raise TypeError("initial_states must be GGOV1SampleStates")
-        if not isinstance(initialization, DynamicInitializationResult):
-            raise TypeError("initialization must be DynamicInitializationResult")
+        if not callable(initialization_provider):
+            raise TypeError("initialization_provider must be callable")
+        if not isinstance(initialization_source, str) or not initialization_source.strip():
+            raise ValueError("initialization_source is required")
         if not isinstance(component_id, str) or not component_id.strip():
             raise ValueError("component_id is required")
         if not isinstance(model_version, str) or not model_version.strip():
@@ -86,7 +89,9 @@ class GGOV1DynamicComponent:
         self.binding = binding
         self.execution = execution
         self.initial_states = initial_states
-        self.initialization = initialization
+        self._initialization_provider = initialization_provider
+        self._initialization_source = initialization_source.strip()
+        self._initialization: DynamicInitializationResult | None = None
         self._state_lengths = {
             "pid": len(execution.pid.state_names),
             "acceleration": len(execution.acceleration.state_names),
@@ -96,19 +101,14 @@ class GGOV1DynamicComponent:
             "turbine": len(execution.turbine.state_names),
         }
         initial_values = self._flatten_states(initial_states)
-        if tuple(initialization.state) != initial_values:
-            raise GGOV1DynamicComponentError("Initialization state must exactly match the supplied six-block GGOV1 initial state.")
-        if not initialization.equilibrium_verified:
-            raise GGOV1DynamicComponentError("GGOV1 initialization must carry verified equilibrium evidence.")
+        self._initial_values = initial_values
         self._state_descriptors = tuple(
             DynamicStateDescriptor(
                 name=f"{group}.{state_name}",
                 unit="pu",
                 base=1.0,
                 initial_value=value,
-                initial_value_provenance=initialization.provenance.get(
-                    "source", "GGOV1 reconciled operating point"
-                ),
+                initial_value_provenance=self._initialization_source,
             )
             for group in _STATE_GROUPS
             for state_name, value in zip(
@@ -128,32 +128,26 @@ class GGOV1DynamicComponent:
 
     def initialize(self, context: DynamicStageContext) -> DynamicInitializationResult:
         self._validate_binding_context(context)
-        provenance = self.initialization.provenance
-        required = (
-            "source", "project_id", "activation_generation", "topology_revision",
-            "machine_id", "bus_id", "terminal_id", "system_base_mva",
-            "turbine_rating_mw",
+        result = self._initialization_provider(context)
+        if not isinstance(result, DynamicInitializationResult):
+            raise TypeError("GGOV1 initialization provider must return DynamicInitializationResult.")
+        if tuple(result.state) != self._initial_values:
+            raise GGOV1DynamicComponentError("GGOV1 initialization result differs from the declared six-block initial state.")
+        if not result.equilibrium_verified:
+            raise GGOV1DynamicComponentError("GGOV1 initialization must carry verified equilibrium evidence.")
+        if result.provenance.get("source") != self._initialization_source:
+            raise GGOV1DynamicComponentError("GGOV1 initialization source does not match its configured evidence provider.")
+        missing_provenance = tuple(
+            key for key, value in context.provenance.items()
+            if result.provenance.get(key) != value
         )
-        missing = tuple(key for key in required if not str(provenance.get(key, "")).strip())
-        if missing:
+        if missing_provenance:
             raise GGOV1DynamicComponentError(
-                "GGOV1 equilibrium evidence lacks provenance: " + ", ".join(missing)
+                "GGOV1 equilibrium evidence does not echo exact Power Flow provenance: "
+                + ", ".join(sorted(missing_provenance))
             )
-        expected = {
-            "project_id": context.provenance["project_id"],
-            "activation_generation": context.provenance["activation_generation"],
-            "topology_revision": str(context.topology_revision),
-            "machine_id": self.binding.machine_id,
-            "bus_id": self.binding.bus_id,
-            "terminal_id": self.binding.terminal_id,
-            "system_base_mva": str(self.binding.system_base_mva),
-            "turbine_rating_mw": str(self.binding.turbine_rating_mw),
-        }
-        if any(str(provenance.get(key)) != str(value) for key, value in expected.items()):
-            raise GGOV1DynamicComponentError(
-                "GGOV1 equilibrium evidence does not match the active project, activation, topology, machine and power bases."
-            )
-        return self.initialization
+        self._initialization = result
+        return result
 
     def evaluate(
         self,
