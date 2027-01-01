@@ -4903,3 +4903,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Added both panels to ProtectionWorkspace's retryable child-disposal queue so their ingress fences run with the other Protection children.
 - [ ] Complete the remaining UI-owned delayed/asynchronous callback inventory and authorized event-loop/fault-injection acceptance.
 - **Disposition:** source correction and fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+### WB-115 follow-up — Application TCC provider discovery in the unified Protection workspace — 2027-01-01
+
+- [x] Confirmed the current #2022 continuation branch already contains the Application-owned TCCProviderRegistry, Application composition/property and public API export; no duplicate registry was added.
+- [x] Confirmed the current branch already contains TCCSourceEvidence and the evidence-backed TCC manufacturer catalogue contract; these were not copied from stale draft PRs.
+- [x] Added a provider discovery selector and descriptor/status projection to the existing ProtectionTCCPanel, which remains in the linked SLD/TCC splitter.
+- [x] Provider identity, version, plugin owner and declared device families are surfaced from the Application registry; selection is retained across refresh.
+- [ ] Bind provider requests to exact selected SLD equipment identity, configuration revision and validated family-specific inputs; calculate and render plugin characteristics only after those authoritative inputs exist.
+- [ ] Add SLD↔TCC provider selection/highlighting for supported non-relay device families and render manufacturer tolerance/evidence details from validated results.
+- **Disposition:** source-only UI integration committed and fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
