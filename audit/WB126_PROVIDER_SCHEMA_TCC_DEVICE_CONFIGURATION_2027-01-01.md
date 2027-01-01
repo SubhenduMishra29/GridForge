@@ -30,3 +30,10 @@
 
 - New and modified source files and register updates were fetched back from GitHub.
 - No tests, imports, compilation, lint/type checks, CI, runtime, GUI, persistence round-trip or numerical engineering checks were run. Acceptance remains pending.
+
+
+## 2027-01-01 integration correction
+- The draft editor now requires an exact characteristic ID but permits generic non-catalogue characteristics without manufacturer/model/catalogue revision. Those three catalogue identity fields must be either all supplied or all omitted.
+- The configuration contract mirrors the existing provider request contract's all-or-none catalogue identity rule. Commissioned calculation still requires exact provider/characteristic identity and traceable source evidence; manufacturer/model evidence matching applies when a catalogue identity exists.
+- The Application composition root now exposes the commissioned-only TCC calculation service. Protection TCC panel invocation/read projection remains pending; this dialog only creates drafts.
+- Source-only fetch-back; no tests/imports/compilation/CI/runtime/GUI/numerical checks run.
