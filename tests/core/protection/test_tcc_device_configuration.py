@@ -105,7 +105,9 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
     def test_revoked_record_preserves_commissioning_and_revocation_identity(self):
         item = _device(
             status=TCCConfigurationStatus.REVOKED,
-            commissioned_by="engineer-42",
+            prepared_by="engineer-10",
+            verified_by="engineer-11",
+            approved_by="engineer-42",
             commissioning_record_id="commissioning-2027-0001",
             revoked_by="engineer-77",
             revocation_record_id="revocation-2027-0002",
@@ -121,7 +123,9 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "revoking engineer"):
             _device(
                 status=TCCConfigurationStatus.REVOKED,
-                commissioned_by="engineer-42",
+                prepared_by="engineer-10",
+            verified_by="engineer-11",
+            approved_by="engineer-42",
                 commissioning_record_id="commissioning-2027-0001",
             )
 
