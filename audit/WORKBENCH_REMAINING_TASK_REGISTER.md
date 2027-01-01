@@ -5229,10 +5229,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add focused tests and numerical/engineering acceptance only in the separately authorized verification tranche.
 - **Disposition:** WB-126 source foundation selectively reconciled from Madhuri PR #231 into #2022. End-to-end execution is not claimed.
 
-## WB-127 — Explicit transient component-stage composition boundary — source correction 2027-01-01
+## WB-127 — Temporary mixed-stage restriction — superseded by WB-129
 
-- [x] Reject a prepared transient DAE composition that mixes control-only components (for example GGOV1) with electrical-injection components; the current solver has mutually exclusive stage providers and must not route mixed components through either contract.
-- [x] Fail during PreparedTransientStability construction, before solver execution, with a diagnostic that distinguishes individually supported stage modes from unsupported mixed composition.
-- [ ] Implement a unified same-stage component evaluation contract that carries optional electrical injection and control/mechanical outputs without fabricating empty injection records; then remove this temporary composition restriction.
-- [ ] Add focused preparation/DAE composition tests and authorized transient engineering acceptance.
-- **Disposition:** Source-only fail-closed boundary added to canonical #2022. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
+- [x] Initial fail-closed boundary prevented unsafe mixed-stage composition before a unified stage contract existed.
+- [x] WB-129 replaced that restriction with one same-stage component evaluation carrying exact state/time/Bus provenance, actual terminal-current contributions where present, and mechanical/control outputs for control-only components.
+- **Disposition:** Historical restriction removed from PreparedTransientStability; see WB-129 for the unified implementation and remaining limitations.
+## WB-129 — GGOV1 exact factory, Power Flow equilibrium, accepted-step feedback and unified DAE stage — source implementation 2027-01-01
+- [x] Add exact `PSS_E_GGOV1` model ID/version `1.0.0` factory and register it in the Application bootstrap-owned `DynamicComponentModelFactoryRegistry`.
+- [x] Validate explicit GGOV1 parameter fields, all six state groups, exact machine/Bus/terminal binding, turbine MW rating, system MVA base, machine MVA base, phase sequence, setpoints, sampled inputs and tolerances.
+- [x] Verify initialization using actual converged Power Flow active-power injection, actual classical-machine speed state and exact project/activation/topology/terminal provenance; equilibrium residual includes all six block derivatives and mechanical/electrical power mismatch.
+- [x] Project live machine electrical power and speed into every DAE component stage; use an immutable accepted checkpoint for previous FSR and governor feedback.
+- [x] Add DAE successful-step observer after integrator return and successful endpoint algebraic/DAE evaluation; atomically commit sampled FSR/governor feedback only at that boundary.
+- [x] Unify electrical-injection and control/mechanical component evaluation in one stage; no fabricated terminal current or zero-current terminal is created for a control-only component.
+- [x] Remove the temporary mixed-stage preparation rejection.
+- [ ] Implement solver-owned transport-delay history before accepting `Teng > 0`; current factory explicitly rejects that configuration.
+- [ ] Add focused tests and numerical/OEM/plant engineering acceptance in an authorized verification tranche.
+- **Disposition:** Source implementation committed to canonical #2022 branch. Fetch-back inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
