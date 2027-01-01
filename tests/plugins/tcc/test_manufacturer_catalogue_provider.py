@@ -78,3 +78,13 @@ def test_source_evidence_rejects_non_http_uri():
             document_title="Catalogue", document_revision="2", page_reference="12",
             curve_reference="LT-1", source_uri="file:///private/catalogue.pdf",
         )
+
+@pytest.mark.parametrize("family", list(TCCDeviceFamily))
+def test_provider_adapter_supports_each_declared_family_without_embedded_data(family):
+    provider = ManufacturerCatalogueTCCProvider(
+        provider_id=f"vendor.{family.value}", provider_version="1.2.0",
+        device_family=family, catalogue=TCCManufacturerCatalogue((_profile(family),)),
+    )
+    result = provider.calculate(_request(family))
+    assert result.characteristic_id == "LT-1"
+    assert result.provider_id == f"vendor.{family.value}"
