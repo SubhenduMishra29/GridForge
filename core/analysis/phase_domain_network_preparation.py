@@ -129,9 +129,21 @@ def assemble_phase_domain_admittance(
         and edge.source_reference.startswith("BREAKER-INTERNAL:")
     ))
     ideal_switch_ids = set(ideal_switch_connection_ids)
+    switch_constraint_sets = _DisjointSet(tuple(sorted(nodes)))
     for edge in graph.connections:
         if edge.in_service and edge.impedance_ohm == 0j and edge.connection_id not in ideal_switch_ids:
             sets.union(edge.from_node_id, edge.to_node_id)
+            switch_constraint_sets.union(edge.from_node_id, edge.to_node_id)
+    # Every ideal Breaker pole constraint must add an independent cut. A
+    # parallel/cyclic ideal path has indeterminate individual pole-current
+    # division; reject it rather than handing a singular MNA system to solve.
+    for connection_id in ideal_switch_connection_ids:
+        edge = next(item for item in graph.connections if item.connection_id == connection_id)
+        if switch_constraint_sets.find(edge.from_node_id) == switch_constraint_sets.find(edge.to_node_id):
+            raise ValueError(
+                f"Ideal Breaker pole path {connection_id!r} is in a parallel/cyclic ideal path; individual interrupting current is indeterminate."
+            )
+        switch_constraint_sets.union(edge.from_node_id, edge.to_node_id)
 
     earth_roots = {sets.find(node_id) for node_id in earth_ids}
     roots = tuple(sorted({sets.find(node_id) for node_id in nodes} - earth_roots))
