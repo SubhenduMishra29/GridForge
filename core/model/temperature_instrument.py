@@ -530,6 +530,26 @@ class TemperatureInstrumentCommissioningRecord:
                 raise ValueError(
                     "Commissioning record fields do not match the persisted provider authorization attestation."
                 )
+            if authorization.get("project_id") != snapshot.get("project_id"):
+                raise ValueError("Commissioning attestation project does not match its evidence snapshot.")
+            if action == "APPROVED":
+                snapshot_instrument = snapshot.get("instrument")
+                snapshot_channel = snapshot.get("measurement_channel")
+                if (
+                    not isinstance(snapshot_instrument, dict)
+                    or snapshot_instrument.get("id") != self.instrument_id
+                    or not isinstance(snapshot_channel, dict)
+                    or snapshot_channel.get("id") != self.measurement_channel_id
+                ):
+                    raise ValueError("Approval record identity does not match its immutable instrument/channel evidence.")
+            elif (
+                snapshot.get("action") != "REVOKE"
+                or snapshot.get("instrument_id") != self.instrument_id
+                or snapshot.get("approved_measurement_channel_id") != self.measurement_channel_id
+                or snapshot.get("reason") != self.reason
+                or not snapshot.get("revoked_record_id")
+            ):
+                raise ValueError("Revocation record identity does not match its immutable revocation evidence.")
             if (
                 not isinstance(authorization.get("project_id"), str)
                 or not authorization.get("project_id").strip()
