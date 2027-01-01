@@ -106,6 +106,7 @@ class TCCCalculationApplicationService:
                 characteristic=result,
                 function_id=config.protection_element_id,
                 breaker_id=config.equipment_id if family is TCCDeviceFamily.BREAKER else None,
+                equipment_id=config.equipment_id,
             ))
             # Check provider registration after every potentially long-running plugin call.
             current_descriptor = self._providers.descriptor(config.provider_id)
