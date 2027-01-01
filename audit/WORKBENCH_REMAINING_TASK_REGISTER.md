@@ -4913,3 +4913,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Bind provider requests to exact selected SLD equipment identity, configuration revision and validated family-specific inputs; calculate and render plugin characteristics only after those authoritative inputs exist.
 - [ ] Add SLD↔TCC provider selection/highlighting for supported non-relay device families and render manufacturer tolerance/evidence details from validated results.
 - **Disposition:** source-only UI integration committed and fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+### WB-115 reconciliation correction — provider registry and manufacturer catalogue already present — 2027-01-01
+
+- [x] Re-fetched the current continuation branch and confirmed core/application/tcc_provider_registry.py is present and composed into Application; public exports are present.
+- [x] Confirmed TCCSourceEvidence, TCCOperatingBand and the evidence-backed TCCManufacturerCatalogue are already present and exported from core.protection.
+- [x] Confirmed the TCC settings dialog and canonical Application update path from #2211 are present, including standard-specific IEC TMS / IEEE time-dial read-model selection.
+- [x] Reconciled rather than copied the overlapping #2220/#2221/#2222 registry/evidence/catalogue changes.
+- [x] Added registered-provider discovery to the existing linked ProtectionTCCPanel, including provider ID, version, plugin ownership, availability and declared device families.
+- [ ] Bind provider calculation to exact SLD device identity, configuration revision and validated family-specific input values; implement supported-family curve and tolerance/evidence presentation.
+- [ ] Complete bidirectional SLD↔TCC provider selection/highlighting.
+- **Disposition:** source fetch-back only. PRs remain open Draft/unmerged; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
