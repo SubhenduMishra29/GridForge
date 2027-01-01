@@ -10,7 +10,7 @@
 
 ## Configuration and commissioning corrections
 - Persisted typed textual inputs alongside unit-bearing scalar inputs.
-- Each publication/test-derived input must reference evidence in the same configuration; each referenced evidence record must have the exact same source kind. Unrelated evidence elsewhere cannot satisfy the input.
+- Each configured input must reference evidence in the same configuration before commissioning; each referenced evidence record must have the exact same source kind, including engineer-entered settings supported by an engineering worksheet. Unrelated evidence elsewhere cannot satisfy the input.
 - Commissioning disposition now persists explicit `prepared_by`, `verified_by`, and `approved_by` identities. The trusted organisational authorization provider remains responsible for policy-controlled same-person or separation-of-duties assignments.
 - TCC schema-14 device/evidence/input/project deserializers reject missing and unknown fields.
 - Project loading no longer silently synthesizes empty TCC configuration data for a schema-14 package missing the mandatory `tcc_configuration` field. The 13→14 migration still creates the explicit empty aggregate for older projects.
