@@ -166,7 +166,12 @@ class ControlCommandHandlers:
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("FBD document requires a stable document_id.")
         if current.document_id != document_id:
-            return ControlFBDLayout(document_id=document_id)
+            # A newly supplied document may still carry legacy node coordinates.
+            # Capture them into the separate layout aggregate before Control
+            # serialization removes those presentation fields from the graph.
+            return ControlFBDLayout.from_legacy_control_data(
+                {"fbd_document": dict(document)}
+            )
         valid: set[tuple[str, str]] = set()
         for page in document.get("pages", ()):
             page_id = page.get("page_id")
