@@ -113,8 +113,6 @@ class TCCConfiguredInput:
             raise ValueError("TCC input evidence IDs must be unique.")
         if self.source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not evidence_ids:
             raise ValueError("Publication/test-derived TCC inputs require explicit evidence IDs.")
-        if self.source_kind is TCCInputSourceKind.ENGINEER_ENTERED and evidence_ids:
-            raise ValueError("Engineer-entered values cannot be represented as source-backed evidence.")
         object.__setattr__(self, "evidence_ids", evidence_ids)
 
     def to_dict(self) -> dict[str, Any]:
@@ -243,8 +241,8 @@ class TCCDeviceConfiguration:
         if self.status in {TCCConfigurationStatus.COMMISSIONED, TCCConfigurationStatus.REVOKED}:
             if not self.prepared_by or not self.verified_by or not self.approved_by or not self.commissioning_record_id:
                 raise ValueError("Commissioned/revoked TCC configuration requires prepared, verified, approved and commissioning-record identities.")
-            if any(item.source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not item.evidence_ids for item in inputs):
-                raise ValueError("Every publication/test-derived commissioned input requires directly linked evidence.")
+            if any(not item.evidence_ids for item in inputs):
+                raise ValueError("Every commissioned TCC input requires directly linked evidence of its exact source kind.")
         elif self.prepared_by is not None or self.verified_by is not None or self.approved_by is not None or self.commissioning_record_id is not None:
             raise ValueError("Draft TCC configuration cannot carry commissioning disposition fields.")
         if self.status is TCCConfigurationStatus.REVOKED:
