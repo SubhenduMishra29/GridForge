@@ -1326,6 +1326,48 @@ class ProtectionConfigurationService:
                 details={"zone_id": zone.zone_id, "missing_trip_target_ids": missing_trip_targets},
             )
 
+        root_endpoint = zone.feeder_root_endpoint
+        if zone.commissioned and root_endpoint is None:
+            raise DomainError(
+                code="PROTECTION_ZONE_FEEDER_ROOT_MISSING",
+                message="Commissioned protection zone requires an explicit feeder-root terminal endpoint.",
+                details={"zone_id": zone.zone_id},
+            )
+        if root_endpoint is not None:
+            if not root_endpoint.is_terminal:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_NOT_TERMINAL",
+                    message="Feeder-root association must identify an equipment terminal.",
+                    details={"zone_id": zone.zone_id},
+                )
+            try:
+                root_equipment = network.get_by_identity(root_endpoint.object_id)
+            except (KeyError, LookupError, ValueError) as exc:
+                raise ResourceError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_EQUIPMENT_NOT_FOUND",
+                    message="Feeder-root endpoint equipment is absent from the active Core Network.",
+                    details={"zone_id": zone.zone_id, "equipment_id": root_endpoint.object_id},
+                ) from exc
+            root_type = str(getattr(root_equipment, "element_type", getattr(root_equipment, "TYPE", ""))).strip().lower()
+            if root_type == "electrical_object":
+                root_type = type(root_equipment).__name__.strip().lower()
+            if root_type != root_endpoint.equipment_type.value:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_TYPE_MISMATCH",
+                    message="Feeder-root endpoint equipment type does not match the canonical Core equipment.",
+                    details={"zone_id": zone.zone_id, "expected_type": root_endpoint.equipment_type.value, "actual_type": root_type},
+                )
+            matching_terminals = tuple(
+                terminal for terminal in tuple(getattr(root_equipment, "terminals", ()))
+                if terminal.owner is root_equipment and terminal.role == root_endpoint.terminal_role
+            )
+            if len(matching_terminals) != 1:
+                raise DomainError(
+                    code="PROTECTION_ZONE_FEEDER_ROOT_TERMINAL_INVALID",
+                    message="Feeder-root terminal role must resolve to exactly one terminal owned by the declared equipment.",
+                    details={"zone_id": zone.zone_id, "equipment_id": root_endpoint.object_id, "terminal_role": root_endpoint.terminal_role, "matches": len(matching_terminals)},
+                )
+
         # Commissioning is revision-bound and requires a rebuilt, valid
         # authoritative topology snapshot.
         if zone.commissioned:
@@ -1457,6 +1499,21 @@ class ProtectionConfigurationService:
                 protected_endpoints = frozenset(
                     endpoint for component in protected_components for endpoint in component
                 )
+                if root_endpoint is not None:
+                    root_topology_endpoint = TopologyEndpointReference.from_terminal(root_endpoint)
+                    root_component = frozenset(resolver.topology_component(root_topology_endpoint))
+                    if not root_component:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_FEEDER_ROOT_UNCONNECTED",
+                            message="Feeder-root terminal has no proven connection in the authoritative topology.",
+                            details={"zone_id": zone.zone_id, "feeder_root_endpoint": dict(root_endpoint.to_mapping())},
+                        )
+                    if zone.commissioned and not root_component.intersection(protected_endpoints):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_FEEDER_ROOT_OUTSIDE_BOUNDARY",
+                            message="Feeder-root terminal is not electrically connected to the declared protected-object boundary.",
+                            details={"zone_id": zone.zone_id, "feeder_root_endpoint": dict(root_endpoint.to_mapping()), "protected_object_id": zone.protected_object_id},
+                        )
                 if not protected_endpoints:
                     raise DomainError(
                         code="PROTECTION_ZONE_PROTECTED_OBJECT_UNCONNECTED",
