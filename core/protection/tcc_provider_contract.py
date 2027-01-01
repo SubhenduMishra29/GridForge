@@ -170,14 +170,16 @@ class TCCCharacteristicRequest:
         if len(names) != len(set(names)):
             raise ValueError("provider input names must be unique.")
         object.__setattr__(self, "inputs", values)
-        identity_fields = ("manufacturer", "equipment_model", "characteristic_id", "catalogue_revision")
-        for field in identity_fields:
+        if self.characteristic_id is not None:
+            object.__setattr__(self, "characteristic_id", _required_text(self.characteristic_id, "characteristic_id"))
+        catalogue_fields = ("manufacturer", "equipment_model", "catalogue_revision")
+        for field in catalogue_fields:
             value = getattr(self, field)
             if value is not None:
                 object.__setattr__(self, field, _required_text(value, field))
-        supplied = tuple(getattr(self, field) is not None for field in identity_fields)
+        supplied = tuple(getattr(self, field) is not None for field in catalogue_fields)
         if any(supplied) and not all(supplied):
-            raise ValueError("manufacturer, equipment_model, characteristic_id and catalogue_revision must be supplied together.")
+            raise ValueError("manufacturer, equipment_model and catalogue_revision must be supplied together.")
         if not isinstance(self.attributes, (tuple, list)) or any(not isinstance(item, TCCTextInput) for item in self.attributes):
             raise TypeError("attributes must contain TCCTextInput values.")
         attrs = tuple(self.attributes)
