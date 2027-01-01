@@ -4988,3 +4988,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Added transaction-journalled TCC aggregate replacement boundary with exact project/generation fencing, stable configuration IDs, exactly-one revision advancement for changed records, and fail-closed prohibition on silent device removal (revocation required).
 - [x] Added tests for replacement/undo, stale generation, revision monotonicity and removal rejection; tests not executed.
+
+
+### TCC contract reconciliation — 2027-01-01
+
+- [x] Reconcile WB-115 typed scalar/text inputs and provider family schemas with WB-119 exact manufacturer catalogue identity without wholesale PR merges.
+- [x] Require provider result binding to exact device, project, family, configuration revision and requested characteristic; validate nominal samples inside corresponding operating envelopes.
+- [x] Correct WB-121 source-kind-to-evidence linkage and persist explicit Prepared/Verified/Approved identities under trusted policy-provider assignment rules.
+- [x] Reject unknown/missing TCC schema-14 persisted fields and require the mandatory project TCC configuration field after migration.
+- [x] Preserve #2230's deep-immutable WB-120 equipment read projection with `NOT_CONFIGURED` semantics.
+- [x] Add Core Network canonical identity/type and Protection action-target checks for currently supported families.
+- [ ] Migrate WB-115 UI request builders and provider implementations to exact characteristic/request identity; do not accept unbound legacy results.
+- [ ] Complete topology-aware association proof and explicit transformer/recloser Core identity contracts.
+- [ ] Complete family-specific UI editors, TCC read-projection wiring and end-to-end SLD↔TCC synchronization.
+- [ ] Run the authorized test/import/compile/CI/runtime/GUI/numerical/engineering acceptance tranche.
+- **Disposition:** dependent draft PR #2234; no wholesale merge or root-main commit. See `audit/TCC_CANONICAL_CONTRACT_PROVENANCE_RECONCILIATION_2027-01-01.md`.
