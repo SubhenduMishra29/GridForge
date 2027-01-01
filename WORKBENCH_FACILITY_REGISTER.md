@@ -989,3 +989,8 @@ Recorded `audit/OPEN_PR_CONTRIBUTION_RECONCILIATION_2026-12-28.md` (commit e7b35
 ### WB-119 follow-up — Protection child panel teardown
 
 ProtectionExplorer and ProtectionInspector now retain exact SelectionManager signal objects and release only their own callbacks. Unexpected disconnection errors propagate to the ProtectionWorkspace retry queue without dropping the retained owner references. Inspector commands and refresh paths reject work after disposal. Remaining: ProtectionGraphicsSurface callback teardown and other workspace/panel ownership inventory; runtime acceptance remains pending.
+
+
+### WB-119 — Protection canvas lifecycle — 2027-01-01
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionGraphicsSurface retains exact SelectionManager and QGraphicsScene signal objects, disconnects only its own callbacks and keeps references if cleanup needs retry. Refresh and bidirectional selection callbacks are fenced after disposal. ProtectionWorkspace public refresh, tool activation, diagnostic navigation, measurement-binding navigation and instrumentation rebinding are fenced after disposal. Remaining Protection child widgets, base canvas teardown and runtime/event-loop acceptance remain open.
