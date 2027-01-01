@@ -100,6 +100,27 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(item.status, TCCConfigurationStatus.COMMISSIONED)
 
+    def test_revoked_record_preserves_commissioning_and_revocation_identity(self):
+        item = _device(
+            status=TCCConfigurationStatus.REVOKED,
+            commissioned_by="engineer-42",
+            commissioning_record_id="commissioning-2027-0001",
+            revoked_by="engineer-77",
+            revocation_record_id="revocation-2027-0002",
+        )
+        restored = TCCDeviceConfiguration.from_dict(item.to_dict())
+        self.assertEqual(restored, item)
+        self.assertEqual(restored.commissioning_record_id, "commissioning-2027-0001")
+        self.assertEqual(restored.revocation_record_id, "revocation-2027-0002")
+
+    def test_revoked_record_requires_revocation_identity(self):
+        with self.assertRaisesRegex(ValueError, "revoking engineer"):
+            _device(
+                status=TCCConfigurationStatus.REVOKED,
+                commissioned_by="engineer-42",
+                commissioning_record_id="commissioning-2027-0001",
+            )
+
     def test_invalid_source_uri_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "absolute HTTP"):
             TCCConfigurationEvidence(
