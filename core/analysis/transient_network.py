@@ -596,19 +596,18 @@ class PreparedTransientStability:
         # GGOV1's machine and terminal references are explicit persisted
         # configuration. They are never inferred from display labels or
         # neighboring equipment; the exact Core association is checked here.
-        if "machine_id" in configuration:
-            machine_id = str(configuration["machine_id"]).strip()
-            if machine_id != binding.equipment_id:
+        if association.model_id == "PSS_E_GGOV1":
+            if configuration.get("machine_id") != binding.equipment_id:
                 raise ValueError("GGOV1 machine_id must equal the exact Core equipment identity owning its bound terminal.")
-            provenance["machine_id"] = machine_id
-        provenance["terminal_id"] = terminal_key
+            if configuration.get("terminal_role") != binding.terminal_role:
+                raise ValueError("GGOV1 terminal_role must equal the exact canonical Core terminal role.")
+            turbine_rating_mw = configuration.get("turbine_rating_mw")
+            if isinstance(turbine_rating_mw, bool) or not isinstance(turbine_rating_mw, (int, float)) or not np.isfinite(turbine_rating_mw) or float(turbine_rating_mw) <= 0.0:
+                raise ValueError("GGOV1 requires an explicit positive finite turbine_rating_mw.")
+            provenance["terminal_id"] = terminal_key
+            provenance["turbine_rating_mw"] = format(float(turbine_rating_mw), ".17g")
         if self.base_mva is not None:
-            provenance["system_base_mva"] = format(float(self.base_mva), ".17g")
-        if "turbine_rating_mw" in configuration:
-            turbine_rating_mw = float(configuration["turbine_rating_mw"])
-            if not np.isfinite(turbine_rating_mw) or turbine_rating_mw <= 0.0:
-                raise ValueError("GGOV1 turbine_rating_mw must be positive and finite.")
-            provenance["turbine_rating_mw"] = format(turbine_rating_mw, ".17g")
+            provenance["system_power_base_mva"] = format(float(self.base_mva), ".17g")
         provenance["phase_sequence"] = str(configuration.get("phase_sequence", ""))
         provenance["equipment_rated_power_mva"] = str(configuration.get("power_base_mva", ""))
         return DynamicStageContext(
@@ -1395,6 +1394,16 @@ class PreparedTransientStability:
                         f"Dynamic component {association.component_id!r} configured Bus does not "
                         "match its captured Core terminal binding."
                     )
+                if association.model_id == "PSS_E_GGOV1":
+                    if configuration.get("machine_id") != binding.equipment_id:
+                        raise ValueError("GGOV1 machine_id must equal the exact Core equipment identity owning its terminal.")
+                    if configuration.get("terminal_role") != binding.terminal_role:
+                        raise ValueError("GGOV1 terminal_role must equal the exact canonical Core terminal role.")
+                    turbine_rating_mw = configuration.get("turbine_rating_mw")
+                    if isinstance(turbine_rating_mw, bool) or not isinstance(turbine_rating_mw, (int, float)) or not np.isfinite(turbine_rating_mw) or float(turbine_rating_mw) <= 0.0:
+                        raise ValueError("GGOV1 requires an explicit positive finite turbine_rating_mw.")
+                    context_provenance["terminal_id"] = terminal_key
+                    context_provenance["turbine_rating_mw"] = repr(float(turbine_rating_mw))
                 power_base_mva = configuration.get("power_base_mva")
                 if isinstance(power_base_mva, bool) or not isinstance(power_base_mva, (int, float)) or not np.isfinite(power_base_mva) or float(power_base_mva) <= 0.0:
                     raise ValueError(
