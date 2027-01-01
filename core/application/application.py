@@ -10240,7 +10240,19 @@ class Application:
                 None,
             )
             expected_terminals = () if interface_model is None else interface_model.output_terminals
-        if terminal is None or terminal not in expected_terminals:
+        def terminal_identity(reference: Any) -> tuple[Any, ...]:
+            return (
+                getattr(reference, "equipment_id", None),
+                getattr(reference, "equipment_incarnation_id", None),
+                getattr(reference, "terminal_role", None),
+                getattr(reference, "designation", None),
+                getattr(reference, "terminal_point_id", None),
+            )
+
+        if terminal is None or not any(
+            terminal_identity(terminal) == terminal_identity(reference)
+            for reference in expected_terminals
+        ):
             raise ValueError(
                 "MeasurementChannel source terminal does not exactly match the instrument's declared, incarnation-qualified output terminal."
             )
