@@ -5015,3 +5015,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete exact equipment-to-Protection association for currently unsupported families without fuzzy or inferred mapping.
 - [ ] Run tests and engineering acceptance when authorized.
 - **Disposition:** source-only implementation; review and acceptance pending.
+
+### WB-126 — provider-schema TCC device configuration — 2027-01-01
+
+- [x] Add reusable family-generic TCC draft editor driven only by available provider-declared scalar/text schemas.
+- [x] Validate exact scalar names, units and bounds plus exact text attribute names before draft creation.
+- [x] Persist exact provider/plugin/version, equipment, Protection function, manufacturer/model/characteristic/catalogue revision and project scope.
+- [x] Link explicit manufacturer/standard/test evidence to scalar settings; leave engineer-entered settings as draft-only when evidence is absent.
+- [x] Save through Application command transaction, fenced to current project activation and Edit Mode.
+- [x] Add Protection TCC panel entry point for selected ANSI 51/51N relay.
+- [ ] Add canonical equipment-inspector entry points for breaker/fuse and other supported families.
+- [ ] Implement existing-draft edit, evidence amendment, and controlled successor/recommissioning UI.
+- [ ] Provide validated family providers/catalogue sources for breaker, fuse, trip unit, recloser, motor and transformer protection; do not enable unsupported families.
+- [ ] Run focused tests, persistence round-trip, GUI and engineering acceptance when authorized.
+- **Disposition:** source implementation completed for provider-schema draft creation; family provider availability and acceptance remain open.
