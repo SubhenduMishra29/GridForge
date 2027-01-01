@@ -11320,8 +11320,13 @@ class Application:
                 return scoped_result("INVALID", (
                     "Temperature MeasurementChannel source does not match the instrument's declared sensor/interface source.",
                 ))
-            records = tuple(item for item in temperature_service.inventory.commissioning_records
-                            if item.instrument_id == instrument.id and item.measurement_channel_id == channel_id)
+            records = tuple(sorted(
+                (
+                    item for item in temperature_service.inventory.commissioning_records
+                    if item.instrument_id == instrument.id and item.measurement_channel_id == channel_id
+                ),
+                key=lambda item: item.revision,
+            ))
             if not records:
                 return scoped_result("NOT COMMISSIONED", ("No explicit temperature commissioning approval record exists.",))
             record = records[-1]
