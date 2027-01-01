@@ -1463,9 +1463,34 @@ def create_application(
     )
 
     def validate_tcc_configuration_association(configuration):
-        """Require an explicit deployment adapter to prove Core equipment/Protection ownership."""
-        validator = getattr(application, "tcc_configuration_association_validator", None)
-        return callable(validator) and validator(configuration) is True
+        """Validate exact TCC equipment ownership against canonical Protection configuration."""
+        protection = protection_configuration_service.configuration
+        if protection is None or configuration.project_id != protection.project_id:
+            return False
+        if not configuration.protection_element_id:
+            return False
+        matches = tuple(
+            item for item in protection.elements
+            if item.element_id == configuration.protection_element_id
+        )
+        if len(matches) != 1:
+            return False
+        element = matches[0]
+        family = configuration.device_family
+        if family in {"overcurrent_relay", "motor_protection", "transformer_protection"}:
+            return element.relay_id == configuration.equipment_id
+        if family in {"breaker", "trip_unit"}:
+            return (
+                element.action_target_type == "breaker"
+                and element.action_target_id == configuration.equipment_id
+                and element.action_type in {"trip", "open"}
+            )
+        if family in {"fuse", "recloser"}:
+            return (
+                element.action_target_id == configuration.equipment_id
+                and element.action_type in {"trip", "open", "blow"}
+            )
+        return False
 
     application.register_extension_handler_factory(
         "tcc_device_configuration",
