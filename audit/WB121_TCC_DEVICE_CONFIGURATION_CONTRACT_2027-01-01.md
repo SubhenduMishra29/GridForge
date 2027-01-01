@@ -40,12 +40,11 @@ The WB-122 command tranche now adds immutable Application commands and registere
 
 ## Remaining work
 
-1. Add registered Application command types/handlers and public create/update/commission/revoke service methods around the transaction-journalled aggregate replacement boundary, with explicit revision compare-and-swap.
-2. Resolve exact canonical equipment identity and validate family against the actual Core equipment / Protection association; never infer by labels.
-3. Revalidate provider ID, version, plugin owner and family against the existing TCCProviderRegistry immediately before calculation.
-4. Connect provider requests to only commissioned, provenance-qualified configuration and exact project/activation/revision scope.
-5. Add UI editor/read projection and SLD↔TCC synchronization without UI→Core mutation or duplicate identity authority.
-6. Add lifecycle integration tests for activation failure/rollback and save-time configuration changes, then run the agreed verification suite.
+1. Complete the canonical Core equipment and Protection-function association validator and bind it to the TCC commissioning command. Bootstrap intentionally fails closed until this adapter is configured; the current configuration record still needs an explicit Protection-function identity contract.
+2. Add the commissioned-configuration calculation boundary: revalidate exact provider ID/version/plugin/family and configuration revision immediately before calculation, and reject draft/revoked/stale configurations.
+3. Connect provider requests to Protection Study and breaker timing evidence using exact project/activation/revision scope.
+4. Add UI editor/read projection and SLD↔TCC synchronization without UI→Core mutation or duplicate identity authority; reconcile the existing PR #2225 UI contribution rather than duplicating it.
+5. Add lifecycle integration tests for activation failure/rollback and save-time configuration changes, then run the agreed verification suite.
 
 ## Verification boundary
 
