@@ -122,11 +122,11 @@ from .draft_commands import (
     UpdateDraftConnectionRouteCommand,
 )
 
-__all__ = [name for name in globals() if not name.startswith("_")]
-
 from .tcc_device_configuration_commands import (
     CREATE_TCC_DEVICE_CONFIGURATION, UPDATE_TCC_DEVICE_CONFIGURATION,
     COMMISSION_TCC_DEVICE_CONFIGURATION, REVOKE_TCC_DEVICE_CONFIGURATION,
     CreateTCCDeviceConfigurationCommand, UpdateTCCDeviceConfigurationCommand,
     CommissionTCCDeviceConfigurationCommand, RevokeTCCDeviceConfigurationCommand,
 )
+
+__all__ = [name for name in globals() if not name.startswith("_")]
