@@ -479,6 +479,29 @@ class _ProjectSchema12To13(ProjectMigration):
         return result
 
 
+class _ProjectSchema13To14(ProjectMigration):
+    source_schema = 13
+    target_schema = 14
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 13-to-14 received a non-schema-13 payload.")
+        metadata = result.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Project schema 13-to-14 requires canonical project metadata.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Project schema 13-to-14 requires a canonical project_id.")
+        if "tcc_configuration" in result:
+            raise ProjectMigrationError(
+                "Project schema 13 cannot already contain the schema-14 TCC configuration field."
+            )
+        result["tcc_configuration"] = {"project_id": project_id, "devices": []}
+        result["schema"] = self.target_schema
+        return result
+
+
 class SLDMigrationError(ProjectMigrationError):
     """Raised when an historical SLD representation cannot be migrated."""
 
@@ -1292,6 +1315,7 @@ class ProjectPersistenceMigration:
         10: _ProjectSchema10To11(),
         11: _ProjectSchema11To12(),
         12: _ProjectSchema12To13(),
+        13: _ProjectSchema13To14(),
     }
     _sld_steps: dict[int, SLDMigration] = {
         1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4(), 4: _SLDSchema4To5()
@@ -1328,6 +1352,13 @@ class ProjectPersistenceMigration:
         current.setdefault("study_cases", [])
         current.setdefault("ct_transient_models", [])
         current.setdefault("engineering_reports", [])
+        metadata = current.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Canonical project metadata is required for TCC configuration migration.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Canonical project metadata requires a project_id for TCC configuration migration.")
+        current.setdefault("tcc_configuration", {"project_id": project_id, "devices": []})
         current = self._migrate_presentation_collection(current)
         current = self._migrate_network_connectivity(current)
         self._reject_legacy_project_aliases(current)

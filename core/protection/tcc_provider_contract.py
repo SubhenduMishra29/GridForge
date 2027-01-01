@@ -51,12 +51,119 @@ class TCCScalarInput:
 
 
 @dataclass(frozen=True, slots=True)
+class TCCTextInput:
+    """Named textual provider setting; never coerced into a numeric scalar."""
+    name: str
+    value: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", _required_text(self.name, "text input name"))
+        object.__setattr__(self, "value", _required_text(self.value, "text input value"))
+
+
+@dataclass(frozen=True, slots=True)
+class TCCRequestIdentity:
+    """Exact device/project/family/configuration tuple echoed by provider results."""
+    device_id: str
+    project_id: str
+    device_family: TCCDeviceFamily
+    configuration_revision: str
+
+    def __post_init__(self) -> None:
+        for field in ("device_id", "project_id", "configuration_revision"):
+            object.__setattr__(self, field, _required_text(getattr(self, field), field))
+        if not isinstance(self.device_family, TCCDeviceFamily):
+            raise TypeError("device_family must be a TCCDeviceFamily.")
+
+
+@dataclass(frozen=True, slots=True)
+class TCCProviderInputDefinition:
+    name: str
+    label: str
+    unit: str
+    minimum_value: float | None = None
+    maximum_value: float | None = None
+
+    def __post_init__(self) -> None:
+        for field in ("name", "label", "unit"):
+            object.__setattr__(self, field, _required_text(getattr(self, field), field))
+        for field in ("minimum_value", "maximum_value"):
+            value = getattr(self, field)
+            if value is not None:
+                object.__setattr__(self, field, _positive(value, field))
+        if self.minimum_value is not None and self.maximum_value is not None and self.minimum_value >= self.maximum_value:
+            raise ValueError("minimum_value must be lower than maximum_value.")
+
+    def validate(self, value: TCCScalarInput) -> None:
+        if not isinstance(value, TCCScalarInput) or value.name.casefold() != self.name.casefold():
+            raise ValueError(f"Expected provider scalar input {self.name!r}.")
+        if value.unit != self.unit:
+            raise ValueError(f"Input {self.name!r} requires unit {self.unit!r}.")
+        if self.minimum_value is not None and value.value < self.minimum_value:
+            raise ValueError(f"Input {self.name!r} is below its declared minimum.")
+        if self.maximum_value is not None and value.value > self.maximum_value:
+            raise ValueError(f"Input {self.name!r} exceeds its declared maximum.")
+
+
+@dataclass(frozen=True, slots=True)
+class TCCProviderFamilyInputContract:
+    """Provider-declared exact scalar and textual input schema for one family."""
+    device_family: TCCDeviceFamily
+    inputs: tuple[TCCProviderInputDefinition, ...]
+    text_inputs: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.device_family, TCCDeviceFamily):
+            raise TypeError("device_family must be a TCCDeviceFamily.")
+        values = tuple(self.inputs)
+        if any(not isinstance(item, TCCProviderInputDefinition) for item in values):
+            raise TypeError("Family inputs must contain TCCProviderInputDefinition values.")
+        if len({item.name.casefold() for item in values}) != len(values):
+            raise ValueError("Family scalar input names must be unique.")
+        names = tuple(_required_text(item, "text input name") for item in self.text_inputs)
+        if len({item.casefold() for item in names}) != len(names):
+            raise ValueError("Family text input names must be unique.")
+        if not values and not names:
+            raise ValueError("Family contract must declare at least one scalar or textual input.")
+        object.__setattr__(self, "inputs", values)
+        object.__setattr__(self, "text_inputs", names)
+
+    def validate(self, values: tuple[TCCScalarInput, ...], attributes: tuple[TCCTextInput, ...] = ()) -> None:
+        supplied = tuple(values)
+        expected_names = {item.name.casefold() for item in self.inputs}
+        supplied_names = {item.name.casefold() for item in supplied}
+        if len(supplied_names) != len(supplied) or supplied_names != expected_names:
+            missing = sorted(expected_names - supplied_names)
+            unexpected = sorted(supplied_names - expected_names)
+            detail = []
+            if missing:
+                detail.append("missing: " + ", ".join(missing))
+            if unexpected:
+                detail.append("unexpected: " + ", ".join(unexpected))
+            raise ValueError("Provider scalar input names do not exactly match the family schema (" + "; ".join(detail) + ").")
+        by_name = {item.name.casefold(): item for item in supplied}
+        for definition in self.inputs:
+            definition.validate(by_name[definition.name.casefold()])
+        text_values = tuple(attributes)
+        if any(not isinstance(item, TCCTextInput) for item in text_values):
+            raise TypeError("attributes must contain TCCTextInput values.")
+        text_names = {item.name.casefold() for item in text_values}
+        if len(text_names) != len(text_values) or text_names != {item.casefold() for item in self.text_inputs}:
+            raise ValueError("Provider textual input names do not exactly match the family schema.")
+
+
+@dataclass(frozen=True, slots=True)
 class TCCCharacteristicRequest:
     device_id: str
     project_id: str
     configuration_revision: str
     device_family: TCCDeviceFamily
     inputs: tuple[TCCScalarInput, ...]
+    manufacturer: str | None = None
+    equipment_model: str | None = None
+    characteristic_id: str | None = None
+    catalogue_revision: str | None = None
+    attributes: tuple[TCCTextInput, ...] = ()
 
     def __post_init__(self) -> None:
         for field in ("device_id", "project_id", "configuration_revision"):
@@ -72,6 +179,27 @@ class TCCCharacteristicRequest:
         if len(names) != len(set(names)):
             raise ValueError("provider input names must be unique.")
         object.__setattr__(self, "inputs", values)
+        if self.characteristic_id is not None:
+            object.__setattr__(self, "characteristic_id", _required_text(self.characteristic_id, "characteristic_id"))
+        catalogue_fields = ("manufacturer", "equipment_model", "catalogue_revision")
+        for field in catalogue_fields:
+            value = getattr(self, field)
+            if value is not None:
+                object.__setattr__(self, field, _required_text(value, field))
+        supplied = tuple(getattr(self, field) is not None for field in catalogue_fields)
+        if any(supplied) and not all(supplied):
+            raise ValueError("manufacturer, equipment_model and catalogue_revision must be supplied together.")
+        if not isinstance(self.attributes, (tuple, list)) or any(not isinstance(item, TCCTextInput) for item in self.attributes):
+            raise TypeError("attributes must contain TCCTextInput values.")
+        attrs = tuple(self.attributes)
+        names = tuple(item.name.casefold() for item in attrs)
+        if len(names) != len(set(names)):
+            raise ValueError("text attribute names must be unique.")
+        object.__setattr__(self, "attributes", attrs)
+
+    @property
+    def identity(self) -> TCCRequestIdentity:
+        return TCCRequestIdentity(self.device_id, self.project_id, self.device_family, self.configuration_revision)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +269,11 @@ class TCCCharacteristicResult:
     operating_band: tuple[TCCOperatingBand, ...] = ()
     source_evidence_ids: tuple[str, ...] = ()
     source_evidence: tuple[TCCSourceEvidence, ...] = ()
+    request_identity: TCCRequestIdentity | None = None
+    request_manufacturer: str | None = None
+    request_equipment_model: str | None = None
+    request_characteristic_id: str | None = None
+    request_catalogue_revision: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("provider_id", "provider_version", "standard", "characteristic_id"):
@@ -163,6 +296,23 @@ class TCCCharacteristicResult:
             band.current_a != point.current_a for point, band in zip(self.points, self.operating_band)
         ):
             raise ValueError("operating-band currents must match curve-point currents.")
+        if self.operating_band and any(
+            not band.minimum_time_s <= point.operating_time_s <= band.maximum_time_s
+            for point, band in zip(self.points, self.operating_band)
+        ):
+            raise ValueError("nominal operating time must lie inside its corresponding tolerance band.")
+        if self.request_identity is not None and not isinstance(self.request_identity, TCCRequestIdentity):
+            raise TypeError("request_identity must be a TCCRequestIdentity when supplied.")
+        for field_name in ("request_manufacturer", "request_equipment_model", "request_characteristic_id", "request_catalogue_revision"):
+            value = getattr(self, field_name)
+            if value is not None:
+                object.__setattr__(self, field_name, _required_text(value, field_name))
+        catalogue_identity = tuple(
+            getattr(self, field_name) is not None
+            for field_name in ("request_manufacturer", "request_equipment_model", "request_catalogue_revision")
+        )
+        if any(catalogue_identity) and not all(catalogue_identity):
+            raise ValueError("Echoed manufacturer, equipment model and catalogue revision must be supplied together.")
         if not isinstance(self.source_evidence_ids, (tuple, list)):
             raise TypeError("source_evidence_ids must be a tuple or list.")
         evidence_ids = tuple(self.source_evidence_ids)
@@ -203,7 +353,8 @@ class TCCCharacteristicProvider(Protocol):
 
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCRequestIdentity",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence", "TCCCharacteristicResult",
     "TCCCharacteristicProvider",
 ]

@@ -1034,3 +1034,57 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+### WB-121 — provenance-aware TCC device configuration contract — 2027-01-01
+
+**Status: TYPED CONTRACT IMPLEMENTED; PROJECT PERSISTENCE AND EXECUTION PENDING.** Added immutable project-scoped TCC device configuration, exact equipment/family and provider/plugin identity, explicit manufacturer/model/characteristic/catalogue revision, unit-bearing input provenance and evidence records, and a fail-closed commissioned disposition contract. Public Protection exports and focused tests are authored. This tranche does not yet add canonical project-package persistence, lifecycle activation/rollback, Application commands, provider execution or UI binding. The existing Application TCCProviderRegistry remains the sole provider authority. No tests/imports/compilation/CI/runtime/GUI/numerical/engineering checks were run.
+
+
+### WB-121 continuation — canonical persistence and lifecycle — 2027-01-01
+
+**Status: CONTRACT + PROJECT PERSISTENCE + LIFECYCLE SNAPSHOT INTEGRATION IMPLEMENTED; COMMAND WORKFLOW PENDING.** Canonical project schema advanced 13→14 with typed TCC configuration persistence, strict identity validation, migration defaults and clone/fork rebinding. Application project activation/rollback now installs the TCC configuration aggregate; ProjectLifecycleService captures and revalidates its immutable save snapshot. Transactional configuration commands, provider execution and UI binding remain pending. Focused tests authored but not run.
+
+
+WB-121 continuation: the Application TCC configuration service now exposes a transaction-journalled aggregate replacement boundary fenced to exact project and activation generation. Existing device/family identities cannot be silently removed; changed records must preserve configuration identity and advance revision exactly once. Command registration and user-facing create/update/commission/revoke workflows remain pending. Tests authored but not executed.
+
+
+### WB-124 — commissioned-only TCC calculation engine — 2027-01-01
+
+**Status: APPLICATION CALCULATION SERVICE IMPLEMENTED; COMPOSITION-ROOT/UI WIRING PENDING.** The new service calculates only exact commissioned TCC device configurations for the active project generation, validates canonical Protection association and exact provider/plugin/version/family/catalogue identity, preserves provider source evidence and rejects stale state after provider execution. Results are composed with the existing Protection Study coordination engine and breaker timing evidence. No inferred settings, generated manufacturer data, CT scaling or clearing-time assumptions are introduced. Runtime/test/GUI/numerical acceptance has not been performed.
+
+
+## 2027-01-01 — Canonical TCC contract and commissioning provenance reconciliation
+
+**Status: CONTRACT AND PERSISTENCE CORRECTIONS IMPLEMENTED IN SOURCE; UI/PROVIDER MIGRATION AND ENGINEERING ACCEPTANCE PENDING.** The canonical provider request combines WB-115 typed scalar/text inputs and family schemas with WB-119 exact catalogue identity. Results are bound to exact device/project/family/configuration revision and requested characteristic; nominal operating times must lie within their corresponding tolerance envelopes. WB-121 now stores typed text inputs, verifies source-kind/evidence linkage per configured input, persists Prepared/Verified/Approved identities, rejects unknown/missing schema-14 TCC fields, and refuses implicit defaults for missing mandatory schema-14 TCC data. WB-120 deep immutable equipment read projection from #2230 is retained. Core association checks validate exact Core equipment and Protection action-target identities for currently supported families; transformer/recloser and topology reachability remain fail-closed/pending. Existing WB-115 UI provider requests and provider implementations still need exact characteristic/request-identity migration. Tests authored, not run; no compile/CI/runtime/GUI/numerical acceptance claimed.
+
+## 2027-01-01 — WB-125 strict Protection TCC request identity
+
+- **Status: SOURCE CORRECTION IMPLEMENTED; ACCEPTANCE OPEN.** Relay provider requests now carry a deterministic exact characteristic identity derived from the configured curve standard and family.
+- Exact provider/project/device/family/configuration-revision binding remains enforced by the Application registry; provider results must echo the exact request identity and requested characteristic ID.
+- Atomic SLD↔Protection linked selection and provider-supplied tolerance envelopes from #2225 are preserved.
+- Remaining: migrate and verify all external relay providers; implement family-specific breaker/fuse/trip-unit/recloser/motor/transformer editors bound to canonical equipment and commissioned settings; prove broader equipment-to-Protection associations; run authorized acceptance.
+- Audit: `audit/WB125_PROTECTION_TCC_REQUEST_IDENTITY_INTEGRATION_2027-01-01.md`. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run.
+
+## 2027-01-01 — WB-126 provider-schema TCC device configuration
+
+- **Status: DRAFT EDITOR IMPLEMENTED; FAMILY PROVIDER COVERAGE / ACCEPTANCE OPEN.**
+- Added a reusable TCC device configuration editor driven by each available provider's declared family schema; scalar names/units/bounds and textual names are not hardcoded or guessed.
+- Draft creation persists exact project/equipment/Protection/provider/model/characteristic identities and uses the Application command transaction. Edit Mode and active-project activation fencing are enforced.
+- Publication/test-derived scalar inputs require directly linked evidence. Engineer-entered values without evidence remain draft-only and cannot pass the existing commissioning gate.
+- Protection TCC panel opens the editor for the selected ANSI 51/51N relay. Other family entry points and actual providers remain dependent on provider availability and canonical equipment association.
+- Audit: `audit/WB126_PROVIDER_SCHEMA_TCC_DEVICE_CONFIGURATION_2027-01-01.md`. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
+
+
+### WB-126 integration correction — 2027-01-01
+- Corrected generic characteristic support: manufacturer, exact model and catalogue revision are optional as a complete tuple; partial catalogue identity is rejected. Exact characteristic ID remains mandatory.
+- TCC calculation now has an Application composition-root service bound to the existing TCC configuration service, provider registry, canonical Core/Protection association validator and breaker timing evidence service.
+- The Protection TCC panel still requires invocation of the commissioned-only calculation service and a commissioned-configuration read projection; no end-to-end UI claim is made.
+- Source-only fetch-back. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
+
+- WB-126 evidence-link correction: the draft editor now captures the exact provider source-evidence ID instead of generating an unrelated UUID. Commissioned calculation continues to require provider evidence IDs to be a subset of the configuration's explicitly linked evidence records.
+
+### WB-115 SLD/TCC interaction dependency correction — 2027-01-01
+- Selectively retained #2225's `QAreaSeries` compatibility export and atomic `SelectionManager.select_linked_identities()` / `select_across_domains()` operations required by the current tolerance-envelope and SLD↔Protection selection UI.
+- Selectively retained #2226's TCC-specific `TCCDeviceCurve.equipment_id` identity field; the unrelated transformer/dynamics portions of #2226 remain separate and open.
+- No duplicate workbench or selection authority introduced.

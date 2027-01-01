@@ -2,13 +2,18 @@
 
 from .context import ProtectionContext
 from .tcc_provider_contract import (
-    TCCDeviceFamily, TCCScalarInput, TCCCharacteristicRequest,
+    TCCDeviceFamily, TCCScalarInput, TCCTextInput, TCCRequestIdentity,
+    TCCProviderInputDefinition, TCCProviderFamilyInputContract, TCCCharacteristicRequest,
     TCCCharacteristicPoint, TCCOperatingBand, TCCSourceEvidence,
     TCCCharacteristicResult, TCCCharacteristicProvider,
 )
 from .tcc_manufacturer_catalog import (
     TCCManufacturerCurveProfile,
     TCCManufacturerCatalogue,
+)
+from .tcc_device_configuration import (
+    TCCConfigurationStatus, TCCInputSourceKind, TCCConfigurationEvidence,
+    TCCConfiguredInput, TCCConfiguredTextInput, TCCDeviceConfiguration, TCCProjectConfiguration,
 )
 from .decision import ProtectionDecision
 from .relay_input import DerivedRelayMeasurement, RelayInput
@@ -84,9 +89,12 @@ from .function_catalog import (
 )
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCRequestIdentity",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
     "TCCCharacteristicResult", "TCCCharacteristicProvider",
+    "TCCConfigurationStatus", "TCCInputSourceKind", "TCCConfigurationEvidence",
+    "TCCConfiguredInput", "TCCConfiguredTextInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
     "TCCManufacturerCurveProfile", "TCCManufacturerCatalogue",
     "ProtectionContext", "ProtectionDecision", "RelayInput", "DerivedRelayMeasurement", "RelayBase",
     "ProtectionElement", "ProtectionElementState", "ProtectionSystem",

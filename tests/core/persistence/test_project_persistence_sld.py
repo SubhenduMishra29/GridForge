@@ -12,6 +12,10 @@ from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.solver.power_flow.input import PowerFlowBusType
 from uuid import UUID
 from core.protection.project_configuration import ProtectionFunctionConfiguration, ProtectionProjectConfiguration
+from core.protection.tcc_device_configuration import (
+    TCCConfiguredInput, TCCConfigurationEvidence, TCCConfigurationStatus,
+    TCCDeviceConfiguration, TCCInputSourceKind, TCCProjectConfiguration,
+)
 from core.control.component_capabilities import create_control_component
 from core.control.configuration import ControlConfiguration
 from core.control.logic import LadderProgram
@@ -948,3 +952,108 @@ def test_project_duplication_rebinds_study_case_revision_provenance(tmp_path, mo
     assert preserved_source.study_cases[0].source_revision == source_revision
     assert preserved_source.study_cases[0].project_id == context.project_id
     assert preserved_source.presentation_collection["documents"][0]["project_id"] == context.project_id
+
+
+def _tcc_project_configuration(project_id="PROJECT-001"):
+    evidence = TCCConfigurationEvidence(
+        evidence_id="TCC-EV-001",
+        source_kind=TCCInputSourceKind.MANUFACTURER_PUBLICATION,
+        document_title="Breaker time-current guide",
+        document_revision="Rev B",
+        page_reference="Page 18",
+        locator="Curve CB-100",
+        source_uri="https://example.com/breaker-guide.pdf",
+    )
+    device = TCCDeviceConfiguration(
+        configuration_id="TCC-CFG-001",
+        project_id=project_id,
+        equipment_id="BREAKER-001",
+        configuration_revision=3,
+        device_family="breaker",
+        provider_id="vendor.tcc",
+        provider_version="1.0.0",
+        plugin_id="vendor.plugin",
+        manufacturer="Example Electric",
+        model="CB-100",
+        characteristic_id="long-time-standard",
+        catalogue_revision="2026.1",
+        inputs=(
+            TCCConfiguredInput(
+                "pickup_current", 800.0, "A",
+                TCCInputSourceKind.MANUFACTURER_PUBLICATION, ("TCC-EV-001",),
+            ),
+        ),
+        evidence=(evidence,),
+        status=TCCConfigurationStatus.DRAFT,
+    )
+    return TCCProjectConfiguration(project_id, (device,))
+
+
+def test_project_package_round_trip_preserves_tcc_device_configuration(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-001", "TCC Persistence", None)
+    path = tmp_path / "tcc-roundtrip.gridforge"
+    expected = _tcc_project_configuration()
+    service.save(context, _network(), path=path, tcc_configuration=expected)
+
+    loaded = service.load(path)
+
+    assert loaded.tcc_configuration == expected
+    assert loaded.tcc_configuration.devices[0].equipment_id == "BREAKER-001"
+    assert loaded.tcc_configuration.devices[0].evidence[0].locator == "Curve CB-100"
+
+
+def test_project_save_rejects_tcc_configuration_for_another_project(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-001", "TCC Persistence", None)
+    with pytest.raises(ProjectPersistenceError, match="TCC configuration project_id"):
+        service.save(
+            context, _network(), path=tmp_path / "tcc-wrong-project.gridforge",
+            tcc_configuration=_tcc_project_configuration("PROJECT-OTHER"),
+        )
+
+
+def test_schema_13_migration_adds_empty_project_scoped_tcc_configuration():
+    from core.persistence.migration import ProjectPersistenceMigration
+
+    migration = ProjectPersistenceMigration._project_steps[13]
+    migrated = migration.migrate({
+        "schema": 13,
+        "project": {"project_id": "PROJECT-001", "name": "Legacy project"},
+    })
+
+    assert migrated["schema"] == 14
+    assert migrated["tcc_configuration"] == {"project_id": "PROJECT-001", "devices": []}
+
+
+def test_schema_13_migration_rejects_preexisting_tcc_field():
+    from core.persistence.migration import ProjectPersistenceMigration
+
+    migration = ProjectPersistenceMigration._project_steps[13]
+    with pytest.raises(ValueError, match="cannot already contain"):
+        migration.migrate({
+            "schema": 13,
+            "project": {"project_id": "PROJECT-001", "name": "Legacy project"},
+            "tcc_configuration": {"project_id": "PROJECT-001", "devices": []},
+        })
+
+
+def test_project_clone_rebinds_tcc_configuration_to_new_project_identity(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-001", "TCC Clone Source", None)
+    source = tmp_path / "tcc-source.gridforge"
+    target = tmp_path / "tcc-clone.gridforge"
+    service.save(
+        context, _network(), path=source,
+        tcc_configuration=_tcc_project_configuration("PROJECT-001"),
+    )
+
+    duplicated_context = service.duplicate_project(
+        source, target, mode="clone", project_id="PROJECT-CLONE-001"
+    )
+    loaded = service.load(target)
+
+    assert duplicated_context.project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.devices[0].project_id == "PROJECT-CLONE-001"
+    assert loaded.tcc_configuration.devices[0].equipment_id == "BREAKER-001"

@@ -39,9 +39,11 @@ from core.analysis.transient_stability import TransientStabilityAnalysis, Transi
 from core.network import Network
 from core.measurement.ct_saturation import CTTransientModelManager
 from core.model.breaker import Breaker
+from core.model import Fuse, Motor, Relay
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
 from core.control.configuration import ControlConfiguration
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import (
@@ -71,6 +73,9 @@ from .breaker_timing_commissioning import (
     BreakerTimingEvidenceApplicationService,
 )
 from .tcc_coordination import TCCCoordinationApplicationService
+from .tcc_calculation_service import TCCCalculationApplicationService
+from .tcc_device_configuration_service import TCCDeviceConfigurationService
+from .tcc_device_configuration_handlers import TCCDeviceConfigurationCommandHandlers
 from .command import Command
 from .commands.drawing_register_commands import (
     DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
@@ -1453,6 +1458,89 @@ def create_application(
     application.tcc_coordination_service = TCCCoordinationApplicationService(
         application.breaker_timing_evidence_service
     )
+    application.tcc_device_configuration_service = TCCDeviceConfigurationService()
+    application.tcc_device_configuration_service.activate(
+        initial_context.project_id, TCCProjectConfiguration(initial_context.project_id),
+        activation_generation=1,
+    )
+
+    def validate_tcc_configuration_association(configuration):
+        """Validate Protection association against exact live Core equipment identities.
+
+        The Protection aggregate supplies the explicit function/action mapping;
+        the active Core Network must independently resolve every equipment and
+        relay identity to the expected canonical model type. No read-model
+        attributes or display-name matching are accepted.
+        """
+        protection = protection_configuration_service.configuration
+        if protection is None or configuration.project_id != protection.project_id:
+            return False
+        if not configuration.protection_element_id:
+            return False
+        matches = tuple(
+            item for item in protection.elements
+            if item.element_id == configuration.protection_element_id
+        )
+        if len(matches) != 1:
+            return False
+        element = matches[0]
+        active_network = getattr(application.project_lifecycle, "network", None)
+        if not isinstance(active_network, Network):
+            return False
+        try:
+            relay = active_network.get_by_identity(element.relay_id)
+            target = active_network.get_by_identity(configuration.equipment_id)
+        except (KeyError, LookupError, ValueError):
+            return False
+        if not isinstance(relay, Relay):
+            return False
+        family = configuration.device_family
+        if family == "overcurrent_relay":
+            return isinstance(target, Relay) and element.relay_id == configuration.equipment_id
+        if family in {"breaker", "trip_unit"}:
+            return (
+                isinstance(target, Breaker)
+                and element.action_target_type == "breaker"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"trip", "open"}
+            )
+        if family == "fuse":
+            return (
+                isinstance(target, Fuse)
+                and element.action_target_type == "fuse"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"trip", "open", "blow"}
+            )
+        if family == "motor_protection":
+            return (
+                isinstance(target, Motor)
+                and element.action_target_type == "motor"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"stop", "trip"}
+            )
+        # The current Core/Protection action contract has no exact transformer
+        # protection target or recloser model identity. Keep those families
+        # non-commissionable until their canonical association is modelled.
+        return False
+
+    application.tcc_calculation_service = TCCCalculationApplicationService(
+        configuration_service=application.tcc_device_configuration_service,
+        provider_registry=application.tcc_provider_registry,
+        scope_provider=active_project_scope,
+        association_validator=validate_tcc_configuration_association,
+        breaker_timing_evidence_service=application.breaker_timing_evidence_service,
+    )
+
+    application.register_extension_handler_factory(
+        "tcc_device_configuration",
+        lambda _candidate_manager: TCCDeviceConfigurationCommandHandlers(
+            application.tcc_device_configuration_service,
+            scope_provider=active_project_scope,
+            authorization_provider=commissioning_identity_provider,
+            provider_registry_provider=lambda: application.tcc_provider_registry,
+            association_validator=validate_tcc_configuration_association,
+        ).handlers(),
+    )
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
@@ -1461,6 +1549,7 @@ def create_application(
         previous_ct_transient_models = ct_transient_model_manager.export_models()
         previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
         previous_breaker_timing_evidence = breaker_timing_evidence_manager.export_records()
+        previous_tcc_configuration = application.tcc_device_configuration_service.configuration
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_sampled_signal_state = sampled_signal_conditioning_service.snapshot_state()
@@ -1478,6 +1567,7 @@ def create_application(
         # ProjectContext or consulting lifecycle.network during compensation can
         # bind old channel definitions to the candidate network.
         previous_lifecycle_context = application.project_lifecycle.context
+        previous_lifecycle_generation = application.project_lifecycle.activation_generation
         previous_lifecycle_network = application.project_lifecycle.network
         previous_dynamic_models = dynamic_models.snapshot()
         previous_dynamic_component_models = dynamic_component_models.snapshot()
@@ -1529,6 +1619,11 @@ def create_application(
             breaker_timing_evidence_manager.restore_records(
                 expected_current=breaker_timing_evidence_manager.export_records(),
                 replacement=previous_breaker_timing_evidence,
+            )
+            application.tcc_device_configuration_service.activate(
+                previous_lifecycle_context.project_id if previous_lifecycle_context is not None else None,
+                previous_tcc_configuration,
+                activation_generation=previous_lifecycle_generation if previous_lifecycle_context is not None else 0,
             )
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
@@ -1584,6 +1679,16 @@ def create_application(
             breaker_timing_evidence_manager.restore_records(
                 expected_current=breaker_timing_evidence_manager.export_records(),
                 replacement=candidate_breaker_timing_evidence,
+            )
+            candidate_tcc_configuration = (
+                loaded.tcc_configuration
+                if context is not None and loaded is not None and loaded.tcc_configuration is not None
+                else (TCCProjectConfiguration(context.project_id) if context is not None else None)
+            )
+            application.tcc_device_configuration_service.activate(
+                context.project_id if context is not None else None,
+                candidate_tcc_configuration,
+                activation_generation=generation,
             )
             active_ct_transient_scope = (
                 (context.project_id, generation) if context is not None else None
@@ -2012,11 +2117,17 @@ def create_application(
         protection_snapshot=None,
         control_snapshot=None,
         protection_runtime_snapshot=None,
+        tcc_configuration_snapshot=None,
         project_history=None,
         project_history_archive=None,
         history_parent_revision_ids=None,
         drawing_register=None,
     ):
+        if (
+            not isinstance(tcc_configuration_snapshot, TCCProjectConfiguration)
+            or tcc_configuration_snapshot.project_id != context.project_id
+        ):
+            raise RuntimeError("Project save requires a TCC configuration snapshot for the exact active project.")
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
             raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
         snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner, control_fbd_layout, control_runtime_state = control_snapshot
@@ -2055,6 +2166,7 @@ def create_application(
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             breaker_timing_evidence=breaker_timing_evidence_manager.export_records(),
+            tcc_configuration=tcc_configuration_snapshot,
             protection_runtime_state=protection_runtime_snapshot or (),
             project_history=project_history,
             project_history_archive=project_history_archive,
@@ -2234,6 +2346,11 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+    )
+    lifecycle.configure_tcc_configuration_snapshot_provider(
+        lambda project_id, generation: application.tcc_device_configuration_service.snapshot(
+            project_id, generation
+        )
     )
     def protection_snapshot_for_project(project_id: str, generation: int):
         configuration = protection_configuration_service.configuration
