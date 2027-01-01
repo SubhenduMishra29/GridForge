@@ -4937,3 +4937,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+### WB-120 — TCC equipment read-model immutability — 2027-01-01
+
+- [x] Added `core/application/tcc_device_read_model.py` on the #2022 continuation base, preserving the read-only projection of exact canonical breaker/fuse equipment identities.
+- [x] Recursively detached and froze supported mappings, lists/tuples and sets/frozensets; rejected non-string mapping keys and unsupported opaque values rather than retaining mutable references.
+- [x] Kept `tcc_input_status` fail-closed as `NOT_CONFIGURED`; source equipment attributes and configuration-review status do not become commissioned TCC inputs.
+- [ ] Add focused tests for nested mapping/list/set mutation, alias detachment, unsupported values and representative ElementReadModel attributes in the authorized test tranche.
+- [ ] Integrate with the WB-121 project configuration service only after its evidence-to-input, commissioning-role and strict-deserialization review findings are reconciled.
+- **Disposition:** source addition fetched back on `integration/wb120-tcc-read-model-immutability-20270101`; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks. PR #2228 remains open Draft and is not represented as merged.
