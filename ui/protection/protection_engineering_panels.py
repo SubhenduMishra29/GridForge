@@ -346,7 +346,11 @@ class ProtectionTCCPanel(QGroupBox):
                 str(getattr(item, "value", item))
                 for item in (getattr(descriptor, "supported_families", ()) or ())
             ))
-            label = f"{provider_id} · v{version} · {', '.join(families) or 'no declared families'}"
+            availability = "available" if bool(getattr(descriptor, "available", False)) else "unavailable"
+            label = (
+                f"{provider_id} · v{version} · {availability} · "
+                f"{', '.join(families) or 'no declared families'}"
+            )
             self._provider_selector.addItem(label, provider_id)
         if isinstance(previous, str):
             index = self._provider_selector.findData(previous)
@@ -394,11 +398,15 @@ class ProtectionTCCPanel(QGroupBox):
             str(getattr(item, "value", item))
             for item in (getattr(descriptor, "supported_families", ()) or ())
         )) or "none"
+        availability = (
+            "available" if bool(getattr(descriptor, "available", False)) else "unavailable"
+        )
         self._provider_summary.setText(
             f"Provider {descriptor.provider_id} v{descriptor.provider_version} "
-            f"from plugin {descriptor.plugin_id}; declared families: {families}. "
-            "Provider calculation remains gated until an exact SLD device identity, "
-            "configuration revision and validated provider inputs are available."
+            f"from plugin {descriptor.plugin_id}; status: {availability}; "
+            f"declared families: {families}. Provider calculation remains gated until "
+            "an exact SLD device identity, configuration revision and validated provider "
+            "inputs are available."
         )
 
     def _edit_selected_settings(self) -> None:
