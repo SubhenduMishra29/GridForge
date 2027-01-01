@@ -26492,3 +26492,5 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 
 
 2027-01-01 | WB-129 | Bounded GGOV1 accepted transport-delay history | Added immutable history retention at the successful DAE accepted-step boundary. Each controller retains the latest sample at or before accepted endpoint minus its own Teng, plus all newer samples, preserving the interpolation predecessor required by the next step's earliest RK-stage query. The pre-start steady-state seed is preserved until the cutoff advances past it. Atomic checkpoint and history candidate publication remains unchanged. Source-only fetch-back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+2027-01-01 | WB-129 | Contribution provenance | Selectively reconciled Madhuri PR #2257 `fix/ggov1-delay-history-window` from exact #2022 base `944411c12fc4a384d633c1f53a49f70aedb95253` onto the existing WB-136 integration branch. Original PR #2257 remains open/Draft/unmerged; no PR merge or closure performed.
