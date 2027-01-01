@@ -2442,7 +2442,8 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._status = ProtectionStatusPanel(
-            application=application, selection_manager=selection_manager, parent=self
+            application=application, selection_manager=selection_manager,
+            parent=self, auto_bind=False,
         )
         self._zoom_changed_listener = self._status.set_zoom_level
         self._canvas.navigation_controller.add_zoom_changed_listener(self._zoom_changed_listener)
@@ -2542,6 +2543,7 @@ class ProtectionWorkspace(QWidget):
             self._canvas.bind_selection_manager()
             self._explorer.bind_selection_manager()
             self._inspector.bind_selection_manager()
+            self._status.bind_selection_manager()
             for event_type in self._EVENT_TYPES:
                 # Track attempted ownership before acquisition so partial
                 # subscribe failures are included in retryable disposal.
