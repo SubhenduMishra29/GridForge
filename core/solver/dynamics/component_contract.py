@@ -6,7 +6,7 @@ network solver, plugin registry, or application orchestration.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from math import isfinite, isclose, sqrt
