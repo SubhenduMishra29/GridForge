@@ -26394,3 +26394,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 [2027-01-01] WB-119 Protection binding/coordination panels: ProtectionMeasurementBindingEditor now fences post-disposal refresh, selection, create and commissioning callbacks, clears project-scoped read-model caches and releases its Application reference; workspace disposal owns it as a retryable step. ProtectionCoordinationStudyPanel now fences refresh/study markers and releases its Application reference through workspace-owned retryable teardown. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+[2027-01-01] WB-119 ProtectionInteractionController: added disposed-state fences to activate/cancel/click_node/unbind/execute; dispose closes the transient InteractionSession and releases borrowed Application, SelectionManager and CanvasInteractionAdapter references. Session-close failures remain retryable through ProtectionWorkspace's cleanup queue. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
