@@ -37,6 +37,7 @@ def configuration(revision=1, status=TCCConfigurationStatus.DRAFT, **updates):
     )
     values = dict(
         configuration_id="cfg-1", project_id="project-1", equipment_id="breaker-1",
+        protection_element_id="protection-function-1",
         configuration_revision=revision, device_family="breaker",
         provider_id="provider.one", provider_version="1.0.0", plugin_id="plugin.one",
         manufacturer="Maker", model="Model X", characteristic_id="curve-x",
