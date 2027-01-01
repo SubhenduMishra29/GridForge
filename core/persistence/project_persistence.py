@@ -185,6 +185,10 @@ class ProjectPersistenceService:
                     revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
                 )
             project = self._migration.migrate_project(raw_project)
+            if project.get("schema") == 14 and "tcc_configuration" not in project:
+                raise ProjectPersistenceError(
+                    "Schema-14 project is missing mandatory tcc_configuration data; refusing implicit defaults."
+                )
             migrated_history = raw_project_schema != project.get("schema")
             self._validate_canonical_project_data(project, verify_history=not migrated_history)
             # The history record and archive were verified against the original
@@ -478,9 +482,7 @@ class ProjectPersistenceService:
             drawing_register=drawing_register,
             project_history=project_history,
             project_history_archive=project_history_archive,
-            tcc_configuration=TCCProjectConfiguration.from_dict(
-                project.get("tcc_configuration", {"project_id": project_id, "devices": []})
-            ),
+            tcc_configuration=TCCProjectConfiguration.from_dict(project["tcc_configuration"]),
         )
 
     def duplicate_project(
