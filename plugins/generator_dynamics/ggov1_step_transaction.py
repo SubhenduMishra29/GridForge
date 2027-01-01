@@ -95,15 +95,39 @@ class GGOV1TransportDelayHistory:
                 return left_value + fraction * (right_value - left_value)
         return self.samples[-1][1]
 
-    def append_accepted(self, time_s: float, value_pu: float) -> "GGOV1TransportDelayHistory":
-        """Return a new history; callers publish it only after step acceptance."""
+    def append_accepted(
+        self,
+        time_s: float,
+        value_pu: float,
+        *,
+        retain_from_time_s: float | None = None,
+    ) -> "GGOV1TransportDelayHistory":
+        """Append an accepted sample and optionally retain the live delay window.
+
+        Keep the latest sample at or before the cutoff as the interpolation
+        predecessor, together with every newer sample. Without a cutoff the
+        historical unbounded behavior is preserved for compatibility.
+        """
         time = float(time_s)
         value = float(value_pu)
         if not math.isfinite(time) or not math.isfinite(value):
             raise ValueError("GGOV1 accepted delay sample must be finite.")
         if time <= self.samples[-1][0]:
             raise ValueError("GGOV1 accepted delay sample must advance beyond prior history.")
-        return GGOV1TransportDelayHistory((*self.samples, (time, value)))
+        samples = (*self.samples, (time, value))
+        if retain_from_time_s is not None:
+            cutoff = float(retain_from_time_s)
+            if not math.isfinite(cutoff) or cutoff > time:
+                raise ValueError("GGOV1 delay-history retention cutoff must be finite and no later than the accepted sample.")
+            predecessor_index = None
+            for index, (sample_time, _sample_value) in enumerate(samples):
+                if sample_time <= cutoff:
+                    predecessor_index = index
+                else:
+                    break
+            if predecessor_index is not None:
+                samples = samples[predecessor_index:]
+        return GGOV1TransportDelayHistory(samples)
 
 
 @dataclass(frozen=True, slots=True)
