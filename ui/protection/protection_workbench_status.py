@@ -50,6 +50,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._selection_manager = selection_manager
         self._diagnostic_navigation_router: Any | None = None
         self._diagnostic_sink: Any | None = None
+        self._disposed = False
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setAccessibleName("Protection diagnostic status")
         self._summary.setWordWrap(True)
@@ -67,8 +68,12 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             "Activate a diagnostic to select its exact relay or Protection function in the Inspector."
         )
         self.setAccessibleDescription("Review project-scoped Protection diagnostics and navigate to exact relay or ANSI function targets.")
-        self._targets.itemClicked.connect(self._navigate_diagnostic)
-        self._targets.itemActivated.connect(self._navigate_diagnostic)
+        self._item_clicked_signal = self._targets.itemClicked
+        self._item_activated_signal = self._targets.itemActivated
+        self._item_clicked_callback = self._navigate_diagnostic
+        self._item_activated_callback = self._navigate_diagnostic
+        self._item_clicked_signal.connect(self._item_clicked_callback)
+        self._item_activated_signal.connect(self._item_activated_callback)
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
         layout.addWidget(self._targets)
@@ -76,6 +81,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self.refresh()
 
     def bind_diagnostic_sink(self, sink: Any) -> None:
+        if self._disposed:
+            return
         if not callable(sink):
             raise TypeError("diagnostic sink must be callable.")
         self._diagnostic_sink = sink
@@ -83,23 +90,38 @@ class ProtectionDiagnosticsPanel(QGroupBox):
 
     def navigate_target(self, target: dict[str, Any]) -> bool:
         """Resolve a Messages mirror through the same Protection target preflight."""
-        if not isinstance(target, dict):
+        if self._disposed or not isinstance(target, dict):
             return False
         item = QListWidgetItem(str(target.get("message", "Protection diagnostic")))
         item.setData(Qt.ItemDataRole.UserRole, target)
         return self._navigate_diagnostic_local(item)
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        if self._disposed:
+            return
         if router is None or not callable(getattr(router, "navigate", None)):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_navigation_router = router
 
     def dispose(self) -> None:
-        """Release cross-workspace diagnostic services retained by this panel."""
+        """Release owned Qt callbacks and borrowed cross-workspace services."""
+        if self._disposed and self._item_clicked_signal is None and self._item_activated_signal is None:
+            return
+        self._disposed = True
+        if self._item_clicked_signal is not None:
+            self._item_clicked_signal.disconnect(self._item_clicked_callback)
+            self._item_clicked_signal = None
+        if self._item_activated_signal is not None:
+            self._item_activated_signal.disconnect(self._item_activated_callback)
+            self._item_activated_signal = None
         self._diagnostic_sink = None
         self._diagnostic_navigation_router = None
+        self._selection_manager = None
+        self._application = None
 
     def _navigate_diagnostic(self, item: Any) -> None:
+        if self._disposed:
+            return
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, dict):
             self._navigate_diagnostic_local(item)
@@ -116,6 +138,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._summary.setText(message)
 
     def _navigate_diagnostic_local(self, item: Any) -> None:
+        if self._disposed:
+            return False
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, dict):
             return False
