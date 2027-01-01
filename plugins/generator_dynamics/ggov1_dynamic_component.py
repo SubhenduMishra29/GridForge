@@ -217,6 +217,10 @@ class GGOV1DynamicComponent:
             derivatives=derivatives,
             terminal_outputs=(),
             mechanical_power_outputs=(output,),
+            sampled_outputs={
+                "selected_fuel_command_pu": result.decision.actuator_command_pu,
+                "governor_output_feedback_pu": result.governor_request_pu,
+            },
         )
 
     def _flatten_states(self, states: GGOV1SampleStates) -> tuple[float, ...]:
