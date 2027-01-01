@@ -23,26 +23,29 @@ Date: 2027-01-01
 - Added public exports in `core/protection/__init__.py`.
 - Added focused tests in `tests/core/protection/test_tcc_device_configuration.py`.
 
-## Explicit integration boundary
+## Persistence and lifecycle integration added
 
-This is a typed contract tranche, **not yet a persisted or executable TCC commissioning workflow**.
+The continuation branch now also includes:
 
-The refreshed #2022 baseline's canonical persistence authority is `core/persistence/project_persistence.py` and its lifecycle integration is composed in `core/application/bootstrap.py` / `core/application/project_lifecycle.py`. The project package currently has explicit typed fields for protection configuration, breaker timing evidence and related records, but no TCC device configuration field or lifecycle snapshot provider. Adding only a JSON field would be unsafe: load, strict canonical-field validation, migration defaults, save snapshots, activation/rollback, clone/fork project identity rebinding, and Application command/revision semantics must be changed together.
+- Canonical `.gridforge/project.json` field `tcc_configuration`, represented by the typed `TCCProjectConfiguration` aggregate.
+- Project schema advanced from 13 to 14 with an explicit 13→14 migration that creates an empty, project-scoped TCC configuration for existing packages.
+- Strict canonical-field validation and project-identity validation on load/save.
+- Typed load/save round-trip and project clone/fork identity rebinding through the existing canonical persistence service.
+- Application-owned `TCCDeviceConfigurationService`, which installs the candidate project's immutable configuration during the existing project activation transaction and restores the prior configuration during rollback.
+- ProjectLifecycleService snapshot-provider support: save captures a project/generation-fenced immutable TCC snapshot, passes it to the canonical saver, and revalidates the same snapshot after I/O before accepting the save baseline.
+- Bootstrap save/activation wiring. The existing `TCCProviderRegistry` remains the only provider-discovery authority.
 
-The existing `TCCProviderRegistry` remains the sole Application provider-discovery authority. This contract does not create a second registry, invoke a provider, infer device family from generic equipment attributes, or claim that a provider is currently installed. Provider identity/version/family must be revalidated against that registry at execution time.
-
-The contract also does not claim authenticated manufacturer documents or authorised commissioning identities. Evidence authenticity and engineer authorisation require the existing organisational trust/commissioning boundary, not strings supplied by the UI.
+The service is currently an activation/read/snapshot boundary. TCC configuration mutation commands, commissioning authorization and provider execution are not yet implemented. It therefore does not yet expose a complete commissioning workflow.
 
 ## Remaining work
 
-1. Add typed TCC project state to canonical `.gridforge/project.json` persistence with schema-safe defaulting, strict validation, and clone/fork identity handling.
-2. Integrate TCC state into ProjectLifecycleService snapshot capture, project activation, rollback and save-race fencing.
-3. Add Application-owned transactional create/update/commission/revoke commands and undo/redo with configuration-revision compare-and-swap.
-4. Resolve exact canonical equipment identity and validate family against the actual Core equipment / Protection association; never infer by labels.
-5. Revalidate provider ID, version, plugin owner and family against the existing TCCProviderRegistry immediately before calculation.
-6. Connect provider requests to only commissioned, provenance-qualified configuration and exact project/activation/revision scope.
-7. Add UI editor/read projection and SLD↔TCC synchronization without UI→Core mutation or duplicate identity authority.
+1. Add Application-owned transactional create/update/commission/revoke commands with undo/redo and configuration-revision compare-and-swap.
+2. Resolve exact canonical equipment identity and validate family against the actual Core equipment / Protection association; never infer by labels.
+3. Revalidate provider ID, version, plugin owner and family against the existing TCCProviderRegistry immediately before calculation.
+4. Connect provider requests to only commissioned, provenance-qualified configuration and exact project/activation/revision scope.
+5. Add UI editor/read projection and SLD↔TCC synchronization without UI→Core mutation or duplicate identity authority.
+6. Add lifecycle integration tests for activation failure/rollback and save-time configuration changes, then run the agreed verification suite.
 
 ## Verification boundary
 
-Tests were authored but not executed. No imports, compilation, lint/type checks, CI, runtime, project save/reopen, undo/redo, GUI, numerical or engineering acceptance checks were run. Source fetch-back is the only verification claimed.
+Focused tests were authored for contract validation, service activation fencing, canonical persistence round-trip, cross-project rejection, schema migration and clone identity rebinding. Tests were not executed. No imports, compilation, lint/type checks, CI, runtime, project save/reopen, undo/redo, GUI, numerical or engineering acceptance checks were run. Source fetch-back is the only verification claimed.
