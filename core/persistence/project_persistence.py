@@ -622,6 +622,23 @@ class ProjectPersistenceService:
                 revision[revision_name] = 0
         if control_copy is not None:
             duplicated["control"] = control_copy.to_dict()
+        # FBD canvas geometry is independent project presentation state. Preserve
+        # its stable page/node keys for both clone and fork, then validate them
+        # against the duplicated engineering document before writing the package.
+        try:
+            duplicated_control = duplicated.get("control")
+            raw_layout = duplicated.get("control_fbd_layout")
+            duplicated_layout = (
+                ControlFBDLayout.from_dict(raw_layout)
+                if raw_layout is not None
+                else ControlFBDLayout.from_legacy_control_data(duplicated_control)
+            )
+            duplicated_layout.validate_for_control_data(duplicated_control)
+            duplicated["control_fbd_layout"] = duplicated_layout.to_dict()
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(
+                f"Unable to preserve FBD layout during project {mode}: {exc}"
+            ) from exc
         self._validate_canonical_project_data(duplicated)
 
         target.parent.mkdir(parents=True, exist_ok=True)
