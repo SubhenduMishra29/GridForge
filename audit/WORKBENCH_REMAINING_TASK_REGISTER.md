@@ -4955,3 +4955,22 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 | PRs #265–#267 test fixtures | Deferred | Retain for later test tranche |
 
 Source-only boundary maintained; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+### TCC provider integration progress — 2027-01-01
+
+
+
+| Item | Status | Remaining |
+|---|---|---|
+| Typed textual provider attributes | Implemented | Static contract review |
+| TCCDeviceCurve SLD equipment identity | Implemented | Verify all consumers preserve optional field |
+| Explicit registered provider selection | Implemented | Family choice currently limited to OVERCURRENT_RELAY |
+| Exact relay/configuration request fingerprint | Implemented | Bind against canonical configuration revision token when available |
+| Provider exception isolation | Implemented at per-device plugin boundary | Confirm provider registry lifecycle/unload behavior |
+| SLD equipment identity on plot | Implemented | Add bidirectional SLD selection synchronization |
+| Manufacturer source evidence/tolerance envelope display | Pending | Render provider-supplied evidence and operating bands without inference |
+| Fuse, breaker, trip-unit, recloser and motor/transformer family workflows | Pending | Add explicit family-specific device contracts and validated inputs |
+| Protection Study grading authority | Preserved | Continue to use Core grades as authoritative |
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
