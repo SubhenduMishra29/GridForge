@@ -1022,6 +1022,79 @@ class DynamicComponentStageEvaluation:
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicControlComponentStageEvaluation:
+    """One provenance-bound control-only component evaluation with no network injection.
+
+    This contract is deliberately separate from DynamicComponentStageEvaluation:
+    a governor or other control component may contribute differential outputs
+    without publishing any physical conductor current.
+    """
+
+    simulation_time: float
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    system_power_base_mva: float
+    state_fingerprint: str
+    component_contexts: Mapping[str, DynamicStageContext]
+    component_evaluations: Mapping[str, DynamicComponentEvaluation]
+
+    def __post_init__(self) -> None:
+        time = _finite(self.simulation_time, "simulation_time")
+        project = str(self.project_id).strip()
+        base = _finite(self.system_power_base_mva, "system_power_base_mva")
+        fingerprint = str(self.state_fingerprint).strip()
+        if not project:
+            raise DynamicComponentContractError("Control stage project_id cannot be empty.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("Control stage activation_generation must be positive.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("Control stage topology_revision must be non-negative.")
+        if base <= 0.0:
+            raise DynamicComponentContractError("Control stage system MVA base must be positive.")
+        if time < 0.0:
+            raise DynamicComponentContractError("Control stage simulation_time cannot be negative.")
+        if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+            raise DynamicComponentContractError("Control stage requires a SHA-256 global-state fingerprint.")
+        contexts = dict(self.component_contexts)
+        evaluations = dict(self.component_evaluations)
+        if not contexts or set(contexts) != set(evaluations):
+            raise DynamicComponentContractError("Control stage contexts and evaluations must cover identical non-empty component identities.")
+        voltage_maps = set()
+        for component_id, context in contexts.items():
+            if not str(component_id).strip() or not isinstance(context, DynamicStageContext):
+                raise DynamicComponentContractError("Control stage contexts require exact component identities and typed contexts.")
+            if not isclose(context.simulation_time, time, rel_tol=0.0, abs_tol=1e-12):
+                raise DynamicComponentContractError("Control stage context time does not match its stage time.")
+            if context.topology_revision != self.topology_revision:
+                raise DynamicComponentContractError("Control stage context topology revision does not match its stage provenance.")
+            voltage_maps.add(tuple(sorted(context.terminal_voltages_pu.items())))
+            evaluation = evaluations[component_id]
+            if not isinstance(evaluation, DynamicComponentEvaluation):
+                raise DynamicComponentContractError("Control stage evaluations must use DynamicComponentEvaluation.")
+            if evaluation.terminal_outputs:
+                raise DynamicComponentContractError("Control-only stages cannot publish electrical terminal outputs.")
+            for output in evaluation.mechanical_power_outputs:
+                if (
+                    output.component_id != component_id
+                    or output.project_id != project
+                    or output.activation_generation != self.activation_generation
+                    or output.topology_revision != self.topology_revision
+                    or not isclose(output.simulation_time, time, rel_tol=0.0, abs_tol=1e-12)
+                    or not isclose(output.system_power_base_mva, base, rel_tol=1e-9, abs_tol=1e-12)
+                ):
+                    raise DynamicComponentContractError("Control-stage mechanical-power output provenance/base does not match its stage.")
+        if len(voltage_maps) != 1:
+            raise DynamicComponentContractError("All control components in one stage must use the same exact Bus-voltage solution.")
+        object.__setattr__(self, "simulation_time", time)
+        object.__setattr__(self, "project_id", project)
+        object.__setattr__(self, "system_power_base_mva", base)
+        object.__setattr__(self, "state_fingerprint", fingerprint)
+        object.__setattr__(self, "component_contexts", MappingProxyType(contexts))
+        object.__setattr__(self, "component_evaluations", MappingProxyType(evaluations))
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicAlgebraicInjectionResult:
     """Algebraic result bound to the exact component-injection input fingerprint."""
 
@@ -1135,6 +1208,7 @@ __all__ = [
     "DynamicAlgebraicInjectionNode",
     "DynamicAlgebraicInjectionInput",
     "DynamicComponentStageEvaluation",
+    "DynamicControlComponentStageEvaluation",
     "DynamicAlgebraicInjectionResult",
     "build_dynamic_algebraic_injection_input",
     "reduce_abc_conductor_injections_to_positive_sequence",
