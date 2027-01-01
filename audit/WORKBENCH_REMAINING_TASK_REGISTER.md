@@ -5242,7 +5242,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Add DAE successful-step observer after integrator return and successful endpoint algebraic/DAE evaluation; atomically commit sampled FSR/governor feedback only at that boundary.
 - [x] Unify electrical-injection and control/mechanical component evaluation in one stage; no fabricated terminal current or zero-current terminal is created for a control-only component.
 - [x] Remove the temporary mixed-stage preparation rejection.
-- [ ] Implement solver-owned transport-delay history before accepting `Teng > 0`; current factory explicitly rejects that configuration.
+- [x] Implement accepted-boundary GGOV1 fuel-flow transport history with interpolation and method-of-steps constraint `dt <= Teng`; the initial prehistory is seeded from the Power Flow-verified steady-state actuator flow.
 - [ ] Add focused tests and numerical/OEM/plant engineering acceptance in an authorized verification tranche.
 - **Disposition:** Source implementation committed to canonical #2022 branch. Fetch-back inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
 ### WB-129 correction — mechanical-power base conversion
@@ -5250,3 +5250,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Require complete exact machine-base coverage and reject missing machine bases.
 - [x] Enforce exact GGOV1 association model ID/version and Core equipment identity in the factory.
 - Verification remains source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+- [x] Add immutable accepted fuel-flow history, time interpolation, initial steady-state prehistory and method-of-steps `dt <= Teng` fencing for positive engine transport delay.
