@@ -59,6 +59,23 @@ from ui.core.qt import (
 from .tcc_settings_dialog import ProtectionTCCSettingsDialog
 
 
+def _normalize_action_target_type(value: Any) -> str:
+    """Normalize persisted action-target spelling without changing its identity."""
+    if not isinstance(value, str):
+        return ""
+    return "_".join(value.strip().casefold().replace("-", "_").split())
+
+
+_SLD_TRIP_TARGET_TYPES = frozenset({
+    "breaker", "circuit_breaker", "switch", "disconnector", "fuse",
+    "motor", "motor_protection", "trip_unit",
+})
+
+
+def _is_sld_trip_target_type(value: Any) -> bool:
+    return _normalize_action_target_type(value) in _SLD_TRIP_TARGET_TYPES
+
+
 def _active_project_scope(application: Any) -> tuple[str, int] | None:
     """Capture the active project identity for Protection read-model panels."""
     try:
@@ -385,10 +402,10 @@ class ProtectionTCCPanel(QGroupBox):
         from core.protection.tcc_provider_contract import (
             TCCCharacteristicRequest, TCCDeviceFamily, TCCScalarInput, TCCTextInput,
         )
-        target_type = str(getattr(configuration, "action_target_type", "") or "").strip().lower()
+        target_type = _normalize_action_target_type(getattr(configuration, "action_target_type", None))
         target_id = getattr(configuration, "action_target_id", None)
         has_sld_target = (
-            target_type in {"breaker", "switch", "disconnector", "fuse", "motor"}
+            _is_sld_trip_target_type(target_type)
             and isinstance(target_id, str) and bool(target_id.strip())
         )
         fingerprint = "|".join((
@@ -804,10 +821,9 @@ class ProtectionTCCPanel(QGroupBox):
                 for item in selected_protection_ids
                 if str(item).split(":", 1)[0].strip() in relay_by_id
             ]
-            explicit_trip_types = {"breaker", "switch", "disconnector", "fuse", "motor"}
             for configuration in configurations:
                 if (
-                    configuration.action_target_type in explicit_trip_types
+                    _is_sld_trip_target_type(configuration.action_target_type)
                     and configuration.action_target_id in selected_node_ids
                     and str(configuration.relay_id) in relay_by_id
                 ):
@@ -897,11 +913,11 @@ class ProtectionTCCPanel(QGroupBox):
             )
             element_id = f"{relay_id}/{curve_read_model.element_id}"
             chart_points[element_id] = []
-            target_type = str(getattr(configuration, "action_target_type", "") or "").strip().lower()
+            target_type = _normalize_action_target_type(getattr(configuration, "action_target_type", None))
             target_id = getattr(configuration, "action_target_id", None)
             curve_sld_targets[element_id] = (
                 str(target_id).strip()
-                if target_type in {"breaker", "switch", "disconnector", "fuse", "motor"}
+                if _is_sld_trip_target_type(target_type)
                 and isinstance(target_id, str) and target_id.strip()
                 else relay_id
             )
@@ -1433,10 +1449,10 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
                         refused.append(f"{getattr(item, 'element_id', 'unknown')}: {diagnostic}")
                     continue
                 configuration = configuration_by_id.get(str(item.element_id))
-                target_type = str(getattr(configuration, "action_target_type", "") or "").strip().lower()
+                target_type = _normalize_action_target_type(getattr(configuration, "action_target_type", None))
                 target_id = getattr(configuration, "action_target_id", None)
                 has_sld_target = (
-                    target_type in {"breaker", "switch", "disconnector", "fuse", "motor"}
+                    _is_sld_trip_target_type(target_type)
                     and isinstance(target_id, str) and bool(target_id.strip())
                 )
                 device_id = str(item.relay_id)
@@ -1473,7 +1489,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
                     continue
                 breaker_id = (
                     target_id.strip()
-                    if target_type in {"breaker", "circuit_breaker", "circuit-breaker"}
+                    if target_type in {"breaker", "circuit_breaker"}
                     and isinstance(target_id, str) and target_id.strip()
                     else None
                 )
