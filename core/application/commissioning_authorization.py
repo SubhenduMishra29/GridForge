@@ -147,9 +147,13 @@ def require_commissioning_authorization(
     request: CommissioningAuthorizationRequest,
 ) -> CommissioningAuthorization:
     """Require a provider-issued authorization bound to the exact request."""
-    if provider is None or not callable(getattr(provider, "authorize_commissioning", None)):
+    if (
+        provider is None
+        or not callable(getattr(provider, "authorize_commissioning", None))
+        or not callable(getattr(provider, "verify_commissioning_authorization", None))
+    ):
         raise CommissioningAuthorizationDenied(
-            "Commissioning is blocked: no organisational identity and policy provider is available."
+            "Commissioning is blocked: the organisational provider must support both authorization and persisted-attestation verification."
         )
     try:
         authorization = provider.authorize_commissioning(request)
@@ -174,6 +178,10 @@ def require_commissioning_authorization(
     if actual != expected:
         raise CommissioningAuthorizationDenied(
             "Commissioning is blocked: provider authorization does not match the active project and exact evidence revision."
+        )
+    if not verify_persisted_commissioning_authorization(provider, authorization):
+        raise CommissioningAuthorizationDenied(
+            "Commissioning is blocked: the organisational provider could not verify its own authorization attestation."
         )
     return authorization
 
