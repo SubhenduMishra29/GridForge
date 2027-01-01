@@ -400,6 +400,7 @@ class DAESolver:
         coupling_tolerance: float = 1e-8,
         coupling_max_iterations: int = 30,
         coupling_relaxation: float = 0.5,
+        accepted_step_observer: Callable[[DAESolution, DynamicComponentStageEvaluation | DynamicControlComponentStageEvaluation | None, float, float], None] | None = None,
     ) -> None:
 
         if not isinstance(
@@ -447,6 +448,10 @@ class DAESolver:
         if self.machine_connection_state is not None and not callable(self.machine_connection_state):
             raise DAEConfigurationError("machine_connection_state must be callable when supplied.")
         self.integrator = integrator
+        if accepted_step_observer is not None and not callable(accepted_step_observer):
+            raise DAEConfigurationError("accepted_step_observer must be callable when supplied.")
+        self.accepted_step_observer = accepted_step_observer
+        self._last_component_stage_evaluation = None
         self.component_context_provider = component_context_provider
         if component_context_provider is not None and not callable(component_context_provider):
             raise DAEConfigurationError("component_context_provider must be callable when supplied.")
@@ -885,6 +890,7 @@ class DAESolver:
                 "non-finite values."
             )
 
+        self._last_component_stage_evaluation = component_stage or control_component_stage
         return algebraic_solution, derivatives
 
     def _component_stage_contexts(self, state: np.ndarray, time: float, voltages: Mapping[str, complex]) -> Mapping[str, DynamicStageContext] | None:
@@ -1062,10 +1068,25 @@ class DAESolver:
         # snapshot remains untouched until this complete evaluation succeeds.
         # --------------------------------------------------------------
 
-        return self.evaluate(
+        endpoint = self.evaluate(
             state=new_state,
             time=new_time,
         )
+        # The observer is called only after the integrator has returned a
+        # complete candidate state and the endpoint algebraic/DAE evaluation
+        # has succeeded. Intermediate RK/Newton trial stages never commit
+        # discrete controller feedback.
+        if self.accepted_step_observer is not None:
+            try:
+                self.accepted_step_observer(
+                    endpoint, self._last_component_stage_evaluation, time, dt
+                )
+            except Exception as exc:
+                raise DAENumericalError(
+                    "Accepted-step observer rejected the completed DAE step; "
+                    "the step must not be published as accepted."
+                ) from exc
+        return endpoint
 
     # ==================================================================
     # EXTERNAL INPUT UPDATE
