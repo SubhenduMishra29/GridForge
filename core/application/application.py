@@ -11288,28 +11288,44 @@ class Application:
             if not records:
                 return scoped_result("NOT COMMISSIONED", ("No explicit temperature commissioning approval record exists.",))
             record = records[-1]
-            if record.action != "APPROVED":
-                return scoped_result("NOT COMMISSIONED", ("The latest commissioning record is a revocation.",))
             if not record.authorization_json:
-                return scoped_result("NOT COMMISSIONED", ("Legacy commissioning record has no trusted provider attestation.",))
+                return scoped_result(
+                    "NOT COMMISSIONED",
+                    ("Legacy commissioning record has no trusted provider attestation.",),
+                )
             try:
                 authorization = CommissioningAuthorization(**json.loads(record.authorization_json))
-                _, current_snapshot, current_fingerprint, _ = self._temperature_commissioning_evidence(instrument.id)
-            except (TypeError, ValueError, KeyError, RuntimeError, PermissionError) as exc:
-                return scoped_result("INVALID", (f"Temperature commissioning evidence cannot be revalidated: {exc}",))
+            except (TypeError, ValueError, KeyError) as exc:
+                return scoped_result("INVALID", (f"Temperature commissioning attestation is malformed: {exc}",))
+            expected_action = "APPROVE" if record.action == "APPROVED" else "REVOKE"
             if (
-                authorization.action != "APPROVE"
+                authorization.action != expected_action
                 or authorization.project_id != scope[0]
                 or authorization.scope_type != "temperature_instrument"
                 or authorization.scope_id != instrument.id
                 or authorization.evidence_revision != record.evidence_revision
                 or authorization.evidence_fingerprint != record.evidence_fingerprint
-                or current_fingerprint != record.evidence_fingerprint
                 or authorization.policy_id != record.policy_id
                 or authorization.authenticated_principal_id != record.actor_id
-                or not verify_persisted_commissioning_authorization(self._commissioning_identity_provider, authorization)
+                or not verify_persisted_commissioning_authorization(
+                    self._commissioning_identity_provider, authorization
+                )
             ):
-                return scoped_result("INVALID", ("Temperature commissioning approval is stale, mismatched, or not verifiable by the organisational provider.",))
+                return scoped_result(
+                    "INVALID",
+                    ("Temperature commissioning record is mismatched or not verifiable by the organisational provider.",),
+                )
+            if record.action == "REVOKED":
+                return scoped_result("NOT COMMISSIONED", ("The latest provider-authorized commissioning record is a revocation.",))
+            try:
+                _, _current_snapshot, current_fingerprint, _ = self._temperature_commissioning_evidence(instrument.id)
+            except (TypeError, ValueError, KeyError, RuntimeError, PermissionError) as exc:
+                return scoped_result("INVALID", (f"Temperature commissioning evidence cannot be revalidated: {exc}",))
+            if current_fingerprint != record.evidence_fingerprint:
+                return scoped_result(
+                    "INVALID",
+                    ("Temperature commissioning approval is stale because its physical, channel or calibration evidence changed.",),
+                )
             return scoped_result("QUALIFIED", ())
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
