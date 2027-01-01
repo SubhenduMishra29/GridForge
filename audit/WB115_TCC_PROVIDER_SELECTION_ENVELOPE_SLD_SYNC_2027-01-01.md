@@ -51,3 +51,13 @@
 - Recognized explicit SLD trip-device target families include breaker/circuit-breaker, switch, disconnector, fuse, motor/motor-protection and trip-unit aliases.
 - Provider request metadata, SLD-to-relay resolution, curve-to-SLD mapping and breaker evidence association now use the same normalized type policy. This removes the previous inconsistency where a circuit-breaker alias could be retained as breaker evidence but missed by linked SLD selection.
 - Source fetch-back confirms the shared helper is used at each of those call sites. No tests or runtime checks were run.
+
+## Follow-up — typed device-family provider input contracts
+
+- Added immutable `TCCProviderInputDefinition` and `TCCProviderFamilyInputContract` contracts. Each plugin declares exact scalar input names, engineering units, display labels and optional positive minimum/maximum bounds for each supported device family.
+- `TCCProviderDescriptor` now carries optional per-family input contracts. Registration metadata rejects duplicate family schemas and schemas for families the provider does not declare.
+- The Application registry exposes the declared family schemas and validates request input names, exact units, completeness and bounds before invoking a provider.
+- Non-relay device-family calculations now fail closed when the selected provider has not declared a typed family input contract. Existing overcurrent-relay providers remain backward-compatible; if they declare a schema, it is enforced.
+- Added focused tests for schema range validation, exact names/units, family capability matching, missing-schema refusal and successful registry validation. Tests were added but not executed.
+- The relay TCC UI exposes the selected provider's declared family schemas in its discovery summary. It still sends only canonical relay settings; no generic form is allowed to fabricate breaker/fuse/recloser/motor/transformer inputs.
+- **Still open:** wire family-specific input forms to canonical device identities and authoritative equipment/commissioning settings for each non-relay family; connect those workflows to SLD selection and TCC plot synchronization. No actual non-relay provider or manufacturer data is supplied by this contract change.
