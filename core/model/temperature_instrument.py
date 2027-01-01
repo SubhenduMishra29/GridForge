@@ -474,6 +474,7 @@ class TemperatureInstrumentCommissioningRecord:
     verified_by: Optional[str] = None
     approved_by: Optional[str] = None
     reason: Optional[str] = None
+    authorization_json: Optional[str] = None
 
     def __post_init__(self) -> None:
         for field in (
@@ -503,6 +504,15 @@ class TemperatureInstrumentCommissioningRecord:
             raise ValueError("Commissioning evidence fingerprint does not match its immutable snapshot.")
         for field in ("prepared_by", "verified_by", "approved_by", "reason"):
             object.__setattr__(self, field, _optional(getattr(self, field), field))
+        authorization_json = _optional(self.authorization_json, "authorization_json")
+        if authorization_json is not None:
+            try:
+                authorization = json.loads(authorization_json)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Commissioning authorization attestation must be valid JSON.") from exc
+            if not isinstance(authorization, dict) or json.dumps(authorization, sort_keys=True, separators=(",", ":")) != authorization_json:
+                raise ValueError("Commissioning authorization attestation must be a canonical JSON object.")
+        object.__setattr__(self, "authorization_json", authorization_json)
         if action == "APPROVED" and not all(
             getattr(self, field) for field in ("prepared_by", "verified_by", "approved_by")
         ):

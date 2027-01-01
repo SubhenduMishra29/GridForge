@@ -704,6 +704,36 @@ class TemperatureInstrumentService:
             raise KeyError(f"Temperature record {record_id!r} does not exist.")
         return self.create_replace_command(replace(self._inventory, **{field: remaining}))
 
+    def _append_authorized_commissioning_record(
+        self, record: Any, *, expected_inventory: TemperatureInstrumentInventory,
+        project_id: str, activation_generation: int,
+    ) -> TemperatureInstrumentInventory:
+        """Append one provider-authorized record without exposing history replacement."""
+        from core.model.temperature_instrument import TemperatureInstrumentCommissioningRecord
+        if not isinstance(record, TemperatureInstrumentCommissioningRecord):
+            raise TypeError("record must be a TemperatureInstrumentCommissioningRecord.")
+        if expected_inventory is not self._inventory:
+            raise RuntimeError("Temperature inventory changed during commissioning authorization.")
+        if self._project_id != project_id or self._activation_generation != activation_generation:
+            raise RuntimeError("Commissioning authorization belongs to a stale project activation.")
+        if not record.authorization_json:
+            raise PermissionError("Commissioning record has no trusted provider attestation.")
+        instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
+        if instrument is None or instrument.measurement_channel_id != record.measurement_channel_id:
+            raise ValueError("Commissioning record does not match the active instrument and MeasurementChannel.")
+        history = tuple(item for item in self._inventory.commissioning_records if item.instrument_id == record.instrument_id)
+        if record.revision != max((item.revision for item in history), default=0) + 1:
+            raise RuntimeError("Commissioning record revision is stale or non-contiguous.")
+        if history and record.evidence_revision <= history[-1].evidence_revision:
+            raise RuntimeError("Commissioning evidence revision must advance monotonically.")
+        replacement = replace(self._inventory, commissioning_records=self._inventory.commissioning_records + (record,))
+        self._validate_inventory(self._network, replacement, (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        ))
+        self._inventory = replacement
+        return replacement
+
     def supports(self, command: Command) -> bool:
         return command.command_type == SET_TEMPERATURE_INSTRUMENT_INVENTORY
 

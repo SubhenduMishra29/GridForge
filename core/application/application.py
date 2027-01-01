@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import hashlib
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 import json
@@ -119,6 +120,7 @@ from .commissioning_authorization import (
     CommissioningAuthorizationRequest,
     OrganisationalCommissioningIdentityProvider,
     require_commissioning_authorization,
+    verify_persisted_commissioning_authorization,
 )
 from .commands.temperature_instrument_commands import SET_TEMPERATURE_INSTRUMENT_INVENTORY
 from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
@@ -10148,6 +10150,116 @@ class Application:
                 self._commissioning_identity_provider, request
             )
 
+    def _temperature_commissioning_evidence(self, instrument_id: str):
+        """Capture deterministic, current evidence for one exact temperature instrument."""
+        from core.persistence.temperature_instrument_serializer import serialize_temperature_instruments
+        lifecycle = self.project_lifecycle
+        service = self._temperature_instrument_service
+        measurement_service = self._measurement_channel_service
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+            raise RuntimeError("Temperature commissioning requires an active project.")
+        if service is None or measurement_service is None or service.project_id != lifecycle.context.project_id or service.activation_generation != lifecycle.activation_generation:
+            raise RuntimeError("Temperature commissioning services are stale or unavailable.")
+        instrument = next((item for item in service.inventory.instruments if item.id == instrument_id), None)
+        if instrument is None:
+            raise KeyError(f"Temperature instrument {instrument_id!r} does not exist.")
+        if not instrument.measurement_channel_id:
+            raise ValueError("Temperature instrument must reference a MeasurementChannel before commissioning.")
+        channel = measurement_service.get(instrument.measurement_channel_id)
+        if channel is None or str(getattr(channel, "id", "")) != instrument.measurement_channel_id:
+            raise ValueError("Temperature instrument MeasurementChannel is unavailable or changed identity.")
+        continuity, diagnostics, route_ids = service.instrument_physical_continuity_status(instrument.id)
+        if continuity != "HEALTHY":
+            raise ValueError("Commissioning requires healthy incarnation-qualified physical continuity: " + "; ".join(diagnostics))
+        expected_source = instrument.sensor_equipment_id if instrument.input_mode.value == "DIRECT_SENSOR" else instrument.interface_equipment_id
+        if getattr(channel, "source_id", None) != expected_source or getattr(channel, "unit", None) != instrument.unit:
+            raise ValueError("MeasurementChannel source or unit does not match the instrument.")
+        raw = serialize_temperature_instruments(service.inventory)
+        instrument_data = next(item for item in raw["instruments"] if item["id"] == instrument.id)
+        interface = next((item for item in raw["interfaces"] if item["id"] == instrument.interface_equipment_id), None)
+        receiver = next((item for item in raw.get("receiver_inputs", []) if item["id"] == instrument.receiver_input_id), None)
+        calibration = next((item for item in raw.get("calibrations", []) if item["instrument_id"] == instrument.id), None)
+        terminal = getattr(channel, "source_terminal", None)
+        evidence = {
+            "schema": 1, "project_id": lifecycle.context.project_id,
+            "instrument": instrument_data, "interface": interface,
+            "receiver_input": receiver, "calibration": calibration,
+            "measurement_channel": {
+                "id": str(channel.id), "source_id": getattr(channel, "source_id", None),
+                "unit": getattr(channel, "unit", None),
+                "signal_type": getattr(getattr(channel, "signal_type", None), "value", getattr(channel, "signal_type", None)),
+                "source_terminal": None if terminal is None else {
+                    "equipment_id": getattr(terminal, "equipment_id", None),
+                    "equipment_type": getattr(getattr(terminal, "equipment_type", None), "value", getattr(terminal, "equipment_type", None)),
+                    "terminal_role": getattr(terminal, "terminal_role", None),
+                    "designation": getattr(terminal, "designation", None),
+                    "equipment_incarnation_id": getattr(terminal, "equipment_incarnation_id", None),
+                },
+            },
+            "physical_continuity": {"status": continuity, "route_ids": list(route_ids)},
+        }
+        snapshot = json.dumps(evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        fingerprint = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+        history = tuple(item for item in service.inventory.commissioning_records if item.instrument_id == instrument.id)
+        evidence_revision = max((item.evidence_revision for item in history), default=0) + 1
+        return instrument, snapshot, fingerprint, evidence_revision
+
+    def _temperature_commissioning_action(self, instrument_id: str, *, action: str, reason: str | None = None):
+        from core.model.temperature_instrument import TemperatureInstrumentCommissioningRecord
+        with self._execution_lock:
+            self._ensure_active()
+            service = self._temperature_instrument_service
+            lifecycle = self.project_lifecycle
+            if service is None or lifecycle.context is None:
+                raise RuntimeError("Temperature commissioning service is unavailable.")
+            expected_inventory = service.inventory
+            instrument, snapshot, fingerprint, evidence_revision = self._temperature_commissioning_evidence(instrument_id)
+            request = CommissioningAuthorizationRequest(
+                action=action, project_id=lifecycle.context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                scope_type="temperature_instrument", scope_id=instrument.id,
+                evidence_revision=evidence_revision, evidence_fingerprint=fingerprint,
+            )
+            authorization = self.authorize_commissioning(request)
+            if action == "REVOKE" and (not isinstance(reason, str) or not reason.strip()):
+                raise ValueError("A non-empty revocation reason is required.")
+            authorization_json = json.dumps(
+                {name: getattr(authorization, name) for name in authorization.__dataclass_fields__},
+                sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            )
+            history = tuple(item for item in expected_inventory.commissioning_records if item.instrument_id == instrument.id)
+            record = TemperatureInstrumentCommissioningRecord(
+                id=str(uuid4()), instrument_id=instrument.id,
+                measurement_channel_id=instrument.measurement_channel_id,
+                action="APPROVED" if action == "APPROVE" else "REVOKED",
+                revision=max((item.revision for item in history), default=0) + 1,
+                evidence_revision=evidence_revision, evidence_snapshot_json=snapshot,
+                evidence_fingerprint=fingerprint, policy_id=authorization.policy_id,
+                actor_id=authorization.authenticated_principal_id, recorded_at=authorization.issued_at,
+                prepared_by=authorization.prepared_by, verified_by=authorization.verified_by,
+                approved_by=authorization.approved_by,
+                reason=reason.strip() if isinstance(reason, str) else None,
+                authorization_json=authorization_json,
+            )
+            service._append_authorized_commissioning_record(
+                record, expected_inventory=expected_inventory,
+                project_id=lifecycle.context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            )
+            self._event_bus.publish(TemperatureInstrumentInventoryChanged(
+                project_id=lifecycle.context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            ))
+            return record
+
+    def approve_temperature_instrument_commissioning(self, instrument_id: str):
+        """Approve current evidence only after trusted organisational authorization."""
+        return self._temperature_commissioning_action(instrument_id, action="APPROVE")
+
+    def revoke_temperature_instrument_commissioning(self, instrument_id: str, reason: str):
+        """Append a provider-authorized revocation without rewriting prior evidence."""
+        return self._temperature_commissioning_action(instrument_id, action="REVOKE", reason=reason)
+
     def read_temperature_instrument_details(self) -> tuple[TemperatureInstrumentReadModel, ...]:
         """Return detached per-instrument engineering projections for the active project."""
         with self._execution_lock:
@@ -11003,9 +11115,34 @@ class Application:
                 return scoped_result("INVALID", (
                     "Temperature MeasurementChannel source does not match the instrument's declared sensor/interface source.",
                 ))
-            return scoped_result("NOT COMMISSIONED", (
-                "No explicit temperature commissioning approval record exists. Physical continuity, calibration and acquisition readiness do not independently authorize Control use.",
-            ))
+            records = tuple(item for item in temperature_service.inventory.commissioning_records
+                            if item.instrument_id == instrument.id and item.measurement_channel_id == channel_id)
+            if not records:
+                return scoped_result("NOT COMMISSIONED", ("No explicit temperature commissioning approval record exists.",))
+            record = records[-1]
+            if record.action != "APPROVED":
+                return scoped_result("NOT COMMISSIONED", ("The latest commissioning record is a revocation.",))
+            if not record.authorization_json:
+                return scoped_result("NOT COMMISSIONED", ("Legacy commissioning record has no trusted provider attestation.",))
+            try:
+                authorization = CommissioningAuthorization(**json.loads(record.authorization_json))
+                _, current_snapshot, current_fingerprint, _ = self._temperature_commissioning_evidence(instrument.id)
+            except (TypeError, ValueError, KeyError, RuntimeError, PermissionError) as exc:
+                return scoped_result("INVALID", (f"Temperature commissioning evidence cannot be revalidated: {exc}",))
+            if (
+                authorization.action != "APPROVE"
+                or authorization.project_id != scope[0]
+                or authorization.scope_type != "temperature_instrument"
+                or authorization.scope_id != instrument.id
+                or authorization.evidence_revision != record.evidence_revision
+                or authorization.evidence_fingerprint != record.evidence_fingerprint
+                or current_fingerprint != record.evidence_fingerprint
+                or authorization.policy_id != record.policy_id
+                or authorization.authenticated_principal_id != record.actor_id
+                or not verify_persisted_commissioning_authorization(self._commissioning_identity_provider, authorization)
+            ):
+                return scoped_result("INVALID", ("Temperature commissioning approval is stale, mismatched, or not verifiable by the organisational provider.",))
+            return scoped_result("QUALIFIED", ())
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
         if configuration is None:

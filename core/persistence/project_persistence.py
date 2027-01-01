@@ -992,7 +992,21 @@ class ProjectPersistenceService:
         if protection_presentation is not None:
             project["protection_presentation"] = dict(protection_presentation)
         if control_configuration is not None:
-            project["control"] = control_configuration.to_dict()
+            control_data = control_configuration.to_dict()
+            fbd_document = control_data.get("fbd_document")
+            if isinstance(fbd_document, Mapping):
+                fbd_document = dict(fbd_document)
+                pages = []
+                for raw_page in fbd_document.get("pages", ()):
+                    page_data = dict(raw_page)
+                    page_data["nodes"] = [
+                        {key: value for key, value in dict(raw_node).items() if key not in {"x", "y"}}
+                        for raw_node in page_data.get("nodes", ())
+                    ]
+                    pages.append(page_data)
+                fbd_document["pages"] = pages
+                control_data["fbd_document"] = fbd_document
+            project["control"] = control_data
         if canonical_control_runtime_state is not None:
             project["control_runtime_state"] = canonical_control_runtime_state.to_dict()
         project["control_fbd_layout"] = canonical_fbd_layout.to_dict()
