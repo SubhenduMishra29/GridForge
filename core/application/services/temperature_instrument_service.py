@@ -39,6 +39,12 @@ class TemperatureInstrumentService:
         self._network: Any | None = None
         self._inventory = TemperatureInstrumentInventory()
         self._commissioning_authorization_verifier: Any | None = None
+        self._workbench_mode_provider: Any | None = None
+
+    def bind_workbench_mode_provider(self, provider: Any) -> None:
+        if not callable(provider):
+            raise TypeError("workbench mode provider must be callable.")
+        self._workbench_mode_provider = provider
 
     def bind_commissioning_authorization_verifier(self, verifier: Any) -> None:
         if not callable(verifier):
@@ -803,6 +809,12 @@ class TemperatureInstrumentService:
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Temperature instrument mutations require an active transaction.")
         if isinstance(command, AppendTemperatureInstrumentCommissioningRecordCommand):
+            from core.application.workbench_mode import WorkbenchMode
+            if (
+                not callable(self._workbench_mode_provider)
+                or self._workbench_mode_provider() is not WorkbenchMode.EDIT
+            ):
+                raise PermissionError("Temperature commissioning records can only be appended in Edit Mode.")
             if getattr(context, "network", None) is not self._network:
                 raise RuntimeError("Commissioning command does not target the active canonical Network.")
             record = command.payload["record"]
