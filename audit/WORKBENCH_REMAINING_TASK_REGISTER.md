@@ -5252,3 +5252,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Verification remains source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
 
 - [x] Add immutable accepted fuel-flow history, time interpolation, initial steady-state prehistory and method-of-steps `dt <= Teng` fencing for positive engine transport delay.
+- [x] Connect selected FSR and governor-output feedback to the Application transient DAE successful-step observer; intermediate RK stages consume only the previous accepted checkpoint.
+- [x] Bind every GGOV1 checkpoint to the exact accepted global DAE state using a SHA-256 fingerprint; validate step-start time/state before any stage reads checkpoint feedback.
+- [x] Bind each new checkpoint to the returned endpoint state and prepare all controller/delay-history candidates before publishing either collection.
+- [x] Preserve rollback semantics: failed integration or endpoint evaluation never invokes the commit observer; a rejected observer leaves the candidate DAE state unpublished and the prior checkpoint/history unchanged.
+- [ ] Run focused transaction/DAE tests and authorized numerical/OEM/plant acceptance; source-only review is not numerical validation.
