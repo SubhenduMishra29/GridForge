@@ -5147,3 +5147,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement explicit protected-object/terminal reachability and selective grading only after the canonical Core topology contract can prove the relationship without inference.
 - [ ] Complete zone authoring UI, project switch/save-reopen, undo/redo and engineering acceptance.
 - **Disposition:** source-only implementation on `protection/wb133-wb134-zone-integrity-2027-01-01`, based on refreshed #2022 head `eede714424a25b6efdbda8e016ece43d08f904c6`. FBD remains paused.
+
+
+## WB-135 — Explicit Protection Zone endpoint reachability — 2027-01-01
+
+- [x] Resolve protected-object Bus attachment or equipment terminal components using the canonical ConnectivityResolver.
+- [x] Require per-Protection-element current measurement boundary coverage.
+- [x] Require each commissioned CT binding endpoint component to intersect the protected-object component.
+- [x] Require each declared breaker trip target to have an explicit terminal component intersecting the protected-object component.
+- [x] Fail closed with stable DomainError codes when physical endpoint reachability cannot be proven.
+- [ ] Add and run focused real-Network tests for connected/disconnected CT boundaries, Bus and Branch protected objects, trip breaker reachability, and open/isolated topology.
+- [ ] Prove directional feeder reachability, interrupting duty, selective grading and curve coordination using dedicated canonical contracts and engineering acceptance.
+- **Disposition:** source-only WB-135 extension on the WB-133/WB-134 continuation branch; no parallel topology graph or inferred adjacency introduced.
