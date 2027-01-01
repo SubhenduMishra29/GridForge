@@ -10362,10 +10362,13 @@ class Application:
             if service is None or lifecycle.context is None:
                 raise RuntimeError("Temperature commissioning service is unavailable.")
             expected_inventory = service.inventory
-            history = tuple(
-                item for item in expected_inventory.commissioning_records
-                if item.instrument_id == instrument_id
-            )
+            history = tuple(sorted(
+                (
+                    item for item in expected_inventory.commissioning_records
+                    if item.instrument_id == instrument_id
+                ),
+                key=lambda item: item.revision,
+            ))
             instrument = next(
                 (item for item in expected_inventory.instruments if item.id == instrument_id),
                 None,
