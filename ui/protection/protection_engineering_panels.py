@@ -216,12 +216,24 @@ class ProtectionTCCPanel(QGroupBox):
             focusable=False,
         )
         self._edit_device_config_button = QPushButton("Edit Draft…", self)
+        self._edit_device_config_button.setAccessibleName("Edit selected TCC draft")
+        self._edit_device_config_button.setAccessibleDescription(
+            "Edit the exact current draft revision without changing equipment, Protection-function or provider identity."
+        )
         self._edit_device_config_button.setEnabled(False)
         self._edit_device_config_button.clicked.connect(self._edit_selected_device_tcc)
         self._commission_device_config_button = QPushButton("Commission Draft…", self)
+        self._commission_device_config_button.setAccessibleName("Commission selected TCC draft")
+        self._commission_device_config_button.setAccessibleDescription(
+            "Submit the exact evidence-complete draft to the trusted organisational identity and commissioning policy provider."
+        )
         self._commission_device_config_button.setEnabled(False)
         self._commission_device_config_button.clicked.connect(self._commission_selected_device_tcc)
         self._revoke_device_config_button = QPushButton("Revoke Commissioned…", self)
+        self._revoke_device_config_button.setAccessibleName("Revoke selected commissioned TCC configuration")
+        self._revoke_device_config_button.setAccessibleDescription(
+            "Submit the exact commissioned configuration and mandatory revocation reason to trusted organisational policy."
+        )
         self._revoke_device_config_button.setEnabled(False)
         self._revoke_device_config_button.clicked.connect(self._revoke_selected_device_tcc)
         self._device_configuration_actions = QHBoxLayout()
