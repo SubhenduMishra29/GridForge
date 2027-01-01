@@ -1226,3 +1226,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - **Verification boundary:** source fetch-back and static source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run. Actual solver/current coverage, scenario phasor behaviour and GUI acceptance remain unverified.
 
 - Contribution status: Draft PR #2256 is open against `balance/engineering-workbench-continuation-2026-12-25`, based on #2022 head `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; it is not merged. Earlier WB-136 drafts remain preserved.
+
+- Breaker current conversion now takes nominal kV from the canonical Network Bus identities carried in the phase-domain graph, rather than requiring an adjacent Line/Cable to supply the base. Any adjacent physical-branch base disagreement is rejected; missing Bus voltage base remains fail-closed. Parallel/cyclic ideal Breaker pole paths are rejected before MNA because individual ideal-path current division is not identifiable.
