@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from .protection_measurement_binding import ProtectionMeasurementBinding
 from .residual_current import ResidualCurrentInputConfiguration
+from core.network.topology_endpoint_reference import TopologyEndpointReference
 
 
 def _synchronized(method):
@@ -382,6 +383,10 @@ class ProtectionZoneConfiguration:
     measurement_binding_ids: tuple[str, ...]
     topology_revision: int
     trip_target_ids: tuple[str, ...] = ()
+    feeder_root_endpoint: TopologyEndpointReference | None = None
+    expected_ct_sequence_ids: tuple[str, ...] = ()
+    directional_grading: tuple[ProtectionZoneDirectionalGrading, ...] = ()
+    breaker_duty_evidence: tuple[BreakerInterruptingDutyEvidence, ...] = ()
     enabled: bool = False
     commissioned: bool = False
     metadata: Mapping[str, Any] = field(default_factory=dict)
@@ -432,6 +437,10 @@ class ProtectionZoneConfiguration:
             "measurement_binding_ids": list(self.measurement_binding_ids),
             "topology_revision": self.topology_revision,
             "trip_target_ids": list(self.trip_target_ids),
+            "feeder_root_endpoint": dict(self.feeder_root_endpoint.to_mapping()) if self.feeder_root_endpoint is not None else None,
+            "expected_ct_sequence_ids": list(self.expected_ct_sequence_ids),
+            "directional_grading": [item.to_dict() for item in self.directional_grading],
+            "breaker_duty_evidence": [item.to_dict() for item in self.breaker_duty_evidence],
             "enabled": self.enabled,
             "commissioned": self.commissioned,
             "metadata": _thaw_value(self.metadata),
@@ -915,4 +924,4 @@ class ProtectionProjectConfiguration:
         return result
 
 
-__all__ = ["ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneConfiguration", "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot"]
+__all__ = ["ProtectionFunctionConfiguration", "DifferentialProtectionSchemeConfiguration", "ProtectionZoneDirectionalGrading", "BreakerInterruptingDutyEvidence", "ProtectionZoneConfiguration", "ProtectionProjectConfiguration", "ProtectionProjectConfigurationSnapshot"]
