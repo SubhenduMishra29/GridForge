@@ -84,3 +84,8 @@ ProtectionExplorer and ProtectionInspector now retain the exact borrowed Selecti
 ### WB-119 follow-up — Protection canvas selection callback ownership — 2027-01-01
 
 ProtectionGraphicsSurface now retains the exact SelectionManager and scene selectionChanged signal objects, disconnects only the callback identities it owns, and retains the signal/manager references when unexpected disconnect failures require retry. Canvas refresh and both selection directions reject post-disposal work. ProtectionWorkspace public refresh/tool activation/diagnostic and measurement-binding navigation/instrumentation binding are fenced after disposal. Remaining child widgets and runtime/event-loop acceptance are not claimed.
+
+
+### WB-119 follow-up — Protection Status and Diagnostics — 2027-01-01
+
+ProtectionStatusPanel now defers SelectionManager callback acquisition until ProtectionWorkspace.subscribe() and retains exact callback/signal identity for retryable cleanup. ProtectionDiagnosticsPanel now disconnects its owned item-click/activation callbacks, releases shared diagnostic sink/router references and fences post-disposal navigation. Source fetch-back only; acceptance pending.
