@@ -79,3 +79,8 @@ ProtectionTCCPanel now retains the exact borrowed SelectionManager signal object
 ### WB-119 follow-up — Protection Explorer and Inspector ownership
 
 ProtectionExplorer and ProtectionInspector now retain the exact borrowed SelectionManager signal object and callback identity, disconnect only their own subscriptions, and retain references if an unexpected disconnect failure must be retried by ProtectionWorkspace. Inspector refresh and mutating/navigation entry points are fenced after disposal. No shared selection manager or Application event bus is cleared. Source fetch-back only; runtime/event-loop acceptance remains pending.
+
+
+### WB-119 follow-up — Protection canvas selection callback ownership — 2027-01-01
+
+ProtectionGraphicsSurface now retains the exact SelectionManager and scene selectionChanged signal objects, disconnects only the callback identities it owns, and retains the signal/manager references when unexpected disconnect failures require retry. Canvas refresh and both selection directions reject post-disposal work. ProtectionWorkspace public refresh/tool activation/diagnostic and measurement-binding navigation/instrumentation binding are fenced after disposal. Remaining child widgets and runtime/event-loop acceptance are not claimed.
