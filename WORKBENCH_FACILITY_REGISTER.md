@@ -1044,3 +1044,6 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 ### WB-121 continuation — canonical persistence and lifecycle — 2027-01-01
 
 **Status: CONTRACT + PROJECT PERSISTENCE + LIFECYCLE SNAPSHOT INTEGRATION IMPLEMENTED; COMMAND WORKFLOW PENDING.** Canonical project schema advanced 13→14 with typed TCC configuration persistence, strict identity validation, migration defaults and clone/fork rebinding. Application project activation/rollback now installs the TCC configuration aggregate; ProjectLifecycleService captures and revalidates its immutable save snapshot. Transactional configuration commands, provider execution and UI binding remain pending. Focused tests authored but not run.
+
+
+WB-121 continuation: the Application TCC configuration service now exposes a transaction-journalled aggregate replacement boundary fenced to exact project and activation generation. Existing device/family identities cannot be silently removed; changed records must preserve configuration identity and advance revision exactly once. Command registration and user-facing create/update/commission/revoke workflows remain pending. Tests authored but not executed.
