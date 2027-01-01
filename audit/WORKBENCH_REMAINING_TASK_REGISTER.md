@@ -4924,3 +4924,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Bind provider calculation to exact SLD device identity, configuration revision and validated family-specific input values; implement supported-family curve and tolerance/evidence presentation.
 - [ ] Complete bidirectional SLD↔TCC provider selection/highlighting.
 - **Disposition:** source fetch-back only. PRs remain open Draft/unmerged; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+### WB-122 — native menu and toolbar icon placement — 2027-01-01
+
+- [x] Confirmed the native MenuPlugin and MainWindow project-command/contextual toolbar surfaces already share the canonical UIActionRouter and ToolIconAdapter-backed action icon provider.
+- [x] Wired the legacy ToolbarPlugin command row to the same composition-root action_icon_provider supplied in PluginContext metadata; icon-bearing actions now use icon-only buttons and retain accessible names/descriptions, with text fallback only when no icon resolves.
+- [x] Assigned canonical rotate/rotate_ccw icon identities to SLD symbol clockwise/counter-clockwise actions so the contextual toolbar does not render blank icon-only buttons for these commands.
+- [x] Assigned the Study Cases action the existing studies icon identity.
+- [ ] Reconcile the legacy GridForge Tools row with the MainWindow project-command and workspace-contextual rows to eliminate redundant toolbar surfaces/actions; retain one first-row project command group and one second-row workspace/action group.
+- [ ] Complete the full 57-image reference-to-source icon placement comparison and visual acceptance.
+- **Disposition:** source-only corrections fetched back; no tests/imports/compilation/CI/startup/runtime/GUI checks.
