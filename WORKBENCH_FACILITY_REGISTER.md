@@ -1057,3 +1057,11 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 ## 2027-01-01 — Canonical TCC contract and commissioning provenance reconciliation
 
 **Status: CONTRACT AND PERSISTENCE CORRECTIONS IMPLEMENTED IN SOURCE; UI/PROVIDER MIGRATION AND ENGINEERING ACCEPTANCE PENDING.** The canonical provider request combines WB-115 typed scalar/text inputs and family schemas with WB-119 exact catalogue identity. Results are bound to exact device/project/family/configuration revision and requested characteristic; nominal operating times must lie within their corresponding tolerance envelopes. WB-121 now stores typed text inputs, verifies source-kind/evidence linkage per configured input, persists Prepared/Verified/Approved identities, rejects unknown/missing schema-14 TCC fields, and refuses implicit defaults for missing mandatory schema-14 TCC data. WB-120 deep immutable equipment read projection from #2230 is retained. Core association checks validate exact Core equipment and Protection action-target identities for currently supported families; transformer/recloser and topology reachability remain fail-closed/pending. Existing WB-115 UI provider requests and provider implementations still need exact characteristic/request-identity migration. Tests authored, not run; no compile/CI/runtime/GUI/numerical acceptance claimed.
+
+## 2027-01-01 — WB-125 strict Protection TCC request identity
+
+- **Status: SOURCE CORRECTION IMPLEMENTED; ACCEPTANCE OPEN.** Relay provider requests now carry a deterministic exact characteristic identity derived from the configured curve standard and family.
+- Exact provider/project/device/family/configuration-revision binding remains enforced by the Application registry; provider results must echo the exact request identity and requested characteristic ID.
+- Atomic SLD↔Protection linked selection and provider-supplied tolerance envelopes from #2225 are preserved.
+- Remaining: migrate and verify all external relay providers; implement family-specific breaker/fuse/trip-unit/recloser/motor/transformer editors bound to canonical equipment and commissioned settings; prove broader equipment-to-Protection associations; run authorized acceptance.
+- Audit: `audit/WB125_PROTECTION_TCC_REQUEST_IDENTITY_INTEGRATION_2027-01-01.md`. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run.
