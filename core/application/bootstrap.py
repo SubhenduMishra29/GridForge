@@ -42,6 +42,7 @@ from core.model.breaker import Breaker
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
 from core.control.configuration import ControlConfiguration
 from core.application.control_fbd_layout import ControlFBDLayout
 from core.application.control_runtime_state import (
@@ -71,6 +72,7 @@ from .breaker_timing_commissioning import (
     BreakerTimingEvidenceApplicationService,
 )
 from .tcc_coordination import TCCCoordinationApplicationService
+from .tcc_device_configuration_service import TCCDeviceConfigurationService
 from .command import Command
 from .commands.drawing_register_commands import (
     DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
@@ -1453,6 +1455,7 @@ def create_application(
     application.tcc_coordination_service = TCCCoordinationApplicationService(
         application.breaker_timing_evidence_service
     )
+    application.tcc_device_configuration_service = TCCDeviceConfigurationService()
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
@@ -1461,6 +1464,7 @@ def create_application(
         previous_ct_transient_models = ct_transient_model_manager.export_models()
         previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
         previous_breaker_timing_evidence = breaker_timing_evidence_manager.export_records()
+        previous_tcc_configuration = application.tcc_device_configuration_service.configuration
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_sampled_signal_state = sampled_signal_conditioning_service.snapshot_state()
@@ -1530,6 +1534,11 @@ def create_application(
                 expected_current=breaker_timing_evidence_manager.export_records(),
                 replacement=previous_breaker_timing_evidence,
             )
+            application.tcc_device_configuration_service.activate(
+                previous_lifecycle_context.project_id if previous_lifecycle_context is not None else None,
+                previous_tcc_configuration,
+                activation_generation=previous_control_generation if previous_lifecycle_context is not None else 0,
+            )
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             sampled_signal_conditioning_service.restore_state(previous_sampled_signal_state)
@@ -1584,6 +1593,16 @@ def create_application(
             breaker_timing_evidence_manager.restore_records(
                 expected_current=breaker_timing_evidence_manager.export_records(),
                 replacement=candidate_breaker_timing_evidence,
+            )
+            candidate_tcc_configuration = (
+                loaded.tcc_configuration
+                if context is not None and loaded is not None and loaded.tcc_configuration is not None
+                else (TCCProjectConfiguration(context.project_id) if context is not None else None)
+            )
+            application.tcc_device_configuration_service.activate(
+                context.project_id if context is not None else None,
+                candidate_tcc_configuration,
+                activation_generation=generation,
             )
             active_ct_transient_scope = (
                 (context.project_id, generation) if context is not None else None
@@ -2012,6 +2031,7 @@ def create_application(
         protection_snapshot=None,
         control_snapshot=None,
         protection_runtime_snapshot=None,
+        tcc_configuration_snapshot=None,
         project_history=None,
         project_history_archive=None,
         history_parent_revision_ids=None,
@@ -2055,6 +2075,7 @@ def create_application(
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
             breaker_timing_evidence=breaker_timing_evidence_manager.export_records(),
+            tcc_configuration=tcc_configuration_snapshot,
             protection_runtime_state=protection_runtime_snapshot or (),
             project_history=project_history,
             project_history_archive=project_history_archive,
