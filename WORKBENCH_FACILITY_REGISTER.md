@@ -1123,3 +1123,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - All actions remain inside the existing Protection workbench. No standalone TCC workspace, second store or local authorization mechanism is introduced.
 
 - WB-129 merge: PR #2243 merged into the #2022 continuation branch at `22716d152cce84a404bc93db712cc754e30d2bf8`; superseded PR #2242 closed with its branch/history preserved. #2022 remains open/Draft against `main`.
+
+### WB-130 — Per-input TCC evidence provenance (2027-01-01)
+- Each provider-declared scalar input now owns its own source-kind selector and evidence identity/document title/revision/page/locator/source-URI fields; publication/test-derived values require their own evidence link.
+- Distinct inputs can use different provenance types and evidence documents. A shared evidence ID is stored once only when all provenance details match; conflicting reuse is rejected.
+- Existing drafts with mixed per-input provenance can be opened and edited without flattening their source/evidence associations. Provider identity/version/schema remains fixed during draft editing.
+- The schema-driven input/provenance region is scrollable for larger provider contracts.
+- Current UI supports one evidence record per scalar input; multiple evidence IDs for a single input remain a follow-up. No synthetic source IDs or evidence are generated.
