@@ -1,3 +1,18 @@
+## 2027-01-01 — WB-122 transactional TCC device configuration lifecycle
+
+- [x] Add immutable Application command contracts for TCC draft create/update and commissioning/revocation.
+- [x] Register handlers through the Application extension-handler factory so project runtime replacement rebuilds the handlers.
+- [x] Add project/activation-generation fencing, configuration identity preservation, revision compare-and-swap and transaction-journalled undo.
+- [x] Require trusted organisational authorization bound to the exact configuration fingerprint, project, activation generation and evidence revision for commission/revoke.
+- [x] Revalidate exact provider ID/version/plugin owner/family and availability against the existing Application-owned TCCProviderRegistry before commissioning.
+- [x] Fail closed when the canonical Core equipment/Protection association validator is absent or does not explicitly approve.
+- [ ] Implement and bind the canonical Core equipment/Protection-function association validator; TCC configuration currently lacks an explicit Protection-function identity field and this remains a schema/integration decision.
+- [ ] Add commissioned-only TCC provider calculation with exact configuration revision and project scope checks.
+- [ ] Link commissioned curves to Protection Study and breaker timing evidence; reconcile #2225 SLD↔TCC UI rather than duplicating it.
+- [ ] Add lifecycle activation rollback/save-race tests and run the agreed focused verification suite.
+- **Ownership/reconciliation:** Subhendu's #2211 settings-editor work and #2226 staging are preserved. #2225–#2229 remain open drafts at last refresh; no draft is represented as root-integrated.
+- **Verification:** source fetch-back only. Tests were authored but not run; no imports, compilation, lint/type checks, CI, runtime or GUI checks were run.
+
 ## 2026-12-27 — CAD-03G Drawing Manager action-error invalidation (GF-MASTER-0188)
 
 - [x] Add one shared action-error handler for DWG export, source navigation and register removal.
