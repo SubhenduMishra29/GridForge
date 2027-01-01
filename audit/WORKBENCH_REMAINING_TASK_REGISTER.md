@@ -5178,3 +5178,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Prove directional feeder reachability, interrupting duty, zone selectivity and time-current grading using dedicated canonical contracts and engineering acceptance.
 - [ ] Complete zone authoring UI, project switch/save-reopen, undo/redo and engineering acceptance.
 - **Disposition:** WB-134/WB-135 source changes reconciled onto canonical #2022 continuation branch from Madhuri PRs #2249/#2250, with additional topology-validity, exact membership, Branch equipment-type and direct Bus-attachment corrections. Both contribution PRs are closed unmerged as superseded; original fork branches/history are retained. Source-only; no runtime or engineering acceptance claimed.
+
+
+## TCC provider reconciliation — Madhuri PR #2226 review — 2027-01-01
+
+- [x] Confirm typed provider scalar/text input contract and declared family schemas already exist in canonical #2022.
+- [x] Confirm commissioned TCC calculation sends the persisted canonical `TCCDeviceConfiguration.configuration_revision` rather than an inferred UI-only revision.
+- [x] Confirm provider result identity and manufacturer/model/catalogue evidence are checked against the exact commissioned configuration.
+- [x] Confirm provider operating-time tolerance bands are projected by the shared TCC plot.
+- [x] Confirm TCC panel reads SLD and Protection selection domains and curve selection updates linked SLD/Protection identities.
+- [ ] Replace the primary TCC configuration entry point's overcurrent-relay-only family choice with explicit, validated routing for supported relay, trip-unit, breaker, fuse and motor-protection families. Keep unsupported recloser/transformer families fail-closed until canonical association contracts exist.
+- [ ] Complete provider-family GUI interaction and numerical/engineering acceptance when authorized.
+- **Disposition:** TCC provider changes in staged PR #2226 are substantially superseded by the more complete canonical #2022 implementation; no duplicate older UI/contract code copied. PR #2226's separate transformer plugin and generator-dynamics contributions remain under independent reconciliation.
