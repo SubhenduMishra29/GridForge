@@ -1081,3 +1081,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - TCC calculation now has an Application composition-root service bound to the existing TCC configuration service, provider registry, canonical Core/Protection association validator and breaker timing evidence service.
 - The Protection TCC panel still requires invocation of the commissioned-only calculation service and a commissioned-configuration read projection; no end-to-end UI claim is made.
 - Source-only fetch-back. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
+
+- WB-126 evidence-link correction: the draft editor now captures the exact provider source-evidence ID instead of generating an unrelated UUID. Commissioned calculation continues to require provider evidence IDs to be a subset of the configuration's explicitly linked evidence records.
