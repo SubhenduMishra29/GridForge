@@ -3029,7 +3029,7 @@ def create_application(
         # it advances exclusively through the DAE successful-step observer.
         from plugins.generator_dynamics.ggov1_step_transaction import (
             GGOV1AcceptedStepCheckpoint, GGOV1TransportDelayHistory,
-            begin_ggov1_step_attempt,
+            begin_ggov1_step_attempt, ggov1_state_fingerprint,
         )
         ggov1_associations = {
             item.component_id: item for item in prepared.dynamic_component_associations
@@ -3060,6 +3060,7 @@ def create_application(
                 simulation_time_s=float(configuration.start_time),
                 selected_fuel_command_pu=float(inputs["previous_selected_fuel_command_pu"]),
                 governor_output_feedback_pu=float(inputs["governor_output_feedback_pu"]),
+                state_fingerprint=ggov1_state_fingerprint(prepared.combined_initial_state),
             )
             delay_s = float(association.configuration["parameters"]["engine_transport_time_constant_s"])
             if delay_s > 0.0:
@@ -3081,11 +3082,33 @@ def create_application(
                 ))
                 ggov1_delay_constants[component_id] = delay_s
 
-        def component_stage_external_inputs(component_id, _state, stage_time, _voltages, _context):
+        def component_stage_external_inputs(component_id, stage_state, stage_time, _voltages, _context):
             association = ggov1_associations.get(component_id)
             if association is None:
                 return {}
             checkpoint = ggov1_checkpoints[component_id]
+            active_start_state = dae_solver.active_step_start_state
+            if active_start_state is None:
+                if (
+                    not math.isclose(float(stage_time), checkpoint.simulation_time_s, rel_tol=0.0, abs_tol=1e-12)
+                    or ggov1_state_fingerprint(stage_state) != checkpoint.state_fingerprint
+                ):
+                    raise RuntimeError(
+                        f"GGOV1 component {component_id!r} initial stage does not match its accepted checkpoint."
+                    )
+            elif (
+                dae_solver.active_step_start_time_s is None
+                or not math.isclose(
+                    float(dae_solver.active_step_start_time_s),
+                    checkpoint.simulation_time_s,
+                    rel_tol=0.0,
+                    abs_tol=1e-12,
+                )
+                or ggov1_state_fingerprint(active_start_state) != checkpoint.state_fingerprint
+            ):
+                raise RuntimeError(
+                    f"GGOV1 component {component_id!r} DAE step start does not match its accepted checkpoint."
+                )
             inputs = association.configuration["initial_inputs"]
             active_interval = dae_solver.active_step_interval_s
             supplied = {
@@ -3124,12 +3147,17 @@ def create_application(
                 outputs = evaluation.sampled_outputs
                 if not {"selected_fuel_command_pu", "governor_output_feedback_pu"} <= set(outputs):
                     raise RuntimeError(f"GGOV1 endpoint evaluation lacks accepted FSR/governor feedback for {component_id!r}.")
+                active_start_state = dae_solver.active_step_start_state
+                if active_start_state is None or dae_solver.active_step_start_time_s is None:
+                    raise RuntimeError("GGOV1 commit requires the exact active DAE step-start snapshot.")
                 attempt = begin_ggov1_step_attempt(
                     checkpoint,
                     candidate_time_s=float(solution.time),
                     expected_start_time_s=float(step_start_time),
                     candidate_selected_fuel_command_pu=float(outputs["selected_fuel_command_pu"]),
                     candidate_governor_output_feedback_pu=float(outputs["governor_output_feedback_pu"]),
+                    expected_state_fingerprint=ggov1_state_fingerprint(active_start_state),
+                    candidate_state_fingerprint=ggov1_state_fingerprint(solution.state),
                 )
                 candidates[component_id] = attempt.accept()
                 if component_id in ggov1_delay_histories:
