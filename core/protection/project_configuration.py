@@ -417,6 +417,9 @@ class ProtectionZoneDirectionalGrading:
 class ProtectionZoneDirectionalOperatingEvidence:
     """Scenario-bound ANSI 67 decision and its actual polarizing phasor proof."""
     element_id: str
+    study_id: str
+    project_id: str
+    activation_generation: int
     scenario_id: str
     topology_revision: int
     direction: str
@@ -444,12 +447,14 @@ class ProtectionZoneDirectionalOperatingEvidence:
     evidence_id: str
 
     def __post_init__(self) -> None:
-        for name in ("element_id", "scenario_id", "voltage_channel_id", "current_channel_id",
+        for name in ("element_id", "study_id", "project_id", "scenario_id", "voltage_channel_id", "current_channel_id",
                      "voltage_reference_basis_id", "current_reference_basis_id", "acquisition_frame_id",
                      "sample_timestamp_domain", "evidence_id"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip() or value != value.strip():
                 raise ValueError(f"{name} must be a canonical non-empty identity.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
         if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
             raise ValueError("topology_revision must be a non-negative integer.")
         direction = str(self.direction).strip().upper()
@@ -484,14 +489,19 @@ class ProtectionZoneDirectionalOperatingEvidence:
             raise ValueError("ANSI 67 cannot assert operation/trip without forward direction and current pickup.")
 
     @classmethod
-    def from_decision(cls, *, decision: Any, scenario_id: str, topology_revision: int) -> "ProtectionZoneDirectionalOperatingEvidence":
+    def from_decision(cls, *, decision: Any, study_id: str, project_id: str, activation_generation: int, scenario_id: str, topology_revision: int) -> "ProtectionZoneDirectionalOperatingEvidence":
         if decision is None or str(getattr(decision, "function_code", "")).strip().upper() != "67":
             raise ValueError("ANSI 67 operating evidence requires an actual directional ProtectionDecision.")
         metadata = getattr(decision, "metadata", None)
         if not isinstance(metadata, Mapping):
             raise ValueError("ANSI 67 ProtectionDecision has no immutable operating metadata.")
-        if metadata.get("scenario_id") != scenario_id or metadata.get("scenario_topology_revision") != topology_revision:
-            raise ValueError("ANSI 67 decision scenario/topology provenance does not match the Protection Study.")
+        if (
+            metadata.get("project_id") != project_id
+            or metadata.get("activation_generation") != activation_generation
+            or metadata.get("scenario_id") != scenario_id
+            or metadata.get("scenario_topology_revision") != topology_revision
+        ):
+            raise ValueError("ANSI 67 decision project/activation/scenario/topology provenance does not match the Protection Study.")
         if metadata.get("sample_timestamp_domain") != "PROTECTION_STUDY_SCENARIO":
             raise ValueError("ANSI 67 commissioning evidence must originate from a sealed calculated Protection Study scenario.")
         required = {
@@ -504,7 +514,8 @@ class ProtectionZoneDirectionalOperatingEvidence:
         if missing:
             raise ValueError(f"ANSI 67 decision lacks required operating/polarization evidence: {sorted(missing)!r}.")
         return cls(
-            element_id=str(decision.element_id), scenario_id=scenario_id, topology_revision=topology_revision,
+            element_id=str(decision.element_id), study_id=study_id, project_id=project_id,
+            activation_generation=activation_generation, scenario_id=scenario_id, topology_revision=topology_revision,
             direction=metadata["direction"], current_phase=metadata["current_phase"],
             voltage_phase_pair=metadata["voltage_phase_pair"], voltage_channel_id=metadata["voltage_channel_id"],
             current_channel_id=metadata["current_channel_id"],
@@ -517,7 +528,7 @@ class ProtectionZoneDirectionalOperatingEvidence:
             operating_tolerance_deg=metadata["tolerance"], current_magnitude_a=metadata["current_magnitude"],
             pickup=bool(metadata["pickup"]), operate=bool(decision.operate), trip_request=bool(decision.trip_request),
             blocked=bool(decision.blocked), valid=bool(decision.valid),
-            evidence_id=f"ansi67:{scenario_id}:{decision.element_id}",
+            evidence_id=f"ansi67:{study_id}:{scenario_id}:{decision.element_id}",
         )
 
     def to_dict(self) -> dict[str, Any]:
