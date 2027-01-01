@@ -26423,3 +26423,8 @@ Extended TCCCharacteristicRequest with immutable, uniquely named TCCTextInput at
 [2027-01-01] TCC provider discovery refresh re-entrancy guard
 
 Separated provider-discovery projection from user-driven provider selection refresh. Discovery now updates the selected provider descriptor without recursively invoking the TCC panel refresh; a direct user selection triggers one refresh. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI checks.
+
+
+[2027-01-01] Madhuri PR #231 — transformer instrumentation catalogue and RTD producer contracts
+
+Added plugins/transformer/profile.py, telemetry.py, measurement_binding.py and rtd.py as domain-level transformer capability modules. The telemetry publication adapter now resolves the target architecture's canonical Application.project_instrumentation property and Core ProjectInstrumentationCollection; the RTD adapter imports the same Core-owned collection. The plugin remains a producer/normalization and explicit binding layer: it does not create a parallel MeasurementChannel registry, publish without the existing signed Application attestation path, or claim hardware connectivity. The corresponding Core physical source/interface/reference/project collection, channel provisioning, measurement service activation and project persistence are already present in #2022 under core.measurement.project_instrumentation and the newer MeasurementChannelService; the older fork's alternate core/application/instrumentation.py and older service implementation were not copied. Generator dynamics remains pending. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
