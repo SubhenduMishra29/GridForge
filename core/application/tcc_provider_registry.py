@@ -207,6 +207,14 @@ class TCCProviderRegistry:
             raise TCCProviderResolutionError(
                 "TCC result provider identity/version does not match the registered provider."
             )
+        if result.request_identity != request.identity:
+            raise TCCProviderResolutionError(
+                "TCC result request identity does not exactly match device, project, family and configuration revision."
+            )
+        if result.characteristic_id != request.characteristic_id:
+            raise TCCProviderResolutionError(
+                "TCC result characteristic does not match the exact requested catalogue characteristic."
+            )
         return result
 
 
