@@ -415,7 +415,7 @@ class ProtectionZoneDirectionalGrading:
 
 @dataclass(frozen=True, slots=True)
 class BreakerInterruptingDutyEvidence:
-    """Study-referenced breaker interrupting-duty evidence on a declared RMS basis."""
+    """Scenario-bound breaker duty derived from exact terminal conductor currents."""
     breaker_id: str
     study_id: str
     scenario_id: str
@@ -425,6 +425,9 @@ class BreakerInterruptingDutyEvidence:
     interrupting_rating_ka_rms: float
     rating_basis: str
     evidence_id: str
+    terminal_role: str = ""
+    conductor_ids: Mapping[str, str] = field(default_factory=dict)
+    phase_currents_ka_rms: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         for name in ("breaker_id", "study_id", "scenario_id", "evidence_id"):
@@ -444,13 +447,103 @@ class BreakerInterruptingDutyEvidence:
             object.__setattr__(self, name, float(value))
         if self.fault_current_ka_rms > self.interrupting_rating_ka_rms:
             raise ValueError("Breaker interrupting rating is below declared fault duty.")
+        role = str(self.terminal_role).strip()
+        if role and role not in {"FROM", "TO"}:
+            raise ValueError("terminal_role must be FROM or TO.")
+        object.__setattr__(self, "terminal_role", role)
+        if not isinstance(self.conductor_ids, Mapping) or not isinstance(self.phase_currents_ka_rms, Mapping):
+            raise TypeError("conductor_ids and phase_currents_ka_rms must be mappings.")
+        conductor_ids = {str(k).upper(): str(v) for k, v in self.conductor_ids.items()}
+        phase_currents = {str(k).upper(): float(v) for k, v in self.phase_currents_ka_rms.items()}
+        if conductor_ids or phase_currents:
+            if set(conductor_ids) != {"A", "B", "C"} or set(phase_currents) != {"A", "B", "C"}:
+                raise ValueError("Study-derived breaker duty requires exact A/B/C conductor identities and currents.")
+            if any(not value.strip() for value in conductor_ids.values()) or len(set(conductor_ids.values())) != 3:
+                raise ValueError("Breaker conductor identities must be non-empty and unique.")
+            if any(not math.isfinite(value) or value <= 0 for value in phase_currents.values()):
+                raise ValueError("Phase RMS currents must be finite and positive.")
+            if not role:
+                raise ValueError("Study-derived breaker duty requires an exact terminal role.")
+            if not math.isclose(max(phase_currents.values()), self.fault_current_ka_rms, rel_tol=1e-9, abs_tol=1e-12):
+                raise ValueError("Declared breaker duty must equal the maximum phase RMS current.")
+        object.__setattr__(self, "conductor_ids", MappingProxyType(conductor_ids))
+        object.__setattr__(self, "phase_currents_ka_rms", MappingProxyType(phase_currents))
+
+    @property
+    def study_derived(self) -> bool:
+        return self.terminal_role in {"FROM", "TO"} and set(self.conductor_ids) == {"A", "B", "C"} and set(self.phase_currents_ka_rms) == {"A", "B", "C"}
+
+    @classmethod
+    def from_fault_scenario(
+        cls, *, breaker_id: str, terminal_role: str, conductor_ids: Mapping[str, str],
+        study_result: Any, scenario: Any, interrupting_rating_ka_rms: float,
+        voltage_kv: float,
+    ) -> "BreakerInterruptingDutyEvidence":
+        """Derive three-phase symmetrical RMS duty from exact solver conductor records."""
+        from math import sqrt
+        from core.solver.short_circuit.result import ContributionStatus
+
+        if study_result is None or scenario is None:
+            raise ValueError("A current Protection Study and fault scenario are required.")
+        result = getattr(scenario, "short_circuit_result", None)
+        if result is None or not result.success:
+            raise ValueError("Breaker duty requires a successful short-circuit scenario.")
+        if result.conductor_current_status is not ContributionStatus.COMPLETE:
+            raise ValueError("Breaker duty requires complete phase-domain conductor-current coverage.")
+        if result.provenance.get("project_id") != study_result.project_id or result.provenance.get("activation_generation") != study_result.activation_generation or result.provenance.get("topology_revision") != study_result.topology_revision:
+            raise ValueError("Short-circuit result provenance does not match its Protection Study.")
+        if result.provenance.get("calculation_domain") != "PHASE_DOMAIN":
+            raise ValueError("Breaker duty requires phase-domain conductor-current evidence.")
+        role = str(terminal_role).strip()
+        if role not in {"FROM", "TO"}:
+            raise ValueError("terminal_role must be the exact Breaker FROM or TO role.")
+        normalized_ids = {str(k).upper(): str(v) for k, v in dict(conductor_ids).items()}
+        if set(normalized_ids) != {"A", "B", "C"} or len(set(normalized_ids.values())) != 3:
+            raise ValueError("Exact A/B/C conductor IDs are required.")
+        phase_currents: dict[str, float] = {}
+        bases: set[tuple[float, float]] = set()
+        for phase in ("A", "B", "C"):
+            record = result.get_conductor_current(
+                equipment_id=breaker_id, terminal_role=role, conductor_id=normalized_ids[phase]
+            )
+            if record.equipment_type.casefold() != "breaker" or record.phase_or_sequence != phase:
+                raise ValueError("Conductor record does not match the exact Breaker and phase identity.")
+            if record.topology_revision != study_result.topology_revision or record.current_units != "per_unit":
+                raise ValueError("Conductor record is stale or has an unsupported current basis.")
+            if record.reference_direction not in {"INTO_EQUIPMENT", "OUT_OF_EQUIPMENT"}:
+                raise ValueError("Conductor current reference direction is not explicit.")
+            if record.provenance.get("domain") != "PHASE_DOMAIN":
+                raise ValueError("Conductor record lacks phase-domain provenance.")
+            bases.add((record.base_mva, record.voltage_base_kv))
+            current_base_a = record.base_mva * 1.0e6 / (sqrt(3.0) * record.voltage_base_kv * 1.0e3)
+            phase_currents[phase] = abs(record.current) * current_base_a / 1000.0
+        if len(bases) != 1:
+            raise ValueError("Breaker phase conductor records do not share one consistent MVA/kV base.")
+        base_voltage = next(iter(bases))[1]
+        if not math.isclose(base_voltage, float(voltage_kv), rel_tol=1e-6, abs_tol=1e-6):
+            raise ValueError("Short-circuit conductor voltage base does not match the live Breaker voltage rating.")
+        duty = max(phase_currents.values())
+        if duty <= 0 or duty > float(interrupting_rating_ka_rms):
+            raise ValueError("Derived symmetrical RMS breaker duty is invalid or exceeds the live rating.")
+        study_id = str(study_result.study_id)
+        scenario_id = str(scenario.scenario_id)
+        evidence_id = f"sc-duty:{study_id}:{scenario_id}:{breaker_id}:{role}"
+        return cls(
+            breaker_id=breaker_id, study_id=study_id, scenario_id=scenario_id,
+            topology_revision=study_result.topology_revision, voltage_kv=float(voltage_kv),
+            fault_current_ka_rms=duty, interrupting_rating_ka_rms=float(interrupting_rating_ka_rms),
+            rating_basis="SYMMETRICAL_RMS", evidence_id=evidence_id, terminal_role=role,
+            conductor_ids=normalized_ids, phase_currents_ka_rms=phase_currents,
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {"breaker_id": self.breaker_id, "study_id": self.study_id, "scenario_id": self.scenario_id,
                 "topology_revision": self.topology_revision, "voltage_kv": self.voltage_kv,
                 "fault_current_ka_rms": self.fault_current_ka_rms,
                 "interrupting_rating_ka_rms": self.interrupting_rating_ka_rms,
-                "rating_basis": self.rating_basis, "evidence_id": self.evidence_id}
+                "rating_basis": self.rating_basis, "evidence_id": self.evidence_id,
+                "terminal_role": self.terminal_role, "conductor_ids": dict(self.conductor_ids),
+                "phase_currents_ka_rms": dict(self.phase_currents_ka_rms)}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "BreakerInterruptingDutyEvidence":
