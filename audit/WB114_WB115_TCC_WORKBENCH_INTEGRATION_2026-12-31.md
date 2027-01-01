@@ -89,3 +89,8 @@ ProtectionGraphicsSurface now retains the exact SelectionManager and scene selec
 ### WB-119 follow-up — Protection Status and Diagnostics — 2027-01-01
 
 ProtectionStatusPanel now defers SelectionManager callback acquisition until ProtectionWorkspace.subscribe() and retains exact callback/signal identity for retryable cleanup. ProtectionDiagnosticsPanel now disconnects its owned item-click/activation callbacks, releases shared diagnostic sink/router references and fences post-disposal navigation. Source fetch-back only; acceptance pending.
+
+
+### WB-119 follow-up — Protection binding and coordination panel — 2027-01-01
+
+ProtectionMeasurementBindingEditor now rejects post-disposal refresh/selection/create/commissioning callbacks, clears project-scoped caches and releases its borrowed Application reference. ProtectionCoordinationStudyPanel now rejects stale refresh and study-marker updates after disposal and releases Application. ProtectionWorkspace owns both as retryable cleanup operations. Source-only; runtime acceptance remains pending.
