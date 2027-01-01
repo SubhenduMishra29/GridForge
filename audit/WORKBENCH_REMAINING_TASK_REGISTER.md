@@ -5201,3 +5201,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Adapt GGOV1 blocks to the canonical DynamicComponent protocol, map exact generator machine identity, convert turbine MW-base pu to system MVA-base pu, and preserve accepted-step-only discrete feedback semantics.
 - [ ] Add focused tests and perform numerical/engineering acceptance only in the separately authorized verification tranche.
 - **Disposition:** WB-124 source implementation selectively reconciled from Madhuri PR #2226 into canonical #2022. Original PR #2226 remains open because its transformer telemetry and generator-dynamics contributions require separate reconciliation. Source-only; verification pending.
+
+## WB-125 — injection-free control stage foundation — source implemented 2027-01-01
+- [x] Add a separate immutable control-stage contract; do not weaken the electrical-injection stage or fabricate empty injection nodes.
+- [x] Carry exact project, activation-generation, topology-revision, system-MVA-base, stage-time and global-state-fingerprint provenance.
+- [x] Reject electrical terminal outputs from control-only stage evaluations and validate mechanical-power output provenance.
+- [x] Add a DAESolver control-stage provider path after the ordinary algebraic network solve; fence exact state, time, Bus voltages and topology revision.
+- [x] Consume the exact control-stage mechanical-power output in MultiMachineSystem's same-stage derivative evaluation.
+- [ ] Adapt the existing GGOV1 PID/selector/limiter/actuator/turbine block package to canonical `DynamicComponent` and `DynamicComponentEvaluation`; do not import the fork's alternate DynamicSystemStateLayout/assembly/DAE API.
+- [ ] Bind each governor to exact Core machine and generator terminal identities; reconcile turbine MW rating, turbine-base pu and system MVA-base pu with explicit conversion.
+- [ ] Add a typed candidate discrete-output/accepted-step checkpoint handoff so RK/Newton trial stages cannot advance previous-selected-FSR feedback; commit only after the integrator accepts a step.
+- [ ] Wire the control-stage provider through the Application-owned generator-dynamics composition and canonical StudyService execution path.
+- [ ] Add focused tests and numerical/engineering acceptance only in the separately authorized verification tranche.
+- **Disposition:** WB-125 control-stage foundation is source implemented in #2022. GGOV1 adapter, accepted-step commit and host composition remain pending. Source-only; no verification claimed.
