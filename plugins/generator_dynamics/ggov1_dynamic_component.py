@@ -149,6 +149,26 @@ class GGOV1DynamicComponent:
         self._initialization = result
         return result
 
+    def transport_delay_input_from_state(
+        self, state: Sequence[float], speed_deviation_pu: float
+    ) -> float:
+        """Return the un-delayed actuator fuel-flow signal for accepted history."""
+        values = tuple(float(value) for value in state)
+        if len(values) != len(self._state_descriptors) or not all(isfinite(value) for value in values):
+            raise GGOV1DynamicComponentError("GGOV1 delay-history state does not match its finite local state layout.")
+        cursor = 0
+        groups = {}
+        for group in _STATE_GROUPS:
+            size = self._state_lengths[group]
+            groups[group] = values[cursor:cursor + size]
+            cursor += size
+        states = GGOV1SampleStates(**groups)
+        speed = float(speed_deviation_pu)
+        if not isfinite(speed) or 1.0 + speed <= 0.0:
+            raise GGOV1DynamicComponentError("GGOV1 delay-history shaft speed must be finite and positive.")
+        valve = self.execution.actuator.output(states.actuator)
+        return valve * self.execution.parameters.fuel_speed_multiplier(1.0 + speed)
+
     def evaluate(
         self,
         context: DynamicStageContext,
