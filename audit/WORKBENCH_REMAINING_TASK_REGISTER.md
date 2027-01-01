@@ -4953,3 +4953,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Resolve canonical equipment family and exact provider identity/version against Core and the existing Application TCCProviderRegistry before execution.
 - [ ] Connect commissioned configuration to provider requests, Protection Study/breaker evidence and bidirectional SLD↔TCC UI.
 - **Disposition:** WB-121 contract tranche only; not yet persisted or executable. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/numerical/engineering acceptance.
+
+
+### WB-121 continuation — canonical persistence and lifecycle — 2027-01-01
+
+- [x] Added `tcc_configuration` to canonical `.gridforge/project.json` persistence.
+- [x] Advanced project schema 13→14 with deterministic empty project-scoped TCC configuration migration.
+- [x] Added strict load/save project identity validation and canonical TCC field validation.
+- [x] Added load/save round-trip tests and cross-project rejection tests.
+- [x] Added clone/fork TCC project identity rebinding and a regression test.
+- [x] Added Application-owned activation-fenced TCC configuration service.
+- [x] Integrated project activation and rollback installation.
+- [x] Added ProjectLifecycleService save snapshot capture, saver handoff and post-I/O revalidation.
+- [ ] Add transactional TCC create/update/commission/revoke commands, undo/redo and revision compare-and-swap.
+- [ ] Add provider-registry revalidation and commissioned-only provider execution.
+- [ ] Add lifecycle rollback/save-race tests and SLD↔TCC UI integration.
+- **Verification:** Tests authored, not run. No imports/compilation/lint/CI/runtime/GUI/engineering acceptance checks. See `audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md`.
