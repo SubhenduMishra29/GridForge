@@ -94,3 +94,7 @@ ProtectionStatusPanel now defers SelectionManager callback acquisition until Pro
 ### WB-119 follow-up — Protection binding and coordination panel — 2027-01-01
 
 ProtectionMeasurementBindingEditor now rejects post-disposal refresh/selection/create/commissioning callbacks, clears project-scoped caches and releases its borrowed Application reference. ProtectionCoordinationStudyPanel now rejects stale refresh and study-marker updates after disposal and releases Application. ProtectionWorkspace owns both as retryable cleanup operations. Source-only; runtime acceptance remains pending.
+
+### WB-115 — Application provider discovery surface — 2027-01-01
+
+The existing branch already includes the Application-owned TCC provider registry and manufacturer evidence/catalogue contracts. The existing ProtectionTCCPanel now surfaces registered provider descriptors in the linked SLD/TCC workspace. Provider calculation is deliberately gated until exact SLD equipment identity, configuration revision and validated family-specific inputs are available. No second TCC panel, provider registry or grading authority was introduced. Source-only; runtime and numerical acceptance remain pending.
