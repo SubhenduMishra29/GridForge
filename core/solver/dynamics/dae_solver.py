@@ -1333,6 +1333,7 @@ __all__ = [
     "AlgebraicNetworkSolution",
     "NetworkSolver",
     "ComponentInjectionProvider",
+    "ComponentControlStageProvider",
     "MechanicalPowerMap",
     "DAESolverError",
     "DAEConfigurationError",
