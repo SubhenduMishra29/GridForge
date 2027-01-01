@@ -37,3 +37,5 @@
 - The configuration contract mirrors the existing provider request contract's all-or-none catalogue identity rule. Commissioned calculation still requires exact provider/characteristic identity and traceable source evidence; manufacturer/model evidence matching applies when a catalogue identity exists.
 - The Application composition root now exposes the commissioned-only TCC calculation service. Protection TCC panel invocation/read projection remains pending; this dialog only creates drafts.
 - Source-only fetch-back; no tests/imports/compilation/CI/runtime/GUI/numerical checks run.
+
+- Evidence capture now requires the exact source-evidence ID and document locator details when evidence is supplied. The editor no longer fabricates an evidence UUID that cannot match the provider's source-evidence identity. Per-input mixed-source evidence editing remains a follow-up; the current editor applies one evidence record/source kind to the scalar input set.
