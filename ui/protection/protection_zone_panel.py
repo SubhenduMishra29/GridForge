@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from core.application.errors import DomainError
 from core.application.commands.protection_configuration_commands import (
     CreateProtectionZoneCommand,
     UpdateProtectionZoneCommand,
@@ -478,7 +479,7 @@ class ProtectionZonePanel(QGroupBox):
                 "The zone remains disabled until separately enabled by an authorized workflow."
             )
             self.refresh()
-        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+        except (AttributeError, DomainError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._status.setText(f"Protection Zone commissioning refused: {exc}")
 
     def _update_zone(self) -> None:
