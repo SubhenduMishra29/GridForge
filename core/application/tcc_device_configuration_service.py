@@ -1,0 +1,65 @@
+"""Application-owned, activation-fenced TCC project configuration state.
+
+The service exposes detached immutable snapshots to project persistence. Mutation
+is intentionally reserved for Application command handlers added by the TCC
+configuration workflow; project activation is the only bootstrap installation path.
+"""
+from __future__ import annotations
+
+from threading import RLock
+
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
+
+
+class TCCDeviceConfigurationService:
+    def __init__(self) -> None:
+        self._configuration: TCCProjectConfiguration | None = None
+        self._project_id: str | None = None
+        self._activation_generation = 0
+        self._lock = RLock()
+
+    @property
+    def configuration(self) -> TCCProjectConfiguration | None:
+        with self._lock:
+            return self._configuration
+
+    def activate(
+        self,
+        project_id: str | None,
+        configuration: TCCProjectConfiguration | None,
+        *,
+        activation_generation: int,
+    ) -> None:
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 0:
+            raise ValueError("activation_generation must be a non-negative integer.")
+        if project_id is None:
+            if configuration is not None:
+                raise ValueError("A closed project cannot retain TCC configuration.")
+        else:
+            if not isinstance(project_id, str) or not project_id.strip():
+                raise ValueError("project_id must be a non-empty string or None.")
+            if configuration is None:
+                configuration = TCCProjectConfiguration(project_id)
+            if not isinstance(configuration, TCCProjectConfiguration):
+                raise TypeError("configuration must be TCCProjectConfiguration or None.")
+            if configuration.project_id != project_id:
+                raise ValueError("TCC configuration belongs to a different project.")
+        with self._lock:
+            self._project_id = project_id
+            self._configuration = configuration
+            self._activation_generation = activation_generation
+
+    def snapshot(self, project_id: str, activation_generation: int) -> TCCProjectConfiguration:
+        with self._lock:
+            if (
+                self._configuration is None
+                or self._project_id != project_id
+                or self._configuration.project_id != project_id
+                or self._activation_generation != activation_generation
+            ):
+                raise RuntimeError("TCC configuration snapshot does not match the active project generation.")
+            # Rehydrate through the canonical serializer to detach nested values.
+            return TCCProjectConfiguration.from_dict(self._configuration.to_dict())
+
+
+__all__ = ["TCCDeviceConfigurationService"]
