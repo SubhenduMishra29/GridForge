@@ -216,14 +216,7 @@ class TCCDeviceConfigurationDialog(QDialog):
                 self._save_button.setEnabled(False)
                 return
             fields["source_kind"].setCurrentIndex(source_index)
-            if len(configured_input.evidence_ids) > 1:
-                self._status.setText(
-                    f"Input {name!r} links multiple evidence records; the current editor supports one exact evidence record per input."
-                )
-                self._save_button.setEnabled(False)
-                return
-            if configured_input.evidence_ids:
-                evidence_id = configured_input.evidence_ids[0]
+            for evidence_id in configured_input.evidence_ids:
                 evidence = evidence_by_id.get(evidence_id)
                 if evidence is None or evidence.source_kind is not configured_input.source_kind:
                     self._status.setText(
@@ -232,17 +225,11 @@ class TCCDeviceConfigurationDialog(QDialog):
                     self._save_button.setEnabled(False)
                     return
                 used_evidence_ids.add(evidence_id)
-                values = {
-                    "evidence_id": evidence.evidence_id,
-                    "document_title": evidence.document_title,
-                    "document_revision": evidence.document_revision,
-                    "page_reference": evidence.page_reference,
-                    "locator": evidence.locator,
-                    "source_uri": evidence.source_uri or "",
-                }
-                for field_name, value in values.items():
-                    fields[field_name].setText(value)
-            elif configured_input.source_kind.value != "engineer_entered":
+                self._add_input_evidence_row(name, evidence)
+            if (
+                configured_input.source_kind.value != "engineer_entered"
+                and not configured_input.evidence_ids
+            ):
                 self._status.setText(
                     f"Input {name!r} requires evidence for its configured source kind; editing is blocked."
                 )
