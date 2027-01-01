@@ -593,8 +593,6 @@ class ProtectionTCCPanel(QGroupBox):
     def _refresh_device_configuration_choices(self, *_: Any) -> None:
         if self._disposed or self._application is None:
             return
-        from core.protection.tcc_device_configuration import TCCConfigurationStatus
-
         element_id = self._edit_selector.currentData()
         relay_id = self._tcc_relay_by_element_id.get(element_id) if isinstance(element_id, str) else None
         self._device_configurations_by_id.clear()
@@ -698,7 +696,7 @@ class ProtectionTCCPanel(QGroupBox):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
-        if answer is not QMessageBox.StandardButton.Yes:
+        if answer != QMessageBox.StandardButton.Yes:
             return
         try:
             from core.application.commands.tcc_device_configuration_commands import (
@@ -1098,6 +1096,15 @@ class ProtectionTCCPanel(QGroupBox):
         self._edit_selector.clear()
         self._edit_button.setEnabled(False)
         self._configure_device_button.setEnabled(False)
+        self._device_configurations_by_id.clear()
+        self._device_config_selector.blockSignals(True)
+        self._device_config_selector.clear()
+        self._device_config_selector.addItem("Select a Protection function first…", None)
+        self._device_config_selector.blockSignals(False)
+        self._edit_device_config_button.setEnabled(False)
+        self._commission_device_config_button.setEnabled(False)
+        self._revoke_device_config_button.setEnabled(False)
+        self._device_config_status.setText("No device TCC configuration selected.")
         self._tcc_relay_by_element_id.clear()
         self._annotation_series: list[QLineSeries] = []
         self._curve_export_rows = []
@@ -1183,7 +1190,8 @@ class ProtectionTCCPanel(QGroupBox):
                 )
                 self._tcc_relay_by_element_id[element_id] = relay_id
         self._edit_button.setEnabled(self._edit_selector.count() > 0)
-        self._configure_device_button.setEnabled(self._edit_selector.count() > 0)
+        self._configure_device_button.setEnabled(False)
+        self._refresh_device_configuration_choices()
 
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
