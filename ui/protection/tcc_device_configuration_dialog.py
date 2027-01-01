@@ -154,8 +154,6 @@ class TCCDeviceConfigurationDialog(QDialog):
 
     def _populate_existing_configuration(self, configuration: Any) -> None:
         """Load one exact draft without flattening mixed per-input provenance."""
-        from core.protection.tcc_device_configuration import TCCInputSourceKind
-
         provider_index = self._provider.findData(configuration.provider_id)
         if provider_index < 0:
             self._status.setText(
@@ -223,9 +221,10 @@ class TCCDeviceConfigurationDialog(QDialog):
             return
         self._source_kind.setCurrentIndex(source_index)
         evidence_ids = next(iter(evidence_sets))
-        if len(evidence_ids) > 1:
+        configured_evidence_ids = {item.evidence_id for item in configuration.evidence}
+        if len(evidence_ids) > 1 or configured_evidence_ids != set(evidence_ids):
             self._status.setText(
-                "This draft links multiple evidence records per scalar input. "
+                "The draft contains multiple or unlinked evidence records. "
                 "The current editor cannot preserve that provenance; editing is blocked."
             )
             self._save_button.setEnabled(False)
