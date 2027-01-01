@@ -5271,3 +5271,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve conductive switching-edge identities and validate Bus identity plus project/activation/topology provenance against the physical-conductor snapshot.
 - [ ] Reconcile exact Breaker current reconstruction and Protection Zone evidence separately; topology-edge preservation alone does not establish per-breaker current or commissioning.
 - [ ] Focused snapshot/provenance tests and authorized numerical/engineering acceptance remain pending.
+
+
+## WB-136 — Protection Zone end-to-end commissioning — source reconciled 2027-01-01
+- [x] Preserve ideal Breaker pole paths in phase-domain admittance preparation as explicit MNA constraints and extract exact pole-current evidence rather than substituting adjacent branch currents.
+- [x] Carry canonical Bus nominal-kV bases and project/activation/topology provenance into the phase-domain graph; fail closed for ambiguous ideal pole paths.
+- [x] Seal actual Protection Study ANSI 67 voltage/current phasor pairs with scenario, channel, instrument reference-basis, runtime/configuration and topology provenance; keep calculated Study samples distinct from live telemetry.
+- [x] Persist explicit topology feeder-root identity, ordered CT sequence, primary/backup directional grading, per-scenario Breaker duty and ANSI 67 operating evidence in the Protection Zone aggregate.
+- [x] Prepare commissioning evidence through Application-owned Study read models; persist through existing Protection Zone commands and transactional validation.
+- [x] Extend the Protection Zones UI for feeder-root terminal, ordered CT sequence, directional relationships and Study-backed commissioning.
+- [ ] Focused phase-domain solver, Breaker current, ANSI 67 phasor, evidence freshness and transaction tests remain pending.
+- [ ] Numerical, save/reopen, undo/redo, GUI, accessibility and Protection engineer acceptance remain pending. No runtime or operational acceptance is claimed.
+- **Endpoint decision:** use topology-specific `TopologyEndpointReference` (which embeds canonical `EndpointReference`) for feeder-root identity. Do not integrate the overlapping terminal-only WB-130 variant independently.
