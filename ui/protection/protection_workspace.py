@@ -2945,6 +2945,8 @@ class ProtectionWorkspace(QWidget):
             )
             operations.extend((
                 ("Protection explorer", self._explorer.dispose),
+                ("Protection ANSI function catalogue", self._function_catalog.dispose),
+                ("Protection analysis coverage", self._analysis_coverage.dispose),
                 ("Protection zoom listener", lambda: self._canvas.navigation_controller.remove_zoom_changed_listener(self._zoom_changed_listener)),
                 ("Protection canvas", self._canvas.dispose),
                 ("Protection inspector", self._inspector.dispose),
