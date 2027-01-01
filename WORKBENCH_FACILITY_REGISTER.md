@@ -1021,3 +1021,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Existing ProtectionTCCPanel now exposes provider identity/version/plugin/family discovery in the linked SLD/TCC work region.
 - Provider curve calculation remains fail-closed until exact SLD device identity, configuration revision and validated family-specific inputs can be supplied.
 - SLD cross-highlighting and manufacturer tolerance/evidence rendering remain open.
+
+## 2027-01-01 — WB-115 provider discovery and TCC contribution reconciliation
+- Current branch includes Application TCCProviderRegistry, Application composition/public exports, TCCSourceEvidence, TCCOperatingBand, TCCManufacturerCatalogue and TCC settings authoring path. Overlapping draft contribution source was not copied a second time.
+- Existing ProtectionTCCPanel now lists registered providers with provider identity/version, plugin owner, availability and declared device families within the linked SLD/TCC region.
+- Exact SLD device/configuration/input binding and provider curve/tolerance/evidence presentation remain incomplete; no plugin characteristic is calculated from inferred inputs.
