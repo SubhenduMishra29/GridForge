@@ -185,8 +185,18 @@ class TCCDeviceConfigurationService:
         if (descriptor.provider_id, descriptor.provider_version, descriptor.plugin_id) != (existing.provider_id, existing.provider_version, existing.plugin_id):
             raise RuntimeError("Configured TCC provider identity/version/plugin no longer matches the registered provider.")
         from core.protection.tcc_provider_contract import TCCDeviceFamily
-        if TCCDeviceFamily(existing.device_family) not in descriptor.supported_families or not descriptor.available:
+        family = TCCDeviceFamily(existing.device_family)
+        if family not in descriptor.supported_families or not descriptor.available:
             raise RuntimeError("Configured TCC provider is unavailable or does not support this device family.")
+        try:
+            input_contract = provider_registry.input_contract(existing.provider_id, family)
+            from core.protection.tcc_provider_contract import TCCScalarInput, TCCTextInput
+            input_contract.validate(
+                tuple(TCCScalarInput(item.name, item.value, item.unit) for item in existing.inputs),
+                tuple(TCCTextInput(item.name, item.value) for item in existing.attributes),
+            )
+        except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+            raise RuntimeError(f"TCC commissioning is blocked by the provider's exact family input contract: {exc}") from exc
         if association_validator is None or association_validator(existing) is not True:
             raise RuntimeError("TCC commissioning is blocked: canonical Core equipment and Protection-function association could not be verified.")
         evidence_payload = json.dumps(existing.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
