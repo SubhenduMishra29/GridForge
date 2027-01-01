@@ -854,6 +854,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         super().__init__("Protection Coordination Study Results", parent)
         tokens = resolve_style_tokens()
         self._application = application
+        self._disposed = False
         self._in_progress_study_ids: set[str] = set()
         self._summary = QLabel("No Protection Study coordination results are available.", self)
         self._summary.setWordWrap(True)
@@ -932,6 +933,8 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
 
     def set_study_in_progress(self, study_id: Any, in_progress: bool) -> None:
         """Suppress a prior result while this Study Case is executing a rerun."""
+        if self._disposed:
+            return
         key = str(study_id).strip()
         if not key:
             return
@@ -942,9 +945,13 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
 
     def clear_in_progress(self) -> None:
         """Clear execution markers; the owning workspace performs one refresh."""
+        if self._disposed:
+            return
         self._in_progress_study_ids.clear()
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._table.setRowCount(0)
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
@@ -1424,3 +1431,12 @@ __all__ = [
     "ProtectionAnalysisCoveragePanel",
     "ProtectionCoordinationStudyPanel",
 ]
+
+
+    def dispose(self) -> None:
+        """Fence stale refreshes and release the borrowed Application reference."""
+        if self._disposed:
+            return
+        self._disposed = True
+        self._in_progress_study_ids.clear()
+        self._application = None
