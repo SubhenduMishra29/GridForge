@@ -77,11 +77,11 @@ class TCCDeviceConfigurationService:
             if replacement == expected:
                 raise ValueError("TCC configuration replacement must change the current aggregate.")
             current_by_key = {
-                (item.equipment_id, item.device_family): item
+                (item.equipment_id, item.device_family, item.protection_element_id): item
                 for item in expected.devices
             }
             replacement_by_key = {
-                (item.equipment_id, item.device_family): item
+                (item.equipment_id, item.device_family, item.protection_element_id): item
                 for item in replacement.devices
             }
             removed = set(current_by_key) - set(replacement_by_key)
@@ -124,8 +124,15 @@ class TCCDeviceConfigurationService:
         current = self.snapshot(project_id, activation_generation, detached=False)
         if configuration.project_id != project_id:
             raise ValueError("TCC configuration belongs to a different project.")
-        if any(item.equipment_id == configuration.equipment_id and item.device_family == configuration.device_family for item in current.devices):
-            raise ValueError("A TCC configuration already exists for this equipment and device family.")
+        if any(
+            item.equipment_id == configuration.equipment_id
+            and item.device_family == configuration.device_family
+            and item.protection_element_id == configuration.protection_element_id
+            for item in current.devices
+        ):
+            raise ValueError(
+                "A TCC configuration already exists for this exact equipment, device family and Protection function."
+            )
         replacement = TCCProjectConfiguration(project_id, current.devices + (configuration,))
         self.replace_configuration(current, replacement, project_id=project_id,
                                    activation_generation=activation_generation, transaction=transaction)
@@ -147,8 +154,15 @@ class TCCDeviceConfigurationService:
             raise KeyError("Unknown TCC configuration identity.")
         if existing.configuration_revision != expected_revision:
             raise RuntimeError("Stale TCC configuration revision; update rejected.")
-        if configuration.project_id != project_id or configuration.equipment_id != existing.equipment_id or configuration.device_family != existing.device_family:
-            raise ValueError("TCC configuration update cannot change project, equipment, or device-family identity.")
+        if (
+            configuration.project_id != project_id
+            or configuration.equipment_id != existing.equipment_id
+            or configuration.device_family != existing.device_family
+            or configuration.protection_element_id != existing.protection_element_id
+        ):
+            raise ValueError(
+                "TCC configuration update cannot change project, equipment, device-family or Protection-function identity."
+            )
         if configuration.configuration_revision != expected_revision + 1:
             raise ValueError("TCC configuration revision must advance exactly once.")
         if existing.status is not TCCConfigurationStatus.DRAFT:

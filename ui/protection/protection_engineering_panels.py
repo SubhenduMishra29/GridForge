@@ -1563,9 +1563,14 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             evidence_ids = tuple(getattr(curve.characteristic, "source_evidence_ids", ()) or ())
             evidence_label = f" · evidence {', '.join(evidence_ids)}" if evidence_ids else " · source evidence not supplied"
             equipment_label = f" · SLD equipment {curve.equipment_id}" if curve.equipment_id else " · SLD equipment association unavailable"
+            function_label = (
+                f" · Protection function {curve.function_id}"
+                if curve.function_id else ""
+            )
             series.setName(
-                f"{study_label} · TCC {curve.device_id} · "
-                f"{curve.characteristic.standard} {curve.characteristic.characteristic_id}"
+                f"{study_label} · TCC {curve.device_id}"
+                + function_label + " · "
+                + f"{curve.characteristic.standard} {curve.characteristic.characteristic_id}"
                 + equipment_label + evidence_label
             )
             self._plot.addSeries(series)
