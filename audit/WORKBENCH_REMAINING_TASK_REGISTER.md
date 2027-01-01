@@ -5291,3 +5291,19 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - The add/remove TCC commits have no net file on `main`. #2022 intentionally contains its branch-local TCC settings dialog and the Protection panel integration that uses it. Preserve the branch implementation; do not apply the main deletion as a standalone change.
 - This is a source/tree reconciliation decision, not a Git ancestry update. The branch remains 3 commits behind by ancestry and #2022 remains open/Draft/unmerged. A safe mainline merge/rebase still requires a Git merge/update-branch operation with explicit conflict resolution; none was performed here.
 - Source-only boundary remains in force: no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run.
+
+
+## Transformer monitoring plugin source foundation — Madhuri #2226 selective reconciliation — 2027-01-01
+- [x] Add optional transformer family/construction profile with exact ordered Core winding identity validation.
+- [x] Add transformer telemetry channel catalogue and immutable sample/snapshot contracts; estimated channels are not treated as physical source interfaces.
+- [x] Add explicit plugin-point to Core MeasurementChannel binding with CT/PT/CVT terminal-source identity, signal, unit and phase validation; winding temperature requires a matching installed physical source/interface and winding.
+- [x] Add Pt100/Pt1000 IEC 60751 conversion and RTD commissioning evidence bound to source, installation, winding, calibration and lead-compensation verification.
+- [x] Route publication through active Application MeasurementChannelService and exact Core-channel-keyed producer attestations; no direct Core mutation.
+- [ ] Register the transformer monitoring provider with the host plugin lifecycle and persist profile/RTD commissioning configuration.
+- [ ] Add operator configuration/commissioning UI, driver integration and project save/reopen lifecycle.
+- [ ] Tests, numerical conversion checks, source-attestation checks, GUI and field engineering acceptance remain pending.
+
+## Study Cases panel — explicit empty Protection evidence — source reconciled 2027-01-01
+- [x] Display an explicit no-samples status when a Protection Study scenario retains no calculated measurement samples.
+- [x] Display an explicit no-decisions status when a Protection Study scenario has no relay decisions.
+- [ ] GUI/accessibility acceptance remains pending.
