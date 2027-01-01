@@ -3059,7 +3059,7 @@ def create_application(
             checkpoint = ggov1_checkpoints[component_id]
             inputs = association.configuration["initial_inputs"]
             return {
-                "sample_interval_s": float(inputs["sample_interval_s"]),
+                "sample_interval_s": float(dae_solver.active_step_interval_s),
                 "previous_selected_fuel_command_pu": checkpoint.selected_fuel_command_pu,
                 "governor_output_feedback_pu": checkpoint.governor_output_feedback_pu,
             }
