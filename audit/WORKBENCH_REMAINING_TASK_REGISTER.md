@@ -4937,3 +4937,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+### WB-123 — TCC provider request/result provenance — 2027-01-01
+
+- [x] Reconcile WB-115 typed scalar/text inputs and per-family schemas with WB-119 exact manufacturer/model/characteristic/catalogue-revision request identity.
+- [x] Add request provenance echo fields to TCC provider results and enforce exact equality in the Application provider registry.
+- [x] Enforce exact requested characteristic identity and nominal operating-time inclusion within its corresponding tolerance band.
+- [x] Bind manufacturer catalogue profile result construction to the originating request; reject profile/request identity mismatch.
+- [ ] Adapt every non-catalogue provider to echo exact request provenance and declare its family input schema.
+- [ ] Complete WB-121 evidence-to-configured-input source-kind association and typed Prepared/Verified/Approved commissioning disposition under configurable organisational policy.
+- [ ] Integrate authoritative Core equipment/Protection-function association validation before commissioning.
+- [ ] Complete SLD↔TCC interaction, curve/tolerance/evidence presentation and full workbench acceptance.
+- **Disposition:** source-only implementation and fetch-back; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; acceptance pending.
