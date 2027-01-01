@@ -1034,3 +1034,13 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+## 2027-01-01 — WB-115 provider calculation, tolerance envelopes and linked SLD selection
+
+- **Status: IMPLEMENTED IN SOURCE; ACCEPTANCE OPEN.** The existing Protection TCC panel and multi-device Protection Study coordination panel now expose explicit Application-registry provider selection. Selected providers are invoked through `TCCProviderRegistry.calculate`; provider identity/version and result validation remain Application-owned.
+- Provider requests carry exact Protection relay/function identity, project/activation scope, a deterministic settings fingerprint, ANSI function/curve standard/family, pickup/time dial and explicit SLD action-target identity when configured. Refusals fail closed; no synthetic provider result or silent fallback is used.
+- Validated provider operating bands render as area envelopes on logarithmic TCC plots. Minimum/maximum times are included in the TCC sample table, CSV and HTML report; source evidence IDs remain visible with curve labels.
+- SelectionManager supports atomic same-identity and explicitly linked cross-domain selection. SLD selection resolves to a relay only through exact identity or configured action-target identity; TCC selection highlights the Protection relay and its explicit SLD target.
+- Remaining: non-relay device-family provider input/editor workflows; general equipment-to-relay associations beyond configured action targets/exact identity; real validated manufacturer provider data/catalogue ingestion; tests and runtime/GUI/numerical/engineering acceptance.
+- Audit: `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop/numerical checks.
