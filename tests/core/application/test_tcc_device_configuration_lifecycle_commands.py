@@ -18,7 +18,9 @@ from core.protection.tcc_device_configuration import (
     TCCDeviceConfiguration, TCCInputSourceKind, TCCProjectConfiguration,
 )
 from core.application.tcc_provider_registry import TCCProviderDescriptor
-from core.protection.tcc_provider_contract import TCCDeviceFamily
+from core.protection.tcc_provider_contract import (
+    TCCDeviceFamily, TCCProviderFamilyInputContract, TCCProviderInputDefinition,
+)
 
 
 class Transaction:
@@ -55,8 +57,15 @@ class ProviderRegistry:
     def descriptor(self, provider_id):
         assert provider_id == "provider.one"
         return TCCProviderDescriptor(
-            "provider.one", "1.0.0", "plugin.one", frozenset({TCCDeviceFamily.BREAKER})
+            "provider.one", "1.0.0", "plugin.one", frozenset({TCCDeviceFamily.BREAKER}),
+            input_contracts=(TCCProviderFamilyInputContract(
+                TCCDeviceFamily.BREAKER,
+                (TCCProviderInputDefinition("pickup", "Pickup current", "A"),),
+            ),),
         )
+
+    def input_contract(self, provider_id, device_family):
+        return self.descriptor(provider_id).input_contracts[0]
 
 
 class AuthorizationProvider:
