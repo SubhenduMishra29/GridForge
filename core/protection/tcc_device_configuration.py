@@ -306,7 +306,7 @@ class TCCDeviceConfiguration:
 
 @dataclass(frozen=True, slots=True)
 class TCCProjectConfiguration:
-    """Immutable project aggregate with exact equipment/family uniqueness."""
+    """Immutable project aggregate with exact equipment/family/Protection-function uniqueness."""
 
     project_id: str
     devices: tuple[TCCDeviceConfiguration, ...] = ()
