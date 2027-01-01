@@ -1020,6 +1020,12 @@ class DynamicComponentStageEvaluation:
                 raise DynamicComponentContractError("Stage evaluation entries must use DynamicComponentEvaluation.")
             if not isclose(context.simulation_time, self.injection_input.simulation_time, rel_tol=0.0, abs_tol=1e-12):
                 raise DynamicComponentContractError("Component stage context time differs from its injection input.")
+        if not self.injection_input.nodes and any(
+            evaluation.terminal_outputs for evaluation in evaluations.values()
+        ):
+            raise DynamicComponentContractError(
+                "A stage with physical terminal outputs must retain their typed network-injection aggregates."
+            )
         voltage_maps = {tuple(sorted(context.terminal_voltages_pu.items())) for context in contexts.values()}
         if len(voltage_maps) != 1:
             raise DynamicComponentContractError("All component evaluations in one stage must use the same Bus-voltage iterate.")
