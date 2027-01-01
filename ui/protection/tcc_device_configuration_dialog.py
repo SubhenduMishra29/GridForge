@@ -386,31 +386,62 @@ class TCCDeviceConfigurationDialog(QDialog):
                     "Manufacturer, exact equipment model and catalogue/source revision must be supplied together; "
                     "leave all three blank for a generic non-catalogue characteristic."
                 )
-            source_kind = TCCInputSourceKind(self._source_kind.currentData())
-            evidence = ()
-            evidence_ids: tuple[str, ...] = ()
-            evidence_values = {name: edit.text().strip() for name, edit in self._evidence_edits.items()}
-            if any(evidence_values[name] for name in ("evidence_id", "document_title", "document_revision", "page_reference", "locator", "source_uri")):
-                if not all(evidence_values[name] for name in ("evidence_id", "document_title", "document_revision", "page_reference", "locator")):
-                    raise ValueError(
-                        "Evidence requires its exact identity, document title, revision, page/clause and table/figure locator."
+            evidence_by_id: dict[str, TCCConfigurationEvidence] = {}
+            configured_inputs: list[TCCConfiguredInput] = []
+            for value in scalar_values:
+                fields = self._input_provenance_edits[value.name]
+                source_kind = TCCInputSourceKind(fields["source_kind"].currentData())
+                evidence_values = {
+                    name: fields[name].text().strip()
+                    for name in (
+                        "evidence_id", "document_title", "document_revision",
+                        "page_reference", "locator", "source_uri",
                     )
-                evidence_id = evidence_values["evidence_id"]
-                evidence_ids = (evidence_id,)
-                evidence = (TCCConfigurationEvidence(
-                    evidence_id=evidence_id, source_kind=source_kind,
-                    document_title=evidence_values["document_title"],
-                    document_revision=evidence_values["document_revision"],
-                    page_reference=evidence_values["page_reference"],
-                    locator=evidence_values["locator"],
-                    source_uri=evidence_values["source_uri"] or None,
-                ),)
-            if source_kind is not TCCInputSourceKind.ENGINEER_ENTERED and not evidence_ids:
-                raise ValueError("Publication/test-derived scalar settings require directly linked evidence.")
-            inputs = tuple(TCCConfiguredInput(
-                name=value.name, value=value.value, unit=value.unit,
-                source_kind=source_kind, evidence_ids=evidence_ids,
-            ) for value in scalar_values)
+                }
+                has_evidence = any(evidence_values.values())
+                evidence_ids: tuple[str, ...] = ()
+                if has_evidence:
+                    if not all(
+                        evidence_values[name]
+                        for name in (
+                            "evidence_id", "document_title", "document_revision",
+                            "page_reference", "locator",
+                        )
+                    ):
+                        raise ValueError(
+                            f"Input {value.name!r} evidence requires exact identity, document title, revision, "
+                            "page/clause and table/figure locator."
+                        )
+                    evidence_id = evidence_values["evidence_id"]
+                    evidence_record = TCCConfigurationEvidence(
+                        evidence_id=evidence_id,
+                        source_kind=source_kind,
+                        document_title=evidence_values["document_title"],
+                        document_revision=evidence_values["document_revision"],
+                        page_reference=evidence_values["page_reference"],
+                        locator=evidence_values["locator"],
+                        source_uri=evidence_values["source_uri"] or None,
+                    )
+                    previous_evidence = evidence_by_id.get(evidence_id)
+                    if previous_evidence is not None and previous_evidence != evidence_record:
+                        raise ValueError(
+                            f"Evidence identity {evidence_id!r} is reused with conflicting provenance details."
+                        )
+                    evidence_by_id[evidence_id] = evidence_record
+                    evidence_ids = (evidence_id,)
+                elif source_kind is not TCCInputSourceKind.ENGINEER_ENTERED:
+                    raise ValueError(
+                        f"Input {value.name!r} is publication/test-derived and requires directly linked evidence."
+                    )
+                configured_inputs.append(TCCConfiguredInput(
+                    name=value.name,
+                    value=value.value,
+                    unit=value.unit,
+                    source_kind=source_kind,
+                    evidence_ids=evidence_ids,
+                ))
+            inputs = tuple(configured_inputs)
+            evidence = tuple(evidence_by_id.values())
             existing = self._existing_configuration
             configuration = TCCDeviceConfiguration(
                 configuration_id=(
