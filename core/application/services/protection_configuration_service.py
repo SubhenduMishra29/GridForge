@@ -1683,6 +1683,8 @@ class ProtectionConfigurationService:
                         or not isfinite(float(live_voltage))
                         or evidence.topology_revision != current_revision
                         or evidence.study_id != str(study.study_id)
+                        or evidence.project_id != active.project_id
+                        or evidence.activation_generation != study.activation_generation
                         or evidence.scenario_id != scenario_id
                         or not evidence.study_derived
                         or abs(float(live_rating) - evidence.interrupting_rating_ka_rms) > 1e-9
