@@ -462,9 +462,13 @@ class PhaseDomainConductorNetwork:
             raise ValueError("Phase-domain nodes must use deterministic node_id ordering.")
         if connections != tuple(sorted(connections, key=lambda x: x.connection_id)):
             raise ValueError("Phase-domain connections must use deterministic connection_id ordering.")
-        voltage_bases = {str(key): float(value) for key, value in dict(self.bus_voltage_base_kv).items()}
-        if any(not key or not math.isfinite(value) or value <= 0.0 for key, value in voltage_bases.items()):
-            raise ValueError("bus_voltage_base_kv must contain canonical Bus identities and finite positive nominal kV values.")
+        voltage_bases: dict[str, float] = {}
+        for key, value in dict(self.bus_voltage_base_kv).items():
+            if not isinstance(key, str) or not key.strip() or key != key.strip():
+                raise ValueError("bus_voltage_base_kv keys must be canonical Bus identities.")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) <= 0.0:
+                raise ValueError("bus_voltage_base_kv values must be finite positive nominal kV numbers.")
+            voltage_bases[key] = float(value)
         object.__setattr__(self, "bus_voltage_base_kv", MappingProxyType(voltage_bases))
         object.__setattr__(self, "nodes", nodes)
         object.__setattr__(self, "connections", connections)
