@@ -76,6 +76,25 @@ class TCCDeviceConfigurationService:
                 raise RuntimeError("Stale TCC configuration replacement rejected.")
             if replacement == expected:
                 raise ValueError("TCC configuration replacement must change the current aggregate.")
+            current_by_key = {
+                (item.equipment_id, item.device_family): item
+                for item in expected.devices
+            }
+            replacement_by_key = {
+                (item.equipment_id, item.device_family): item
+                for item in replacement.devices
+            }
+            removed = set(current_by_key) - set(replacement_by_key)
+            if removed:
+                raise ValueError(
+                    "TCC device configurations cannot be silently removed; revoke the exact record instead."
+                )
+            for key, current_item in current_by_key.items():
+                next_item = replacement_by_key[key]
+                if next_item.configuration_id != current_item.configuration_id:
+                    raise ValueError("TCC configuration identity must remain stable across revisions.")
+                if next_item != current_item and next_item.configuration_revision != current_item.configuration_revision + 1:
+                    raise ValueError("Changed TCC configuration must advance its revision by exactly one.")
             self._configuration = replacement
 
             def undo() -> None:
