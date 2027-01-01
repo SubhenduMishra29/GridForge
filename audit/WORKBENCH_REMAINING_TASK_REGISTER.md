@@ -4974,3 +4974,6 @@ Source-only boundary maintained; no tests, imports, compilation, CI/workflows, s
 | Protection Study grading authority | Preserved | Continue to use Core grades as authoritative |
 
 No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+TCC UI follow-up: provider discovery refresh and user selection refresh are separated to avoid recursive refresh during descriptor enumeration. Source-level correction committed; visual interaction acceptance remains pending.
