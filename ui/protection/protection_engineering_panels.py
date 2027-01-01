@@ -381,10 +381,16 @@ class ProtectionTCCPanel(QGroupBox):
             selected = next((item for item in descriptors if item.provider_id == selected_id), None)
             if selected is not None:
                 families = ", ".join(sorted(item.value for item in selected.supported_families))
+                schemas = "; ".join(
+                    f"{contract.device_family.value}: "
+                    + ", ".join(f"{item.name} ({item.unit})" for item in contract.inputs)
+                    for contract in selected.input_contracts
+                ) or "no family-specific input schemas declared"
                 self._provider_summary.setText(
                     f"Selected provider {selected.provider_id} v{selected.provider_version} "
                     f"from plugin {selected.plugin_id}; declared families: {families}. "
-                    "Requests are bound to the selected Protection relay and its current IEC/IEEE settings."
+                    f"Typed family input schemas: {schemas}. "
+                    "This relay panel sends only the selected relay's canonical IEC/IEEE settings."
                 )
                 return
         compatible_count = len(choices)
