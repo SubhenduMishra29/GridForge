@@ -54,7 +54,7 @@ class GGOV1DynamicComponentModelFactory:
     model_version = PSS_E_GGOV1_MODEL_VERSION
 
     _REQUIRED = frozenset({
-        "machine_id", "bus_id", "terminal_role", "turbine_rating_mw",
+        "machine_id", "bus_id", "terminal_role", "power_reference_pu", "supervisory_power_setpoint_pu", "turbine_rating_mw",
         "system_power_base_mva", "power_base_mva", "phase_sequence",
         "parameters", "initial_states", "initial_inputs",
         "pid_tracking_time_constant_s", "load_tracking_time_constant_s",
@@ -71,7 +71,7 @@ class GGOV1DynamicComponentModelFactory:
             value = configuration[name]
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"GGOV1 {name} must be a canonical non-empty identity.")
-        for name in ("turbine_rating_mw", "system_power_base_mva", "power_base_mva",
+        for name in ("power_reference_pu", "supervisory_power_setpoint_pu", "turbine_rating_mw", "system_power_base_mva", "power_base_mva",
                      "pid_tracking_time_constant_s", "load_tracking_time_constant_s",
                      "equilibrium_tolerance"):
             _finite_number(configuration[name], name, positive=True)
@@ -109,6 +109,10 @@ class GGOV1DynamicComponentModelFactory:
             raise ValueError(f"GGOV1 initial_inputs is missing required operating-point inputs: {sorted(missing_inputs)!r}.")
         for name in _INITIAL_INPUTS:
             _finite_number(inputs[name], f"initial_inputs.{name}", positive=(name == "sample_interval_s"))
+        if not math.isclose(float(inputs["power_reference_pu"]), float(configuration["power_reference_pu"]), rel_tol=1e-9, abs_tol=1e-12):
+            raise ValueError("GGOV1 initial and runtime power_reference_pu values must match.")
+        if not math.isclose(float(inputs["supervisory_power_setpoint_pu"]), float(configuration["supervisory_power_setpoint_pu"]), rel_tol=1e-9, abs_tol=1e-12):
+            raise ValueError("GGOV1 initial and runtime supervisory setpoints must match.")
         if parameters.engine_transport_time_constant_s > 0.0:
             raise ValueError(
                 "This registered GGOV1 version requires a solver-owned transport-delay history, "
