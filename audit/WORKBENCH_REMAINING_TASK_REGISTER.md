@@ -5214,3 +5214,17 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Wire the control-stage provider through the Application-owned generator-dynamics composition and canonical StudyService execution path.
 - [ ] Add focused tests and numerical/engineering acceptance only in the separately authorized verification tranche.
 - **Disposition:** WB-125 control-stage foundation is source implemented in #2022. GGOV1 adapter, accepted-step commit and host composition remain pending. Source-only; no verification claimed.
+
+## WB-126 — GGOV1 canonical adapter and accepted-step foundation — source partial 2027-01-01
+- [x] Reconcile the existing GGOV1 parameter and six-block control implementation into the canonical generator-dynamics plugin package.
+- [x] Add explicit generator binding and turbine MW-rating to system MVA-base conversion; bind the machine to exact Core equipment and terminal-role identity.
+- [x] Add a canonical `DynamicComponent` adapter that returns same-stage system-base mechanical power and no electrical terminal outputs.
+- [x] Add detached accepted-step checkpoint/attempt/accept/reject records; rejected candidates preserve the prior checkpoint.
+- [x] Add a prepared control-only stage builder with exact state/Bus-voltage/topology provenance and a host external-input callback; no empty/fabricated network injection.
+- [ ] Implement/register an exact-version GGOV1 `DynamicComponentModelFactory` and validate the persisted configuration schema, including turbine rating, machine, terminal role, controller parameters, six initial state groups and sampled inputs.
+- [ ] Derive GGOV1 initialization from the captured Power Flow operating point; compute and verify block equilibrium residual rather than accepting caller-asserted evidence.
+- [ ] Project the exact synchronous-machine electrical power and speed deviation into the GGOV1 stage inputs; bind the accepted FSR checkpoint and sampled interval from the host.
+- [ ] Add an integrator accepted-step observer that commits candidate FSR only after the complete numerical step succeeds; rejected/failed trial stages must not mutate the checkpoint.
+- [ ] Wire control-only GGOV1 provider through Application-owned StudyService composition; support or explicitly reject mixed control-only/electrical-injection component sets without fabricating injection.
+- [ ] Add focused tests and numerical/engineering acceptance only in the separately authorized verification tranche.
+- **Disposition:** WB-126 source foundation selectively reconciled from Madhuri PR #231 into #2022. End-to-end execution is not claimed.
