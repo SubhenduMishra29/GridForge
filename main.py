@@ -2694,7 +2694,7 @@ def _build_application_impl(
     contextual_actions_by_workspace: dict[str, tuple[str, ...]] = {
         "sld": (
             "select", "move", "sld_wire", "zoom_in", "zoom_out", "fit_view",
-            "copy", "paste", "delete", "undo", "redo",
+            "copy", "paste",
             "edit.rotate", "edit.rotate_ccw",
             "sld.rotate_symbol_cw", "sld.rotate_symbol_ccw",
             *shared_contextual_actions,
