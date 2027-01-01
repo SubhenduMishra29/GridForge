@@ -1216,6 +1216,7 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 ### WB-129 transport-delay completion
 - The GGOV1 fuel-path transport delay now consumes an Application-owned immutable accepted-boundary history. Stage queries are linearly interpolated at `t - Teng`; the DAE enforces `dt <= Teng` so no trial stage depends on unaccepted data. Initial prehistory is seeded from the validated Power Flow steady-state fuel flow.
 - The Application transient DAE stage-input provider supplies the last accepted selected FSR/governor feedback to every RK stage; only the successful-step observer after endpoint algebraic/DAE evaluation can publish the next checkpoint.
+- DAESolver captures and verifies the Integrator's accepted-state callback (exact state and endpoint time), but deliberately defers the GGOV1 FSR commit until endpoint algebraic/DAE evaluation also succeeds.
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
