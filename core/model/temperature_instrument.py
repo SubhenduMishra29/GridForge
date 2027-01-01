@@ -512,6 +512,36 @@ class TemperatureInstrumentCommissioningRecord:
                 raise ValueError("Commissioning authorization attestation must be valid JSON.") from exc
             if not isinstance(authorization, dict) or json.dumps(authorization, sort_keys=True, separators=(",", ":")) != authorization_json:
                 raise ValueError("Commissioning authorization attestation must be a canonical JSON object.")
+            expected_action = "APPROVE" if action == "APPROVED" else "REVOKE"
+            expected_attestation = {
+                "action": expected_action,
+                "scope_type": "temperature_instrument",
+                "scope_id": self.instrument_id,
+                "evidence_revision": self.evidence_revision,
+                "evidence_fingerprint": self.evidence_fingerprint,
+                "policy_id": self.policy_id,
+                "authenticated_principal_id": self.actor_id,
+                "prepared_by": self.prepared_by,
+                "verified_by": self.verified_by,
+                "approved_by": self.approved_by,
+                "issued_at": self.recorded_at,
+            }
+            if any(authorization.get(name) != value for name, value in expected_attestation.items()):
+                raise ValueError(
+                    "Commissioning record fields do not match the persisted provider authorization attestation."
+                )
+            if (
+                not isinstance(authorization.get("project_id"), str)
+                or not authorization.get("project_id").strip()
+                or not isinstance(authorization.get("authorization_id"), str)
+                or not authorization.get("authorization_id").strip()
+                or not isinstance(authorization.get("provider_reference"), str)
+                or not authorization.get("provider_reference").strip()
+                or isinstance(authorization.get("activation_generation"), bool)
+                or not isinstance(authorization.get("activation_generation"), int)
+                or authorization.get("activation_generation") < 1
+            ):
+                raise ValueError("Commissioning provider attestation is missing its project, activation or issuer identity.")
         object.__setattr__(self, "authorization_json", authorization_json)
         if action == "APPROVED" and not all(
             getattr(self, field) for field in ("prepared_by", "verified_by", "approved_by")
