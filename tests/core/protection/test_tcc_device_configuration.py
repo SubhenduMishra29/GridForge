@@ -89,13 +89,15 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
             ))
 
     def test_commissioned_record_requires_engineer_record_and_evidence(self):
-        with self.assertRaisesRegex(ValueError, "commissioning-record identity"):
+        with self.assertRaisesRegex(ValueError, "prepared, verified, approved"):
             _device(status=TCCConfigurationStatus.COMMISSIONED)
 
     def test_commissioned_record_accepts_explicit_disposition(self):
         item = _device(
             status=TCCConfigurationStatus.COMMISSIONED,
-            commissioned_by="engineer-42",
+            prepared_by="engineer-10",
+            verified_by="engineer-11",
+            approved_by="engineer-42",
             commissioning_record_id="commissioning-2027-0001",
         )
         self.assertEqual(item.status, TCCConfigurationStatus.COMMISSIONED)
