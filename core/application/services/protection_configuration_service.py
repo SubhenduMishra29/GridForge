@@ -1795,6 +1795,18 @@ class ProtectionConfigurationService:
                 message="Protection zone commissioning candidate belongs to another project.",
                 details={"zone_id": zone.zone_id, "zone_project_id": zone.project_id, "active_project_id": active.project_id},
             )
+        if zone.enabled or zone.commissioned:
+            raise DomainError(
+                code="PROTECTION_ZONE_ALREADY_COMMISSIONED",
+                message="Only a disabled, uncommissioned Protection Zone can be prepared for commissioning.",
+                details={"zone_id": zone.zone_id},
+            )
+        if zone.feeder_root_endpoint is None or not zone.expected_ct_sequence_ids or not zone.directional_grading or not zone.measurement_binding_ids or not zone.trip_target_ids:
+            raise DomainError(
+                code="PROTECTION_ZONE_COMMISSIONING_INPUT_INCOMPLETE",
+                message="Commissioning preparation requires an exact feeder root, ordered CT sequence, directional grading, measurement bindings and Breaker trip targets.",
+                details={"zone_id": zone.zone_id},
+            )
         if self._protection_study_result_provider is None:
             raise DomainError(
                 code="PROTECTION_ZONE_STUDY_EVIDENCE_UNAVAILABLE",
