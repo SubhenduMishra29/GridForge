@@ -4872,3 +4872,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] ProtectionDiagnosticsPanel retains its exact itemClicked/itemActivated signal and callback identities, disconnects only those owned callbacks, releases diagnostic sink/router/Application/SelectionManager references, and fences navigation/binding after disposal.
 - [ ] Continue binding editor, zone/catalogue/analysis panels, base canvas and any queued/asynchronous work inventory; runtime/fault-injection acceptance remains separately pending.
 - **Disposition:** source corrections committed and fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — Protection binding editor and coordination panel — 2027-01-01
+
+- [x] ProtectionMeasurementBindingEditor now has an explicit disposed-state fence for refresh, selection, binding creation, commissioning and dependent input callbacks.
+- [x] Binding editor disposal clears project-scoped read-model caches and releases the borrowed Application reference.
+- [x] ProtectionWorkspace owns binding-editor disposal as a retryable child cleanup operation.
+- [x] ProtectionCoordinationStudyPanel now fences refresh/in-progress study updates after disposal, clears in-progress markers and releases its borrowed Application reference.
+- [x] ProtectionWorkspace owns coordination-panel disposal as a retryable child cleanup operation.
+- [ ] Continue remaining static panel and base-canvas lifecycle review; runtime/fault-injection acceptance remains pending.
+- **Disposition:** source changes fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
