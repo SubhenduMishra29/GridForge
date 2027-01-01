@@ -5228,3 +5228,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Wire control-only GGOV1 provider through Application-owned StudyService composition; support or explicitly reject mixed control-only/electrical-injection component sets without fabricating injection.
 - [ ] Add focused tests and numerical/engineering acceptance only in the separately authorized verification tranche.
 - **Disposition:** WB-126 source foundation selectively reconciled from Madhuri PR #231 into #2022. End-to-end execution is not claimed.
+
+## WB-127 — Explicit transient component-stage composition boundary — source correction 2027-01-01
+
+- [x] Reject a prepared transient DAE composition that mixes control-only components (for example GGOV1) with electrical-injection components; the current solver has mutually exclusive stage providers and must not route mixed components through either contract.
+- [x] Fail during PreparedTransientStability construction, before solver execution, with a diagnostic that distinguishes individually supported stage modes from unsupported mixed composition.
+- [ ] Implement a unified same-stage component evaluation contract that carries optional electrical injection and control/mechanical outputs without fabricating empty injection records; then remove this temporary composition restriction.
+- [ ] Add focused preparation/DAE composition tests and authorized transient engineering acceptance.
+- **Disposition:** Source-only fail-closed boundary added to canonical #2022. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
