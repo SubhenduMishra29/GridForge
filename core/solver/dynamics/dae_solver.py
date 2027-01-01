@@ -783,6 +783,7 @@ class DAESolver:
             component_evaluations = component_stage.component_evaluations
         else:
             algebraic_solution = self.solve_algebraic_result(state, time)
+            component_stage = None
             component_contexts = None
             component_evaluations = None
         voltages = dict(algebraic_solution.bus_voltages)
@@ -796,6 +797,7 @@ class DAESolver:
                     machine_connection_states=self._machine_connection_states(),
                     component_contexts=component_contexts,
                     component_evaluations=component_evaluations,
+                    component_stage_evaluation=component_stage,
                     time=time,
                 )
             )

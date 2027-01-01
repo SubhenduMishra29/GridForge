@@ -4937,3 +4937,106 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+## Madhuri integration tranche — 2027-01-01
+
+| Task | Status | Required next action |
+|---|---|---|
+| PR #278 Protection evidence absence states | Implemented in staging branch | Static diff review and register fetch-back; acceptance remains pending until authorized checks |
+| PR #231 instrumentation and measurement-source lifecycle | Pending | Three-way reconcile Application, command handlers, persistence, measurement channels/sources and wiring inventory against #2022 |
+| PR #232 CT phase/channel isolation and instrumentation stack | Partially represented | Compare converter boundary and CBCT exception semantics; avoid copying its entire stacked tree |
+| PR #257 DraftNetwork revision fencing | Pending | Isolate DraftNetwork-specific diff from inherited instrumentation and UI changes |
+| PR #263 headless SLD history scope | Already represented | No duplicate change |
+| PR #264 optional transient telemetry channels | Already represented with stricter guards | No duplicate change |
+| PR #281 plugin lifecycle | Already represented | No duplicate change |
+| PR #283 Reports QHBoxLayout | Already represented | No duplicate change |
+| PR #19 DWG export | Pending | Review plugin contract, SLD/Control adapters, provenance and dependency wiring |
+| PRs #265–#267 test fixtures | Deferred | Retain for later test tranche |
+
+Source-only boundary maintained; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+### TCC provider integration progress — 2027-01-01
+
+
+
+| Item | Status | Remaining |
+|---|---|---|
+| Typed textual provider attributes | Implemented | Static contract review |
+| TCCDeviceCurve SLD equipment identity | Implemented | Verify all consumers preserve optional field |
+| Explicit registered provider selection | Implemented | Family choice currently limited to OVERCURRENT_RELAY |
+| Exact relay/configuration request fingerprint | Implemented | Bind against canonical configuration revision token when available |
+| Provider exception isolation | Implemented at per-device plugin boundary | Confirm provider registry lifecycle/unload behavior |
+| SLD equipment identity on plot | Implemented | Add bidirectional SLD selection synchronization |
+| Manufacturer source evidence/tolerance envelope display | Pending | Render provider-supplied evidence and operating bands without inference |
+| Fuse, breaker, trip-unit, recloser and motor/transformer family workflows | Pending | Add explicit family-specific device contracts and validated inputs |
+| Protection Study grading authority | Preserved | Continue to use Core grades as authoritative |
+
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+TCC UI follow-up: provider discovery refresh and user selection refresh are separated to avoid recursive refresh during descriptor enumeration. Source-level correction committed; visual interaction acceptance remains pending.
+
+
+### Madhuri PR #231 — instrumentation and transformer tranche update (2027-01-01)
+
+| Contribution | Disposition | Status / next action |
+|---|---|---|
+| Core physical source/interface/installation records | Already present in target Core measurement domain | No duplicate copy; retain Core-owned identities |
+| ProjectInstrumentationCollection and target validation | Already present at core/measurement/project_instrumentation.py | No alternate Application owner |
+| MeasurementSourceReference and physical-source channel fields/provisioning | Already present | Retain exclusive separation from electrical EndpointReference |
+| MeasurementChannelService candidate activation, physical-source provisioning, trusted producer ingress and persistence | Target implementation is newer and stricter than fork patch | No wholesale service replacement; continue call-path tracing |
+| Transformer family/construction profile | Added plugins/transformer/profile.py | Static source review only |
+| Transformer telemetry catalogue/sample/snapshot contracts | Added plugins/transformer/telemetry.py | Host adapter aligned to Application.project_instrumentation and existing MeasurementChannelService |
+| Transformer-to-Core channel binding | Added plugins/transformer/measurement_binding.py | Fail-closed binding only; no channel creation or producer bypass |
+| RTD Pt100/Pt1000 normalization and commissioning evidence | Added plugins/transformer/rtd.py | Uses canonical Core ProjectInstrumentationCollection; no hardware acquisition claim |
+| Generator dynamics and dynamics assembly | Pending | Reconcile against target solver/application architecture before import |
+| Older fork core/application/instrumentation.py and service rewrite | Not copied | Duplicates target Core collection/service authority and is based on older layout |
+
+No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### WB-121 — Generator dynamics reconciliation — 2027-01-01
+
+- [x] Compared PR #231 Core dynamic component contract/layout/assembly against #2022.
+- [x] Confirmed target already has versioned DynamicComponent/DynamicStageContext, DynamicComponentStateLayout and MultiMachineSystem heterogeneous component registration/evaluation.
+- [x] Rejected wholesale copy of PR #231's overlapping alternate Core contract/layout/assembly modules to prevent duplicate solver authority and incompatible APIs.
+- [x] Confirmed the generator plugin's GGOV1 block API is distinct, but is not yet adapted to the target DynamicComponent protocol.
+- [ ] Map GGOV1 PID, selector, load limiter, actuator, turbine and AVR states onto target DynamicStateDescriptor/initialization/evaluation contracts after the machine mechanical-power stage contract exists.
+- [ ] Bind exact generator machine, Core terminal and Bus identities plus system/turbine power bases; reject inferred or stale bindings.
+- [ ] Add Core-owned immutable, machine-identity-keyed mechanical-power stage contributions; current DynamicComponentEvaluation has no such output channel.
+- [ ] Integrate GGOV1 sampled feedback and discrete limiter/selector state through accepted-step commit semantics; rejected stages must remain side-effect-free, then reconcile with canonical StudyService cancellation/result/checkpoint/provenance.
+- **Disposition:** no conflicting Core files copied and no unverified equations promoted into the solver. Source-only review; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### WB-123 — GGOV1-to-Core coupling feasibility — 2027-01-01
+
+- [x] Traced MultiMachineSystem.derivatives: machine mechanical power is supplied as a separate exact machine_id mapping.
+- [x] Traced DynamicComponentEvaluation: it returns component state derivatives and electrical terminal outputs only; it cannot carry turbine mechanical power into the machine swing equations.
+- [x] Confirmed Madhuri's augmented adapter imports incompatible fork-only DynamicSystemStateLayout/DynamicStateComponent/DynamicComponentBinding contracts.
+- [x] Confirmed sampled GeneratorTransientStudyHandler requires an injected solve_generator_transient host solver capability; no such solver implementation is supplied by the plugin.
+- [x] Rejected electrical-current encoding and mutable side-channel approaches as physically/architecturally invalid.
+- [x] Define Core-owned immutable mechanical-power stage contributions keyed by exact machine identity and bound to project/activation/topology/time/system-base provenance.
+- [x] Consume mechanical-power contributions in the same DAE stage as component derivatives; outputs are immutable evaluation values and do not commit during rejected trial stages.
+- [ ] Implement the narrow GGOV1 adapter only after the Core stage contract and StudyService execution composition are present.
+- **Disposition:** WB-123 identified the gap; WB-124 implemented the Core stage contract. GGOV1 adapter/state mapping and accepted-step feedback handling remain pending. No incompatible fork solver files copied. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### WB-124 — Core mechanical-power stage contribution implementation — 2027-01-01
+
+- [x] Added immutable public `DynamicMechanicalPowerOutput` with exact component/machine identity, system-base pu, positive-into-machine sign convention, project/activation/topology/time provenance.
+- [x] Extended `DynamicComponentEvaluation` with an optional default-empty mechanical power output tuple; existing two-argument construction remains valid.
+- [x] Added component validation for exact source component identity and duplicate machine targets.
+- [x] Extended `MultiMachineSystem.derivatives` to accept the exact unified `DynamicComponentStageEvaluation`, reject unknown/duplicate machine targets and stale scope/time/base, and apply outputs as stage-local replacements of static mechanical power inputs.
+- [x] Updated `DAESolver` to pass the converged unified component/network stage bundle into the same machine derivative evaluation.
+- [x] Exported the contract from `core.solver.dynamics`.
+- [ ] Adapt GGOV1 state blocks to the target DynamicComponent descriptors/initialization/evaluation contract and emit system-base mechanical-power outputs.
+- [ ] Complete turbine MW to system MVA per-unit conversion using explicit rated bases; preserve exact generator/machine binding.
+- [ ] Define and implement any sampled/discrete feedback commit only at accepted-step boundaries; keep all trial evaluations side-effect-free.
+- **Disposition:** source changes fetched back from the integration branch. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; runtime and numerical acceptance remain pending.
+
+
+WB-124 integration boundary: the current mechanical-power consumer is deliberately tied to a validated DynamicComponentStageEvaluation produced by the coupled component/network injection path. A control-only GGOV1 stage with no physical conductor injection cannot yet construct that bundle; a separate provenance-bound control-component stage path (or an optional injection input in the unified stage contract) is required before governor-only compositions can use this output. This is an explicit remaining gap, not accepted functionality.
+
+- [ ] Add a provenance-bound control-only component stage path for GGOV1/governor-only compositions where no physical conductor injection exists; do not fabricate an empty network injection.

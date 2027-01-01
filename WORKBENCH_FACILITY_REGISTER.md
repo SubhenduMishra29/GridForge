@@ -1034,3 +1034,46 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+## Madhuri contribution reconciliation — 2027-01-01
+
+- **Protection Study evidence (#278):** reconciled remaining Study Cases presentation gap; explicit absence statuses now shown for zero calculated samples and zero relay decisions. Existing immutable samples, input-evidence provenance and archive-aware accessors retained. Does not claim causal relay reads or alter grading authority.
+- **Already represented in #2022:** SLD optional standard-reference persistence (#262), headless SLD history document scope (#263), optional transient telemetry channels (#264; target has stricter None/length guards), plugin lifecycle dependency/cleanup/observer isolation (#281), Reports QHBoxLayout import (#283), and Protection Study evidence/projection foundation (#278).
+- **Still pending source reconciliation:** instrumentation wiring/measurement source and service integration (#231/#232/#257); generator and motor dynamics; transformer telemetry; DraftNetwork revision fencing; DWG export; remaining CT phase-channel boundary; TCC provider UI contract. Test-only PRs #265–#267 deferred.
+- **Policy:** preserve Madhuri PRs and branch history; integrate only deltas absent from #2022; no wholesale fork synchronization. No tests/runtime checks.
+
+
+### TCC provider UI integration — Madhuri reconciliation
+
+
+
+The existing Protection TCC panel now invokes only an explicitly selected, available Application-registered provider declaring the overcurrent-relay family. Requests carry project/activation scope, a deterministic fingerprint over relay/function/target/curve/pickup/time-dial configuration, typed scalar inputs, and textual Protection/SLD identity attributes. TCCDeviceCurve retains the exact SLD equipment identity and the chart labels it. Plugin failures are isolated per device at the provider boundary. This is not yet a complete multi-family catalogue or bidirectional SLD-selection workflow; provider source evidence and tolerance envelopes remain sourced from validated provider results. No manufacturer characteristic is fabricated.
+
+
+TCC provider selector refresh is re-entrancy guarded: discovery updates descriptors without recursively triggering panel refresh, while an explicit user provider choice triggers a single recalculation/projection refresh. Source-only; visual acceptance remains pending.
+
+
+### Madhuri PR #231 — transformer telemetry and RTD tranche
+
+Integrated the distinct transformer plugin domain modules: transformer family/construction profile, immutable telemetry catalogue/sample/snapshot contracts, fail-closed binding to canonical Core MeasurementChannels, and Pt100/Pt1000 RTD observation normalization with commissioning/calibration evidence. Host publication uses the existing Application MeasurementChannelService and project lifecycle; host instrumentation lookup is adapted to Application.project_instrumentation / Core ProjectInstrumentationCollection. No parallel channel authority or unauthenticated publication path was introduced.
+
+The Core physical-source/interface/installation model, canonical MeasurementSourceReference, ProjectInstrumentationCollection, physical-source MeasurementChannel fields/provisioning, candidate activation validation, trusted producer ingress and project persistence are already implemented in #2022 under the target architecture. Madhuri's older alternate Application instrumentation owner and older MeasurementChannelService patch were not copied. Remaining #231 work: generator dynamics integration, dynamics assembly contracts, and any missing transformer source/telemetry host handoff discovered in subsequent source tracing. This tranche is source-only and not runtime accepted.
+
+
+### WB-121 — Generator dynamics contract reconciliation — 2027-01-01
+
+**Status: SOURCE AUDIT COMPLETE; ADAPTER IMPLEMENTATION PENDING.** The #2022 Core solver already owns the versioned heterogeneous DynamicComponent/DynamicStageContext contract, DynamicComponentStateLayout and MultiMachineSystem component registration/evaluation. Madhuri PR #231 proposes a second incompatible contract/state-layout/assembly family at overlapping Core paths; these files were deliberately not copied. The generator GGOV1 PID, actuator, turbine, AVR and execution blocks are distinct plugin contributions, but their DynamicPlugin API is not yet proven compatible with the target solver protocol. StudyService remains the sole Application study scheduler/lifecycle; the proposed handler is an injected adapter, not a replacement solver. Next source tranche: build a narrow plugin-to-Core adapter with exact generator/machine/terminal identity, per-unit base conversion, immutable stage inputs, state initialization and accepted-step feedback ownership. No numerical or runtime acceptance is claimed.
+
+
+### WB-123 — GGOV1-to-Core coupling boundary — 2027-01-01
+
+**Status: INTEGRATION BLOCKED BY A MISSING TARGET CONTRACT; NO FAKE ADAPTER ADDED.** The target MultiMachineSystem receives machine mechanical power through a separate machine_id-to-power mapping, while DynamicComponentEvaluation carries only state derivatives and electrical terminal outputs. A governor cannot inject turbine mechanical power through the current component protocol. Madhuri's augmented adapter imports an incompatible fork-only DynamicSystemStateLayout/DynamicStateComponent/DynamicComponentBinding API; its sampled handler requires a host solve_generator_transient capability that is not implemented by the plugin. Required architecture work: add a Core-owned immutable mechanical-power stage contribution keyed by exact machine identity and bound to project/activation/topology provenance, consume it alongside the same-stage component derivatives, and define accepted/rejected-step feedback/rollback behavior before connecting the GGOV1 blocks. Do not encode mechanical power as terminal current or use mutable side channels. No numerical/runtime acceptance is claimed.
+
+
+### WB-124 — Core mechanical-power stage contribution — 2027-01-01
+
+**Status: SOURCE IMPLEMENTED; RUNTIME/NUMERICAL ACCEPTANCE PENDING.** Added public immutable `DynamicMechanicalPowerOutput` and optional `DynamicComponentEvaluation.mechanical_power_outputs`. The typed output requires exact component and machine IDs, system-base pu, positive-into-machine sign, project ID, activation generation, topology revision and simulation time. Core component validation checks the source component identity and duplicate machine targets. `MultiMachineSystem` consumes outputs only from the exact `DynamicComponentStageEvaluation` used for the same DAE derivative stage; it rejects unknown/duplicate machines and mismatched stage scope/time/base, then replaces the corresponding static machine mechanical-power input for that evaluation only. `DAESolver` now passes the unified stage bundle through; package exports are updated. This is an immutable evaluation result, not a mutable state commit, so rejected integrator trial evaluations leave no persistent output. GGOV1 adapter/state mapping, turbine/system base conversion and accepted-step feedback handling remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+WB-124 integration boundary: the current mechanical-power consumer is deliberately tied to a validated DynamicComponentStageEvaluation produced by the coupled component/network injection path. A control-only GGOV1 stage with no physical conductor injection cannot yet construct that bundle; a separate provenance-bound control-component stage path (or an optional injection input in the unified stage contract) is required before governor-only compositions can use this output. This is an explicit remaining gap, not accepted functionality.

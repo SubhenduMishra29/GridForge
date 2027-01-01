@@ -6,7 +6,7 @@ network solver, plugin registry, or application orchestration.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from math import isfinite, isclose, sqrt
@@ -333,17 +333,67 @@ def validate_component_conductor_bindings(
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicMechanicalPowerOutput:
+    """One stage-local governor/prime-mover contribution to a canonical machine.
+
+    Power is expressed on the exact system MVA base carried by the coupled
+    algebraic stage input. It replaces that machine's static mechanical-power
+    input for this derivative evaluation only; it is never a Core mutation.
+    """
+
+    component_id: str
+    machine_id: str
+    mechanical_power_pu: float
+    system_power_base_mva: float
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    simulation_time: float
+    sign_convention: str = "positive_into_machine"
+
+    def __post_init__(self) -> None:
+        for name in ("component_id", "machine_id", "project_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise DynamicComponentContractError(f"{name} must be a non-empty exact identity.")
+            object.__setattr__(self, name, value.strip())
+        power = _finite(self.mechanical_power_pu, "mechanical_power_pu")
+        base = _finite(self.system_power_base_mva, "system_power_base_mva")
+        time = _finite(self.simulation_time, "simulation_time")
+        if base <= 0.0:
+            raise DynamicComponentContractError("system_power_base_mva must be positive.")
+        if time < 0.0:
+            raise DynamicComponentContractError("simulation_time cannot be negative.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision must be a non-negative integer.")
+        if self.sign_convention != "positive_into_machine":
+            raise DynamicComponentContractError("Mechanical power must use positive_into_machine sign convention.")
+        object.__setattr__(self, "mechanical_power_pu", power)
+        object.__setattr__(self, "system_power_base_mva", base)
+        object.__setattr__(self, "simulation_time", time)
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicComponentEvaluation:
     derivatives: tuple[float, ...]
     terminal_outputs: tuple[DynamicTerminalOutput, ...]
+    mechanical_power_outputs: tuple[DynamicMechanicalPowerOutput, ...] = ()
 
     def __post_init__(self) -> None:
         derivatives = tuple(_finite(v, "state derivative") for v in self.derivatives)
         outputs = tuple(self.terminal_outputs)
+        mechanical_outputs = tuple(self.mechanical_power_outputs)
         if not all(isinstance(item, DynamicTerminalOutput) for item in outputs):
             raise DynamicComponentContractError("Terminal outputs must use the typed output contract.")
+        if not all(isinstance(item, DynamicMechanicalPowerOutput) for item in mechanical_outputs):
+            raise DynamicComponentContractError("Mechanical power outputs must use DynamicMechanicalPowerOutput.")
+        if len({item.machine_id for item in mechanical_outputs}) != len(mechanical_outputs):
+            raise DynamicComponentContractError("A component cannot publish mechanical power twice for one machine.")
         object.__setattr__(self, "derivatives", derivatives)
         object.__setattr__(self, "terminal_outputs", outputs)
+        object.__setattr__(self, "mechanical_power_outputs", mechanical_outputs)
 
 
 @dataclass(frozen=True, slots=True)
@@ -420,6 +470,10 @@ def validate_component_evaluation(
     ]
     if len(output_keys) != len(set(output_keys)):
         raise DynamicComponentContractError("A component cannot publish a terminal output twice.")
+    if any(item.component_id != component.identity.component_id for item in evaluation.mechanical_power_outputs):
+        raise DynamicComponentContractError(
+            "Mechanical power output source identity must match the registered component identity."
+        )
 
 
 
@@ -1074,6 +1128,7 @@ __all__ = [
     "DynamicStageContext",
     "DynamicTerminalIdentity",
     "DynamicTerminalOutput",
+    "DynamicMechanicalPowerOutput",
     "DynamicCurrentBaseConversion",
     "DynamicConductorCurrentInjection",
     "DynamicPositiveSequenceCurrentInjection",
