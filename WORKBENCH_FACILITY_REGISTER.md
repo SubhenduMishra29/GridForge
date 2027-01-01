@@ -1052,3 +1052,10 @@ The existing Protection TCC panel now invokes only an explicitly selected, avail
 
 
 TCC provider selector refresh is re-entrancy guarded: discovery updates descriptors without recursively triggering panel refresh, while an explicit user provider choice triggers a single recalculation/projection refresh. Source-only; visual acceptance remains pending.
+
+
+### Madhuri PR #231 — transformer telemetry and RTD tranche
+
+Integrated the distinct transformer plugin domain modules: transformer family/construction profile, immutable telemetry catalogue/sample/snapshot contracts, fail-closed binding to canonical Core MeasurementChannels, and Pt100/Pt1000 RTD observation normalization with commissioning/calibration evidence. Host publication uses the existing Application MeasurementChannelService and project lifecycle; host instrumentation lookup is adapted to Application.project_instrumentation / Core ProjectInstrumentationCollection. No parallel channel authority or unauthenticated publication path was introduced.
+
+The Core physical-source/interface/installation model, canonical MeasurementSourceReference, ProjectInstrumentationCollection, physical-source MeasurementChannel fields/provisioning, candidate activation validation, trusted producer ingress and project persistence are already implemented in #2022 under the target architecture. Madhuri's older alternate Application instrumentation owner and older MeasurementChannelService patch were not copied. Remaining #231 work: generator dynamics integration, dynamics assembly contracts, and any missing transformer source/telemetry host handoff discovered in subsequent source tracing. This tranche is source-only and not runtime accepted.
