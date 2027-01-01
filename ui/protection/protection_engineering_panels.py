@@ -167,6 +167,26 @@ class ProtectionTCCPanel(QGroupBox):
         self._edit_button.setAccessibleDescription("Edit pickup, IEC or IEEE curve family and time dial using the canonical Protection configuration command.")
         self._edit_button.setEnabled(False)
         self._edit_button.clicked.connect(self._edit_selected_settings)
+        self._provider_selector = QComboBox(self)
+        self._provider_selector.setObjectName("ProtectionTCCProviderSelector")
+        self._provider_selector.setAccessibleName("Registered TCC device provider")
+        self._provider_selector.setAccessibleDescription(
+            "Discover explicitly registered plugin providers and inspect their declared device-family capabilities. "
+            "A curve is not calculated until an exact SLD device identity, configuration revision and validated inputs are bound."
+        )
+        self._provider_summary = QLabel(
+            "No plugin TCC provider has been discovered.", self
+        )
+        self._provider_summary.setWordWrap(True)
+        _accessible(
+            self._provider_summary,
+            "TCC provider discovery status",
+            "Shows registered provider identity, version, plugin ownership and declared device families without inventing device characteristics.",
+            focusable=False,
+        )
+        self._provider_selector.currentIndexChanged.connect(
+            self._provider_selection_changed
+        )
         self._scenario_read_diagnostic: str | None = None
         self._chart = QChart()
         self._chart.setTitle("IEC 60255 / IEEE C37.112 inverse-time characteristics")
@@ -202,6 +222,8 @@ class ProtectionTCCPanel(QGroupBox):
         layout.addWidget(self._summary)
         layout.addWidget(self._edit_selector)
         layout.addWidget(self._edit_button)
+        layout.addWidget(self._provider_selector)
+        layout.addWidget(self._provider_summary)
         self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
         self._phase_checkbox.setChecked(True)
         self._phase_checkbox.setAccessibleName("Show phase overcurrent TCC curves")
@@ -297,6 +319,87 @@ class ProtectionTCCPanel(QGroupBox):
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
+
+    def _refresh_provider_discovery(self) -> None:
+        """Project Application-owned plugin provider descriptors into this TCC view."""
+        if self._disposed or self._application is None:
+            return
+        registry = getattr(self._application, "tcc_provider_registry", None)
+        descriptors_reader = getattr(registry, "descriptors", None)
+        previous = self._provider_selector.currentData()
+        descriptors: tuple[Any, ...] = ()
+        diagnostic = None
+        if callable(descriptors_reader):
+            try:
+                descriptors = tuple(descriptors_reader())
+            except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+                diagnostic = f"Provider discovery unavailable: {type(exc).__name__}: {exc}"
+        self._provider_selector.blockSignals(True)
+        self._provider_selector.clear()
+        self._provider_selector.addItem("Registered TCC providers", None)
+        for descriptor in descriptors:
+            provider_id = str(getattr(descriptor, "provider_id", "")).strip()
+            if not provider_id:
+                continue
+            version = str(getattr(descriptor, "provider_version", "unknown"))
+            families = tuple(sorted(
+                str(getattr(item, "value", item))
+                for item in (getattr(descriptor, "supported_families", ()) or ())
+            ))
+            label = f"{provider_id} · v{version} · {', '.join(families) or 'no declared families'}"
+            self._provider_selector.addItem(label, provider_id)
+        if isinstance(previous, str):
+            index = self._provider_selector.findData(previous)
+            if index >= 0:
+                self._provider_selector.setCurrentIndex(index)
+        self._provider_selector.blockSignals(False)
+        if diagnostic:
+            self._provider_summary.setText(diagnostic)
+        elif not descriptors:
+            self._provider_summary.setText(
+                "No plugin TCC providers are registered. Built-in ANSI 51/51N read models remain available through the existing curve view."
+            )
+        else:
+            self._provider_selection_changed(self._provider_selector.currentIndex())
+
+    def _provider_selection_changed(self, index: int) -> None:
+        if self._disposed:
+            return
+        provider_id = self._provider_selector.itemData(index)
+        if not isinstance(provider_id, str) or not provider_id:
+            if self._provider_selector.count() <= 1:
+                self._provider_summary.setText(
+                    "No plugin TCC provider is registered. Built-in ANSI 51/51N curves remain available."
+                )
+            else:
+                self._provider_summary.setText(
+                    "Select a registered provider to inspect its declared device-family capabilities."
+                )
+            return
+        registry = getattr(self._application, "tcc_provider_registry", None)
+        descriptor_reader = getattr(registry, "descriptor", None)
+        if not callable(descriptor_reader):
+            self._provider_summary.setText(
+                "Application TCC provider registry is unavailable."
+            )
+            return
+        try:
+            descriptor = descriptor_reader(provider_id)
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._provider_summary.setText(
+                f"Provider descriptor unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        families = ", ".join(sorted(
+            str(getattr(item, "value", item))
+            for item in (getattr(descriptor, "supported_families", ()) or ())
+        )) or "none"
+        self._provider_summary.setText(
+            f"Provider {descriptor.provider_id} v{descriptor.provider_version} "
+            f"from plugin {descriptor.plugin_id}; declared families: {families}. "
+            "Provider calculation remains gated until an exact SLD device identity, "
+            "configuration revision and validated provider inputs are available."
+        )
 
     def _edit_selected_settings(self) -> None:
         if self._disposed or self._application is None:
@@ -620,6 +723,7 @@ class ProtectionTCCPanel(QGroupBox):
     def refresh(self) -> None:
         if self._disposed:
             return
+        self._refresh_provider_discovery()
         self._table.setRowCount(0)
         self._chart.removeAllSeries()
         self._clear_curve_controls()
