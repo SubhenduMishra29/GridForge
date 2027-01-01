@@ -15,14 +15,22 @@ class TCCDeviceConfigurationCommandHandlers:
 
     def __init__(self, service, *, scope_provider: Callable[[], tuple[str, int] | None],
                  authorization_provider=None, provider_registry_provider=None,
-                 association_validator=None) -> None:
-        if service is None or not callable(scope_provider):
-            raise ValueError("TCC service and active project scope provider are required.")
+                 association_validator=None,
+                 workbench_mode_provider: Callable[[], object]) -> None:
+        if service is None or not callable(scope_provider) or not callable(workbench_mode_provider):
+            raise ValueError("TCC service, active project scope and workbench mode providers are required.")
         self._service = service
         self._scope_provider = scope_provider
         self._authorization_provider = authorization_provider
         self._provider_registry_provider = provider_registry_provider
         self._association_validator = association_validator
+        self._workbench_mode_provider = workbench_mode_provider
+
+    def _require_edit_mode(self) -> None:
+        from .workbench_mode import WorkbenchMode
+
+        if self._workbench_mode_provider() is not WorkbenchMode.EDIT:
+            raise RuntimeError("TCC configuration lifecycle commands are unavailable in Study Mode.")
 
     def handlers(self) -> Mapping[str, object]:
         return {
@@ -44,6 +52,7 @@ class TCCDeviceConfigurationCommandHandlers:
         return ApplicationResult.success_result(value=value, message=message)
 
     def create(self, command, context, transaction):
+        self._require_edit_mode()
         project_id, generation = self._scope(command)
         value = self._service.create_configuration(
             command.payload["configuration"], project_id=project_id,
@@ -52,6 +61,7 @@ class TCCDeviceConfigurationCommandHandlers:
         return self._success(value, "TCC device configuration created as draft.")
 
     def update(self, command, context, transaction):
+        self._require_edit_mode()
         project_id, generation = self._scope(command)
         value = self._service.update_configuration(
             command.payload["configuration"], expected_revision=command.payload["expected_revision"],
@@ -60,6 +70,7 @@ class TCCDeviceConfigurationCommandHandlers:
         return self._success(value, "TCC device configuration draft updated.")
 
     def commission(self, command, context, transaction):
+        self._require_edit_mode()
         project_id, generation = self._scope(command)
         registry = self._provider_registry_provider() if self._provider_registry_provider else None
         value = self._service.commission_configuration(
@@ -71,6 +82,7 @@ class TCCDeviceConfigurationCommandHandlers:
         return self._success(value, "TCC device configuration commissioned with trusted authorization.")
 
     def revoke(self, command, context, transaction):
+        self._require_edit_mode()
         project_id, generation = self._scope(command)
         value = self._service.revoke_configuration(
             command.payload["configuration_id"], expected_revision=command.payload["expected_revision"],

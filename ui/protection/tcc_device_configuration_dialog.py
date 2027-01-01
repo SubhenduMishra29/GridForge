@@ -1,8 +1,8 @@
 """Provider-schema-driven TCC device configuration draft editor.
 
-This view captures only exact provider-declared settings and provenance supplied
-by the engineer. It never synthesizes device ratings, manufacturer data, curve
-coefficients or commissioning authorization.
+This view creates or edits one exact draft using provider-declared settings and
+engineer-supplied provenance. It never synthesizes device ratings, manufacturer
+data, curve coefficients or commissioning authorization.
 """
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ from ui.styling.presentation_style import resolve_style_tokens
 
 
 class TCCDeviceConfigurationDialog(QDialog):
-    """Create a project-scoped draft using one provider's exact family schema."""
+    """Create or edit a project-scoped draft using its exact provider family schema."""
 
     def __init__(
         self, *, application: Any, equipment_id: str, device_family: Any,
-        protection_element_id: str, parent: QWidget | None = None,
+        protection_element_id: str, configuration: Any | None = None,
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         from core.protection.tcc_provider_contract import TCCDeviceFamily
@@ -38,11 +39,24 @@ class TCCDeviceConfigurationDialog(QDialog):
         self._equipment_id = equipment_id.strip()
         self._family = device_family
         self._protection_element_id = protection_element_id.strip()
+        self._existing_configuration = configuration
         lifecycle = application.project_lifecycle
         context = lifecycle.context
         if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None:
             raise RuntimeError("TCC configuration requires an active project.")
         self._scope = (str(context.project_id), int(lifecycle.activation_generation))
+        if configuration is not None:
+            from core.protection.tcc_device_configuration import TCCConfigurationStatus
+            if (
+                configuration.project_id != self._scope[0]
+                or configuration.equipment_id != self._equipment_id
+                or configuration.device_family != device_family.value
+                or configuration.protection_element_id != self._protection_element_id
+                or configuration.status is not TCCConfigurationStatus.DRAFT
+            ):
+                raise ValueError(
+                    "Only the exact active-project draft for this equipment, family and Protection function can be edited."
+                )
         self._registry = application.tcc_provider_registry
         self._descriptors = tuple(
             item for item in self._registry.descriptors()
@@ -54,11 +68,15 @@ class TCCDeviceConfigurationDialog(QDialog):
         self._text_edits: dict[str, QLineEdit] = {}
         self._metadata: dict[str, QLineEdit] = {}
         self._evidence_edits: dict[str, QLineEdit] = {}
-        self.setWindowTitle(f"TCC device configuration — {device_family.value}")
+        self.setWindowTitle(
+            f"Edit TCC device configuration — {device_family.value}"
+            if configuration is not None else
+            f"TCC device configuration — {device_family.value}"
+        )
         self.setAccessibleName("TCC device configuration draft editor")
         self.setAccessibleDescription(
-            "Create a draft TCC configuration from the selected provider's exact typed family schema. "
-            "Only supplied equipment identity, settings and evidence are accepted."
+            "Create or edit one exact draft from the selected provider's typed family schema. "
+            "Equipment and Protection-function identity remain fixed; only supplied settings and evidence are accepted."
         )
         tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
@@ -125,12 +143,126 @@ class TCCDeviceConfigurationDialog(QDialog):
         layout.addWidget(buttons)
         self._save_button = buttons.button(QDialogButtonBox.StandardButton.Save)
         self._rebuild_schema_fields()
+        if configuration is not None:
+            self._populate_existing_configuration(configuration)
         if not self._descriptors:
             self._status.setText(
                 "No available provider declares a typed input schema for this family. "
                 "Draft creation is disabled; no generic or guessed settings are offered."
             )
             self._save_button.setEnabled(False)
+
+    def _populate_existing_configuration(self, configuration: Any) -> None:
+        """Load one exact draft without flattening mixed per-input provenance."""
+        provider_index = self._provider.findData(configuration.provider_id)
+        if provider_index < 0:
+            self._status.setText(
+                "This draft's exact provider is no longer available with its declared family schema; "
+                "editing is blocked rather than migrating provider identity implicitly."
+            )
+            self._save_button.setEnabled(False)
+            return
+        self._provider.setCurrentIndex(provider_index)
+        self._provider.setEnabled(False)
+        descriptor = self._descriptor_by_id[configuration.provider_id]
+        if (
+            descriptor.provider_version != configuration.provider_version
+            or descriptor.plugin_id != configuration.plugin_id
+        ):
+            self._status.setText(
+                "The draft's exact provider version or plugin identity has changed; "
+                "editing is blocked until a controlled successor/recommissioning workflow is used."
+            )
+            self._save_button.setEnabled(False)
+            return
+        contract = next(
+            (item for item in descriptor.input_contracts if item.device_family is self._family),
+            None,
+        )
+        if contract is None:
+            self._status.setText("The draft's original provider input contract is unavailable; editing is blocked.")
+            self._save_button.setEnabled(False)
+            return
+
+        configured_inputs = {item.name: item for item in configuration.inputs}
+        if set(configured_inputs) != set(self._scalar_edits):
+            self._status.setText(
+                "The draft input schema differs from the provider's current schema; "
+                "editing is blocked to prevent silent setting loss."
+            )
+            self._save_button.setEnabled(False)
+            return
+        for name, edit in self._scalar_edits.items():
+            edit.setText(format(configured_inputs[name].value, ".17g"))
+
+        configured_attributes = {item.name: item.value for item in configuration.attributes}
+        if set(configured_attributes) != set(self._text_edits):
+            self._status.setText(
+                "The draft text-attribute schema differs from the provider's current schema; "
+                "editing is blocked to prevent silent attribute loss."
+            )
+            self._save_button.setEnabled(False)
+            return
+        for name, edit in self._text_edits.items():
+            edit.setText(configured_attributes[name])
+
+        for name, value in (
+            ("manufacturer", configuration.manufacturer or ""),
+            ("model", configuration.model or ""),
+            ("characteristic_id", configuration.characteristic_id),
+            ("catalogue_revision", configuration.catalogue_revision or ""),
+        ):
+            self._metadata[name].setText(value)
+
+        source_kinds = {item.source_kind for item in configuration.inputs}
+        evidence_sets = {tuple(item.evidence_ids) for item in configuration.inputs}
+        if len(source_kinds) != 1 or len(evidence_sets) != 1:
+            self._status.setText(
+                "This draft uses different provenance across scalar inputs. "
+                "The current editor cannot flatten per-input evidence; editing is blocked."
+            )
+            self._save_button.setEnabled(False)
+            return
+        source_kind = next(iter(source_kinds))
+        source_index = self._source_kind.findData(source_kind.value)
+        if source_index < 0:
+            self._status.setText("The draft source kind is not supported by this editor.")
+            self._save_button.setEnabled(False)
+            return
+        self._source_kind.setCurrentIndex(source_index)
+        evidence_ids = next(iter(evidence_sets))
+        configured_evidence_ids = {item.evidence_id for item in configuration.evidence}
+        if len(evidence_ids) > 1 or configured_evidence_ids != set(evidence_ids):
+            self._status.setText(
+                "The draft contains multiple or unlinked evidence records. "
+                "The current editor cannot preserve that provenance; editing is blocked."
+            )
+            self._save_button.setEnabled(False)
+            return
+        if evidence_ids:
+            evidence = next(
+                (item for item in configuration.evidence if item.evidence_id == evidence_ids[0]),
+                None,
+            )
+            if evidence is None or evidence.source_kind is not source_kind:
+                self._status.setText("The draft's exact evidence record cannot be resolved; editing is blocked.")
+                self._save_button.setEnabled(False)
+                return
+            values = {
+                "evidence_id": evidence.evidence_id,
+                "document_title": evidence.document_title,
+                "document_revision": evidence.document_revision,
+                "page_reference": evidence.page_reference,
+                "locator": evidence.locator,
+                "source_uri": evidence.source_uri or "",
+            }
+            for name, value in values.items():
+                self._evidence_edits[name].setText(value)
+        self._save_button.setText("Update draft")
+        self._status.setText(
+            f"Editing draft revision {configuration.configuration_revision}; "
+            "provider and equipment/Protection-function identity are fixed."
+        )
 
     def _rebuild_schema_fields(self, *_: Any) -> None:
         while self._schema_host.count():
@@ -253,11 +385,17 @@ class TCCDeviceConfigurationDialog(QDialog):
                 name=value.name, value=value.value, unit=value.unit,
                 source_kind=source_kind, evidence_ids=evidence_ids,
             ) for value in scalar_values)
+            existing = self._existing_configuration
             configuration = TCCDeviceConfiguration(
-                configuration_id=f"tcc-config-{uuid4()}",
+                configuration_id=(
+                    existing.configuration_id
+                    if existing is not None else f"tcc-config-{uuid4()}"
+                ),
                 project_id=self._scope[0], equipment_id=self._equipment_id,
                 protection_element_id=self._protection_element_id,
-                configuration_revision=1, device_family=self._family.value,
+                configuration_revision=(
+                    existing.configuration_revision + 1 if existing is not None else 1
+                ), device_family=self._family.value,
                 provider_id=descriptor.provider_id, provider_version=descriptor.provider_version,
                 plugin_id=descriptor.plugin_id, manufacturer=metadata["manufacturer"] or None,
                 model=metadata["model"] or None, characteristic_id=metadata["characteristic_id"],
@@ -266,10 +404,21 @@ class TCCDeviceConfigurationDialog(QDialog):
                     TCCConfiguredTextInput(item.name, item.value) for item in text_values
                 ), evidence=evidence,
             )
-            command = CreateTCCDeviceConfigurationCommand(
-                configuration=configuration, project_id=self._scope[0],
-                activation_generation=self._scope[1],
-            )
+            if existing is None:
+                command = CreateTCCDeviceConfigurationCommand(
+                    configuration=configuration, project_id=self._scope[0],
+                    activation_generation=self._scope[1],
+                )
+            else:
+                from core.application.commands.tcc_device_configuration_commands import (
+                    UpdateTCCDeviceConfigurationCommand,
+                )
+                command = UpdateTCCDeviceConfigurationCommand(
+                    configuration=configuration,
+                    expected_revision=existing.configuration_revision,
+                    project_id=self._scope[0],
+                    activation_generation=self._scope[1],
+                )
             result = self._application.execute(command)
             if not getattr(result, "success", False):
                 raise RuntimeError(str(getattr(result, "message", "Application rejected the TCC configuration command.")))

@@ -5074,7 +5074,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Apply the same composite identity to aggregate uniqueness, transactional replacement, draft creation and immutable update identity.
 - [x] Allow coordination snapshots to contain multiple curves for one device when function identities are distinct; retain duplicate function and device/function rejection.
 - [x] Display Protection-function identity on each TCC coordination curve.
-- [ ] Review configuration dialog/listing behavior for existing draft/commissioned 51 and 51N records and expose clear per-function status/edit actions.
+- [x] Review configuration dialog/listing behavior for existing draft/commissioned 51 and 51N records and expose clear per-function status/edit/commission/revoke actions (WB-129).
 - [ ] Add focused identity/persistence/undo tests and complete GUI, project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run here.
 
 - [x] Merge WB-128 multi-function TCC identity into canonical #2022 via PR #2240 (`de2ab91726d124e39491b0c48f299aa31495a465`).
+
+## WB-129 — TCC per-function configuration lifecycle UI
+- [x] Expose detached active-project TCC configuration records through the Application read facade.
+- [x] List exact per-function TCC records and show draft/commissioned/revoked status, revision, provider, characteristic and evidence counts in the existing Protection TCC panel.
+- [x] Add revision-fenced editing for exact drafts; preserve provider and equipment/Protection-function identity.
+- [x] Add trusted commissioning and revocation actions; revocation requires an explicit reason. Commissioning requires evidence for every scalar input and is blocked in both UI and Application service when evidence is missing.
+- [x] Retain revoked records as immutable history and permit one successor draft for the same equipment/family/function after revocation.
+- [ ] Extend editor to preserve distinct evidence/source records per scalar input; mixed/unlinked evidence drafts are currently read-only in this editor.
+- [ ] Add focused tests for draft edit/revision fencing, trusted commission/revoke, undo, persistence and successor history; complete GUI/accessibility/project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Enforce Edit Mode at the Application command-handler boundary for create, update, commission and revoke; UI disabled states are not the sole authorization boundary.
