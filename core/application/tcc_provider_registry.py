@@ -207,6 +207,29 @@ class TCCProviderRegistry:
             raise TCCProviderResolutionError(
                 "TCC result provider identity/version does not match the registered provider."
             )
+        expected_provenance = (
+            ("request_device_id", request.device_id),
+            ("request_project_id", request.project_id),
+            ("request_configuration_revision", request.configuration_revision),
+            ("request_device_family", request.device_family),
+            ("request_manufacturer", request.manufacturer),
+            ("request_equipment_model", request.equipment_model),
+            ("request_characteristic_id", request.characteristic_id),
+            ("request_catalogue_revision", request.catalogue_revision),
+        )
+        mismatches = tuple(
+            field for field, expected in expected_provenance
+            if getattr(result, field) != expected
+        )
+        if mismatches:
+            raise TCCProviderResolutionError(
+                "TCC result is not bound to the exact request; missing or mismatched "
+                "provenance: " + ", ".join(mismatches) + "."
+            )
+        if request.characteristic_id is not None and result.characteristic_id != request.characteristic_id:
+            raise TCCProviderResolutionError(
+                "TCC provider returned a different characteristic from the exact requested catalogue key."
+            )
         return result
 
 
