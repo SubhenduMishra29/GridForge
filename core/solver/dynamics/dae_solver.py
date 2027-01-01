@@ -1022,9 +1022,9 @@ class DAESolver:
         time = self._validate_time(time)
         dt = self._validate_dt(dt)
         new_time = time + dt
-        self._active_step_interval_s = dt
         if not np.isfinite(new_time):
             raise DAEConfigurationError("Integration endpoint time must remain finite.")
+        self._active_step_interval_s = dt
 
         # --------------------------------------------------------------
         # Full derivative callback.
