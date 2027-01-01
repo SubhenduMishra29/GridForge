@@ -299,14 +299,6 @@ class TCCDeviceConfigurationDialog(QDialog):
             ("Standard publication", "standard_publication"),
             ("Commissioning test", "commissioning_test"),
         )
-        evidence_fields = (
-            ("evidence_id", "Exact evidence identity (must match provider source ID)"),
-            ("document_title", "Evidence document title"),
-            ("document_revision", "Evidence document revision"),
-            ("page_reference", "Page / clause reference"),
-            ("locator", "Table / figure / row locator"),
-            ("source_uri", "Source URI (optional)"),
-        )
         for definition in contract.inputs:
             group = QGroupBox(f"{definition.label} ({definition.unit})", self)
             group_form = QFormLayout(group)
@@ -329,14 +321,25 @@ class TCCDeviceConfigurationDialog(QDialog):
                 source_selector.addItem(label, value)
             group_form.addRow("Source kind", source_selector)
 
-            fields: dict[str, Any] = {"source_kind": source_selector}
-            for field_name, label in evidence_fields:
-                edit = QLineEdit(group)
-                edit.setObjectName(f"TCCEvidence_{definition.name}_{field_name}")
-                edit.setAccessibleName(f"{label} for {definition.label}")
-                fields[field_name] = edit
-                group_form.addRow(label, edit)
-            self._input_provenance_edits[definition.name] = fields
+            evidence_host = QWidget(group)
+            evidence_layout = QVBoxLayout(evidence_host)
+            evidence_layout.setContentsMargins(0, 0, 0, 0)
+            group_form.addRow("Evidence records", evidence_host)
+            add_evidence_button = QPushButton("Add evidence record…", group)
+            add_evidence_button.setAccessibleName(f"Add evidence record for {definition.label}")
+            add_evidence_button.setAccessibleDescription(
+                "Add another independently identified evidence document for this exact scalar input."
+            )
+            add_evidence_button.clicked.connect(
+                lambda _checked=False, name=definition.name: self._add_input_evidence_row(name)
+            )
+            group_form.addRow("", add_evidence_button)
+            self._input_provenance_edits[definition.name] = {
+                "source_kind": source_selector,
+                "evidence_rows": [],
+                "evidence_layout": evidence_layout,
+                "evidence_host": evidence_host,
+            }
             self._schema_host.addWidget(group)
 
         if contract.text_inputs:
@@ -349,6 +352,62 @@ class TCCDeviceConfigurationDialog(QDialog):
                 self._text_edits[name] = edit
             self._schema_host.addLayout(text_form)
         self._save_button.setEnabled(True)
+
+    def _add_input_evidence_row(self, input_name: str, evidence: Any | None = None) -> None:
+        """Add one independent evidence record editor for a provider scalar input."""
+        provenance = self._input_provenance_edits.get(input_name)
+        if provenance is None:
+            return
+        row_widget = QWidget(provenance["evidence_host"])
+        row_layout = QVBoxLayout(row_widget)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        form = QFormLayout()
+        row_layout.addLayout(form)
+        fields: dict[str, Any] = {"widget": row_widget}
+        for field_name, label in (
+            ("evidence_id", "Exact evidence identity (provider source ID)"),
+            ("document_title", "Document title"),
+            ("document_revision", "Document revision"),
+            ("page_reference", "Page / clause"),
+            ("locator", "Table / figure / row locator"),
+            ("source_uri", "Source URI (optional)"),
+        ):
+            edit = QLineEdit(row_widget)
+            edit.setObjectName(
+                f"TCCEvidence_{input_name}_{len(provenance['evidence_rows'])}_{field_name}"
+            )
+            edit.setAccessibleName(f"{label} for {input_name}")
+            fields[field_name] = edit
+            form.addRow(label, edit)
+        remove_button = QPushButton("Remove this evidence record", row_widget)
+        remove_button.setAccessibleName(f"Remove evidence record for {input_name}")
+        remove_button.clicked.connect(
+            lambda _checked=False, name=input_name, row=fields: self._remove_input_evidence_row(name, row)
+        )
+        row_layout.addWidget(remove_button)
+        if evidence is not None:
+            values = {
+                "evidence_id": evidence.evidence_id,
+                "document_title": evidence.document_title,
+                "document_revision": evidence.document_revision,
+                "page_reference": evidence.page_reference,
+                "locator": evidence.locator,
+                "source_uri": evidence.source_uri or "",
+            }
+            for field_name, value in values.items():
+                fields[field_name].setText(value)
+        provenance["evidence_rows"].append(fields)
+        provenance["evidence_layout"].addWidget(row_widget)
+
+    def _remove_input_evidence_row(self, input_name: str, row: dict[str, Any]) -> None:
+        provenance = self._input_provenance_edits.get(input_name)
+        if provenance is None:
+            return
+        try:
+            provenance["evidence_rows"].remove(row)
+        except ValueError:
+            return
+        row["widget"].deleteLater()
 
     def _save_draft(self) -> None:
         from core.application.commands.tcc_device_configuration_commands import CreateTCCDeviceConfigurationCommand
