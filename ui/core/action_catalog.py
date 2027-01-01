@@ -76,7 +76,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("view.equipment_browser", "Equipment Browser", "Open the equipment browser.", icon_id="equipment_browser", category="workspace"),
     ActionDefinition("control.panel", "Control Workspace", "Activate the Control workspace.", category="workspace"),
     ActionDefinition("protection.panel", "Protection Workspace", "Activate the Protection workspace.", category="workspace"),
-    ActionDefinition("study.cases", "Study Cases", "Open Study Cases.", category="study"),
+    ActionDefinition("study.cases", "Study Cases", "Open Study Cases.", icon_id="studies", category="study"),
     ActionDefinition("help.command_palette", "Command Palette", "Search and run canonical GridForge actions.", shortcut="Ctrl+K", icon_id="command_palette", category="help"),
     ActionDefinition("help.getting_started", "Getting Started", "Open the guided electrical engineering workflow.", icon_id="getting_started", category="help"),
     ActionDefinition("help.about", "About GridForge", "About GridForge V2.", icon_id="about", category="help"),
