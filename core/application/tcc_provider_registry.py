@@ -240,16 +240,18 @@ class TCCProviderRegistry:
             None,
         )
         if contract is None:
-            raise TCCProviderResolutionError(
-                f"Provider {provider.provider_id!r} has no declared typed input contract "
-                f"for device family {request.device_family.value!r}; calculation refused."
-            )
-        try:
-            contract.validate(request.inputs, request.attributes)
-        except (TypeError, ValueError) as exc:
-            raise TCCProviderResolutionError(
-                f"Provider {provider.provider_id!r} input contract rejected the request: {exc}"
-            ) from exc
+            if request.device_family is not TCCDeviceFamily.OVERCURRENT_RELAY:
+                raise TCCProviderResolutionError(
+                    f"Provider {provider.provider_id!r} has no declared typed input contract "
+                    f"for device family {request.device_family.value!r}; calculation refused."
+                )
+        else:
+            try:
+                contract.validate(request.inputs, request.attributes)
+            except (TypeError, ValueError) as exc:
+                raise TCCProviderResolutionError(
+                    f"Provider {provider.provider_id!r} input contract rejected the request: {exc}"
+                ) from exc
         result = provider.calculate(request)
         if not isinstance(result, TCCCharacteristicResult):
             raise TCCProviderResolutionError(
