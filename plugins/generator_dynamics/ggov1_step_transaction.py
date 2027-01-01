@@ -20,18 +20,23 @@ class GGOV1AcceptedStepCheckpoint:
     sample_index: int
     simulation_time_s: float
     selected_fuel_command_pu: float
+    governor_output_feedback_pu: float = 0.0
 
     def __post_init__(self) -> None:
         if isinstance(self.sample_index, bool) or not isinstance(self.sample_index, int) or self.sample_index < 0:
             raise ValueError("sample_index must be a non-negative integer")
         time = float(self.simulation_time_s)
         command = float(self.selected_fuel_command_pu)
+        feedback = float(self.governor_output_feedback_pu)
+        if not math.isfinite(feedback):
+            raise ValueError("governor_output_feedback_pu must be finite")
         if not math.isfinite(time) or time < 0.0:
             raise ValueError("simulation_time_s must be finite and non-negative")
         if not math.isfinite(command):
             raise ValueError("selected_fuel_command_pu must be finite")
         object.__setattr__(self, "simulation_time_s", time)
         object.__setattr__(self, "selected_fuel_command_pu", command)
+        object.__setattr__(self, "governor_output_feedback_pu", feedback)
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +46,7 @@ class GGOV1StepAttempt:
     base: GGOV1AcceptedStepCheckpoint
     candidate_time_s: float
     candidate_selected_fuel_command_pu: float
+    candidate_governor_output_feedback_pu: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.base, GGOV1AcceptedStepCheckpoint):
@@ -53,6 +59,11 @@ class GGOV1StepAttempt:
             raise ValueError("candidate_selected_fuel_command_pu must be finite")
         object.__setattr__(self, "candidate_time_s", time)
         object.__setattr__(self, "candidate_selected_fuel_command_pu", command)
+        if self.candidate_governor_output_feedback_pu is not None:
+            feedback = float(self.candidate_governor_output_feedback_pu)
+            if not math.isfinite(feedback):
+                raise ValueError("candidate_governor_output_feedback_pu must be finite")
+            object.__setattr__(self, "candidate_governor_output_feedback_pu", feedback)
 
     def accept(self) -> GGOV1AcceptedStepCheckpoint:
         """Commit candidate discrete feedback after host solver acceptance."""
@@ -60,6 +71,11 @@ class GGOV1StepAttempt:
             sample_index=self.base.sample_index + 1,
             simulation_time_s=self.candidate_time_s,
             selected_fuel_command_pu=self.candidate_selected_fuel_command_pu,
+            governor_output_feedback_pu=(
+                self.base.governor_output_feedback_pu
+                if self.candidate_governor_output_feedback_pu is None
+                else self.candidate_governor_output_feedback_pu
+            ),
         )
 
     def reject(self) -> GGOV1AcceptedStepCheckpoint:
@@ -73,6 +89,7 @@ def begin_ggov1_step_attempt(
     candidate_time_s: float,
     candidate_selected_fuel_command_pu: float,
     expected_start_time_s: float,
+    candidate_governor_output_feedback_pu: float | None = None,
 ) -> GGOV1StepAttempt:
     """Create an attempt only when the host begins at the committed boundary."""
     if not isinstance(checkpoint, GGOV1AcceptedStepCheckpoint):
@@ -86,6 +103,7 @@ def begin_ggov1_step_attempt(
         base=checkpoint,
         candidate_time_s=candidate_time_s,
         candidate_selected_fuel_command_pu=candidate_selected_fuel_command_pu,
+        candidate_governor_output_feedback_pu=candidate_governor_output_feedback_pu,
     )
 
 
