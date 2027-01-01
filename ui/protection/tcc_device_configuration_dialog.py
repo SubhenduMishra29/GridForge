@@ -165,6 +165,16 @@ class TCCDeviceConfigurationDialog(QDialog):
         self._provider.setCurrentIndex(provider_index)
         self._provider.setEnabled(False)
         descriptor = self._descriptor_by_id[configuration.provider_id]
+        if (
+            descriptor.provider_version != configuration.provider_version
+            or descriptor.plugin_id != configuration.plugin_id
+        ):
+            self._status.setText(
+                "The draft's exact provider version or plugin identity has changed; "
+                "editing is blocked until a controlled successor/recommissioning workflow is used."
+            )
+            self._save_button.setEnabled(False)
+            return
         contract = next(
             (item for item in descriptor.input_contracts if item.device_family is self._family),
             None,
