@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from core.network.physical_conductor_topology import PhysicalConductorTopologySnapshot
+from core.network.topology_snapshot import TopologySnapshot
 
 import numpy as np
 
@@ -246,6 +247,7 @@ class SequenceNetworkSnapshot:
     transformer_zero_shunts: tuple[SequenceTransformerZeroShuntSnapshot, ...] = ()
     transformer_zero_two_bus_stamps: tuple[SequenceTransformerZeroTwoBusSnapshot, ...] = ()
     physical_conductor_topology: PhysicalConductorTopologySnapshot | None = None
+    topology_snapshot: TopologySnapshot | None = None
     physical_conductor_impedances: Any | None = None
     physical_conductor_impedance_diagnostics: tuple[str, ...] = ()
 
@@ -287,6 +289,22 @@ class SequenceNetworkSnapshot:
                 if self.bus_ids[stamp.hv_bus_index] != stamp.hv_bus_id or self.bus_ids[stamp.lv_bus_index] != stamp.lv_bus_id:
                     raise ValueError("Yg-Yg transformer Bus identity does not match bus_ids.")
         object.__setattr__(self, "transformer_zero_two_bus_stamps", two_bus_stamps)
+        topology_snapshot = self.topology_snapshot
+        if topology_snapshot is not None:
+            if not isinstance(topology_snapshot, TopologySnapshot):
+                raise TypeError("topology_snapshot must be a canonical immutable TopologySnapshot.")
+            if tuple(topology_snapshot.bus_ids) != self.bus_ids:
+                raise ValueError("Sequence snapshot Bus identities do not match canonical topology provenance.")
+            if self.physical_conductor_topology is not None and (
+                topology_snapshot.project_id,
+                topology_snapshot.activation_generation,
+                topology_snapshot.topology_revision,
+            ) != (
+                self.physical_conductor_topology.project_id,
+                self.physical_conductor_topology.activation_generation,
+                self.physical_conductor_topology.topology_revision,
+            ):
+                raise ValueError("Sequence and physical-conductor topology provenance do not match.")
         conductor_topology = self.physical_conductor_topology
         if conductor_topology is not None:
             if not isinstance(conductor_topology, PhysicalConductorTopologySnapshot):
@@ -355,7 +373,7 @@ class SequenceNetworkSnapshot:
                     raise ValueError("Source snapshot bus identity does not match bus_ids.")
 
     @classmethod
-    def from_sequence_network(cls, sequence_network: Any, *, bus_ids: tuple[str, ...] = (), branches: tuple[SequenceBranchSnapshot, ...] = (), sources: tuple[SequenceSourceSnapshot, ...] = ()) -> "SequenceNetworkSnapshot":
+    def from_sequence_network(cls, sequence_network: Any, *, bus_ids: tuple[str, ...] = (), branches: tuple[SequenceBranchSnapshot, ...] = (), sources: tuple[SequenceSourceSnapshot, ...] = (), topology_snapshot: TopologySnapshot | None = None) -> "SequenceNetworkSnapshot":
         """Detach all supported sequence data from a preparation container."""
         if sequence_network is None:
             raise ValueError("Sequence network cannot be None.")
@@ -369,6 +387,7 @@ class SequenceNetworkSnapshot:
             bus_ids=bus_ids,
             branches=branches,
             sources=sources,
+            topology_snapshot=topology_snapshot,
             unavailable_bus_indices=dict(getattr(sequence_network, "unavailable_bus_indices", {})),
             physical_conductor_topology=getattr(sequence_network, "physical_conductor_topology", None),
             physical_conductor_impedances=getattr(sequence_network, "physical_conductor_impedances", None),
