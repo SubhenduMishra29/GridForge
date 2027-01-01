@@ -76,25 +76,38 @@ class TCCDeviceConfigurationService:
                 raise RuntimeError("Stale TCC configuration replacement rejected.")
             if replacement == expected:
                 raise ValueError("TCC configuration replacement must change the current aggregate.")
-            current_by_key = {
-                (item.equipment_id, item.device_family, item.protection_element_id): item
-                for item in expected.devices
+            current_by_id = {
+                item.configuration_id: item for item in expected.devices
             }
-            replacement_by_key = {
-                (item.equipment_id, item.device_family, item.protection_element_id): item
-                for item in replacement.devices
+            replacement_by_id = {
+                item.configuration_id: item for item in replacement.devices
             }
-            removed = set(current_by_key) - set(replacement_by_key)
+            removed = set(current_by_id) - set(replacement_by_id)
             if removed:
                 raise ValueError(
-                    "TCC device configurations cannot be silently removed; revoke the exact record instead."
+                    "TCC configuration history cannot be silently removed; retain the exact record and revoke it."
                 )
-            for key, current_item in current_by_key.items():
-                next_item = replacement_by_key[key]
-                if next_item.configuration_id != current_item.configuration_id:
-                    raise ValueError("TCC configuration identity must remain stable across revisions.")
-                if next_item != current_item and next_item.configuration_revision != current_item.configuration_revision + 1:
+            for configuration_id, current_item in current_by_id.items():
+                next_item = replacement_by_id[configuration_id]
+                if (
+                    next_item.project_id != current_item.project_id
+                    or next_item.equipment_id != current_item.equipment_id
+                    or next_item.device_family != current_item.device_family
+                    or next_item.protection_element_id != current_item.protection_element_id
+                ):
+                    raise ValueError(
+                        "TCC configuration identity cannot change across revisions."
+                    )
+                if (
+                    next_item != current_item
+                    and next_item.configuration_revision != current_item.configuration_revision + 1
+                ):
                     raise ValueError("Changed TCC configuration must advance its revision by exactly one.")
+            for configuration_id in set(replacement_by_id) - set(current_by_id):
+                created = replacement_by_id[configuration_id]
+                from core.protection.tcc_device_configuration import TCCConfigurationStatus
+                if created.status is not TCCConfigurationStatus.DRAFT or created.configuration_revision != 1:
+                    raise ValueError("New TCC configuration history entries must begin as revision-one drafts.")
             self._configuration = replacement
 
             def undo() -> None:
@@ -124,14 +137,16 @@ class TCCDeviceConfigurationService:
         current = self.snapshot(project_id, activation_generation, detached=False)
         if configuration.project_id != project_id:
             raise ValueError("TCC configuration belongs to a different project.")
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
         if any(
             item.equipment_id == configuration.equipment_id
             and item.device_family == configuration.device_family
             and item.protection_element_id == configuration.protection_element_id
+            and item.status is not TCCConfigurationStatus.REVOKED
             for item in current.devices
         ):
             raise ValueError(
-                "A TCC configuration already exists for this exact equipment, device family and Protection function."
+                "An active TCC configuration already exists for this exact equipment, device family and Protection function."
             )
         replacement = TCCProjectConfiguration(project_id, current.devices + (configuration,))
         self.replace_configuration(current, replacement, project_id=project_id,
