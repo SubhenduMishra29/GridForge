@@ -79,10 +79,10 @@ class TCCDeviceConfigurationDialog(QDialog):
         self._form.addRow("Canonical equipment ID", QLabel(self._equipment_id, self))
         self._form.addRow("Protection function ID", QLabel(self._protection_element_id, self))
         for name, label in (
-            ("manufacturer", "Manufacturer / source owner"),
-            ("model", "Exact equipment model"),
+            ("manufacturer", "Manufacturer / source owner (optional for generic characteristics)"),
+            ("model", "Exact equipment model (optional for generic characteristics)"),
             ("characteristic_id", "Exact characteristic ID"),
-            ("catalogue_revision", "Catalogue / source revision"),
+            ("catalogue_revision", "Catalogue / source revision (optional for generic characteristics)"),
         ):
             edit = QLineEdit(self)
             edit.setObjectName(f"TCCConfig_{name}")
@@ -219,8 +219,14 @@ class TCCDeviceConfigurationDialog(QDialog):
             text_values = tuple(TCCTextInput(name, edit.text().strip()) for name, edit in self._text_edits.items())
             contract.validate(scalar_values, text_values)
             metadata = {name: edit.text().strip() for name, edit in self._metadata.items()}
-            if any(not value for value in metadata.values()):
-                raise ValueError("Manufacturer/source owner, exact model, characteristic ID and source revision are mandatory.")
+            if not metadata["characteristic_id"]:
+                raise ValueError("An exact characteristic ID is mandatory.")
+            catalogue_values = tuple(metadata[name] for name in ("manufacturer", "model", "catalogue_revision"))
+            if any(catalogue_values) and not all(catalogue_values):
+                raise ValueError(
+                    "Manufacturer, exact equipment model and catalogue/source revision must be supplied together; "
+                    "leave all three blank for a generic non-catalogue characteristic."
+                )
             source_kind = TCCInputSourceKind(self._source_kind.currentData())
             evidence = ()
             evidence_ids: tuple[str, ...] = ()
@@ -250,9 +256,9 @@ class TCCDeviceConfigurationDialog(QDialog):
                 protection_element_id=self._protection_element_id,
                 configuration_revision=1, device_family=self._family.value,
                 provider_id=descriptor.provider_id, provider_version=descriptor.provider_version,
-                plugin_id=descriptor.plugin_id, manufacturer=metadata["manufacturer"],
-                model=metadata["model"], characteristic_id=metadata["characteristic_id"],
-                catalogue_revision=metadata["catalogue_revision"],
+                plugin_id=descriptor.plugin_id, manufacturer=metadata["manufacturer"] or None,
+                model=metadata["model"] or None, characteristic_id=metadata["characteristic_id"],
+                catalogue_revision=metadata["catalogue_revision"] or None,
                 inputs=inputs, attributes=tuple(
                     TCCConfiguredTextInput(item.name, item.value) for item in text_values
                 ), evidence=evidence,
