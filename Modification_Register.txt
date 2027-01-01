@@ -26491,3 +26491,11 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 
 
 2027-01-01 | WB-136 Protection Zone end-to-end commissioning | Reconciled phase-domain Breaker pole-current evidence, Application-sealed ANSI 67 scenario phasors, exact feeder-root/ordered-CT associations, directional grading, per-scenario Breaker duty evidence and transactional commissioning preparation into #2022. WB-130 feeder root uses TopologyEndpointReference wrapping canonical EndpointReference; #2258 terminal-only duplicate is held. Source-only; numerical, tests, GUI, persistence, undo/redo and engineering acceptance pending.
+
+
+## #2022 mainline divergence reconciliation — 2027-01-01
+- Compare checkpoint: #2022 continuation was 3,041 commits ahead and 3 commits behind `main`, with merge base `6330c1bdd9372c98da2ffa7d25b50fa8ac430527`. The behind commits are `d3ea68c` (A3.19 instrumentation projection audit), `9475e11` (TCC settings dialog add), and `eaaf7eb` (removal of the misplaced default-branch copy).
+- The #2022 A3.19 audit is not an older copy: it adds the explicit equipment-local display index, separates it from physical terminal-block numbering, and records the canonical EndpointReference identity convention. Preserve the richer #2022 version; do not replace it with the shorter main version.
+- The add/remove TCC commits have no net file on `main`. #2022 intentionally contains its branch-local TCC settings dialog and the Protection panel integration that uses it. Preserve the branch implementation; do not apply the main deletion as a standalone change.
+- This is a source/tree reconciliation decision, not a Git ancestry update. The branch remains 3 commits behind by ancestry and #2022 remains open/Draft/unmerged. A safe mainline merge/rebase still requires a Git merge/update-branch operation with explicit conflict resolution; none was performed here.
+- Source-only boundary remains in force: no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run.
