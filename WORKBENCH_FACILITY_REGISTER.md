@@ -1220,3 +1220,16 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
+
+
+## WB-129 — bounded GGOV1 accepted transport-delay history — reconciled 2027-01-01
+- Accepted-boundary history retention is bounded independently per GGOV1 controller at the next-step cutoff `endpoint - Teng`.
+- The latest accepted sample at or before the cutoff is retained as the interpolation predecessor; all newer samples remain. If the cutoff predates the initial steady-state seed, that seed and the subsequent samples remain available.
+- Retention is staged with the existing controller checkpoint/history candidates and is published only after the complete DAE endpoint succeeds. This does not change rejected-step rollback semantics.
+- Source implementation only; focused transaction/interpolation tests and numerical/OEM/plant acceptance remain pending.
+
+## WB-131 — canonical switching topology in short-circuit snapshots — reconciled 2027-01-01
+- `ShortCircuitPreparation` passes the captured canonical Core `TopologySnapshot` into the detached `SequenceNetworkSnapshot`.
+- The sequence snapshot retains typed conductive switching-edge identities and validates canonical Bus identity plus project/activation/topology provenance against the physical-conductor snapshot.
+- Conductive-edge preservation is evidence transport only; it does not infer individual Breaker current, resolve ambiguous ideal-switch current division, or claim interrupting-duty / ANSI 67 commissioning acceptance.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
