@@ -1175,3 +1175,11 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Mechanical power is a stage-local replacement in the derivative call only. It is not committed as mutable component or Core state, so rejected integrator trial evaluations do not persist a value.
 - WB-125 remains open: control-only dynamic components without physical conductor injection need a separate provenance-bound stage contract. GGOV1 block-to-Core adaptation, turbine/system-base conversion and accepted-step-only feedback integration remain pending.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### WB-125 — injection-free control stage foundation (2027-01-01)
+- Added `DynamicControlComponentStageEvaluation`, a separate immutable contract from the electrical `DynamicComponentStageEvaluation`. It carries explicit project, activation generation, topology revision, system MVA base, stage time, exact global-state fingerprint, contexts and evaluations.
+- Control-only stage evaluations reject electrical terminal outputs; mechanical-power outputs must match exact component, project, activation, topology, time and system-base provenance.
+- Added the optional `component_control_stage_provider` to DAESolver. It runs after the ordinary algebraic network solution and must return a stage bound to the exact DAE state, time, accepted Bus-voltage solution and exact topology revision.
+- MultiMachineSystem validates the same stage bundle and consumes its mechanical-power output only for the current derivative evaluation. Electrical injection and control-only stage providers cannot be combined; no empty/fabricated network injection is created.
+- Remaining: adapt the GGOV1 block package to the canonical `DynamicComponent` protocol, bind the exact generator machine, convert turbine MW-base pu to system MVA-base pu, provide accepted-step-only discrete feedback commits, and wire the provider through the Application-owned generator-dynamics composition.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
