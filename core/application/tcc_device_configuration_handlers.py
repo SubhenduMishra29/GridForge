@@ -16,7 +16,7 @@ class TCCDeviceConfigurationCommandHandlers:
     def __init__(self, service, *, scope_provider: Callable[[], tuple[str, int] | None],
                  authorization_provider=None, provider_registry_provider=None,
                  association_validator=None,
-                 workbench_mode_provider: Callable[[], object] | None = None) -> None:
+                 workbench_mode_provider: Callable[[], object]) -> None:
         if service is None or not callable(scope_provider) or not callable(workbench_mode_provider):
             raise ValueError("TCC service, active project scope and workbench mode providers are required.")
         self._service = service
