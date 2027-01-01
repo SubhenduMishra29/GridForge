@@ -728,12 +728,19 @@ class TemperatureInstrumentService:
         if (
             authorization.get("action") != expected_action
             or authorization.get("project_id") != project_id
+            or authorization.get("activation_generation") != activation_generation
             or authorization.get("scope_type") != "temperature_instrument"
             or authorization.get("scope_id") != record.instrument_id
             or authorization.get("evidence_revision") != record.evidence_revision
             or authorization.get("evidence_fingerprint") != record.evidence_fingerprint
             or authorization.get("policy_id") != record.policy_id
             or authorization.get("authenticated_principal_id") != record.actor_id
+            or authorization.get("prepared_by") != record.prepared_by
+            or authorization.get("verified_by") != record.verified_by
+            or authorization.get("approved_by") != record.approved_by
+            or authorization.get("issued_at") != record.recorded_at
+            or not authorization.get("authorization_id")
+            or not authorization.get("provider_reference")
         ):
             raise PermissionError("Commissioning provider attestation does not match the append-only record.")
         instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
@@ -765,12 +772,31 @@ class TemperatureInstrumentService:
             if getattr(context, "network", None) is not self._network:
                 raise RuntimeError("Commissioning command does not target the active canonical Network.")
             record = command.payload["record"]
+            previous_inventory = self._inventory
+            project_id = command.payload["project_id"]
+            generation = command.payload["activation_generation"]
             updated = self._append_authorized_commissioning_record(
                 record,
                 expected_inventory=command.payload["expected_inventory"],
-                project_id=command.payload["project_id"],
-                activation_generation=command.payload["activation_generation"],
+                project_id=project_id,
+                activation_generation=generation,
             )
+
+            def rollback_append() -> None:
+                if (
+                    self._project_id != project_id
+                    or self._activation_generation != generation
+                    or self._network is not context.network
+                    or self._inventory is not updated
+                ):
+                    raise RuntimeError("Stale temperature commissioning transaction rollback rejected.")
+                self._inventory = previous_inventory
+
+            try:
+                transaction.record_undo(rollback_append)
+            except Exception:
+                self._inventory = previous_inventory
+                raise
             return ApplicationResult.success_result(
                 value=record, message="Temperature commissioning record appended.",
                 metadata={"project_id": command.payload["project_id"],
