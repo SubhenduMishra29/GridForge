@@ -127,6 +127,8 @@ class GGOV1StepAttempt:
             raise ValueError("candidate_selected_fuel_command_pu must be finite")
         object.__setattr__(self, "candidate_time_s", time)
         object.__setattr__(self, "candidate_selected_fuel_command_pu", command)
+        if self.base.state_fingerprint is not None and self.candidate_state_fingerprint is None:
+            raise ValueError("accepted GGOV1 step must bind its candidate DAE state fingerprint")
         fingerprint = self.candidate_state_fingerprint
         if fingerprint is not None and (
             not isinstance(fingerprint, str)
