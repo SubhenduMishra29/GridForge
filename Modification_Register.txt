@@ -26400,3 +26400,5 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 2027-01-01 | WB-119 | Protection static-panel teardown | Added disposed-state refresh guards and explicit disposal to ProtectionFunctionCatalogPanel and ProtectionAnalysisCoveragePanel; registered both in ProtectionWorkspace's retryable child teardown queue. Source-only fetch-back; no tests/imports/compilation/runtime/GUI checks.
+
+2027-01-01 | WB-115 | Unified TCC provider discovery UI | Reused the existing Application-owned TCCProviderRegistry and added provider discovery/descriptor status to the existing ProtectionTCCPanel in the linked SLD/TCC workspace. Provider calculation remains gated pending exact SLD device identity, configuration revision and validated family inputs. Source fetch-back only; no tests/imports/compilation/runtime/GUI/numerical checks.
