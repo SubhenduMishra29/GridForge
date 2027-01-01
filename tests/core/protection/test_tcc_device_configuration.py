@@ -107,11 +107,13 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
             commissioning_record_id="commissioning-2027-0001",
             revoked_by="engineer-77",
             revocation_record_id="revocation-2027-0002",
+            revocation_reason="Superseded by approved replacement.",
         )
         restored = TCCDeviceConfiguration.from_dict(item.to_dict())
         self.assertEqual(restored, item)
         self.assertEqual(restored.commissioning_record_id, "commissioning-2027-0001")
         self.assertEqual(restored.revocation_record_id, "revocation-2027-0002")
+        self.assertEqual(restored.revocation_reason, "Superseded by approved replacement.")
 
     def test_revoked_record_requires_revocation_identity(self):
         with self.assertRaisesRegex(ValueError, "revoking engineer"):
