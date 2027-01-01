@@ -727,11 +727,12 @@ class ProtectionZoneConfiguration:
     feeder_root_endpoint: TopologyEndpointReference | None = None
     expected_ct_sequence_ids: tuple[str, ...] = ()
     directional_grading: tuple[ProtectionZoneDirectionalGrading, ...] = ()
-    directional_operating_evidence: tuple[ProtectionZoneDirectionalOperatingEvidence, ...] = ()
     breaker_duty_evidence: tuple[BreakerInterruptingDutyEvidence, ...] = ()
     enabled: bool = False
     commissioned: bool = False
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    # Appended after the legacy positional fields to preserve constructor compatibility.
+    directional_operating_evidence: tuple[ProtectionZoneDirectionalOperatingEvidence, ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("zone_id", "project_id", "protected_object_id"):
