@@ -62,6 +62,7 @@ from .multimachine import MultiMachineSystem
 from .component_contract import (
     DynamicAlgebraicInjectionInput,
     DynamicComponentStageEvaluation,
+    DynamicControlComponentStageEvaluation,
     DynamicStageContext,
     DynamicAlgebraicInjectionResult,
 )
@@ -220,6 +221,11 @@ NetworkSolver = Callable[..., Mapping[str, complex] | AlgebraicNetworkSolution]
 ComponentInjectionProvider = Callable[
     [np.ndarray, float, Mapping[str, complex]],
     DynamicComponentStageEvaluation,
+]
+
+ComponentControlStageProvider = Callable[
+    [np.ndarray, float, Mapping[str, complex]],
+    DynamicControlComponentStageEvaluation,
 ]
 
 MechanicalPowerMap = Mapping[
@@ -389,6 +395,7 @@ class DAESolver:
         machine_connection_state: Callable[[str], bool] | None = None,
         component_context_provider: ComponentContextProvider | None = None,
         component_injection_provider: ComponentInjectionProvider | None = None,
+        component_control_stage_provider: ComponentControlStageProvider | None = None,
         initial_bus_voltages_pu: Mapping[str, complex] | None = None,
         coupling_tolerance: float = 1e-8,
         coupling_max_iterations: int = 30,
@@ -446,6 +453,11 @@ class DAESolver:
         self.component_injection_provider = component_injection_provider
         if component_injection_provider is not None and not callable(component_injection_provider):
             raise DAEConfigurationError("component_injection_provider must be callable when supplied.")
+        self.component_control_stage_provider = component_control_stage_provider
+        if component_control_stage_provider is not None and not callable(component_control_stage_provider):
+            raise DAEConfigurationError("component_control_stage_provider must be callable when supplied.")
+        if component_injection_provider is not None and component_control_stage_provider is not None:
+            raise DAEConfigurationError("Select either the electrical-injection stage provider or the control-only stage provider, not both.")
         self.initial_bus_voltages_pu = {
             str(bus_id): complex(value)
             for bus_id, value in (initial_bus_voltages_pu or {}).items()
@@ -454,14 +466,21 @@ class DAESolver:
                for bus_id, value in self.initial_bus_voltages_pu.items()):
             raise DAEConfigurationError("Initial component-coupling Bus voltages must have exact identities and finite values.")
         if self.machine_system.component_count:
-            if self.component_context_provider is None or self.component_injection_provider is None:
+            if self.component_injection_provider is not None:
+                if self.component_context_provider is None:
+                    raise DAEConfigurationError(
+                        "Electrical component coupling requires component_context_provider."
+                    )
+                if not self.initial_bus_voltages_pu:
+                    raise DAEConfigurationError(
+                        "Electrical component coupling requires a complete Power Flow Bus-voltage seed."
+                    )
+            elif self.component_control_stage_provider is None:
                 raise DAEConfigurationError(
-                    "Heterogeneous DAE execution requires both component_context_provider and component_injection_provider."
+                    "Heterogeneous DAE execution requires an electrical-injection or control-only stage provider."
                 )
-            if not self.initial_bus_voltages_pu:
-                raise DAEConfigurationError(
-                    "Heterogeneous DAE execution requires a complete Power Flow Bus-voltage seed."
-                )
+        elif self.component_injection_provider is not None or self.component_control_stage_provider is not None:
+            raise DAEConfigurationError("A component stage provider was supplied without registered dynamic components.")
         self.coupling_tolerance = float(coupling_tolerance)
         if not np.isfinite(self.coupling_tolerance) or self.coupling_tolerance <= 0.0:
             raise DAEConfigurationError("coupling_tolerance must be positive and finite.")
@@ -777,15 +796,54 @@ class DAESolver:
         time: float,
     ) -> tuple[AlgebraicNetworkSolution, np.ndarray]:
         """Evaluate algebraic and differential equations from one shared component-stage bundle."""
+        component_stage = None
+        control_component_stage = None
         if self.component_injection_provider is not None:
             algebraic_solution, component_stage = self._solve_coupled_stage(state, time)
             component_contexts = component_stage.component_contexts
             component_evaluations = component_stage.component_evaluations
         else:
             algebraic_solution = self.solve_algebraic_result(state, time)
-            component_stage = None
-            component_contexts = None
-            component_evaluations = None
+            voltages = dict(algebraic_solution.bus_voltages)
+            if self.component_control_stage_provider is not None:
+                try:
+                    control_component_stage = self.component_control_stage_provider(
+                        state.copy(), time, MappingProxyType(dict(voltages))
+                    )
+                    if not isinstance(control_component_stage, DynamicControlComponentStageEvaluation):
+                        raise TypeError("Control-stage provider returned an invalid control-only stage evaluation.")
+                    expected_fingerprint = hashlib.sha256(
+                        np.asarray(state, dtype=np.float64).tobytes()
+                    ).hexdigest()
+                    if control_component_stage.state_fingerprint != expected_fingerprint:
+                        raise ValueError("Control-only stage does not match the exact DAE global state.")
+                    if not np.isclose(control_component_stage.simulation_time, time, rtol=0.0, atol=1e-12):
+                        raise ValueError("Control-only stage time does not match the DAE stage.")
+                    expected_ids = {component.identity.component_id for component in self.machine_system.components}
+                    if (
+                        set(control_component_stage.component_contexts) != expected_ids
+                        or set(control_component_stage.component_evaluations) != expected_ids
+                    ):
+                        raise ValueError("Control-only stage does not cover the exact registered component identities.")
+                    if any(
+                        dict(context.terminal_voltages_pu) != voltages
+                        for context in control_component_stage.component_contexts.values()
+                    ):
+                        raise ValueError("Control-only stage was not evaluated from the exact accepted Bus-voltage solution.")
+                    if (
+                        algebraic_solution.topology_revision is not None
+                        and control_component_stage.topology_revision != algebraic_solution.topology_revision
+                    ):
+                        raise ValueError("Control-only stage topology revision differs from the algebraic solution.")
+                    component_contexts = control_component_stage.component_contexts
+                    component_evaluations = control_component_stage.component_evaluations
+                except Exception as exc:
+                    raise DAEAlgebraicError(
+                        f"Control-only component stage evaluation failed at t={time:.12g} s: {exc}"
+                    ) from exc
+            else:
+                component_contexts = None
+                component_evaluations = None
         voltages = dict(algebraic_solution.bus_voltages)
 
         try:
@@ -798,6 +856,7 @@ class DAESolver:
                     component_contexts=component_contexts,
                     component_evaluations=component_evaluations,
                     component_stage_evaluation=component_stage,
+                    component_control_stage_evaluation=control_component_stage,
                     time=time,
                 )
             )
