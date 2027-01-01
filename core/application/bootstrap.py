@@ -1483,9 +1483,12 @@ def create_application(
         if len(matches) != 1:
             return False
         element = matches[0]
+        active_network = getattr(application.project_lifecycle, "network", None)
+        if not isinstance(active_network, Network):
+            return False
         try:
-            relay = network.get_by_identity(element.relay_id)
-            target = network.get_by_identity(configuration.equipment_id)
+            relay = active_network.get_by_identity(element.relay_id)
+            target = active_network.get_by_identity(configuration.equipment_id)
         except (KeyError, LookupError, ValueError):
             return False
         if not isinstance(relay, Relay):
