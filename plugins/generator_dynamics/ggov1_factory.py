@@ -173,6 +173,13 @@ class GGOV1DynamicComponentModelFactory:
                 raise ValueError("GGOV1 equilibrium requires actual Power Flow evidence: " + ", ".join(missing))
             if context.provenance.get("equipment_power_convention") != "signed_Core_injection_mw_mvar":
                 raise ValueError("GGOV1 Power Flow active-power sign convention is not the canonical Core injection convention.")
+            power_flow_p_mw = float(context.provenance["equipment_power_p_mw"])
+            power_flow_electrical_pu = power_flow_p_mw / binding.turbine_rating_mw
+            if not math.isclose(
+                float(context.external_inputs_pu.get("electrical_power_pu", float("nan"))),
+                power_flow_electrical_pu, rel_tol=1e-9, abs_tol=1e-12,
+            ):
+                raise ValueError("GGOV1 electrical power input is not the exact signed Power Flow active-power injection on the turbine MW base.")
             if not math.isclose(float(context.provenance["system_power_base_mva"]),
                                 binding.system_base_mva, rel_tol=1e-9, abs_tol=1e-12):
                 raise ValueError("GGOV1 configured system base differs from the actual Power Flow base.")
@@ -199,14 +206,22 @@ class GGOV1DynamicComponentModelFactory:
                 float(value) for group in _STATE_GROUPS
                 for value in getattr(sample.derivatives, group)
             )
-            residual = max((abs(value) for value in derivatives), default=0.0)
+            electrical_power_pu = float(inputs["electrical_power_pu"])
+            mechanical_power_balance_residual = abs(
+                float(sample.mechanical_power_pu) - electrical_power_pu
+            )
+            residual = max(
+                max((abs(value) for value in derivatives), default=0.0),
+                mechanical_power_balance_residual,
+            )
             tolerance = float(cfg["equilibrium_tolerance"])
             evidence = dict(context.provenance)
             evidence.update({
                 "source": source,
                 "model_id": self.model_id,
                 "model_version": self.model_version,
-                "equilibrium_method": "infinity_norm_of_all_six_GGOV1_block_derivatives_at_Power_Flow",
+                "equilibrium_method": "maximum_of_six_block_derivative_infinity_norm_and_turbine_mechanical_vs_Power_Flow_active_power_mismatch",
+                "mechanical_power_balance_residual_pu": repr(mechanical_power_balance_residual),
                 "equilibrium_tolerance": repr(tolerance),
                 "selected_fuel_command_pu": repr(sample.decision.actuator_command_pu),
                 "mechanical_power_turbine_base_pu": repr(sample.mechanical_power_pu),
