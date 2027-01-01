@@ -750,8 +750,11 @@ class ProtectionZoneConfiguration:
             if len(set(values)) != len(values):
                 raise ValueError(f"{name} cannot contain duplicate identities.")
             object.__setattr__(self, name, values)
-        if self.feeder_root_endpoint is not None and not isinstance(self.feeder_root_endpoint, TopologyEndpointReference):
-            raise TypeError("feeder_root_endpoint must be a TopologyEndpointReference or None.")
+        if self.feeder_root_endpoint is not None:
+            if not isinstance(self.feeder_root_endpoint, TopologyEndpointReference):
+                raise TypeError("feeder_root_endpoint must be a TopologyEndpointReference or None.")
+            if not self.feeder_root_endpoint.is_terminal:
+                raise ValueError("feeder_root_endpoint must identify an equipment terminal, not a Bus attachment or Junction.")
         sequence = tuple(self.expected_ct_sequence_ids)
         if any(not isinstance(value, str) or not value.strip() or value != value.strip() for value in sequence):
             raise ValueError("expected_ct_sequence_ids must contain canonical identities.")
