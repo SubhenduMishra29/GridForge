@@ -5068,3 +5068,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete GUI interaction, curve/evidence presentation, project switch/save-reopen and engineering acceptance. Tests, imports, compilation, CI, runtime, GUI and numerical checks were not run in this source-only tranche.
 
 - [x] Merge WB-127 commissioned-only TCC panel binding into canonical #2022 via PR #2239 (`5303435d58507e7a9382599d0f4c88a3c90aac5c`).
+
+
+## 2027-01-01 — FBD layout separation and A3.26/A3.27 commissioning lifecycle
+- [x] Separate persisted FBD node geometry from the Control engineering graph: save node coordinates in `control_fbd_layout`, omit `x/y` from newly persisted FBD graph nodes, and retain legacy-package compatibility through the existing migration/extraction path.
+- [x] Add Application-owned temperature commissioning approval/revocation methods using exact project/activation/instrument/evidence-bound organisational authorization.
+- [x] Persist provider authorization attestations in append-only commissioning records while retaining compatibility for old records without attestation.
+- [x] Bind evidence fingerprint to the instrument/interface/receiver/calibration, MeasurementChannel source/unit, sensor incarnation and physical route identities; changed evidence invalidates qualification.
+- [x] Integrate the A3.26 MeasurementChannel qualification path with latest-record disposition, current evidence fingerprint and trusted provider verification.
+- [x] Route append through a dedicated Application command; block undo/redo of append-only commissioning audit records and require a new authorized revocation instead.
+- [ ] Run serializer tests, FBD save/reopen and interrupted-save recovery acceptance, commissioning approve/revoke/recommission tests, provider-attestation verification, project-transition/clone/fork round trips and undo/redo boundary tests. No tests or runtime acceptance were executed in this contribution.
+- [ ] Supply/deploy an organisational provider implementing both authorization and persisted-attestation verification. The code contract fails closed until that provider is configured.
