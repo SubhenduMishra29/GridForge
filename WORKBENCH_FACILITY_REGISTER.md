@@ -1093,3 +1093,8 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - PR #2238 merged into `balance/engineering-workbench-continuation-2026-12-25` at `1256813af70b94627cf0ab23d43805798a689e32` (146 commits; 35 changed files).
 - The integrated scope is WB-121–WB-126 plus selective #2225/#2226/#2235 corrections. Superseded TCC drafts are closed; #2226 remains open for unrelated transformer telemetry and dynamic-studies work.
 - Source-only integration. TCC panel use of commissioned-only calculation, per-input mixed evidence capture, external family providers, full SLD↔Protection journey, tests, GUI, numerical and engineering acceptance remain open.
+
+### TCC PR reconciliation cleanup — 2027-01-01
+- Closed stale/diverged TCC drafts #2210–#2213, #2216–#2217, #2219–#2222 as superseded by the current #2022 baseline and merged #2238 integration. Their branches/commit histories remain preserved.
+- #2218 is deliberately retained as a tests-only PR for the separately authorized tests-later tranche; no tests were run.
+- #2226 remains open for its non-TCC transformer telemetry and dynamic-studies work. Non-TCC audit/reconciliation PRs #2214, #2215 and #2224 remain separate.
