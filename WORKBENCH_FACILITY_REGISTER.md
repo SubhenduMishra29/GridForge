@@ -1034,3 +1034,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+## 2027-01-01 — WB-120 TCC equipment read-model immutability
+
+**Status: SOURCE ADDED; ACCEPTANCE OPEN.** Added the read-only Application projection for exact canonical breaker/fuse identities. Nested source attributes are detached and recursively frozen for supported mapping/sequence/set containers; unsupported opaque values and non-string mapping keys are rejected rather than retained by reference. TCC inputs remain `NOT_CONFIGURED`; equipment attributes do not imply commissioned protection settings. No provider calculation or commissioning capability is claimed. Focused nested-mutation and source-attribute compatibility checks remain for the authorized test tranche.
