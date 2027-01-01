@@ -5085,3 +5085,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Retain revoked records as immutable history and permit one successor draft for the same equipment/family/function after revocation.
 - [ ] Extend editor to preserve distinct evidence/source records per scalar input; mixed/unlinked evidence drafts are currently read-only in this editor.
 - [ ] Add focused tests for draft edit/revision fencing, trusted commission/revoke, undo, persistence and successor history; complete GUI/accessibility/project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Enforce Edit Mode at the Application command-handler boundary for create, update, commission and revoke; UI disabled states are not the sole authorization boundary.
