@@ -5258,3 +5258,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Carry the Integrator's accepted-state callback into DAESolver, verify exact returned state and endpoint time, then defer FSR publication until endpoint algebraic/DAE evaluation succeeds.
 - [x] Preserve rollback semantics: failed integration or endpoint evaluation never invokes the commit observer; a rejected observer leaves the candidate DAE state unpublished and the prior checkpoint/history unchanged.
 - [ ] Run focused transaction/DAE tests and authorized numerical/OEM/plant acceptance; source-only review is not numerical validation.
+
+
+## WB-136 — Protection Zone commissioning — selective source reconciliation 2027-01-01
+- [x] Preserve exact ideal Breaker pole paths through phase-domain MNA and publish conductor-current evidence at canonical FROM/TO terminals with physical and lifecycle provenance.
+- [x] Carry forward per-scenario Breaker interrupting-duty evidence derived from exact terminal currents and revalidated against live ratings.
+- [x] Carry forward sealed calculated-scenario ANSI 67 phasor snapshots and immutable directional operating/grading evidence for primary and backup elements.
+- [x] Carry forward detached Application commissioning-candidate preparation and native Protection Zones authoring with command-based persistence.
+- [x] Reconcile Application bootstrap with an exact-one current, evidence-eligible Protection Study provider scoped to the active project generation, preserving WB-129 GGOV1 bootstrap and accepted-step feedback.
+- [ ] Focused tests, imports/compilation, solver numerical checks, actual direction/current engineering validation, GUI, save/reopen, undo/redo and commissioning acceptance. Not run in this source-only tranche.
+- **Disposition:** source changes selectively integrated on a dedicated branch from current #2022 head; PR #2256 remains open/Draft/unmerged.
