@@ -4851,3 +4851,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirm ProtectionWorkspace already owns the child dispose sequence and retains failed operations for retry; the child corrections now propagate unexpected failures into that queue.
 - [ ] Continue the remaining ProtectionGraphicsSurface and other workspace child callback inventory; perform authorized event-loop/fault-injection acceptance.
 - **Disposition:** source fetch-back confirmed for ProtectionExplorer, ProtectionInspector and ProtectionTCCPanel. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — ProtectionGraphicsSurface and workspace ingress — 2027-01-01
+
+- [x] Capture the exact SelectionManager signal and QGraphicsScene selectionChanged signal objects at ProtectionGraphicsSurface construction.
+- [x] Disconnect only the canvas-owned canonical-selection and scene-selection callbacks; unexpected disconnect failures remain retryable through ProtectionWorkspace's child disposal queue.
+- [x] Retain borrowed owner references until both callback disconnects complete; no blanket signal clearing.
+- [x] Fence canvas refresh and both selection directions after disposal.
+- [x] Fence ProtectionWorkspace refresh, tool activation, diagnostic navigation, measurement-binding navigation and non-null instrumentation rebinding after disposal.
+- [ ] Continue auditing remaining child widgets (binding editor, zone panel, diagnostics, status, coordination study), base canvas disposal and any deferred callbacks; authorize runtime/event-loop fault injection separately.
+- **Disposition:** Protection canvas and workspace ingress source corrections committed; fetch-back/static ownership inspection only. No tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
