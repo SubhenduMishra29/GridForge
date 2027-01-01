@@ -2,7 +2,8 @@
 
 from .context import ProtectionContext
 from .tcc_provider_contract import (
-    TCCDeviceFamily, TCCScalarInput, TCCCharacteristicRequest,
+    TCCDeviceFamily, TCCScalarInput, TCCTextInput, TCCRequestIdentity,
+    TCCProviderInputDefinition, TCCProviderFamilyInputContract, TCCCharacteristicRequest,
     TCCCharacteristicPoint, TCCOperatingBand, TCCSourceEvidence,
     TCCCharacteristicResult, TCCCharacteristicProvider,
 )
@@ -12,7 +13,7 @@ from .tcc_manufacturer_catalog import (
 )
 from .tcc_device_configuration import (
     TCCConfigurationStatus, TCCInputSourceKind, TCCConfigurationEvidence,
-    TCCConfiguredInput, TCCDeviceConfiguration, TCCProjectConfiguration,
+    TCCConfiguredInput, TCCConfiguredTextInput, TCCDeviceConfiguration, TCCProjectConfiguration,
 )
 from .decision import ProtectionDecision
 from .relay_input import DerivedRelayMeasurement, RelayInput
