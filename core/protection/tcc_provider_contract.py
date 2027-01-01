@@ -61,6 +61,7 @@ class TCCCharacteristicRequest:
     equipment_model: str | None = None
     characteristic_id: str | None = None
     catalogue_revision: str | None = None
+    attributes: tuple[TCCTextInput, ...] = ()
 
     def __post_init__(self) -> None:
         for field in ("device_id", "project_id", "configuration_revision"):
@@ -84,6 +85,17 @@ class TCCCharacteristicRequest:
         supplied = tuple(getattr(self, field) is not None for field in identity_fields)
         if any(supplied) and not all(supplied):
             raise ValueError("manufacturer, equipment_model, characteristic_id and catalogue_revision must be supplied together.")
+        if not isinstance(self.attributes, (tuple, list)) or any(not isinstance(item, TCCTextInput) for item in self.attributes):
+            raise TypeError("attributes must contain TCCTextInput values.")
+        attrs = tuple(self.attributes)
+        names = tuple(item.name.casefold() for item in attrs)
+        if len(names) != len(set(names)):
+            raise ValueError("text attribute names must be unique.")
+        object.__setattr__(self, "attributes", attrs)
+
+    @property
+    def identity(self) -> TCCRequestIdentity:
+        return TCCRequestIdentity(self.device_id, self.project_id, self.device_family, self.configuration_revision)
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +165,7 @@ class TCCCharacteristicResult:
     operating_band: tuple[TCCOperatingBand, ...] = ()
     source_evidence_ids: tuple[str, ...] = ()
     source_evidence: tuple[TCCSourceEvidence, ...] = ()
+    request_identity: TCCRequestIdentity | None = None
 
     def __post_init__(self) -> None:
         for field in ("provider_id", "provider_version", "standard", "characteristic_id"):
@@ -175,6 +188,13 @@ class TCCCharacteristicResult:
             band.current_a != point.current_a for point, band in zip(self.points, self.operating_band)
         ):
             raise ValueError("operating-band currents must match curve-point currents.")
+        if self.operating_band and any(
+            not band.minimum_time_s <= point.operating_time_s <= band.maximum_time_s
+            for point, band in zip(self.points, self.operating_band)
+        ):
+            raise ValueError("nominal operating time must lie inside its corresponding tolerance band.")
+        if self.request_identity is not None and not isinstance(self.request_identity, TCCRequestIdentity):
+            raise TypeError("request_identity must be a TCCRequestIdentity when supplied.")
         if not isinstance(self.source_evidence_ids, (tuple, list)):
             raise TypeError("source_evidence_ids must be a tuple or list.")
         evidence_ids = tuple(self.source_evidence_ids)
@@ -215,7 +235,8 @@ class TCCCharacteristicProvider(Protocol):
 
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCRequestIdentity",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence", "TCCCharacteristicResult",
     "TCCCharacteristicProvider",
 ]
