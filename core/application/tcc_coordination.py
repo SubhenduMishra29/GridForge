@@ -72,7 +72,7 @@ class TCCStudyBinding:
 
 @dataclass(frozen=True, slots=True)
 class TCCCoordinationSnapshot:
-    """Detached render-ready curves, Study grades and associated breaker evidence."""
+    """Detached device/function curves, Study grades and associated breaker evidence."""
 
     binding: TCCStudyBinding
     curves: tuple[TCCDeviceCurve, ...]
