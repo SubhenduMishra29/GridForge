@@ -45,3 +45,44 @@ def test_tcc_configuration_service_rejects_cross_project_activation():
     service = TCCDeviceConfigurationService()
     with pytest.raises(ValueError, match="different project"):
         service.activate("project-1", TCCProjectConfiguration("project-2"), activation_generation=1)
+
+
+class _Transaction:
+    def __init__(self):
+        self.undo_callbacks = []
+
+    def record_undo(self, callback):
+        self.undo_callbacks.append(callback)
+
+
+def test_tcc_configuration_service_replacement_is_transactional_and_undoable():
+    service = TCCDeviceConfigurationService()
+    original = TCCProjectConfiguration("project-1")
+    replacement = TCCProjectConfiguration("project-1", ())
+    # Use a distinct aggregate with the same project scope and a different identity.
+    replacement = TCCProjectConfiguration.from_dict({"project_id": "project-1", "devices": []})
+    service.activate("project-1", original, activation_generation=7)
+    transaction = _Transaction()
+
+    service.replace_configuration(
+        original, replacement, project_id="project-1",
+        activation_generation=7, transaction=transaction,
+    )
+    assert service.configuration is replacement
+    assert len(transaction.undo_callbacks) == 1
+
+    transaction.undo_callbacks[0]()
+    assert service.configuration is original
+
+
+def test_tcc_configuration_service_rejects_stale_transactional_replacement():
+    service = TCCDeviceConfigurationService()
+    original = TCCProjectConfiguration("project-1")
+    service.activate("project-1", original, activation_generation=7)
+
+    with pytest.raises(RuntimeError, match="Stale TCC configuration replacement"):
+        service.replace_configuration(
+            original, TCCProjectConfiguration("project-1"),
+            project_id="project-1", activation_generation=6,
+            transaction=_Transaction(),
+        )
