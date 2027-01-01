@@ -5050,7 +5050,7 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ## 2027-01-01 — TCC integration merge disposition
 - [x] Merge corrected WB-121–WB-126 TCC stack into canonical #2022 continuation branch: PR #2238, merge commit `1256813af70b94627cf0ab23d43805798a689e32`.
 - [x] Close superseded TCC draft PRs after selective integration; retain their branch/commit history. PR #2226 remains open because its non-TCC transformer telemetry and dynamic-studies contributions were not included.
-- [ ] Wire the Protection TCC panel/read projection to the commissioned-only calculation service; prevent draft curves from being presented as executable.
+- [x] Wire the Protection Coordination Study panel to the commissioned-only calculation service; draft/revoked configurations are not executed (WB-127, merged PR #2239).
 - [ ] Support distinct provenance/evidence per configured input and finish remaining device-family editor/provider workflows.
 - [ ] Complete topology reachability proof, SLD↔Protection↔TCC interactive journey, tests, save/reopen, undo/redo, GUI, accessibility, numerical and engineering acceptance. None was performed in this source-only merge.
 
@@ -5069,13 +5069,23 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Merge WB-127 commissioned-only TCC panel binding into canonical #2022 via PR #2239 (`5303435d58507e7a9382599d0f4c88a3c90aac5c`).
 
+## WB-128 — Multi-function relay TCC identity
+- [x] Permit multiple TCC configurations for one physical device/family only when exact Protection-function identities differ.
+- [x] Apply the same composite identity to aggregate uniqueness, transactional replacement, draft creation and immutable update identity.
+- [x] Allow coordination snapshots to contain multiple curves for one device when function identities are distinct; retain duplicate function and device/function rejection.
+- [x] Display Protection-function identity on each TCC coordination curve.
+- [ ] Review configuration dialog/listing behavior for existing draft/commissioned 51 and 51N records and expose clear per-function status/edit actions.
+- [ ] Add focused identity/persistence/undo tests and complete GUI, project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run here.
+
+- [x] Merge WB-128 multi-function TCC identity into canonical #2022 via PR #2240 (`de2ab91726d124e39491b0c48f299aa31495a465`).
+
 
 ## 2027-01-01 — FBD layout separation and A3.26/A3.27 commissioning lifecycle
 - [x] Separate persisted FBD node geometry from the Control engineering graph: save node coordinates in `control_fbd_layout`, omit `x/y` from newly persisted FBD graph nodes, and retain legacy-package compatibility through the existing migration/extraction path.
 - [x] Add Application-owned temperature commissioning approval/revocation methods using exact project/activation/instrument/evidence-bound organisational authorization.
 - [x] Persist provider authorization attestations in append-only commissioning records while retaining compatibility for old records without attestation.
-- [x] Bind evidence fingerprint to the instrument/interface/receiver/calibration, MeasurementChannel source/unit, sensor incarnation and physical route identities; changed evidence invalidates qualification.
-- [x] Integrate the A3.26 MeasurementChannel qualification path with latest-record disposition, current evidence fingerprint and trusted provider verification.
+- [x] Bind evidence fingerprint to instrument/interface/receiver/calibration, MeasurementChannel source/unit, sensor incarnation and physical route identities; changed evidence invalidates qualification.
+- [x] Integrate A3.26 MeasurementChannel qualification with latest-record disposition, current evidence fingerprint and trusted provider verification.
 - [x] Route append through a dedicated Application command; block undo/redo of append-only commissioning audit records and require a new authorized revocation instead.
 - [ ] Run serializer tests, FBD save/reopen and interrupted-save recovery acceptance, commissioning approve/revoke/recommission tests, provider-attestation verification, project-transition/clone/fork round trips and undo/redo boundary tests. No tests or runtime acceptance were executed in this contribution.
 - [ ] Supply/deploy an organisational provider implementing both authorization and persisted-attestation verification. The code contract fails closed until that provider is configured.
