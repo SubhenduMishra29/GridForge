@@ -131,6 +131,7 @@ def test_tcc_commission_and_revoke_require_exact_provider_and_trusted_authorizat
     result = handlers[revoke.command_type](revoke, None, Transaction())
     assert result.value.status is TCCConfigurationStatus.REVOKED
     assert result.value.revocation_record_id == "auth-revoke"
+    assert result.value.revocation_reason == "Provider catalogue superseded."
 
 
 def test_tcc_commissioning_fails_closed_without_provider_registry():
