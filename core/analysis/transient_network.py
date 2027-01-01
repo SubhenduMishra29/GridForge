@@ -42,6 +42,7 @@ from core.solver.dynamics.component_contract import (
     DynamicConductorCurrentInjection,
     DynamicAlgebraicInjectionInput,
     DynamicComponentStageEvaluation,
+    DynamicControlComponentStageEvaluation,
     DynamicAlgebraicInjectionResult,
     build_dynamic_algebraic_injection_input,
     DynamicInitializationResult,
@@ -766,6 +767,91 @@ class PreparedTransientStability:
         return DynamicComponentStageEvaluation(
             injection_input=injection_input,
             state_fingerprint=state_fingerprint,
+            component_contexts=contexts,
+            component_evaluations=evaluations,
+        )
+
+    def build_component_control_stage_evaluation(
+        self,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+        *,
+        external_inputs_provider: Callable[
+            [str, np.ndarray, float, Mapping[str, complex], DynamicStageContext],
+            Mapping[str, float],
+        ] | None = None,
+    ) -> DynamicControlComponentStageEvaluation:
+        """Evaluate control-only components from one exact DAE state/network stage.
+
+        No conductor-current records or DynamicAlgebraicInjectionInput are
+        constructed. Optional external signals are supplied by the host from
+        its accepted-step checkpoint and other authoritative study inputs.
+        """
+        if not self.dynamic_components:
+            raise ValueError("A control-only component stage requires at least one prepared dynamic component.")
+        if external_inputs_provider is not None and not callable(external_inputs_provider):
+            raise TypeError("external_inputs_provider must be callable when supplied.")
+        state_vector = self.dynamic_system.validate_global_state(np.asarray(state, dtype=float))
+        component_states = self.dynamic_system.unpack_component_states(state_vector)
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time) or stage_time < 0.0:
+            raise ValueError("Control-only component stage time must be finite and non-negative.")
+        voltage_iterate = MappingProxyType({
+            str(key): complex(value) for key, value in bus_voltages_pu.items()
+        })
+        if set(voltage_iterate) != set(self.network.bus_ids) or any(
+            not np.isfinite(value.real) or not np.isfinite(value.imag)
+            for value in voltage_iterate.values()
+        ):
+            raise ValueError("Control-only stage requires the exact finite prepared-network Bus-voltage solution.")
+        contexts: dict[str, DynamicStageContext] = {}
+        evaluations: dict[str, DynamicComponentEvaluation] = {}
+        for component in self.dynamic_components:
+            component_id = component.identity.component_id
+            context = self.component_stage_context(
+                component_id, state_vector, stage_time, voltage_iterate
+            )
+            if external_inputs_provider is not None:
+                supplied = external_inputs_provider(
+                    component_id, state_vector.copy(), stage_time, voltage_iterate, context
+                )
+                if not isinstance(supplied, Mapping):
+                    raise TypeError("Control-stage external input provider must return a mapping.")
+                merged_inputs = dict(context.external_inputs_pu)
+                for key, value in supplied.items():
+                    name = str(key).strip()
+                    number = float(value)
+                    if not name or not np.isfinite(number):
+                        raise ValueError("Control-stage external inputs require exact names and finite values.")
+                    if name in merged_inputs:
+                        raise ValueError(f"Control-stage external input {name!r} was supplied more than once.")
+                    merged_inputs[name] = number
+                context = replace(context, external_inputs_pu=merged_inputs)
+            evaluation = component.evaluate(context, component_states[component_id])
+            if not isinstance(evaluation, DynamicComponentEvaluation):
+                raise TypeError(
+                    f"Control component {component_id!r} returned an invalid DynamicComponentEvaluation."
+                )
+            if evaluation.terminal_outputs:
+                raise ValueError(
+                    f"Control-only component {component_id!r} published electrical terminal outputs; "
+                    "select the electrical-injection stage path instead."
+                )
+            contexts[component_id] = context
+            evaluations[component_id] = evaluation
+        fingerprint = hashlib.sha256(
+            np.asarray(state_vector, dtype=np.float64).tobytes()
+        ).hexdigest()
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Control-only mechanical-power stages require the exact prepared system MVA base.")
+        return DynamicControlComponentStageEvaluation(
+            simulation_time=stage_time,
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.source_revision[1],
+            system_power_base_mva=self.base_mva,
+            state_fingerprint=fingerprint,
             component_contexts=contexts,
             component_evaluations=evaluations,
         )
