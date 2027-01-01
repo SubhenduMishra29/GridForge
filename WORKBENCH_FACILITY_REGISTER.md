@@ -1130,3 +1130,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Existing drafts with mixed per-input provenance can be opened and edited without flattening their source/evidence associations. Provider identity/version/schema remains fixed during draft editing.
 - The schema-driven input/provenance region is scrollable for larger provider contracts.
 - Current UI supports one evidence record per scalar input; multiple evidence IDs for a single input remain a follow-up. No synthetic source IDs or evidence are generated.
+
+- WB-130 merge: PR #2244 merged into the #2022 continuation branch at `fb54f662b902ec5d6d3eec2754078613c19a190f`; #2022 remains open/Draft against `main`.
