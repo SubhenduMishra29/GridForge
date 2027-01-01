@@ -86,6 +86,12 @@ class TCCCalculationApplicationService:
                 raise RuntimeError("TCC provider result does not match the commissioned provider/characteristic identity.")
             if not result.source_evidence or not result.source_evidence_ids:
                 raise RuntimeError("TCC provider result has no traceable source evidence; publication is blocked.")
+            returned_evidence_ids = {item.evidence_id for item in result.source_evidence}
+            if returned_evidence_ids != set(result.source_evidence_ids):
+                raise RuntimeError("TCC provider source-evidence records do not exactly cover the declared evidence identities.")
+            configured_evidence_ids = {item.evidence_id for item in config.evidence}
+            if not returned_evidence_ids.issubset(configured_evidence_ids):
+                raise RuntimeError("TCC provider source evidence is not linked to this commissioned configuration.")
             if any(
                 item.manufacturer.casefold() != config.manufacturer.casefold()
                 or item.equipment_model.casefold() != config.model.casefold()
