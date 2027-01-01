@@ -970,6 +970,8 @@ class DirectionalRelay(RelayBase):
             return decision
 
         metadata = {
+            "project_id": snapshot.project_id,
+            "activation_generation": snapshot.activation_generation,
             "scenario_id": snapshot.scenario_id,
             "scenario_topology_revision": snapshot.topology_revision,
             "voltage_channel_id": snapshot.voltage_channel_id,
