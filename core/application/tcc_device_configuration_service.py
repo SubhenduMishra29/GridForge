@@ -103,9 +103,9 @@ class TCCDeviceConfigurationService:
                     and next_item.configuration_revision != current_item.configuration_revision + 1
                 ):
                     raise ValueError("Changed TCC configuration must advance its revision by exactly one.")
+            from core.protection.tcc_device_configuration import TCCConfigurationStatus
             for configuration_id in set(replacement_by_id) - set(current_by_id):
                 created = replacement_by_id[configuration_id]
-                from core.protection.tcc_device_configuration import TCCConfigurationStatus
                 if created.status is not TCCConfigurationStatus.DRAFT or created.configuration_revision != 1:
                     raise ValueError("New TCC configuration history entries must begin as revision-one drafts.")
             self._configuration = replacement
