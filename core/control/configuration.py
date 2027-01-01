@@ -915,10 +915,6 @@ class ControlConfiguration:
                 )
             program.engine.add_dependency(**dependency_data)
         binding_data = tuple(data.get("action_bindings", ()))
-        if schema_version == 2 and any(
-            not item.get("source_component_instance_id") for item in binding_data
-        ):
-            raise ValueError("Schema v2 Control action binding is missing component incarnation identity.")
         fbd_data = data.get("fbd_document")
         fbd_document = FBDDocument.from_dict(fbd_data) if fbd_data else None
         fbd_runtime_ids = {
