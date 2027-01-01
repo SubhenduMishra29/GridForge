@@ -1486,6 +1486,7 @@ def create_application(
         # ProjectContext or consulting lifecycle.network during compensation can
         # bind old channel definitions to the candidate network.
         previous_lifecycle_context = application.project_lifecycle.context
+        previous_lifecycle_generation = application.project_lifecycle.activation_generation
         previous_lifecycle_network = application.project_lifecycle.network
         previous_dynamic_models = dynamic_models.snapshot()
         previous_dynamic_component_models = dynamic_component_models.snapshot()
@@ -1541,7 +1542,7 @@ def create_application(
             application.tcc_device_configuration_service.activate(
                 previous_lifecycle_context.project_id if previous_lifecycle_context is not None else None,
                 previous_tcc_configuration,
-                activation_generation=previous_control_generation if previous_lifecycle_context is not None else 0,
+                activation_generation=previous_lifecycle_generation if previous_lifecycle_context is not None else 0,
             )
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
@@ -2041,6 +2042,11 @@ def create_application(
         history_parent_revision_ids=None,
         drawing_register=None,
     ):
+        if (
+            not isinstance(tcc_configuration_snapshot, TCCProjectConfiguration)
+            or tcc_configuration_snapshot.project_id != context.project_id
+        ):
+            raise RuntimeError("Project save requires a TCC configuration snapshot for the exact active project.")
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
             raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
         snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner, control_fbd_layout, control_runtime_state = control_snapshot
