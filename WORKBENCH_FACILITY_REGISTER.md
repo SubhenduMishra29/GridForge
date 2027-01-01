@@ -999,3 +999,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 ### WB-119 — Protection Status and Diagnostics lifecycle — 2027-01-01
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionStatusPanel defers canonical SelectionManager subscription until the retained ProtectionWorkspace owner calls subscribe(), retains the exact signal/callback identity and disconnects it retryably. ProtectionDiagnosticsPanel disconnects only its exact owned Qt item callbacks, releases borrowed cross-workspace references and fences post-disposal navigation. Remaining child panels and runtime acceptance remain open.
+
+
+### WB-119 — Protection binding and coordination panel teardown — 2027-01-01
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** Binding editor callbacks are fenced after disposal, its project-scoped caches are cleared and Application reference released. Coordination results panel similarly fences refresh/study markers and releases Application. Both are owned by ProtectionWorkspace's retryable child cleanup queue. Runtime acceptance remains open.
