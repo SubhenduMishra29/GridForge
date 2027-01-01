@@ -5035,3 +5035,8 @@ No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks w
 - [ ] Complete turbine MW to system MVA per-unit conversion using explicit rated bases; preserve exact generator/machine binding.
 - [ ] Define and implement any sampled/discrete feedback commit only at accepted-step boundaries; keep all trial evaluations side-effect-free.
 - **Disposition:** source changes fetched back from the integration branch. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; runtime and numerical acceptance remain pending.
+
+
+WB-124 integration boundary: the current mechanical-power consumer is deliberately tied to a validated DynamicComponentStageEvaluation produced by the coupled component/network injection path. A control-only GGOV1 stage with no physical conductor injection cannot yet construct that bundle; a separate provenance-bound control-component stage path (or an optional injection input in the unified stage contract) is required before governor-only compositions can use this output. This is an explicit remaining gap, not accepted functionality.
+
+- [ ] Add a provenance-bound control-only component stage path for GGOV1/governor-only compositions where no physical conductor injection exists; do not fabricate an empty network injection.
