@@ -95,6 +95,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         if application is None or not callable(getattr(application, "execute", None)):
             raise TypeError("Protection binding editor requires Application.execute().")
         self._application = application
+        self._disposed = False
         self._refreshing = False
         self._project_scope: tuple[str, int] | None = None
         self._network_elements: dict[str, Any] = {}
@@ -374,6 +375,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
     def refresh(self) -> None:
         """Rebuild all choices from detached active-project Application read models."""
+        if self._disposed:
+            return
         self._refreshing = True
         self._create.setEnabled(False)
         self._existing_bindings.clear()
@@ -472,6 +475,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
     def select_protection_element(self, element_id: str) -> bool:
         """Select an existing eligible function by canonical Protection element identity."""
+        if self._disposed:
+            return False
         normalized = str(element_id).strip()
         if not normalized:
             return False
@@ -552,7 +557,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 )
 
     def _refresh_inputs(self, *_: Any) -> None:
-        if self._refreshing:
+        if self._disposed or self._refreshing:
             return
         self._refreshing = True
         try:
@@ -608,7 +613,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._refreshing = False
 
     def _refresh_input_channel(self, *_: Any) -> None:
-        if self._refreshing:
+        if self._disposed or self._refreshing:
             return
         self._refreshing = True
         try:
@@ -676,6 +681,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._refreshing = False
 
     def _refresh_ratio_reference(self, *_: Any) -> None:
+        if self._disposed:
+            return
         instrument_id = self._instrument.currentData()
         instrument = self._instruments.get(str(instrument_id)) if instrument_id else None
         if instrument is None:
@@ -691,7 +698,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         )
 
     def _refresh_side_choices(self, *_: Any) -> None:
-        if self._refreshing:
+        if self._disposed or self._refreshing:
             return
         endpoint = self._source_endpoint.currentData()
         self._add_placeholder(self._electrical_side)
@@ -707,7 +714,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._electrical_side.addItem("Equipment terminal side", "equipment")
 
     def _update_create_enabled(self, *_: Any) -> None:
-        if self._refreshing:
+        if self._disposed or self._refreshing:
             return
         complete = all((
             self._element.currentData(), self._relay_input.currentData(),
@@ -719,6 +726,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._create.setEnabled(bool(complete))
 
     def _create_binding(self) -> None:
+        if self._disposed:
+            return
         scope = self._project_scope
         current_scope = _active_project_scope(self._application)
         if scope is None or current_scope != scope:
@@ -1280,7 +1289,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         return "\n".join(lines)
 
     def _select_binding_for_commissioning(self, *_: Any) -> None:
-        if self._refreshing:
+        if self._disposed or self._refreshing:
             return
         item = self._existing_bindings.currentItem()
         binding_id = str(item.data(Qt.ItemDataRole.UserRole)) if item is not None else ""
@@ -1355,6 +1364,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._commission.setEnabled(True)
 
     def _record_commissioning(self) -> None:
+        if self._disposed:
+            return
         scope = self._project_scope
         if scope is None or _active_project_scope(self._application) != scope:
             self._commission_status.setText("Commissioning stopped: the active project changed. Reload the editor and reselect the binding.")
@@ -1449,3 +1460,22 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
 
 __all__ = ["ProtectionMeasurementBindingEditor"]
+
+
+    def dispose(self) -> None:
+        """Fence editor callbacks and release its borrowed Application/read-model references."""
+        if self._disposed:
+            return
+        self._disposed = True
+        self._refreshing = True
+        self._project_scope = None
+        self._network_elements.clear()
+        self._functions.clear()
+        self._function_configurations.clear()
+        self._channels.clear()
+        self._instruments.clear()
+        self._persisted_bindings.clear()
+        self._commission_display_factors = {"primary": 1.0, "secondary": 1.0}
+        self._create.setEnabled(False)
+        self._commission.setEnabled(False)
+        self._application = None
