@@ -98,3 +98,7 @@ ProtectionMeasurementBindingEditor now rejects post-disposal refresh/selection/c
 ### WB-115 — Application provider discovery surface — 2027-01-01
 
 The existing branch already includes the Application-owned TCC provider registry and manufacturer evidence/catalogue contracts. The existing ProtectionTCCPanel now surfaces registered provider descriptors in the linked SLD/TCC workspace. Provider calculation is deliberately gated until exact SLD equipment identity, configuration revision and validated family-specific inputs are available. No second TCC panel, provider registry or grading authority was introduced. Source-only; runtime and numerical acceptance remain pending.
+
+### WB-115 — Provider registry and catalogue source reconciliation — 2027-01-01
+
+The current continuation branch already contains the Application-owned TCC provider registry and public exports, source-evidence and operating-band contracts, manufacturer catalogue, and TCC settings authoring path. These overlapping contributions were verified in place rather than copied again. The existing linked ProtectionTCCPanel now surfaces registered provider descriptors and availability. Exact SLD device identity/configuration/input binding and provider curve/evidence/tolerance rendering remain open.
