@@ -5124,3 +5124,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Include active acquisition profile definition, registered adapter identity/status, channel quality/validity/freshness, physical source and sampling-filter profile revision in the commissioning fingerprint; record explicit no-filter state where none is configured.
 - [x] Block approval when calibration is absent/expired, adapter is unregistered, sample is unavailable/stale/non-GOOD/non-VALID, or physical source/channel/terminal identity is mismatched.
+
+- [x] Merge corrected Madhuri #2241 contribution into canonical #2022 through PR #2246 (`0ec8262237349823ffca3f1bf17b608edb77fe71`); close superseded PR #2241 while preserving its branch/history.
