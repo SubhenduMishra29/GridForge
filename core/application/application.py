@@ -10227,10 +10227,12 @@ class Application:
             (item for item in raw.get("receiver_inputs", []) if item["id"] == instrument.receiver_input_id),
             None,
         )
-        calibration = next(
-            (item for item in raw.get("calibrations", []) if item["instrument_id"] == instrument.id),
-            None,
+        calibration_records = tuple(
+            item for item in raw.get("calibrations", []) if item["instrument_id"] == instrument.id
         )
+        calibration = max(
+            calibration_records, key=lambda item: int(item.get("revision", 0))
+        ) if calibration_records else None
         if calibration is None:
             raise ValueError("Temperature commissioning requires a current instrument calibration record.")
         if calibration.get("valid_until"):
