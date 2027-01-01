@@ -619,6 +619,7 @@ class ShortCircuitPreparation:
             bus_ids=bus_ids,
             branches=self._prepare_branch_snapshots(network, sequence_network, bus_ids),
             sources=self._prepare_source_snapshots(network, sequence_network, bus_ids),
+            topology_snapshot=topology_snapshot,
         )
 
     def _prepare_branch_snapshots(self, network: Any, sequence_network: Any, bus_ids: tuple[str, ...]) -> tuple[SequenceBranchSnapshot, ...]:
