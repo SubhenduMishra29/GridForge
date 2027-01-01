@@ -46,12 +46,15 @@ from core.protection.project_configuration import (
 class ProtectionConfigurationService:
     """Own mutable project association state without owning physical equipment."""
 
-    def __init__(self, configuration: ProtectionProjectConfiguration, network_provider: Callable[[], Network | None] | None = None, measurement_channel_provider: Callable[[], Mapping[str, MeasurementChannel]] | None = None) -> None:
+    def __init__(self, configuration: ProtectionProjectConfiguration, network_provider: Callable[[], Network | None] | None = None, measurement_channel_provider: Callable[[], Mapping[str, MeasurementChannel]] | None = None, protection_study_result_provider: Callable[[str], Any] | None = None) -> None:
         self._configuration: ProtectionProjectConfiguration | None = None
         if network_provider is not None and not callable(network_provider): raise TypeError("network_provider must be callable.")
         if measurement_channel_provider is not None and not callable(measurement_channel_provider): raise TypeError("measurement_channel_provider must be callable.")
+        if protection_study_result_provider is not None and not callable(protection_study_result_provider): raise TypeError("protection_study_result_provider must be callable.")
         self._network_provider = network_provider
-        self._measurement_channel_provider = measurement_channel_provider; self.activate(configuration)
+        self._measurement_channel_provider = measurement_channel_provider
+        self._protection_study_result_provider = protection_study_result_provider
+        self.activate(configuration)
 
     @property
     def configuration(self) -> ProtectionProjectConfiguration | None: return self._configuration
