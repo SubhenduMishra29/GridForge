@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from ui.core.qt import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
+    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QLabel, QLineEdit,
     QVBoxLayout, QWidget,
 )
 from ui.styling.presentation_style import resolve_style_tokens
@@ -67,7 +67,7 @@ class TCCDeviceConfigurationDialog(QDialog):
         self._scalar_edits: dict[str, QLineEdit] = {}
         self._text_edits: dict[str, QLineEdit] = {}
         self._metadata: dict[str, QLineEdit] = {}
-        self._evidence_edits: dict[str, QLineEdit] = {}
+        self._input_provenance_edits: dict[str, dict[str, Any]] = {}
         self.setWindowTitle(
             f"Edit TCC device configuration — {device_family.value}"
             if configuration is not None else
@@ -108,29 +108,15 @@ class TCCDeviceConfigurationDialog(QDialog):
             self._metadata[name] = edit
             self._form.addRow(label, edit)
         self._schema_host = QVBoxLayout()
-        self._form.addRow("Provider family inputs", self._schema_host)
-        self._source_kind = QComboBox(self)
-        for label, value in (
-            ("Engineer entered (draft only until evidenced)", "engineer_entered"),
-            ("Manufacturer publication", "manufacturer_publication"),
-            ("Standard publication", "standard_publication"),
-            ("Commissioning test", "commissioning_test"),
-        ):
-            self._source_kind.addItem(label, value)
-        self._form.addRow("Scalar input source", self._source_kind)
-        for name, label in (
-            ("evidence_id", "Exact evidence identity (must match provider source ID)"),
-            ("document_title", "Evidence document title"),
-            ("document_revision", "Evidence document revision"),
-            ("page_reference", "Page / clause reference"),
-            ("locator", "Table / figure / row locator"),
-            ("source_uri", "Source URI (optional)"),
-        ):
-            edit = QLineEdit(self)
-            edit.setObjectName(f"TCCEvidence_{name}")
-            edit.setAccessibleName(label)
-            self._evidence_edits[name] = edit
-            self._form.addRow(label, edit)
+        self._form.addRow(
+            "Provider family inputs",
+            QLabel(
+                "Set source kind and evidence independently for each scalar input. "
+                "Publication/test-derived values require their own exact evidence link.",
+                self,
+            ),
+        )
+        self._form.addRow("", self._schema_host)
         layout.addLayout(self._form)
         layout.addWidget(self._status)
         buttons = QDialogButtonBox(
@@ -278,6 +264,7 @@ class TCCDeviceConfigurationDialog(QDialog):
                         nested.widget().deleteLater()
         self._scalar_edits.clear()
         self._text_edits.clear()
+        self._input_provenance_edits.clear()
         provider_id = self._provider.currentData()
         descriptor = self._descriptor_by_id.get(provider_id) if isinstance(provider_id, str) else None
         contract = None if descriptor is None else next(
@@ -295,29 +282,62 @@ class TCCDeviceConfigurationDialog(QDialog):
             ))
             self._save_button.setEnabled(False)
             return
-        from ui.core.qt import QFormLayout
-        form = QFormLayout()
+
+        source_choices = (
+            ("Engineer entered (draft only until evidenced)", "engineer_entered"),
+            ("Manufacturer publication", "manufacturer_publication"),
+            ("Standard publication", "standard_publication"),
+            ("Commissioning test", "commissioning_test"),
+        )
+        evidence_fields = (
+            ("evidence_id", "Exact evidence identity (must match provider source ID)"),
+            ("document_title", "Evidence document title"),
+            ("document_revision", "Evidence document revision"),
+            ("page_reference", "Page / clause reference"),
+            ("locator", "Table / figure / row locator"),
+            ("source_uri", "Source URI (optional)"),
+        )
         for definition in contract.inputs:
-            edit = QLineEdit(self)
-            edit.setObjectName(f"TCCScalar_{definition.name}")
-            edit.setAccessibleName(f"{definition.label} ({definition.unit})")
+            group = QGroupBox(f"{definition.label} ({definition.unit})", self)
+            group_form = QFormLayout(group)
+            value_edit = QLineEdit(group)
+            value_edit.setObjectName(f"TCCScalar_{definition.name}")
+            value_edit.setAccessibleName(f"{definition.label} ({definition.unit})")
             bounds = []
             if definition.minimum_value is not None:
                 bounds.append(f"min {definition.minimum_value:g}")
             if definition.maximum_value is not None:
                 bounds.append(f"max {definition.maximum_value:g}")
-            suffix = f" [{definition.unit}]"
             if bounds:
-                suffix += " — " + ", ".join(bounds)
-            form.addRow(definition.label + suffix, edit)
-            self._scalar_edits[definition.name] = edit
-        for name in contract.text_inputs:
-            edit = QLineEdit(self)
-            edit.setObjectName(f"TCCText_{name}")
-            edit.setAccessibleName(f"Text setting {name}")
-            form.addRow(name, edit)
-            self._text_edits[name] = edit
-        self._schema_host.addLayout(form)
+                value_edit.setPlaceholderText(" — ".join(bounds))
+            group_form.addRow("Setting value", value_edit)
+            self._scalar_edits[definition.name] = value_edit
+
+            source_selector = QComboBox(group)
+            source_selector.setAccessibleName(f"Source kind for {definition.label}")
+            for label, value in source_choices:
+                source_selector.addItem(label, value)
+            group_form.addRow("Source kind", source_selector)
+
+            fields: dict[str, Any] = {"source_kind": source_selector}
+            for field_name, label in evidence_fields:
+                edit = QLineEdit(group)
+                edit.setObjectName(f"TCCEvidence_{definition.name}_{field_name}")
+                edit.setAccessibleName(f"{label} for {definition.label}")
+                fields[field_name] = edit
+                group_form.addRow(label, edit)
+            self._input_provenance_edits[definition.name] = fields
+            self._schema_host.addWidget(group)
+
+        if contract.text_inputs:
+            text_form = QFormLayout()
+            for name in contract.text_inputs:
+                edit = QLineEdit(self)
+                edit.setObjectName(f"TCCText_{name}")
+                edit.setAccessibleName(f"Text setting {name}")
+                text_form.addRow(name, edit)
+                self._text_edits[name] = edit
+            self._schema_host.addLayout(text_form)
         self._save_button.setEnabled(True)
 
     def _save_draft(self) -> None:
