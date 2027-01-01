@@ -593,6 +593,34 @@ class PreparedTransientStability:
         external_inputs = {}
         if "mechanical_power_pu" in configuration:
             external_inputs["mechanical_power"] = float(configuration["mechanical_power_pu"])
+        if association.model_id == "PSS_E_GGOV1":
+            machine_states = self.dynamic_system.unpack_states(state_vector)
+            machine = next(
+                (item for item in self.machines if item.machine_id == str(configuration.get("machine_id", ""))),
+                None,
+            )
+            if machine is None or not isinstance(machine, ClassicalSynchronousMachine):
+                raise ValueError("GGOV1 requires its exact registered classical synchronous machine.")
+            machine_state = machine_states[machine.machine_id]
+            if machine_state.size != 2:
+                raise ValueError("GGOV1 requires the canonical classical [delta, omega] machine state.")
+            turbine_rating_mw = float(configuration["turbine_rating_mw"])
+            machine_base_mva = float(initialization.provenance.get("equipment_rated_power_mva", "nan"))
+            if not np.isfinite(machine_base_mva) or machine_base_mva <= 0.0:
+                raise ValueError("GGOV1 requires the exact Core machine nameplate MVA base.")
+            electrical_power_machine_pu = machine.electrical_power(
+                machine_state,
+                voltages[binding.bus_id],
+                time=stage_time,
+            )
+            external_inputs["electrical_power_pu"] = (
+                float(electrical_power_machine_pu) * machine_base_mva / turbine_rating_mw
+            )
+            external_inputs["speed_deviation_pu"] = float(machine_state[1])
+            for input_name in ("power_reference_pu", "supervisory_power_setpoint_pu"):
+                if input_name not in configuration:
+                    raise ValueError(f"GGOV1 configuration requires explicit {input_name}.")
+                external_inputs[input_name] = float(configuration[input_name])
         # GGOV1's machine and terminal references are explicit persisted
         # configuration. They are never inferred from display labels or
         # neighboring equipment; the exact Core association is checked here.
@@ -1426,6 +1454,39 @@ class PreparedTransientStability:
                     "electrical_power_p": float(equipment_injection.p_mw) / float(power_base_mva),
                     "electrical_power_q": float(equipment_injection.q_mvar) / float(power_base_mva),
                 } if "mechanical_power_pu" in configuration else {}
+                if association.model_id == "PSS_E_GGOV1":
+                    turbine_rating_mw = float(configuration["turbine_rating_mw"])
+                    machine_id = str(configuration["machine_id"])
+                    if machine_id != binding.equipment_id:
+                        raise ValueError("GGOV1 machine_id must equal its exact Core equipment identity.")
+                    machine_index = next(
+                        (index for index, machine in enumerate(machines) if machine.machine_id == machine_id),
+                        None,
+                    )
+                    if machine_index is None:
+                        raise ValueError(f"GGOV1 machine {machine_id!r} has no matching prepared synchronous-machine model.")
+                    machine = machines[machine_index]
+                    if not isinstance(machine, ClassicalSynchronousMachine):
+                        raise ValueError("GGOV1 currently requires the canonical classical synchronous-machine state contract.")
+                    state_start = sum(item.state_size for item in machines[:machine_index])
+                    machine_state = np.asarray(
+                        initial_states[state_start:state_start + machine.state_size], dtype=float
+                    )
+                    if machine_state.size != 2:
+                        raise ValueError("GGOV1 requires the exact classical [delta, omega] machine state.")
+                    external_inputs.update({
+                        "electrical_power_pu": float(equipment_injection.p_mw) / turbine_rating_mw,
+                        "speed_deviation_pu": float(machine_state[1]),
+                    })
+                    initial_inputs = configuration.get("initial_inputs")
+                    if not isinstance(initial_inputs, Mapping):
+                        raise ValueError("GGOV1 requires an explicit initial_inputs mapping for its Power Flow equilibrium evaluation.")
+                    for input_name, input_value in initial_inputs.items():
+                        if isinstance(input_value, bool) or not isinstance(input_value, (int, float)) or not np.isfinite(input_value):
+                            raise ValueError(f"GGOV1 initial input {input_name!r} must be finite numeric data.")
+                        if input_name in external_inputs:
+                            raise ValueError(f"GGOV1 initial input {input_name!r} duplicates a derived Power Flow input.")
+                        external_inputs[str(input_name)] = float(input_value)
                 context = DynamicStageContext(
                     simulation_time=0.0,
                     terminal_voltages_pu={
