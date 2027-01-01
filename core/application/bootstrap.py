@@ -3037,6 +3037,14 @@ def create_application(
         ggov1_checkpoints = {}
         for component_id, association in ggov1_associations.items():
             inputs = association.configuration["initial_inputs"]
+            if not math.isclose(
+                float(inputs["sample_interval_s"]), float(configuration.dt),
+                rel_tol=1e-9, abs_tol=1e-12,
+            ):
+                raise ValueError(
+                    f"GGOV1 component {component_id!r} sample_interval_s must equal "
+                    "the configured transient DAE integration interval."
+                )
             ggov1_checkpoints[component_id] = GGOV1AcceptedStepCheckpoint(
                 sample_index=0,
                 simulation_time_s=float(configuration.start_time),
