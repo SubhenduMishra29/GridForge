@@ -26418,3 +26418,8 @@ Added explicit per-scenario presentation when no calculated measurement samples 
 [2027-01-01] Madhuri TCC provider request and SLD identity reconciliation
 
 Extended TCCCharacteristicRequest with immutable, uniquely named TCCTextInput attributes; added optional SLD equipment identity to TCCDeviceCurve; ProtectionTCCPanel now requires an explicitly selected, available provider declaring OVERCURRENT_RELAY, builds a project/activation/configuration fingerprint, sends validated pickup/time-dial inputs plus function and SLD target identity, isolates ordinary provider exceptions per device, and labels overlays with the associated SLD equipment ID. Provider choice triggers immediate projection refresh. Provider outputs remain provider-authored; no manufacturer curves or tolerances are fabricated. Exact family selection beyond overcurrent relays and full bidirectional SLD selection remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+[2027-01-01] TCC provider discovery refresh re-entrancy guard
+
+Separated provider-discovery projection from user-driven provider selection refresh. Discovery now updates the selected provider descriptor without recursively invoking the TCC panel refresh; a direct user selection triggers one refresh. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI checks.
