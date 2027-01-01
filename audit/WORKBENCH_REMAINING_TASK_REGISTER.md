@@ -5121,3 +5121,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Permit revocation only of the latest approved record, require a reason, and allow revocation after source/MeasurementChannel changes without rewriting prior approval.
 - [ ] Integrate temperature commissioning status/approve/revoke controls into the existing Instrumentation/Control workbench; do not create a separate temperature workspace.
 - [ ] Complete FBD save/reopen and project clone/fork geometry acceptance, commissioning persistence round-trip, UI/accessibility, tests and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Include active acquisition profile definition, registered adapter identity/status, channel quality/validity/freshness, physical source and sampling-filter profile revision in the commissioning fingerprint; record explicit no-filter state where none is configured.
+- [x] Block approval when calibration is absent/expired, adapter is unregistered, sample is unavailable/stale/non-GOOD/non-VALID, or physical source/channel/terminal identity is mismatched.
