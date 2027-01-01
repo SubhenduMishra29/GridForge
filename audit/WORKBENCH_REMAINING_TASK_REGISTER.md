@@ -4894,3 +4894,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Confirmed ProtectionWorkspace already owns interaction disposal after child panels and signal/subscription teardown.
 - [ ] Finish static source inventory of non-observer static panels and UI-owned delayed work; no runtime acceptance claimed.
 - **Disposition:** source correction fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — Protection catalogue and analysis coverage lifecycle — 2027-01-01
+
+- [x] Added disposed-state fences to ANSI function catalogue and Protection analysis-coverage refresh entry points.
+- [x] Added explicit disposal methods to both static panels; they own no external subscriptions, Application references, timers or worker handles.
+- [x] Added both panels to ProtectionWorkspace's retryable child-disposal queue so their ingress fences run with the other Protection children.
+- [ ] Complete the remaining UI-owned delayed/asynchronous callback inventory and authorized event-loop/fault-injection acceptance.
+- **Disposition:** source correction and fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
