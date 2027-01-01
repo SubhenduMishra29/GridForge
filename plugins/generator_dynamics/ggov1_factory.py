@@ -231,9 +231,19 @@ class GGOV1DynamicComponentModelFactory:
             mechanical_power_balance_residual = abs(
                 float(sample.mechanical_power_pu) - electrical_power_pu
             )
+            fuel_command_balance_residual = abs(
+                float(sample.decision.actuator_command_pu)
+                - float(sample.actual_valve_position_pu)
+            )
+            governor_feedback_balance_residual = (
+                abs(float(inputs["governor_output_feedback_pu"]) - float(sample.governor_request_pu))
+                if parameters.rselect == -2 else 0.0
+            )
             residual = max(
                 max((abs(value) for value in derivatives), default=0.0),
                 mechanical_power_balance_residual,
+                fuel_command_balance_residual,
+                governor_feedback_balance_residual,
             )
             tolerance = float(cfg["equilibrium_tolerance"])
             evidence = dict(context.provenance)
@@ -241,8 +251,10 @@ class GGOV1DynamicComponentModelFactory:
                 "source": source,
                 "model_id": self.model_id,
                 "model_version": self.model_version,
-                "equilibrium_method": "maximum_of_six_block_derivative_infinity_norm_and_turbine_mechanical_vs_Power_Flow_active_power_mismatch",
+                "equilibrium_method": "maximum_of_six_block_derivatives_mechanical_power_balance_fuel_command_balance_and_selected_governor_feedback_balance",
                 "mechanical_power_balance_residual_pu": repr(mechanical_power_balance_residual),
+                "fuel_command_balance_residual_pu": repr(fuel_command_balance_residual),
+                "governor_feedback_balance_residual_pu": repr(governor_feedback_balance_residual),
                 "equilibrium_tolerance": repr(tolerance),
                 "selected_fuel_command_pu": repr(sample.decision.actuator_command_pu),
                 "mechanical_power_turbine_base_pu": repr(sample.mechanical_power_pu),
