@@ -367,6 +367,22 @@ class PreparedTransientStability:
         object.__setattr__(self, "power_flow_operating_point", MappingProxyType(dict(self.power_flow_operating_point)))
         object.__setattr__(self, "event_scenario", MappingProxyType(dict(self.event_scenario)))
         dynamic_components = tuple(self.dynamic_components)
+        # A DAE run currently selects one component-stage contract for the whole
+        # registered component set. Mixing injection-producing and control-only
+        # components would route one class through the wrong contract and either
+        # fabricate electrical injection or fail after the study has started.
+        # Reject the mixed composition at preparation, before solver construction.
+        component_stage_modes = {
+            bool(getattr(component, "control_only_stage", False))
+            for component in dynamic_components
+        }
+        if len(component_stage_modes) > 1:
+            raise ValueError(
+                "Transient Stability cannot yet compose control-only and "
+                "electrical-injection dynamic components in one DAE run. "
+                "Separate stage contracts are supported individually; mixed "
+                "composition is refused until a unified stage contract is implemented."
+            )
         initializations = dict(self.dynamic_component_initializations)
         component_ids = tuple(
             str(getattr(getattr(item, "identity", None), "component_id", ""))
