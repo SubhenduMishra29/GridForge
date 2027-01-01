@@ -5017,7 +5017,21 @@ No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks w
 - [x] Confirmed Madhuri's augmented adapter imports incompatible fork-only DynamicSystemStateLayout/DynamicStateComponent/DynamicComponentBinding contracts.
 - [x] Confirmed sampled GeneratorTransientStudyHandler requires an injected solve_generator_transient host solver capability; no such solver implementation is supplied by the plugin.
 - [x] Rejected electrical-current encoding and mutable side-channel approaches as physically/architecturally invalid.
-- [ ] Define Core-owned immutable mechanical-power stage contributions keyed by exact machine identity and bound to project/activation/topology provenance.
-- [ ] Consume mechanical-power contributions in the same DAE stage as component derivatives; define accepted/rejected trial and rollback semantics.
+- [x] Define Core-owned immutable mechanical-power stage contributions keyed by exact machine identity and bound to project/activation/topology/time/system-base provenance.
+- [x] Consume mechanical-power contributions in the same DAE stage as component derivatives; outputs are immutable evaluation values and do not commit during rejected trial stages.
 - [ ] Implement the narrow GGOV1 adapter only after the Core stage contract and StudyService execution composition are present.
-- **Disposition:** WB-123 is a confirmed target architecture gap, not an adapter coding defect. No incompatible solver files copied; no fake adapter or unverified equations added. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+- **Disposition:** WB-123 identified the gap; WB-124 implemented the Core stage contract. GGOV1 adapter/state mapping and accepted-step feedback handling remain pending. No incompatible fork solver files copied. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### WB-124 — Core mechanical-power stage contribution implementation — 2027-01-01
+
+- [x] Added immutable public `DynamicMechanicalPowerOutput` with exact component/machine identity, system-base pu, positive-into-machine sign convention, project/activation/topology/time provenance.
+- [x] Extended `DynamicComponentEvaluation` with an optional default-empty mechanical power output tuple; existing two-argument construction remains valid.
+- [x] Added component validation for exact source component identity and duplicate machine targets.
+- [x] Extended `MultiMachineSystem.derivatives` to accept the exact unified `DynamicComponentStageEvaluation`, reject unknown/duplicate machine targets and stale scope/time/base, and apply outputs as stage-local replacements of static mechanical power inputs.
+- [x] Updated `DAESolver` to pass the converged unified component/network stage bundle into the same machine derivative evaluation.
+- [x] Exported the contract from `core.solver.dynamics`.
+- [ ] Adapt GGOV1 state blocks to the target DynamicComponent descriptors/initialization/evaluation contract and emit system-base mechanical-power outputs.
+- [ ] Complete turbine MW to system MVA per-unit conversion using explicit rated bases; preserve exact generator/machine binding.
+- [ ] Define and implement any sampled/discrete feedback commit only at accepted-step boundaries; keep all trial evaluations side-effect-free.
+- **Disposition:** source changes fetched back from the integration branch. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; runtime and numerical acceptance remain pending.
