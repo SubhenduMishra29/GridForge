@@ -26414,3 +26414,6 @@ A3.47 — Studies STD-08 transient network source-vector consumption: TransientN
 
 
 2027-01-01 | WB-121 continuation | Canonical TCC project persistence and lifecycle | Added schema-14 TCC configuration field and schema 13→14 migration; strict typed load/save validation; clone/fork project identity rebinding; Application-owned activation-fenced TCC configuration service; transactional project activation/rollback installation; ProjectLifecycleService save snapshot capture and post-I/O revalidation; persistence, migration, clone and service tests authored. Command-based TCC mutation, provider execution and UI integration remain pending. Tests not run; no runtime/GUI/CI claims. See audit/WB121_TCC_DEVICE_CONFIGURATION_CONTRACT_2027-01-01.md.
+
+
+2027-01-01 | WB-121 continuation | TCC transactional aggregate replacement | Added Application service replacement boundary fenced by exact project and activation generation, transaction journal undo registration, stable per-device configuration identity, exactly-one revision advancement for changed records, and fail-closed prohibition on silent removal (revocation required). Added replacement/undo, stale-scope, revision and removal tests; not executed. Registered command types and full commissioning workflow remain pending.
