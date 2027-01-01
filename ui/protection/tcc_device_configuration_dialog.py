@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from ui.core.qt import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QLabel, QLineEdit,
-    QScrollArea, QVBoxLayout, QWidget,
+    QScrollArea, QPushButton, QVBoxLayout, QWidget,
 )
 from ui.styling.presentation_style import resolve_style_tokens
 
