@@ -1464,10 +1464,10 @@ def create_application(
 
     def validate_tcc_configuration_association(configuration):
         """Validate exact TCC equipment ownership against canonical Protection configuration."""
-        if configuration.project_id != protection_configuration_service.configuration.project_id:
-            return False
         protection = protection_configuration_service.configuration
-        if protection is None or not configuration.protection_element_id:
+        if protection is None or configuration.project_id != protection.project_id:
+            return False
+        if not configuration.protection_element_id:
             return False
         matches = tuple(
             item for item in protection.elements
