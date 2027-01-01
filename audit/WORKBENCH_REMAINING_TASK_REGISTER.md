@@ -5283,3 +5283,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Apply per-controller cutoff `accepted_endpoint - Teng` only while preparing accepted-step candidates; preserve atomic publication with the GGOV1 checkpoints.
 - [x] Preserve the pre-start steady-state seed when the retention cutoff precedes the first accepted sample.
 - [ ] Verify delay interpolation at exact cutoff, between predecessor and successor, before first retained sample, and across multiple accepted steps with focused tests; no tests/runtime/numerical checks run under the current source-only boundary.
+
+- **Contribution provenance:** selectively integrated the source-only WB-129 retention changes from Madhuri PR #2257 onto the dedicated WB-136 reconciliation branch; PR #2257 remains open/Draft/unmerged. No merge or closure performed.
