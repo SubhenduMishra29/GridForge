@@ -4937,3 +4937,21 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+## Madhuri integration tranche — 2027-01-01
+
+| Task | Status | Required next action |
+|---|---|---|
+| PR #278 Protection evidence absence states | Implemented in staging branch | Static diff review and register fetch-back; acceptance remains pending until authorized checks |
+| PR #231 instrumentation and measurement-source lifecycle | Pending | Three-way reconcile Application, command handlers, persistence, measurement channels/sources and wiring inventory against #2022 |
+| PR #232 CT phase/channel isolation and instrumentation stack | Partially represented | Compare converter boundary and CBCT exception semantics; avoid copying its entire stacked tree |
+| PR #257 DraftNetwork revision fencing | Pending | Isolate DraftNetwork-specific diff from inherited instrumentation and UI changes |
+| PR #263 headless SLD history scope | Already represented | No duplicate change |
+| PR #264 optional transient telemetry channels | Already represented with stricter guards | No duplicate change |
+| PR #281 plugin lifecycle | Already represented | No duplicate change |
+| PR #283 Reports QHBoxLayout | Already represented | No duplicate change |
+| PR #19 DWG export | Pending | Review plugin contract, SLD/Control adapters, provenance and dependency wiring |
+| PRs #265–#267 test fixtures | Deferred | Retain for later test tranche |
+
+Source-only boundary maintained; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
