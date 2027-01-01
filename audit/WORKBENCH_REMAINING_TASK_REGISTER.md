@@ -5029,3 +5029,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Provide validated family providers/catalogue sources for breaker, fuse, trip unit, recloser, motor and transformer protection; do not enable unsupported families.
 - [ ] Run focused tests, persistence round-trip, GUI and engineering acceptance when authorized.
 - **Disposition:** source implementation completed for provider-schema draft creation; family provider availability and acceptance remain open.
+
+
+## 2027-01-01 — TCC integration correction checkpoint
+- [x] Allow generic non-catalogue characteristics without inventing manufacturer/model/catalogue values; enforce all-or-none catalogue identity when present.
+- [x] Preserve mandatory exact characteristic identity and provider request/result binding.
+- [x] Wire commissioned-only TCC calculation service into the Application composition root using canonical association and breaker timing evidence services.
+- [ ] Connect the Protection TCC panel/read projection to commissioned-only calculation; draft configurations must never appear as executable curves.
+- [ ] Complete remaining device-family provider/editor entry points and full SLD↔Protection↔TCC selection/read-model journey.
+- [ ] Run the separately authorized tests, persistence round-trip, GUI, numerical and engineering acceptance tranche. None was run in this source-only checkpoint.
