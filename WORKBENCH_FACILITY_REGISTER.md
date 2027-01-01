@@ -1112,3 +1112,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Transactional aggregate replacement, creation uniqueness and draft update identity fencing use the same composite identity. A draft cannot silently retarget another Protection function.
 - Coordination snapshots now accept multiple curves for one physical device when each has a distinct Protection-function identity; duplicate device/function pairs and duplicate function identities remain rejected.
 - TCC plot labels include the exact Protection-function identity. Existing persisted `protection_element_id` field is reused; no schema migration or second configuration store was added.
+
+- WB-128 merge: PR #2240 merged into the #2022 continuation branch at `de2ab91726d124e39491b0c48f299aa31495a465`; #2022 remains open/Draft against `main`.
