@@ -5190,3 +5190,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Replace the primary TCC configuration entry point's overcurrent-relay-only family choice with explicit, validated routing for supported relay, trip-unit, breaker, fuse and motor-protection families. Keep unsupported recloser/transformer families fail-closed until canonical association contracts exist.
 - [ ] Complete provider-family GUI interaction and numerical/engineering acceptance when authorized.
 - **Disposition:** TCC provider changes in staged PR #2226 are substantially superseded by the more complete canonical #2022 implementation; no duplicate older UI/contract code copied. PR #2226's separate transformer plugin and generator-dynamics contributions remain under independent reconciliation.
+
+## WB-124 — mechanical-power component stage output — integrated 2027-01-01
+- [x] Correct the missing `dataclasses.field` import in the canonical dynamic component contract.
+- [x] Add immutable stage-local mechanical-power output with exact component/machine identity, system MVA base, sign convention, project, activation generation, topology revision and simulation time.
+- [x] Preserve existing `DynamicComponentEvaluation(derivatives, terminal_outputs)` construction while adding optional mechanical-power outputs.
+- [x] Validate component ownership, duplicate machine publications, registered machine identity, exact global-state fingerprint, exact algebraic Bus-voltage solution, stage time and lifecycle/base provenance.
+- [x] Consume the output in the same MultiMachineSystem derivative evaluation without persistent mutation or rejected-stage feedback commit.
+- [ ] WB-125: add a separate control-only stage contract/provider for components with no physical conductor injection; do not fabricate an empty algebraic injection.
+- [ ] Adapt GGOV1 blocks to the canonical DynamicComponent protocol, map exact generator machine identity, convert turbine MW-base pu to system MVA-base pu, and preserve accepted-step-only discrete feedback semantics.
+- [ ] Add focused tests and perform numerical/engineering acceptance only in the separately authorized verification tranche.
+- **Disposition:** WB-124 source implementation selectively reconciled from Madhuri PR #2226 into canonical #2022. Original PR #2226 remains open because its transformer telemetry and generator-dynamics contributions require separate reconciliation. Source-only; verification pending.
