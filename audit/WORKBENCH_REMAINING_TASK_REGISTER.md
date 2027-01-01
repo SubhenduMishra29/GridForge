@@ -5085,9 +5085,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Add revision-fenced editing for exact drafts; preserve provider and equipment/Protection-function identity.
 - [x] Add trusted commissioning and revocation actions; revocation requires an explicit reason. Commissioning requires evidence for every scalar input and is blocked in both UI and Application service when evidence is missing.
 - [x] Retain revoked records as immutable history and permit one successor draft for the same equipment/family/function after revocation.
-- [ ] Extend editor to preserve distinct evidence/source records per scalar input; mixed/unlinked evidence drafts are currently read-only in this editor.
+- [x] Extend editor to preserve distinct evidence/source records per scalar input (WB-130); one evidence record per scalar input is supported.
 - [ ] Add focused tests for draft edit/revision fencing, trusted commission/revoke, undo, persistence and successor history; complete GUI/accessibility/project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
 
 - [x] Enforce Edit Mode at the Application command-handler boundary for create, update, commission and revoke; UI disabled states are not the sole authorization boundary.
 
 - [x] Merge WB-129 per-function TCC lifecycle UI into canonical #2022 via PR #2243 (`22716d152cce84a404bc93db712cc754e30d2bf8`).
+
+## WB-130 — Per-input TCC evidence provenance
+- [x] Give every provider-declared scalar input its own source-kind selector and exact evidence ID/document title/revision/page/locator/optional URI fields.
+- [x] Permit mixed source kinds and different evidence documents across inputs; reject incomplete publication/test evidence.
+- [x] Deduplicate a shared evidence ID only when all provenance fields match; reject conflicting reuse.
+- [x] Round-trip mixed per-input provenance when editing existing drafts; refuse provider version/schema drift rather than migrating identity implicitly.
+- [x] Make the provider input/provenance region scrollable.
+- [ ] Support multiple independent evidence IDs per single scalar input where a provider contract requires composite evidence.
+- [ ] Add focused tests for mixed source kinds, evidence sharing/conflict, draft edit round-trip, commissioning eligibility and persistence; complete GUI/accessibility and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
