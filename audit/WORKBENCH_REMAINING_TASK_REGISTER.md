@@ -5126,3 +5126,12 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Block approval when calibration is absent/expired, adapter is unregistered, sample is unavailable/stale/non-GOOD/non-VALID, or physical source/channel/terminal identity is mismatched.
 
 - [x] Merge corrected Madhuri #2241 contribution into canonical #2022 through PR #2246 (`0ec8262237349823ffca3f1bf17b608edb77fe71`); close superseded PR #2241 while preserving its branch/history.
+
+## WB-132 — completion tranche: commissioning UI and FBD lifecycle
+- [x] Add temperature instrument selector, current qualification/status and diagnostics to the existing Instrumentation workspace.
+- [x] Add provider-backed commissioning approval and reason-required revocation controls, with Edit Mode affordance and Application authorization remaining authoritative.
+- [x] Remove FBD node x/y from serialized Control engineering data; keep coordinates in the separate project-owned `control_fbd_layout` payload.
+- [x] Capture legacy coordinates when a new FBD document is installed, so a later save/reopen does not reset imported nodes to the origin.
+- [x] Preserve and validate FBD page/node geometry through project clone and fork.
+- [x] Restore Control schema-v2 component-incarnation persistence and clone/fork remapping required by the whole-project duplication path.
+- [ ] Execute authorized FBD save/reopen, clone/fork geometry, commissioning UI, provider authorization and accessibility acceptance. Tests/imports/compilation/CI/runtime/GUI/numerical checks were not run.
