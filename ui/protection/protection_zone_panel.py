@@ -232,6 +232,7 @@ class ProtectionZonePanel(QGroupBox):
         active_network = getattr(self._application.project_lifecycle, "network", None)
         snapshot = getattr(active_network, "topology_snapshot", None) or getattr(network, "topology_snapshot", None)
         if snapshot is not None:
+            seen_bus_roots: set[tuple[str, str]] = set()
             for attachment in snapshot.equipment_bus_attachments:
                 endpoint = TopologyEndpointReference.from_terminal(EndpointReference.terminal(
                     equipment_type=EquipmentType(attachment.equipment_type),
@@ -242,6 +243,18 @@ class ProtectionZonePanel(QGroupBox):
                     f"{attachment.equipment_type}:{attachment.equipment_id}:{attachment.terminal_role} → {attachment.bus_id}",
                     endpoint,
                 )
+                if attachment.bus_attachment_id is not None:
+                    bus_key = (str(attachment.bus_id), str(attachment.bus_attachment_id))
+                    if bus_key not in seen_bus_roots:
+                        seen_bus_roots.add(bus_key)
+                        bus_endpoint = TopologyEndpointReference.from_bus(EndpointReference.bus(
+                            bus_id=attachment.bus_id,
+                            attachment_id=attachment.bus_attachment_id,
+                        ))
+                        self._feeder_root.addItem(
+                            f"BUS:{attachment.bus_id}:{attachment.bus_attachment_id}",
+                            bus_endpoint,
+                        )
         self._membership_catalogs = {
             "relay": tuple(sorted(relay_ids.items())),
             "element": tuple(sorted(element_catalog.items())),
