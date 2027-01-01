@@ -3028,13 +3028,23 @@ def create_application(
         # execution scope. Trial RK stages only read this detached checkpoint;
         # it advances exclusively through the DAE successful-step observer.
         from plugins.generator_dynamics.ggov1_step_transaction import (
-            GGOV1AcceptedStepCheckpoint, begin_ggov1_step_attempt,
+            GGOV1AcceptedStepCheckpoint, GGOV1TransportDelayHistory,
+            begin_ggov1_step_attempt,
         )
         ggov1_associations = {
             item.component_id: item for item in prepared.dynamic_component_associations
             if item.model_id == "PSS_E_GGOV1"
         }
+        ggov1_components = {
+            item.identity.component_id: item for item in prepared.dynamic_components
+            if item.identity.model_id == "PSS_E_GGOV1"
+        }
         ggov1_checkpoints = {}
+        ggov1_delay_histories = {}
+        ggov1_delay_constants = {}
+        initial_component_states = prepared.dynamic_system.unpack_component_states(
+            prepared.combined_initial_state
+        )
         for component_id, association in ggov1_associations.items():
             inputs = association.configuration["initial_inputs"]
             if not math.isclose(
@@ -3042,8 +3052,8 @@ def create_application(
                 rel_tol=1e-9, abs_tol=1e-12,
             ):
                 raise ValueError(
-                    f"GGOV1 component {component_id!r} sample_interval_s must equal "
-                    "the configured transient DAE integration interval."
+                    f"GGOV1 component {component_id!r} initial sample_interval_s must equal "
+                    "the configured nominal transient DAE interval."
                 )
             ggov1_checkpoints[component_id] = GGOV1AcceptedStepCheckpoint(
                 sample_index=0,
@@ -3051,18 +3061,48 @@ def create_application(
                 selected_fuel_command_pu=float(inputs["previous_selected_fuel_command_pu"]),
                 governor_output_feedback_pu=float(inputs["governor_output_feedback_pu"]),
             )
+            delay_s = float(association.configuration["parameters"]["engine_transport_time_constant_s"])
+            if delay_s > 0.0:
+                if float(configuration.dt) > delay_s + 1e-12:
+                    raise ValueError(
+                        f"GGOV1 component {component_id!r} requires DAE dt <= Teng "
+                        "so every delayed RK stage reads only previously accepted history."
+                    )
+                initial_context = prepared.component_stage_context(
+                    component_id, prepared.combined_initial_state,
+                    float(configuration.start_time), initial_bus_voltages_pu,
+                )
+                initial_speed = float(initial_context.external_inputs_pu["speed_deviation_pu"])
+                initial_flow = ggov1_components[component_id].transport_delay_input_from_state(
+                    initial_component_states[component_id], initial_speed
+                )
+                ggov1_delay_histories[component_id] = GGOV1TransportDelayHistory((
+                    (float(configuration.start_time), initial_flow),
+                ))
+                ggov1_delay_constants[component_id] = delay_s
 
-        def component_stage_external_inputs(component_id, _state, _time, _voltages, _context):
+        def component_stage_external_inputs(component_id, _state, stage_time, _voltages, _context):
             association = ggov1_associations.get(component_id)
             if association is None:
                 return {}
             checkpoint = ggov1_checkpoints[component_id]
             inputs = association.configuration["initial_inputs"]
-            return {
-                "sample_interval_s": float(dae_solver.active_step_interval_s or inputs["sample_interval_s"]),
+            active_interval = dae_solver.active_step_interval_s
+            supplied = {
+                "sample_interval_s": float(active_interval or inputs["sample_interval_s"]),
                 "previous_selected_fuel_command_pu": checkpoint.selected_fuel_command_pu,
                 "governor_output_feedback_pu": checkpoint.governor_output_feedback_pu,
             }
+            delay_s = ggov1_delay_constants.get(component_id, 0.0)
+            if delay_s > 0.0:
+                if active_interval is not None and active_interval > delay_s + 1e-12:
+                    raise ValueError(
+                        f"GGOV1 component {component_id!r} DAE interval exceeds its Teng transport delay."
+                    )
+                supplied["delayed_fuel_flow_pu"] = ggov1_delay_histories[component_id].value_at(
+                    float(stage_time) - delay_s
+                )
+            return supplied
 
         def commit_ggov1_accepted_step(solution, stage_evaluation, step_start_time, step_interval):
             if not ggov1_checkpoints:
@@ -3072,6 +3112,11 @@ def create_application(
             if not math.isclose(solution.time, step_start_time + step_interval, rel_tol=0.0, abs_tol=1e-12):
                 raise RuntimeError("GGOV1 accepted-step endpoint time does not match the attempted DAE interval.")
             candidates = {}
+            delay_candidates = {}
+            accepted_component_states = (
+                prepared.dynamic_system.unpack_component_states(solution.state)
+                if ggov1_delay_histories else {}
+            )
             for component_id, checkpoint in ggov1_checkpoints.items():
                 evaluation = stage_evaluation.component_evaluations.get(component_id)
                 if evaluation is None:
@@ -3087,9 +3132,19 @@ def create_application(
                     candidate_governor_output_feedback_pu=float(outputs["governor_output_feedback_pu"]),
                 )
                 candidates[component_id] = attempt.accept()
-            # Atomic in-memory checkpoint replacement after every component
-            # candidate has passed identity/time/value validation.
+                if component_id in ggov1_delay_histories:
+                    context = stage_evaluation.component_contexts[component_id]
+                    speed = float(context.external_inputs_pu["speed_deviation_pu"])
+                    flow = ggov1_components[component_id].transport_delay_input_from_state(
+                        accepted_component_states[component_id], speed
+                    )
+                    delay_candidates[component_id] = ggov1_delay_histories[
+                        component_id
+                    ].append_accepted(float(solution.time), flow)
+            # Atomic in-memory replacement after every controller and delay
+            # history candidate has passed endpoint/time/value validation.
             ggov1_checkpoints.update(candidates)
+            ggov1_delay_histories.update(delay_candidates)
 
         def unified_component_stage_provider(state, simulation_time, bus_voltages):
             return prepared.build_component_algebraic_injection_input(
