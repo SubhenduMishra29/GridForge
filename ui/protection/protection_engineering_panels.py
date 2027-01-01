@@ -580,17 +580,19 @@ class ProtectionTCCPanel(QGroupBox):
         )
 
     def _update_device_configuration_actions(self, *_: Any) -> None:
+        from core.application.workbench_mode import WorkbenchMode
         from core.protection.tcc_device_configuration import TCCConfigurationStatus
 
         configuration = self._selected_device_configuration()
+        editable = getattr(self._application, "workbench_mode", None) is WorkbenchMode.EDIT
         draft = configuration is not None and configuration.status is TCCConfigurationStatus.DRAFT
         commissioned = configuration is not None and configuration.status is TCCConfigurationStatus.COMMISSIONED
         evidence_complete = bool(configuration is not None) and all(
             item.evidence_ids for item in configuration.inputs
         )
-        self._edit_device_config_button.setEnabled(bool(draft))
-        self._commission_device_config_button.setEnabled(bool(draft and evidence_complete))
-        self._revoke_device_config_button.setEnabled(bool(commissioned))
+        self._edit_device_config_button.setEnabled(bool(draft and editable))
+        self._commission_device_config_button.setEnabled(bool(draft and evidence_complete and editable))
+        self._revoke_device_config_button.setEnabled(bool(commissioned and editable))
         if configuration is None:
             if self._device_configurations_by_id:
                 self._device_config_status.setText("Select an exact TCC configuration record.")
@@ -674,7 +676,11 @@ class ProtectionTCCPanel(QGroupBox):
             self._device_config_selector.setCurrentIndex(
                 self._device_config_selector.findData(active_id)
             )
-        self._configure_device_button.setEnabled(not active_matching)
+        from core.application.workbench_mode import WorkbenchMode
+        self._configure_device_button.setEnabled(
+            not active_matching
+            and getattr(self._application, "workbench_mode", None) is WorkbenchMode.EDIT
+        )
         self._device_config_selector.blockSignals(False)
         self._update_device_configuration_actions()
 
