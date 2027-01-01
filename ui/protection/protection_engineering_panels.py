@@ -1389,6 +1389,15 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             )
 
 
+    def dispose(self) -> None:
+        """Fence stale refreshes and release the borrowed Application reference."""
+        if self._disposed:
+            return
+        self._disposed = True
+        self._in_progress_study_ids.clear()
+        self._application = None
+
+
 class ProtectionAnalysisCoveragePanel(QGroupBox):
     """Expose analysis capability and explicit model boundaries to engineers."""
 
@@ -1431,12 +1440,3 @@ __all__ = [
     "ProtectionAnalysisCoveragePanel",
     "ProtectionCoordinationStudyPanel",
 ]
-
-
-    def dispose(self) -> None:
-        """Fence stale refreshes and release the borrowed Application reference."""
-        if self._disposed:
-            return
-        self._disposed = True
-        self._in_progress_study_ids.clear()
-        self._application = None
