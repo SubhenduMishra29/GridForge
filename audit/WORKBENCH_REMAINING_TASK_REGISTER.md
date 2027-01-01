@@ -5245,3 +5245,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Implement solver-owned transport-delay history before accepting `Teng > 0`; current factory explicitly rejects that configuration.
 - [ ] Add focused tests and numerical/OEM/plant engineering acceptance in an authorized verification tranche.
 - **Disposition:** Source implementation committed to canonical #2022 branch. Fetch-back inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
+### WB-129 correction — mechanical-power base conversion
+- [x] Convert stage-local system-MVA-base governor output to the exact machine-MVA-base Pm input before the classical swing equation; source bases come from the captured Core machine nameplate map.
+- [x] Require complete exact machine-base coverage and reject missing machine bases.
+- [x] Enforce exact GGOV1 association model ID/version and Core equipment identity in the factory.
+- Verification remains source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
