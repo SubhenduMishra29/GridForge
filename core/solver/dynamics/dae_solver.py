@@ -452,6 +452,7 @@ class DAESolver:
             raise DAEConfigurationError("accepted_step_observer must be callable when supplied.")
         self.accepted_step_observer = accepted_step_observer
         self._last_component_stage_evaluation = None
+        self._active_step_interval_s: float | None = None
         self.component_context_provider = component_context_provider
         if component_context_provider is not None and not callable(component_context_provider):
             raise DAEConfigurationError("component_context_provider must be callable when supplied.")
@@ -501,6 +502,11 @@ class DAESolver:
     # ==================================================================
     # PROPERTIES
     # ==================================================================
+
+    @property
+    def active_step_interval_s(self) -> float | None:
+        """Return the host step interval visible to same-stage sampled components."""
+        return self._active_step_interval_s
 
     @property
     def state_size(self) -> int:
@@ -1016,6 +1022,7 @@ class DAESolver:
         time = self._validate_time(time)
         dt = self._validate_dt(dt)
         new_time = time + dt
+        self._active_step_interval_s = dt
         if not np.isfinite(new_time):
             raise DAEConfigurationError("Integration endpoint time must remain finite.")
 
@@ -1050,6 +1057,7 @@ class DAESolver:
             )
 
         except Exception as exc:
+            self._active_step_interval_s = None
             raise DAENumericalError(
                 "DAE integration failed "
                 f"for interval "
@@ -1068,25 +1076,28 @@ class DAESolver:
         # snapshot remains untouched until this complete evaluation succeeds.
         # --------------------------------------------------------------
 
-        endpoint = self.evaluate(
-            state=new_state,
-            time=new_time,
-        )
-        # The observer is called only after the integrator has returned a
-        # complete candidate state and the endpoint algebraic/DAE evaluation
-        # has succeeded. Intermediate RK/Newton trial stages never commit
-        # discrete controller feedback.
-        if self.accepted_step_observer is not None:
-            try:
-                self.accepted_step_observer(
-                    endpoint, self._last_component_stage_evaluation, time, dt
-                )
-            except Exception as exc:
-                raise DAENumericalError(
-                    "Accepted-step observer rejected the completed DAE step; "
-                    "the step must not be published as accepted."
-                ) from exc
-        return endpoint
+        try:
+            endpoint = self.evaluate(
+                state=new_state,
+                time=new_time,
+            )
+            # The observer is called only after the integrator has returned a
+            # complete candidate state and the endpoint algebraic/DAE evaluation
+            # has succeeded. Intermediate RK/Newton trial stages never commit
+            # discrete controller feedback.
+            if self.accepted_step_observer is not None:
+                try:
+                    self.accepted_step_observer(
+                        endpoint, self._last_component_stage_evaluation, time, dt
+                    )
+                except Exception as exc:
+                    raise DAENumericalError(
+                        "Accepted-step observer rejected the completed DAE step; "
+                        "the step must not be published as accepted."
+                    ) from exc
+            return endpoint
+        finally:
+            self._active_step_interval_s = None
 
     # ==================================================================
     # EXTERNAL INPUT UPDATE
