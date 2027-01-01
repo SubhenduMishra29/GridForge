@@ -820,7 +820,8 @@ class PreparedTransientStability:
                 )
             contexts[component_id] = context
             evaluations[component_id] = evaluation
-            injections.extend(self.component_current_injections(component_id, evaluation))
+            if evaluation.terminal_outputs:
+                injections.extend(self.component_current_injections(component_id, evaluation))
         injection_input = self.build_algebraic_injection_input(
             tuple(injections),
             simulation_time=stage_time,
