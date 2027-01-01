@@ -952,6 +952,11 @@ class MultiMachineSystem:
                 raise MultiMachineError("Control-only stage does not match the exact global DAE state.")
             if not np.isclose(stage.simulation_time, time, rtol=0.0, atol=1e-12):
                 raise MultiMachineError("Control-only stage time does not match the derivative evaluation.")
+            if any(
+                dict(context.terminal_voltages_pu) != dict(terminal_voltages)
+                for context in stage.component_contexts.values()
+            ):
+                raise MultiMachineError("Control-only stage contexts do not match the exact algebraic Bus-voltage solution.")
             expected_component_ids = {item.identity.component_id for item in self._components}
             if (
                 set(stage.component_contexts) != expected_component_ids
