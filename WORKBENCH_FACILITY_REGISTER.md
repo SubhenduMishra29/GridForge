@@ -1046,3 +1046,13 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Audit: `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop/numerical checks.
 
 - Follow-up correction: centralized action-target type normalization across provider request metadata, SLD→Protection lookup, TCC curve→SLD mapping and breaker evidence binding. Explicit circuit-breaker and normalized hyphen/space aliases now follow one shared allow-list; source fetch-back only.
+
+
+## 2027-01-01 — WB-115 typed device-family provider input contracts
+
+- **Status: CONTRACT IMPLEMENTED; NON-RELAY UI WORKFLOWS STILL OPEN.** Added immutable provider-declared family input schemas with labels, exact engineering units, and optional positive lower/upper bounds. Provider descriptors expose per-family schemas; registry validates exact input names, units, completeness and limits before provider execution.
+- Non-relay family calculations fail closed unless the selected provider declares a typed schema. Existing overcurrent-relay provider compatibility is retained; a declared relay schema is enforced.
+- Added tests for schema ranges, exact units/names, supported-family matching and registry enforcement; tests were not executed.
+- Relay TCC provider discovery now displays declared family schemas, but its request path continues to use only canonical relay settings.
+- Remaining: implement device-family-specific UI forms and bind their inputs to authoritative breaker/trip-unit/fuse/recloser/motor/transformer identities and commissioned settings; complete SLD/TCC synchronization for those device families; supply real provider implementations and manufacturer data.
+- Audit: `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`.
