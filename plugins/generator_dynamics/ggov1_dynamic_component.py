@@ -31,10 +31,10 @@ _STATE_GROUPS = ("pid", "acceleration", "temperature", "load_limiter", "actuator
 _REQUIRED_CONTEXT_PROVENANCE = (
     "project_id",
     "activation_generation",
-    "machine_id",
+    "equipment_id",
+    "terminal_role",
     "bus_id",
-    "terminal_id",
-    "system_base_mva",
+    "system_power_base_mva",
     "turbine_rating_mw",
 )
 
@@ -44,6 +44,7 @@ class GGOV1DynamicComponentError(ValueError):
 
 
 class GGOV1DynamicComponent:
+    control_only_stage = True
     """Expose one stateless GGOV1 block composition as a Core DynamicComponent.
 
     The caller supplies an already reconciled initial state and explicit
@@ -239,21 +240,23 @@ class GGOV1DynamicComponent:
             raise GGOV1DynamicComponentError(
                 "GGOV1 stage lacks exact binding provenance: " + ", ".join(missing)
             )
+        expected_terminal_id = __import__("json").dumps(
+            [self.binding.machine_id, str(provenance["terminal_role"])],
+            separators=(",", ":"),
+        )
         expected = {
-            "machine_id": self.binding.machine_id,
+            "equipment_id": self.binding.machine_id,
             "bus_id": self.binding.bus_id,
-            "terminal_id": self.binding.terminal_id,
         }
         mismatched = tuple(
             key for key, value in expected.items() if provenance.get(key) != value
         )
-        if mismatched:
+        if mismatched or self.binding.terminal_id != expected_terminal_id:
             raise GGOV1DynamicComponentError(
-                "GGOV1 stage binding differs from the configured Core generator: "
-                + ", ".join(mismatched)
+                "GGOV1 stage binding differs from the exact Core equipment/terminal/Bus identity."
             )
         if not isclose(
-            float(provenance.get("system_base_mva", "nan")),
+            float(provenance.get("system_power_base_mva", "nan")),
             float(self.binding.system_base_mva),
             rel_tol=1e-9,
             abs_tol=1e-12,
