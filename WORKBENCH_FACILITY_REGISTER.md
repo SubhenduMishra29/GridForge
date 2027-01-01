@@ -1192,3 +1192,9 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Prepared transient stage provenance now carries the canonical serialized Core terminal identity and explicit turbine rating for GGOV1 associations; machine identity must match the exact Core equipment owning the terminal.
 - **Not end-to-end wired:** exact GGOV1 model factory and persisted configuration schema; PF-derived block initialization/equilibrium reconciliation; dynamic machine Pe/speed projection into GGOV1 inputs; host accepted-step observer/checkpoint lifecycle; Application/StudyService provider composition; mixed electrical-injection plus control-only component composition.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## WB-127 — Transient component-stage composition boundary
+- [x] Reject mixed control-only/electrical-injection component compositions during transient preparation, before solver execution.
+- [ ] Implement a unified same-stage contract before supporting mixed compositions.
+- [ ] Complete focused tests and authorized transient engineering acceptance.
+- Verification remains source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
