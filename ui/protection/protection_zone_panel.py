@@ -76,8 +76,8 @@ class ProtectionZonePanel(QGroupBox):
         form.addRow("Directional grading records", self._directional_grading)
         form.addRow("Relay membership (select all that apply)", self._relay_ids)
         form.addRow("Protection elements (select all that apply)", self._element_ids)
-        form.addRow("Measurement bindings (optional)", self._binding_ids)
-        form.addRow("Breaker trip targets (optional)", self._trip_target_ids)
+        form.addRow("Measurement bindings (required for commissioning)", self._binding_ids)
+        form.addRow("Breaker trip targets (required for commissioning)", self._trip_target_ids)
 
         self._create = QPushButton("Create uncommissioned zone", self)
         self._create.setObjectName("CreateProtectionZone")
