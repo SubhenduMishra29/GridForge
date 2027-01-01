@@ -410,8 +410,6 @@ class ProtectionZoneConfiguration:
                 raise TypeError("feeder_root_endpoint must be a canonical EndpointReference or None.")
             if not self.feeder_root_endpoint.is_terminal:
                 raise ValueError("feeder_root_endpoint must identify an equipment terminal, not a Bus attachment.")
-        if self.commissioned and self.feeder_root_endpoint is None:
-            raise ValueError("A commissioned protection zone requires an explicitly authored feeder-root terminal endpoint.")
         if not self.relay_ids or not self.protection_element_ids:
             raise ValueError("A protection zone requires at least one relay and one configured protection element.")
         if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
