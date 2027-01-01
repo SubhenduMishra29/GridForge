@@ -1574,6 +1574,7 @@ def build_phase_domain_conductor_network_from_sld(
         topology_revision=topology_snapshot.topology_revision,
         nodes=tuple(nodes.values()),
         connections=tuple(connections.values()),
+        bus_voltage_base_kv=bus_voltage_base_kv,
     )
 
 
