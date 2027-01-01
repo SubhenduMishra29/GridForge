@@ -1026,3 +1026,9 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Current branch includes Application TCCProviderRegistry, Application composition/public exports, TCCSourceEvidence, TCCOperatingBand, TCCManufacturerCatalogue and TCC settings authoring path. Overlapping draft contribution source was not copied a second time.
 - Existing ProtectionTCCPanel now lists registered providers with provider identity/version, plugin owner, availability and declared device families within the linked SLD/TCC region.
 - Exact SLD device/configuration/input binding and provider curve/tolerance/evidence presentation remain incomplete; no plugin characteristic is calculated from inferred inputs.
+
+## 2027-01-01 — WB-122 native menu / toolbar icon placement
+- Native MenuPlugin is the sole top-level menu composition; MainWindow project-command and workspace-contextual toolbars already use the shared action router and icon provider.
+- ToolbarPlugin now consumes the same icon provider from PluginContext metadata and renders icon-led controls with accessible text fallback.
+- SLD symbol rotation actions and Study Cases now carry explicit canonical icon identities.
+- Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
