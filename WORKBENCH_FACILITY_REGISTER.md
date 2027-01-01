@@ -1158,3 +1158,11 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - FBD node x/y are omitted from serialized Control engineering data. `ControlFBDLayout` is the sole project-persisted geometry owner. Newly imported legacy FBD document coordinates are captured into layout state before serialization.
 - Save/load continues through the canonical project package and validates the separate FBD layout against the engineering document. Project clone/fork now explicitly preserves and validates the same page/node layout; Control schema-v2 incarnation identities are persisted and fork-remapped consistently across component, rung, connection, dependency, interlock and action-binding references.
 - Source implementation complete. Save/reopen and clone/fork acceptance still require authorized tests and application-level verification; none were run in this source-only tranche.
+
+
+### WB-134/WB-135 — Protection Zone commissioning integrity and physical endpoint association (2027-01-01)
+- Commissioned Protection Zones are fenced to the current, rebuilt and valid Core topology revision.
+- Member Protection functions, relay membership, breaker trip/open action mappings and zone trip-target membership are validated as exact associations.
+- Each member function requires an owned current-measurement binding. The canonical Protection service revalidates CT P1/P2 component identity and commissioning evidence.
+- The canonical ConnectivityResolver is used to resolve protected-object terminals and Bus attachment components, CT measurement boundaries and trip-breaker terminals. Direct terminal-to-Bus attachments are included in the component mapping; Branch-derived equipment types follow the Core topology builder's concrete-class fallback.
+- This establishes component-level association only. Directional feeder reachability, interrupting duty, selectivity and time-current grading remain separate engineering requirements. Source-only implementation; verification pending.
