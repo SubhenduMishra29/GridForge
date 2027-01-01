@@ -4883,3 +4883,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] ProtectionWorkspace owns coordination-panel disposal as a retryable child cleanup operation.
 - [ ] Continue remaining static panel and base-canvas lifecycle review; runtime/fault-injection acceptance remains pending.
 - **Disposition:** source changes fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
+
+
+### WB-119 follow-up — Protection interaction controller — 2027-01-01
+
+- [x] ProtectionInteractionController now fences activate/cancel/click_node/unbind/execute after disposal.
+- [x] dispose() closes the transient InteractionSession and releases borrowed Application, SelectionManager and CanvasInteractionAdapter references.
+- [x] Cleanup remains retryable if session close raises; the workspace's existing cleanup queue retains the failed operation.
+- [x] Confirmed ProtectionWorkspace already owns interaction disposal after child panels and signal/subscription teardown.
+- [ ] Finish static source inventory of non-observer static panels and UI-owned delayed work; no runtime acceptance claimed.
+- **Disposition:** source correction fetched back; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop checks.
