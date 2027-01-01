@@ -1083,3 +1083,8 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Source-only fetch-back. No tests, imports, compilation, CI, runtime, GUI or numerical checks were run.
 
 - WB-126 evidence-link correction: the draft editor now captures the exact provider source-evidence ID instead of generating an unrelated UUID. Commissioned calculation continues to require provider evidence IDs to be a subset of the configuration's explicitly linked evidence records.
+
+### WB-115 SLD/TCC interaction dependency correction — 2027-01-01
+- Selectively retained #2225's `QAreaSeries` compatibility export and atomic `SelectionManager.select_linked_identities()` / `select_across_domains()` operations required by the current tolerance-envelope and SLD↔Protection selection UI.
+- Selectively retained #2226's TCC-specific `TCCDeviceCurve.equipment_id` identity field; the unrelated transformer/dynamics portions of #2226 remain separate and open.
+- No duplicate workbench or selection authority introduced.
