@@ -5041,3 +5041,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Capture exact provider source-evidence IDs in the TCC draft editor so configured evidence can be linked to returned provider evidence without synthetic identity substitution.
 - [ ] Extend the editor to support distinct provenance/evidence records per scalar input where settings originate from different sources; current editor applies one selected source kind/evidence record to the entered scalar set.
+
+- [x] Restore the QAreaSeries Qt compatibility export used by the TCC tolerance-envelope plot.
+- [x] Restore atomic cross-domain selection operations required for explicit SLD equipment ↔ Protection relay linking.
+- [x] Preserve exact equipment identity in the TCC coordination curve projection.
+- [ ] Complete interactive SLD↔Protection selection and tolerance-envelope GUI acceptance; source wiring only.
