@@ -77,6 +77,7 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("ANSI Protection Function Catalogue", parent)
+        self._disposed = False
         tokens = resolve_style_tokens()
         self._table = QTableWidget(0, 5, self)
         self._table.setHorizontalHeaderLabels(
@@ -95,8 +96,14 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
         self.refresh()
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         codes = list_protection_functions()
         self._table.setRowCount(len(codes))
+
+    def dispose(self) -> None:
+        """Fence refresh ingress before the parent workspace releases this view."""
+        self._disposed = True
         for row, code in enumerate(codes):
             specification = get_protection_function(code)
             implementation = (
@@ -1403,6 +1410,7 @@ class ProtectionAnalysisCoveragePanel(QGroupBox):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Protection Analysis Coverage", parent)
+        self._disposed = False
         self._label = QLabel(self)
         self._label.setWordWrap(True)
         layout = QVBoxLayout(self)
@@ -1410,6 +1418,8 @@ class ProtectionAnalysisCoveragePanel(QGroupBox):
         self.refresh()
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         self._label.setText(
             "STATIC COORDINATION\n"
             "Application Protection Study grades explicitly configured ANSI 51/51N "
@@ -1432,6 +1442,11 @@ class ProtectionAnalysisCoveragePanel(QGroupBox):
             "unavailable. The ANSI catalogue tab shows the live canonical status "
             "and input-contract reason."
         )
+
+
+    def dispose(self) -> None:
+        """Prevent future refresh work after workspace teardown begins."""
+        self._disposed = True
 
 
 __all__ = [
