@@ -36,7 +36,7 @@ The continuation branch now also includes:
 - ProjectLifecycleService snapshot-provider support: save captures a project/generation-fenced immutable TCC snapshot, passes it to the canonical saver, and revalidates the same snapshot after I/O before accepting the save baseline.
 - Bootstrap save/activation wiring. The existing `TCCProviderRegistry` remains the only provider-discovery authority.
 
-The service is currently an activation/read/snapshot boundary. TCC configuration mutation commands, commissioning authorization and provider execution are not yet implemented. It therefore does not yet expose a complete commissioning workflow.
+The WB-122 command tranche now adds immutable Application commands and registered handlers for draft create/update, commission and revoke. The service enforces exact project/activation fencing, stable configuration identity, revision compare-and-swap and transaction-journalled undo. Commission/revoke require a provider-issued organisational authorization bound to the exact configuration fingerprint, project generation and evidence revision. Commissioning additionally checks the existing Application TCC provider registry for exact provider ID/version/plugin/family and requires an explicit Core equipment/Protection association validator. No default or UI-derived association is trusted; when the validator is not supplied, commissioning fails closed. This is a substantial command/workflow foundation, not yet end-to-end commissioning acceptance.
 
 ## Remaining work
 
@@ -50,3 +50,16 @@ The service is currently an activation/read/snapshot boundary. TCC configuration
 ## Verification boundary
 
 Focused tests were authored for contract validation, service activation fencing, transaction-journalled replacement/undo, revision monotonicity, revocation retention, canonical persistence round-trip, cross-project rejection, schema migration and clone identity rebinding. Tests were not executed. No imports, compilation, lint/type checks, CI, runtime, project save/reopen, undo/redo, GUI, numerical or engineering acceptance checks were run. Source fetch-back is the only verification claimed.
+
+
+## WB-122 — transactional TCC configuration lifecycle commands (2027-01-01)
+
+- Added `core/application/commands/tcc_device_configuration_commands.py` with immutable create, update, commission and revoke commands. Every command carries exact project ID and activation generation; update/commission/revoke carry expected configuration revision.
+- Added `core/application/tcc_device_configuration_handlers.py` and registered it through the existing Application extension-handler factory so handlers are rebuilt for each project runtime.
+- Extended `TCCDeviceConfigurationService` with create/update/commission/revoke operations using the existing aggregate replacement boundary and transaction undo journal.
+- Commissioning checks the existing Application-owned `TCCProviderRegistry` for exact provider ID, semantic version, plugin owner, availability and family. It requires a trusted organisational authorization bound to a SHA-256 fingerprint of the exact configuration, project generation and revision.
+- Revocation requires a separate trusted authorization and explicit reason; commissioning and revocation records retain the provider authorization identity.
+- Bootstrap currently requires an explicit `application.tcc_configuration_association_validator` adapter for Core equipment/Protection-function association. If absent or inconclusive, commissioning is denied. This is intentional fail-closed behavior; the canonical adapter remains outstanding.
+- Added `tests/core/application/test_tcc_device_configuration_lifecycle_commands.py`. Tests were authored but not executed.
+- No UI editor, commissioned-only provider calculation boundary, SLD↔TCC interaction or Protection Study/breaker timing evidence integration is claimed complete.
+- Verification: GitHub source fetch-back only; no tests, imports, compilation, lint/type checks, CI, runtime or GUI checks were run.
