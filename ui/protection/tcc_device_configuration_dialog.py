@@ -1,8 +1,8 @@
 """Provider-schema-driven TCC device configuration draft editor.
 
-This view captures only exact provider-declared settings and provenance supplied
-by the engineer. It never synthesizes device ratings, manufacturer data, curve
-coefficients or commissioning authorization.
+This view creates or edits one exact draft using provider-declared settings and
+engineer-supplied provenance. It never synthesizes device ratings, manufacturer
+data, curve coefficients or commissioning authorization.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from ui.styling.presentation_style import resolve_style_tokens
 
 
 class TCCDeviceConfigurationDialog(QDialog):
-    """Create a project-scoped draft using one provider's exact family schema."""
+    """Create or edit a project-scoped draft using its exact provider family schema."""
 
     def __init__(
         self, *, application: Any, equipment_id: str, device_family: Any,
@@ -75,8 +75,8 @@ class TCCDeviceConfigurationDialog(QDialog):
         )
         self.setAccessibleName("TCC device configuration draft editor")
         self.setAccessibleDescription(
-            "Create a draft TCC configuration from the selected provider's exact typed family schema. "
-            "Only supplied equipment identity, settings and evidence are accepted."
+            "Create or edit one exact draft from the selected provider's typed family schema. "
+            "Equipment and Protection-function identity remain fixed; only supplied settings and evidence are accepted."
         )
         tokens = resolve_style_tokens()
         layout = QVBoxLayout(self)
