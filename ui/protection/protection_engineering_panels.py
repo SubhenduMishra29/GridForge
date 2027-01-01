@@ -100,10 +100,6 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
             return
         codes = list_protection_functions()
         self._table.setRowCount(len(codes))
-
-    def dispose(self) -> None:
-        """Fence refresh ingress before the parent workspace releases this view."""
-        self._disposed = True
         for row, code in enumerate(codes):
             specification = get_protection_function(code)
             implementation = (
@@ -134,6 +130,10 @@ class ProtectionFunctionCatalogPanel(QGroupBox):
             for column, value in enumerate(values):
                 self._table.setItem(row, column, QTableWidgetItem(str(value)))
         self._table.resizeColumnsToContents()
+
+    def dispose(self) -> None:
+        """Fence refresh ingress before the parent workspace releases this view."""
+        self._disposed = True
 
 
 class ProtectionTCCPanel(QGroupBox):
