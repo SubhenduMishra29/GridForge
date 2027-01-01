@@ -38,6 +38,18 @@ class TemperatureInstrumentService:
         self._activation_generation = 0
         self._network: Any | None = None
         self._inventory = TemperatureInstrumentInventory()
+        self._commissioning_authorization_verifier: Any | None = None
+
+    def bind_commissioning_authorization_verifier(self, verifier: Any) -> None:
+        if not callable(verifier):
+            raise TypeError("commissioning authorization verifier must be callable.")
+        self._commissioning_authorization_verifier = verifier
+
+    @property
+    def instrumentation_wiring_inventory(self) -> Any | None:
+        """Return the immutable canonical wiring inventory used for continuity evidence."""
+        service = self._instrumentation_wiring_service
+        return service.inventory if service is not None else None
 
     def bind_measurement_channels_provider(self, provider: Any | None) -> None:
         if provider is not None and not callable(provider):
@@ -743,6 +755,17 @@ class TemperatureInstrumentService:
             or not authorization.get("provider_reference")
         ):
             raise PermissionError("Commissioning provider attestation does not match the append-only record.")
+        from core.application.commissioning_authorization import CommissioningAuthorization
+        verifier = self._commissioning_authorization_verifier
+        try:
+            attestation = CommissioningAuthorization(**authorization)
+            verified = verifier(attestation) if callable(verifier) else False
+        except (TypeError, ValueError, RuntimeError):
+            verified = False
+        if verified is not True:
+            raise PermissionError(
+                "Temperature commissioning append requires verification by the configured organisational provider."
+            )
         instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
         if instrument is None:
             raise ValueError("Commissioning record does not match an active temperature instrument.")
