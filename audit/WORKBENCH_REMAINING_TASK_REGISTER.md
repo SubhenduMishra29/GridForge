@@ -5046,3 +5046,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Restore atomic cross-domain selection operations required for explicit SLD equipment ↔ Protection relay linking.
 - [x] Preserve exact equipment identity in the TCC coordination curve projection.
 - [ ] Complete interactive SLD↔Protection selection and tolerance-envelope GUI acceptance; source wiring only.
+
+## 2027-01-01 — TCC integration merge disposition
+- [x] Merge corrected WB-121–WB-126 TCC stack into canonical #2022 continuation branch: PR #2238, merge commit `1256813af70b94627cf0ab23d43805798a689e32`.
+- [x] Close superseded TCC draft PRs after selective integration; retain their branch/commit history. PR #2226 remains open because its non-TCC transformer telemetry and dynamic-studies contributions were not included.
+- [ ] Wire the Protection TCC panel/read projection to the commissioned-only calculation service; prevent draft curves from being presented as executable.
+- [ ] Support distinct provenance/evidence per configured input and finish remaining device-family editor/provider workflows.
+- [ ] Complete topology reachability proof, SLD↔Protection↔TCC interactive journey, tests, save/reopen, undo/redo, GUI, accessibility, numerical and engineering acceptance. None was performed in this source-only merge.
