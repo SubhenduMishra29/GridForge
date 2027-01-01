@@ -866,6 +866,8 @@ class MultiMachineSystem:
         # static machine input. Accept it only from the exact immutable stage
         # bundle whose contexts/evaluations were supplied to this derivative.
         stage_mechanical_powers = dict(mechanical_powers)
+        if component_stage_evaluation is not None and component_control_stage_evaluation is not None:
+            raise MultiMachineError("Electrical and control-only component stage evidence cannot be supplied together.")
         if component_stage_evaluation is not None:
             if not isinstance(component_stage_evaluation, DynamicComponentStageEvaluation):
                 raise MultiMachineError("component_stage_evaluation must use DynamicComponentStageEvaluation.")
