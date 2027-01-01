@@ -199,6 +199,7 @@ class TCCDeviceConfigurationService:
             existing, configuration_revision=expected_revision + 1,
             status=TCCConfigurationStatus.COMMISSIONED,
             prepared_by=authorization.prepared_by,
+            verified_by=authorization.verified_by,
             commissioned_by=authorization.approved_by,
             commissioning_record_id=authorization.authorization_id,
         )
