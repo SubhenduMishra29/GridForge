@@ -5163,3 +5163,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Confirm protected-object/action-target/zone semantics for each supported TCC family before claiming complete physical protection-zone reachability.
 - [ ] Complete family-specific provider/editor workflows and authorized persistence, GUI, numerical and engineering acceptance.
 - **Disposition:** WB-133 source correction integrated into canonical #2022 continuation branch after reconciling against current head. Madhuri's original #2248 branch and history are retained; PR #2248 is superseded and closed after canonical source reconciliation. Verification remains pending.
+
+
+## WB-134/WB-135 — Protection Zone commissioning integrity and endpoint association — integrated 2027-01-01
+
+- [x] Require commissioned zones to match the active, rebuilt and valid Core topology revision.
+- [x] Require zone relay membership to match member Protection functions and each function to have an explicit supported breaker trip/open action mapping.
+- [x] Require exact equality between zone trip targets and member functions' action targets.
+- [x] Require current-measurement bindings owned by member Protection elements and revalidate each selected CT P1/P2 topology fingerprint and commissioning evidence through the canonical Protection service.
+- [x] Resolve protected-object Bus attachment/equipment terminal components through the canonical ConnectivityResolver; include direct terminal-to-Bus attachment mapping.
+- [x] Require every member Protection function to have current measurement boundary coverage; require each binding and declared breaker terminal to intersect the protected-object component.
+- [x] Correct Branch-derived Line/Cable equipment type resolution using the same concrete-class fallback as the canonical Core topology builder.
+- [ ] Add and run focused real-Network tests for stale/dirty topology, incomplete/mismatched action targets, invalid CT associations, connected/disconnected CT boundaries, Bus and Branch protected objects, trip-breaker reachability and open/isolated topology.
+- [ ] Prove directional feeder reachability, interrupting duty, zone selectivity and time-current grading using dedicated canonical contracts and engineering acceptance.
+- [ ] Complete zone authoring UI, project switch/save-reopen, undo/redo and engineering acceptance.
+- **Disposition:** WB-134/WB-135 source changes reconciled onto canonical #2022 continuation branch from Madhuri PR #2249; original fork branch/history retained. Source-only; no runtime or engineering acceptance claimed.
