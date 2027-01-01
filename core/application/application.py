@@ -11315,7 +11315,7 @@ class Application:
             ))
         return tuple(result)
 
-    def read_tcc_device_configurations(self):
+    def read_tcc_device_configurations(self) -> tuple[Any, ...]:
         """Return detached immutable TCC device configurations for the active project."""
         lifecycle = self.project_lifecycle
         context = lifecycle.context
