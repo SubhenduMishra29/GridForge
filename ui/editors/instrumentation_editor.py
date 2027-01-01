@@ -27,7 +27,7 @@ class InstrumentationEditor(QWidget):
         self._regions: dict[str, EditorRegionFrame] = {}
 
         header = self._region("header", "Instrumentation")
-        header.set_widget(QLabel("Physical temperature sensors and Core terminal identities", self))
+        header.set_widget(QLabel("Physical temperature sensors, acquisition evidence and commissioning", self))
 
         explorer = self._region("explorer", "Equipment Explorer")
         explorer.set_widget(QLabel(
@@ -35,7 +35,7 @@ class InstrumentationEditor(QWidget):
             self,
         ))
         shelf = self._region("tool_shelf", "Tools")
-        shelf.set_widget(QLabel("Read-only projection", self))
+        shelf.set_widget(QLabel("Application-authorized commissioning actions", self))
         settings = self._region("tool_settings", "Tool Settings")
         settings.set_widget(QLabel("No placement or wiring mutation tools are active in this projection.", self))
         canvas = self._region("canvas", "Instrumentation Equipment")
@@ -51,7 +51,7 @@ class InstrumentationEditor(QWidget):
         diagnostics = self._region("diagnostics", "Diagnostics")
         diagnostics.set_widget(QLabel("Diagnostics are provided by the shared Messages workspace.", self))
         status = self._region("status", "Status")
-        status.set_widget(QLabel("Application read-only projection", self))
+        status.set_widget(QLabel("Application-owned inventory and commissioning", self))
 
         left = QSplitter(Qt.Orientation.Vertical, self)
         left.addWidget(explorer)
