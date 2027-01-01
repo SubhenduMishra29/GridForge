@@ -5126,3 +5126,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Block approval when calibration is absent/expired, adapter is unregistered, sample is unavailable/stale/non-GOOD/non-VALID, or physical source/channel/terminal identity is mismatched.
 
 - [x] Merge corrected Madhuri #2241 contribution into canonical #2022 through PR #2246 (`0ec8262237349823ffca3f1bf17b608edb77fe71`); close superseded PR #2241 while preserving its branch/history.
+
+
+## WB-133 — Topology-aware Protection/TCC association gate — 2027-01-01
+
+- [x] Require an exact current-measurement binding owned by the TCC configuration's Protection element.
+- [x] Resolve the binding's source equipment identity against the active canonical Core Network.
+- [x] Reuse the existing Protection measurement-association validator to recheck commissioned CT P1/P2 topology fingerprint and evidence; do not add a parallel topology authority.
+- [x] Scope topology diagnostics to the exact selected binding/Protection-element identity and fail closed on stale or missing associations.
+- [ ] Add focused tests for missing bindings, stale CT component fingerprints, missing commissioning evidence, unrelated invalid bindings and project/network activation changes.
+- [ ] Confirm the protected-object/action-target/zone semantics for each supported TCC family before claiming complete physical protection-zone reachability.
+- [ ] Complete family-specific provider/editor workflows and authorized persistence, GUI, numerical and engineering acceptance.
+- **Disposition:** source-only WB-133 implementation on a dedicated Madhuri fork branch based on #2022 head `8569516179b93ad292aa5f75092d5c41847c92ed`; dependent Draft PR to be opened after fetch-back review. FBD remains paused.
