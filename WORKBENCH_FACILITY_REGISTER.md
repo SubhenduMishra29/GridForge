@@ -1253,3 +1253,14 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - The add/remove TCC commits have no net file on `main`. #2022 intentionally contains its branch-local TCC settings dialog and the Protection panel integration that uses it. Preserve the branch implementation; do not apply the main deletion as a standalone change.
 - This is a source/tree reconciliation decision, not a Git ancestry update. The branch remains 3 commits behind by ancestry and #2022 remains open/Draft/unmerged. A safe mainline merge/rebase still requires a Git merge/update-branch operation with explicit conflict resolution; none was performed here.
 - Source-only boundary remains in force: no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run.
+
+
+## Transformer monitoring plugin source foundation — Madhuri #2226 selective reconciliation — 2027-01-01
+- Added `plugins/transformer/profile.py`, `telemetry.py`, `measurement_binding.py` and `rtd.py` as optional plugin-layer contracts; Core Transformer remains authoritative for equipment and ordered winding identities.
+- Explicit plugin-point to Core MeasurementChannel binding validates exact equipment, CT/PT/CVT terminal source, signal type, unit, phase, winding, physical source interface and installation. No channel is created or inferred by the plugin.
+- RTD adapter accepts compensated Pt100/Pt1000 resistance, applies IEC 60751 Callendar–Van Dusen conversion, and requires exact source/interface/installation/winding identity, lead-compensation verification, calibration record and validity window.
+- Sensor snapshot publication routes through active Application MeasurementChannelService with Core-channel-keyed attestations and project/activation/instrumentation identity checks; plugin code does not mutate Core or bypass signed sample ingress.
+- **Not complete:** plugin lifecycle registration, persisted TransformerProfile/RTD commissioning configuration, operator UI, sensor-driver integration and acceptance remain pending. This is a source foundation, not commissioned transformer monitoring.
+
+## Study Cases panel — explicit empty Protection evidence — 2027-01-01
+- The detached Protection Study projection now explicitly states when a scenario contains no calculated measurement samples or no relay decisions; empty evidence is not rendered as an apparently complete record.
