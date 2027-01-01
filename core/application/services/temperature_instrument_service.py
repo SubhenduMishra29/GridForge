@@ -744,9 +744,20 @@ class TemperatureInstrumentService:
         ):
             raise PermissionError("Commissioning provider attestation does not match the append-only record.")
         instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
-        if instrument is None or instrument.measurement_channel_id != record.measurement_channel_id:
-            raise ValueError("Commissioning record does not match the active instrument and MeasurementChannel.")
-        history = tuple(item for item in self._inventory.commissioning_records if item.instrument_id == record.instrument_id)
+        if instrument is None:
+            raise ValueError("Commissioning record does not match an active temperature instrument.")
+        history = tuple(
+            item for item in self._inventory.commissioning_records
+            if item.instrument_id == record.instrument_id
+        )
+        if record.action == "APPROVED":
+            if instrument.measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Approval record does not match the instrument's current MeasurementChannel.")
+        else:
+            if not history or history[-1].action != "APPROVED":
+                raise ValueError("Only the current approved commissioning record can be revoked.")
+            if history[-1].measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Revocation must identify the MeasurementChannel of the approval being revoked.")
         if record.revision != max((item.revision for item in history), default=0) + 1:
             raise RuntimeError("Commissioning record revision is stale or non-contiguous.")
         if history and record.evidence_revision <= history[-1].evidence_revision:
