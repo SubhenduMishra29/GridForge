@@ -41,12 +41,16 @@ from ui.core.qt import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QLineSeries,
     QLogValueAxis,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QTableWidget,
@@ -196,6 +200,48 @@ class ProtectionTCCPanel(QGroupBox):
         )
         self._configure_device_button.setEnabled(False)
         self._configure_device_button.clicked.connect(self._configure_selected_device_tcc)
+        self._device_config_selector = QComboBox(self)
+        self._device_config_selector.setObjectName("ProtectionTCCDeviceConfigurationSelector")
+        self._device_config_selector.setAccessibleName("TCC configuration for selected Protection function")
+        self._device_config_selector.setAccessibleDescription(
+            "Shows exact draft, commissioned or revoked TCC configuration records for the selected equipment and Protection function."
+        )
+        self._device_config_selector.currentIndexChanged.connect(self._update_device_configuration_actions)
+        self._device_config_status = QLabel("No device TCC configuration selected.", self)
+        self._device_config_status.setWordWrap(True)
+        _accessible(
+            self._device_config_status,
+            "TCC device configuration status",
+            "Shows the selected configuration revision, provider, commissioning status and evidence linkage.",
+            focusable=False,
+        )
+        self._edit_device_config_button = QPushButton("Edit Draft…", self)
+        self._edit_device_config_button.setAccessibleName("Edit selected TCC draft")
+        self._edit_device_config_button.setAccessibleDescription(
+            "Edit the exact current draft revision without changing equipment, Protection-function or provider identity."
+        )
+        self._edit_device_config_button.setEnabled(False)
+        self._edit_device_config_button.clicked.connect(self._edit_selected_device_tcc)
+        self._commission_device_config_button = QPushButton("Commission Draft…", self)
+        self._commission_device_config_button.setAccessibleName("Commission selected TCC draft")
+        self._commission_device_config_button.setAccessibleDescription(
+            "Submit the exact evidence-complete draft to the trusted organisational identity and commissioning policy provider."
+        )
+        self._commission_device_config_button.setEnabled(False)
+        self._commission_device_config_button.clicked.connect(self._commission_selected_device_tcc)
+        self._revoke_device_config_button = QPushButton("Revoke Commissioned…", self)
+        self._revoke_device_config_button.setAccessibleName("Revoke selected commissioned TCC configuration")
+        self._revoke_device_config_button.setAccessibleDescription(
+            "Submit the exact commissioned configuration and mandatory revocation reason to trusted organisational policy."
+        )
+        self._revoke_device_config_button.setEnabled(False)
+        self._revoke_device_config_button.clicked.connect(self._revoke_selected_device_tcc)
+        self._device_configuration_actions = QHBoxLayout()
+        self._device_configuration_actions.addWidget(self._edit_device_config_button)
+        self._device_configuration_actions.addWidget(self._commission_device_config_button)
+        self._device_configuration_actions.addWidget(self._revoke_device_config_button)
+        self._device_configurations_by_id: dict[str, Any] = {}
+        self._edit_selector.currentIndexChanged.connect(self._refresh_device_configuration_choices)
         self._provider_selector = QComboBox(self)
         self._provider_selector.setObjectName("ProtectionTCCProviderSelector")
         self._provider_selector.setAccessibleName("TCC characteristic provider")
@@ -251,6 +297,9 @@ class ProtectionTCCPanel(QGroupBox):
         layout.addWidget(self._edit_selector)
         layout.addWidget(self._edit_button)
         layout.addWidget(self._configure_device_button)
+        layout.addWidget(self._device_config_selector)
+        layout.addWidget(self._device_config_status)
+        layout.addLayout(self._device_configuration_actions)
         layout.addWidget(self._provider_selector)
         layout.addWidget(self._provider_summary)
         self._phase_checkbox = QCheckBox("Phase overcurrent (51)", self)
@@ -522,6 +571,250 @@ class ProtectionTCCPanel(QGroupBox):
                 self.refresh()
         except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._summary.setText(f"Device TCC configuration unavailable: {type(exc).__name__}: {exc}")
+
+    def _selected_device_configuration(self) -> Any | None:
+        configuration_id = self._device_config_selector.currentData()
+        return (
+            self._device_configurations_by_id.get(configuration_id)
+            if isinstance(configuration_id, str) else None
+        )
+
+    def _update_device_configuration_actions(self, *_: Any) -> None:
+        from core.application.workbench_mode import WorkbenchMode
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
+
+        configuration = self._selected_device_configuration()
+        editable = getattr(self._application, "workbench_mode", None) is WorkbenchMode.EDIT
+        draft = configuration is not None and configuration.status is TCCConfigurationStatus.DRAFT
+        commissioned = configuration is not None and configuration.status is TCCConfigurationStatus.COMMISSIONED
+        evidence_complete = bool(configuration is not None) and all(
+            item.evidence_ids for item in configuration.inputs
+        )
+        self._edit_device_config_button.setEnabled(bool(draft and editable))
+        self._commission_device_config_button.setEnabled(bool(draft and evidence_complete and editable))
+        self._revoke_device_config_button.setEnabled(bool(commissioned and editable))
+        if configuration is None:
+            if self._device_configurations_by_id:
+                self._device_config_status.setText("Select an exact TCC configuration record.")
+            return
+        evidence_ids = tuple(item.evidence_id for item in configuration.evidence)
+        self._device_config_status.setText(
+            f"{configuration.status.value.upper()} · revision {configuration.configuration_revision} · "
+            f"{configuration.provider_id} v{configuration.provider_version} · "
+            f"characteristic {configuration.characteristic_id} · "
+            f"{len(configuration.inputs)} typed input(s) · "
+            f"{len(evidence_ids)} evidence record(s) · "
+            f"{sum(1 for item in configuration.inputs if not item.evidence_ids)} input(s) without linked evidence. "
+            f"Protection function {configuration.protection_element_id}."
+        )
+
+    def _refresh_device_configuration_choices(self, *_: Any) -> None:
+        if self._disposed or self._application is None:
+            return
+        from core.protection.tcc_device_configuration import TCCConfigurationStatus
+
+        element_id = self._edit_selector.currentData()
+        relay_id = self._tcc_relay_by_element_id.get(element_id) if isinstance(element_id, str) else None
+        self._device_configurations_by_id.clear()
+        self._device_config_selector.blockSignals(True)
+        self._device_config_selector.clear()
+        self._configure_device_button.setEnabled(False)
+        if not isinstance(element_id, str) or not element_id or not isinstance(relay_id, str):
+            self._device_config_selector.addItem("Select a Protection function first…", None)
+            self._device_config_selector.blockSignals(False)
+            self._update_device_configuration_actions()
+            return
+        scope = _active_project_scope(self._application)
+        if scope is None:
+            self._device_config_selector.addItem("No active project", None)
+            self._device_config_selector.blockSignals(False)
+            self._update_device_configuration_actions()
+            return
+        try:
+            configurations = tuple(self._application.read_tcc_device_configurations())
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._device_config_selector.addItem("TCC configuration read unavailable", None)
+            self._device_config_selector.blockSignals(False)
+            self._device_config_status.setText(
+                f"TCC configuration read refused: {type(exc).__name__}: {exc}"
+            )
+            self._update_device_configuration_actions()
+            return
+        if _active_project_scope(self._application) != scope:
+            self._device_config_selector.blockSignals(False)
+            return
+        matching = tuple(
+            item for item in configurations
+            if item.project_id == scope[0]
+            and item.equipment_id == relay_id
+            and item.device_family == "overcurrent_relay"
+            and item.protection_element_id == element_id
+        )
+        for item in matching:
+            self._device_configurations_by_id[item.configuration_id] = item
+            label = (
+                f"{item.status.value.upper()} · rev {item.configuration_revision} · "
+                f"{item.provider_id} · {item.characteristic_id}"
+            )
+            self._device_config_selector.addItem(label, item.configuration_id)
+        active_matching = tuple(
+            item for item in matching if item.status is not TCCConfigurationStatus.REVOKED
+        )
+        if not matching:
+            self._device_config_selector.addItem("No device TCC configuration for this function", None)
+            self._device_config_status.setText(
+                "No device-specific configuration exists for this exact relay/Protection-function pair. "
+                "Create a draft; it will not be executable until trusted commissioning succeeds."
+            )
+        elif not active_matching:
+            self._device_config_status.setText(
+                "The previous configuration is revoked and retained in history. "
+                "A new revision-one successor draft may now be created for this exact Protection function."
+            )
+        else:
+            active_id = active_matching[0].configuration_id
+            self._device_config_selector.setCurrentIndex(
+                self._device_config_selector.findData(active_id)
+            )
+        from core.application.workbench_mode import WorkbenchMode
+        self._configure_device_button.setEnabled(
+            not active_matching
+            and getattr(self._application, "workbench_mode", None) is WorkbenchMode.EDIT
+        )
+        self._device_config_selector.blockSignals(False)
+        self._update_device_configuration_actions()
+
+    def _edit_selected_device_tcc(self) -> None:
+        if self._disposed or self._application is None:
+            return
+        configuration = self._selected_device_configuration()
+        if configuration is None:
+            self._device_config_status.setText("Select an existing TCC draft to edit.")
+            return
+        scope = _active_project_scope(self._application)
+        if scope is None:
+            self._device_config_status.setText("No active project; TCC draft editing is unavailable.")
+            return
+        try:
+            from core.protection.tcc_provider_contract import TCCDeviceFamily
+            dialog = TCCDeviceConfigurationDialog(
+                application=self._application,
+                equipment_id=configuration.equipment_id,
+                device_family=TCCDeviceFamily(configuration.device_family),
+                protection_element_id=configuration.protection_element_id,
+                configuration=configuration,
+                parent=self,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self.refresh()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._device_config_status.setText(
+                f"TCC draft editing refused: {type(exc).__name__}: {exc}"
+            )
+
+    def _commission_selected_device_tcc(self) -> None:
+        if self._disposed or self._application is None:
+            return
+        configuration = self._selected_device_configuration()
+        if configuration is None:
+            self._device_config_status.setText("Select an exact TCC draft to commission.")
+            return
+        scope = _active_project_scope(self._application)
+        if scope is None:
+            self._device_config_status.setText("No active project; TCC commissioning is unavailable.")
+            return
+        answer = QMessageBox.question(
+            self,
+            "Commission TCC device configuration",
+            "Submit this exact draft revision to the configured organisational identity and commissioning policy provider?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            from core.application.commands.tcc_device_configuration_commands import (
+                CommissionTCCDeviceConfigurationCommand,
+            )
+            command = CommissionTCCDeviceConfigurationCommand(
+                configuration_id=configuration.configuration_id,
+                expected_revision=configuration.configuration_revision,
+                project_id=scope[0],
+                activation_generation=scope[1],
+            )
+            result = self._application.execute(command)
+            if not getattr(result, "success", False):
+                raise RuntimeError(str(getattr(result, "message", "Application rejected TCC commissioning.")))
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._device_config_status.setText(
+                f"TCC commissioning refused: {type(exc).__name__}: {exc}"
+            )
+            return
+        self.refresh()
+
+    def _revoke_selected_device_tcc(self) -> None:
+        if self._disposed or self._application is None:
+            return
+        configuration = self._selected_device_configuration()
+        if configuration is None:
+            self._device_config_status.setText("Select an exact commissioned TCC configuration to revoke.")
+            return
+        scope = _active_project_scope(self._application)
+        if scope is None:
+            self._device_config_status.setText("No active project; TCC revocation is unavailable.")
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Revoke TCC device configuration")
+        dialog.setAccessibleName("TCC configuration revocation reason")
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+        reason = QLineEdit(dialog)
+        reason.setAccessibleName("Mandatory TCC revocation reason")
+        reason.setPlaceholderText("Enter the engineering reason for revocation")
+        form.addRow("Reason", reason)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+            parent=dialog,
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        if not reason.text().strip():
+            self._device_config_status.setText("TCC revocation requires an explicit reason.")
+            return
+        answer = QMessageBox.question(
+            self,
+            "Confirm TCC revocation",
+            "Submit this exact commissioned configuration and reason to the organisational revocation policy provider?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer is not QMessageBox.StandardButton.Yes:
+            return
+        try:
+            from core.application.commands.tcc_device_configuration_commands import (
+                RevokeTCCDeviceConfigurationCommand,
+            )
+            command = RevokeTCCDeviceConfigurationCommand(
+                configuration_id=configuration.configuration_id,
+                expected_revision=configuration.configuration_revision,
+                reason=reason.text().strip(),
+                project_id=scope[0],
+                activation_generation=scope[1],
+            )
+            result = self._application.execute(command)
+            if not getattr(result, "success", False):
+                raise RuntimeError(str(getattr(result, "message", "Application rejected TCC revocation.")))
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._device_config_status.setText(
+                f"TCC revocation refused: {type(exc).__name__}: {exc}"
+            )
+            return
+        self.refresh()
 
     def _on_curve_table_cell_clicked(self, row: int, _column: int) -> None:
         if self._disposed or row < 0 or row >= self._table.rowCount():
@@ -837,6 +1130,15 @@ class ProtectionTCCPanel(QGroupBox):
         self._edit_selector.clear()
         self._edit_button.setEnabled(False)
         self._configure_device_button.setEnabled(False)
+        self._device_configurations_by_id.clear()
+        self._device_config_selector.blockSignals(True)
+        self._device_config_selector.clear()
+        self._device_config_selector.addItem("Select a Protection function first…", None)
+        self._device_config_selector.blockSignals(False)
+        self._edit_device_config_button.setEnabled(False)
+        self._commission_device_config_button.setEnabled(False)
+        self._revoke_device_config_button.setEnabled(False)
+        self._device_config_status.setText("No device TCC configuration selected.")
         self._tcc_relay_by_element_id.clear()
         self._annotation_series: list[QLineSeries] = []
         self._curve_export_rows = []
@@ -922,7 +1224,8 @@ class ProtectionTCCPanel(QGroupBox):
                 )
                 self._tcc_relay_by_element_id[element_id] = relay_id
         self._edit_button.setEnabled(self._edit_selector.count() > 0)
-        self._configure_device_button.setEnabled(self._edit_selector.count() > 0)
+        self._configure_device_button.setEnabled(False)
+        self._refresh_device_configuration_choices()
 
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
