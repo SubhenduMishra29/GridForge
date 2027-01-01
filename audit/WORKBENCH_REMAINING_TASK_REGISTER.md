@@ -5059,3 +5059,10 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Keep #2218 open for its tests-only contribution; integrate/run only in the separately authorized tests-later tranche.
 - [ ] Continue #2226 separately for transformer telemetry and dynamic-studies contributions; only its TCC equipment-identity field was taken into #2238.
 - [ ] Continue non-TCC reconciliation/audit PRs #2214, #2215 and #2224 separately.
+
+## WB-127 — Commissioned-only TCC coordination panel binding
+- [x] Route the Protection Coordination Study panel through `Application.tcc_calculation_service.calculate(study)`.
+- [x] Remove the panel-level provider override; provider/version/plugin and source evidence are determined by the exact commissioned device configuration.
+- [x] Retain current Study eligibility, activation-generation fencing, exact Study binding checks, TCC curve and tolerance-envelope projection, and fail-closed diagnostics.
+- [ ] Verify multi-function relay/device identity semantics where one physical device has multiple Protection functions; do not merge multiple curves under a lossy device identity.
+- [ ] Complete GUI interaction, curve/evidence presentation, project switch/save-reopen and engineering acceptance. Tests, imports, compilation, CI, runtime, GUI and numerical checks were not run in this source-only tranche.
