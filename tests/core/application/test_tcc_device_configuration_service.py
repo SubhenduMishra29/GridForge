@@ -3,7 +3,9 @@ from __future__ import annotations
 import pytest
 
 from core.application.tcc_device_configuration_service import TCCDeviceConfigurationService
-from core.protection.tcc_device_configuration import TCCProjectConfiguration
+from core.protection.tcc_device_configuration import (
+    TCCConfiguredInput, TCCDeviceConfiguration, TCCInputSourceKind, TCCProjectConfiguration,
+)
 
 
 def test_tcc_configuration_service_requires_exact_project_generation():
@@ -58,9 +60,16 @@ class _Transaction:
 def test_tcc_configuration_service_replacement_is_transactional_and_undoable():
     service = TCCDeviceConfigurationService()
     original = TCCProjectConfiguration("project-1")
-    replacement = TCCProjectConfiguration("project-1", ())
-    # Use a distinct aggregate with the same project scope and a different identity.
-    replacement = TCCProjectConfiguration.from_dict({"project_id": "project-1", "devices": []})
+    device = TCCDeviceConfiguration(
+        configuration_id="cfg-1", project_id="project-1", equipment_id="breaker-1",
+        configuration_revision=1, device_family="breaker", provider_id="provider.one",
+        provider_version="1.0.0", plugin_id="plugin.one", manufacturer="Maker",
+        model="Model-1", characteristic_id="curve-1", catalogue_revision="rev-1",
+        inputs=(TCCConfiguredInput(
+            "pickup", 100.0, "A", TCCInputSourceKind.ENGINEER_ENTERED,
+        ),),
+    )
+    replacement = TCCProjectConfiguration("project-1", (device,))
     service.activate("project-1", original, activation_generation=7)
     transaction = _Transaction()
 
