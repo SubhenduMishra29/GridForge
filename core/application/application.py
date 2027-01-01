@@ -204,10 +204,13 @@ class Application:
             project_instrumentation_service, ProjectInstrumentationService
         ):
             raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
-        if commissioning_identity_provider is not None and not callable(
-            getattr(commissioning_identity_provider, "authorize_commissioning", None)
+        if commissioning_identity_provider is not None and (
+            not callable(getattr(commissioning_identity_provider, "authorize_commissioning", None))
+            or not callable(getattr(commissioning_identity_provider, "verify_commissioning_authorization", None))
         ):
-            raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
+            raise TypeError(
+                "commissioning_identity_provider must implement authorization and persisted-attestation verification or be None."
+            )
         if protection_execution_audit_store is not None and not isinstance(protection_execution_audit_store, ProtectionExecutionAuditStore):
             raise TypeError("protection_execution_audit_store must be a ProtectionExecutionAuditStore or None.")
         self._protection_execution_audit_store = protection_execution_audit_store
@@ -235,6 +238,12 @@ class Application:
         self._temperature_instrument_service = temperature_instrument_service
         self._project_instrumentation_service = project_instrumentation_service
         self._commissioning_identity_provider = commissioning_identity_provider
+        if self._temperature_instrument_service is not None:
+            self._temperature_instrument_service.bind_commissioning_authorization_verifier(
+                lambda authorization: verify_persisted_commissioning_authorization(
+                    self._commissioning_identity_provider, authorization
+                )
+            )
         self._project_instrumentation = ProjectInstrumentationCollection("unbound")
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
@@ -10225,10 +10234,7 @@ class Application:
             for item in service.sensor_terminal_catalog()
             if item.equipment_id == instrument.sensor_equipment_id
         ]
-        wiring_inventory = (
-            service._instrumentation_wiring_service.inventory
-            if service._instrumentation_wiring_service is not None else None
-        )
+        wiring_inventory = service.instrumentation_wiring_inventory
         relevant_equipment_ids = {
             instrument.sensor_equipment_id,
             *(reference.equipment_id for reference in instrument.sensor_terminals),
