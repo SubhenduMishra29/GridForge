@@ -182,8 +182,10 @@ class MultiMachineSystem:
         machines: Iterable[ClassicalSynchronousMachine] | None = None,
         *,
         components: Iterable[DynamicComponent] | None = None,
+        machine_base_mva: Mapping[str, float] | None = None,
     ) -> None:
 
+        self._machine_base_mva: dict[str, float] = {}
         self._machines: list[
             ClassicalSynchronousMachine
         ] = []
@@ -206,6 +208,18 @@ class MultiMachineSystem:
         if components is not None:
             for component in components:
                 self.add_component(component)
+        if machine_base_mva is not None:
+            if not isinstance(machine_base_mva, Mapping):
+                raise TypeError("machine_base_mva must be a mapping when supplied.")
+            bases = {str(key): float(value) for key, value in machine_base_mva.items()}
+            expected_machine_ids = {item.machine_id for item in self._machines}
+            if set(bases) != expected_machine_ids:
+                raise MultiMachineError(
+                    "Machine MVA bases must cover exactly the registered machine identities."
+                )
+            if any(not key or not np.isfinite(value) or value <= 0.0 for key, value in bases.items()):
+                raise MultiMachineError("Machine MVA bases must be positive finite values with exact identities.")
+            self._machine_base_mva = bases
 
     # ==================================================================
     # MACHINE REGISTRATION
@@ -938,7 +952,16 @@ class MultiMachineSystem:
                             f"Component {component_id} mechanical-power output has stale or mismatched stage provenance/base."
                         )
                     published_machine_ids.add(output.machine_id)
-                    stage_mechanical_powers[output.machine_id] = output.mechanical_power_pu
+                    machine_base = self._machine_base_mva.get(output.machine_id)
+                    if machine_base is None:
+                        raise MultiMachineError(
+                            f"Machine {output.machine_id!r} has no exact Core MVA base for system-base mechanical-power conversion."
+                        )
+                    stage_mechanical_powers[output.machine_id] = (
+                        output.mechanical_power_pu
+                        * output.system_power_base_mva
+                        / machine_base
+                    )
         elif component_control_stage_evaluation is not None:
             if not isinstance(component_control_stage_evaluation, DynamicControlComponentStageEvaluation):
                 raise MultiMachineError("component_control_stage_evaluation must use DynamicControlComponentStageEvaluation.")
@@ -1008,7 +1031,16 @@ class MultiMachineSystem:
                             f"Control component {component_id} mechanical-power output has mismatched stage provenance/base."
                         )
                     published_machine_ids.add(output.machine_id)
-                    stage_mechanical_powers[output.machine_id] = output.mechanical_power_pu
+                    machine_base = self._machine_base_mva.get(output.machine_id)
+                    if machine_base is None:
+                        raise MultiMachineError(
+                            f"Machine {output.machine_id!r} has no exact Core MVA base for system-base mechanical-power conversion."
+                        )
+                    stage_mechanical_powers[output.machine_id] = (
+                        output.mechanical_power_pu
+                        * output.system_power_base_mva
+                        / machine_base
+                    )
         elif any(
             evaluation.mechanical_power_outputs
             for evaluation in (component_evaluations or {}).values()
