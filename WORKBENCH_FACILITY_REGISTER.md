@@ -1220,3 +1220,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
+
+
+### WB-129 accepted transport-delay history retention — 2027-01-01
+- Preserved the atomic multi-controller checkpoint/history publication boundary; all controller and delay-history candidates are still validated before the shared maps are updated.
+- Added bounded retention for each GGOV1 transport-delay history. At an accepted endpoint, the Application retains samples from the latest sample at or before `endpoint - Teng`, plus all newer samples. The predecessor is intentionally retained because it is the left interpolation anchor for the earliest RK-stage query in the next DAE step.
+- Retention is applied only after a fully accepted DAE endpoint and is calculated independently for each controller's configured `Teng`. The pre-start steady-state seed remains available when the cutoff precedes the first accepted sample.
+- Source-only implementation. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run; focused delay interpolation/retention verification remains pending.
