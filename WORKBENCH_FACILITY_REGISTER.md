@@ -1121,3 +1121,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Evidence-complete drafts can be submitted to the trusted organisational commissioning provider. Engineer-entered inputs without evidence cannot be commissioned; the UI disables the action and the Application service independently preflights it.
 - Commissioned records can be revoked only through trusted authorisation and a mandatory reason. Revoked history is retained, and a new draft successor may be created for the same equipment/family/function after revocation.
 - All actions remain inside the existing Protection workbench. No standalone TCC workspace, second store or local authorization mechanism is introduced.
+
+- WB-129 merge: PR #2243 merged into the #2022 continuation branch at `22716d152cce84a404bc93db712cc754e30d2bf8`; superseded PR #2242 closed with its branch/history preserved. #2022 remains open/Draft against `main`.
