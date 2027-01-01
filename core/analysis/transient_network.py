@@ -593,6 +593,22 @@ class PreparedTransientStability:
         external_inputs = {}
         if "mechanical_power_pu" in configuration:
             external_inputs["mechanical_power"] = float(configuration["mechanical_power_pu"])
+        # GGOV1's machine and terminal references are explicit persisted
+        # configuration. They are never inferred from display labels or
+        # neighboring equipment; the exact Core association is checked here.
+        if "machine_id" in configuration:
+            machine_id = str(configuration["machine_id"]).strip()
+            if machine_id != binding.equipment_id:
+                raise ValueError("GGOV1 machine_id must equal the exact Core equipment identity owning its bound terminal.")
+            provenance["machine_id"] = machine_id
+        provenance["terminal_id"] = terminal_key
+        if self.base_mva is not None:
+            provenance["system_base_mva"] = format(float(self.base_mva), ".17g")
+        if "turbine_rating_mw" in configuration:
+            turbine_rating_mw = float(configuration["turbine_rating_mw"])
+            if not np.isfinite(turbine_rating_mw) or turbine_rating_mw <= 0.0:
+                raise ValueError("GGOV1 turbine_rating_mw must be positive and finite.")
+            provenance["turbine_rating_mw"] = format(turbine_rating_mw, ".17g")
         provenance["phase_sequence"] = str(configuration.get("phase_sequence", ""))
         provenance["equipment_rated_power_mva"] = str(configuration.get("power_base_mva", ""))
         return DynamicStageContext(
