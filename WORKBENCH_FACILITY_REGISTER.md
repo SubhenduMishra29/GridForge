@@ -1015,3 +1015,9 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - ANSI Protection Function Catalogue and Protection Analysis Coverage now expose disposed-state refresh fences and are explicitly included in ProtectionWorkspace's retryable teardown queue.
 - Both are static/read-only UI projections; source review found no external signal subscriptions, Application ownership, timers or worker handles in these two panels.
 - Runtime/event-loop and GUI acceptance remain pending.
+
+## 2027-01-01 — WB-115 Application TCC provider discovery
+- Existing Application-owned TCCProviderRegistry and evidence-backed manufacturer catalogue contracts are reused; no parallel registry or workbench is introduced.
+- Existing ProtectionTCCPanel now exposes provider identity/version/plugin/family discovery in the linked SLD/TCC work region.
+- Provider curve calculation remains fail-closed until exact SLD device identity, configuration revision and validated family-specific inputs can be supplied.
+- SLD cross-highlighting and manufacturer tolerance/evidence rendering remain open.
