@@ -5109,3 +5109,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Preserve shared evidence identity across inputs through exact deduplication; reject conflicting metadata for a reused ID.
 - [x] Require at least one complete evidence record for publication/standard/test-derived inputs; engineer-entered settings remain draft-only until evidenced.
 - [ ] Add focused tests for multi-evidence round-trip, shared evidence deduplication, conflicting IDs, commissioning gate and persistence; complete GUI/accessibility and engineering acceptance. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
+
+- [x] Merge WB-131 multi-evidence per-input TCC provenance into canonical #2022 via PR #2245 (`7b5a6a02c0b0fcb2d7357d92333006a3f4dd053d`).
