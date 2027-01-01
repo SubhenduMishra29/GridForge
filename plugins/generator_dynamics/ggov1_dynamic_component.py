@@ -8,6 +8,7 @@ injection, Core machine state, or accepted-step checkpoint.
 from __future__ import annotations
 
 from math import isclose, isfinite
+import json
 from typing import Sequence
 
 from core.solver.dynamics.component_contract import (
@@ -240,7 +241,7 @@ class GGOV1DynamicComponent:
             raise GGOV1DynamicComponentError(
                 "GGOV1 stage lacks exact binding provenance: " + ", ".join(missing)
             )
-        expected_terminal_id = __import__("json").dumps(
+        expected_terminal_id = json.dumps(
             [self.binding.machine_id, str(provenance["terminal_role"])],
             separators=(",", ":"),
         )
