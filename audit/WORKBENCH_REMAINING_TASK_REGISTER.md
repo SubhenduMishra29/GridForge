@@ -5066,3 +5066,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Retain current Study eligibility, activation-generation fencing, exact Study binding checks, TCC curve and tolerance-envelope projection, and fail-closed diagnostics.
 - [ ] Verify multi-function relay/device identity semantics where one physical device has multiple Protection functions; do not merge multiple curves under a lossy device identity.
 - [ ] Complete GUI interaction, curve/evidence presentation, project switch/save-reopen and engineering acceptance. Tests, imports, compilation, CI, runtime, GUI and numerical checks were not run in this source-only tranche.
+
+- [x] Merge WB-127 commissioned-only TCC panel binding into canonical #2022 via PR #2239 (`5303435d58507e7a9382599d0f4c88a3c90aac5c`).
