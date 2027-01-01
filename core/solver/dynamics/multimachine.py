@@ -937,7 +937,7 @@ class MultiMachineSystem:
             )
 
             if machine_id not in (
-                mechanical_powers
+                stage_mechanical_powers
             ):
 
                 raise MultiMachineError(
@@ -957,7 +957,7 @@ class MultiMachineSystem:
                         ]
                     ),
                     mechanical_power=(
-                        mechanical_powers[
+                        stage_mechanical_powers[
                             machine_id
                         ]
                     ),
