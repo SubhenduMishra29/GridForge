@@ -49,6 +49,52 @@ class TCCDeviceConfigurationService:
             self._configuration = configuration
             self._activation_generation = activation_generation
 
+    def replace_configuration(
+        self,
+        expected: TCCProjectConfiguration,
+        replacement: TCCProjectConfiguration,
+        *,
+        project_id: str,
+        activation_generation: int,
+        transaction,
+    ) -> TCCProjectConfiguration:
+        """Replace the active aggregate inside an existing Application command transaction."""
+        if not isinstance(expected, TCCProjectConfiguration):
+            raise TypeError("expected must be a TCCProjectConfiguration.")
+        if not isinstance(replacement, TCCProjectConfiguration):
+            raise TypeError("replacement must be a TCCProjectConfiguration.")
+        if replacement.project_id != project_id or expected.project_id != project_id:
+            raise ValueError("TCC configuration replacement belongs to a different project.")
+        if replacement == expected:
+            raise ValueError("TCC configuration replacement must change the current aggregate.")
+        if not callable(getattr(transaction, "record_undo", None)):
+            raise TypeError("transaction must support record_undo.")
+        with self._lock:
+            if (
+                self._project_id != project_id
+                or self._activation_generation != activation_generation
+                or self._configuration is not expected
+            ):
+                raise RuntimeError("Stale TCC configuration replacement rejected.")
+            self._configuration = replacement
+
+            def undo() -> None:
+                with self._lock:
+                    if (
+                        self._project_id != project_id
+                        or self._activation_generation != activation_generation
+                        or self._configuration is not replacement
+                    ):
+                        raise RuntimeError("Stale TCC configuration undo rejected.")
+                    self._configuration = expected
+
+            try:
+                transaction.record_undo(undo)
+            except Exception:
+                self._configuration = expected
+                raise
+            return replacement
+
     def snapshot(self, project_id: str, activation_generation: int) -> TCCProjectConfiguration:
         with self._lock:
             if (
