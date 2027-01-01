@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from .tcc_provider_contract import (
     TCCCharacteristicPoint,
     TCCCharacteristicResult,
+    TCCCharacteristicRequest,
     TCCDeviceFamily,
     TCCOperatingBand,
     TCCSourceEvidence,
@@ -83,9 +84,20 @@ class TCCManufacturerCurveProfile:
             raise ValueError("manufacturer source evidence identities must be unique.")
 
     def to_characteristic_result(
-        self, *, provider_id: str, provider_version: str
+        self, *, provider_id: str, provider_version: str,
+        request: TCCCharacteristicRequest,
     ) -> TCCCharacteristicResult:
-        """Create a validated provider result without changing source samples."""
+        """Create a validated result bound to the exact originating request."""
+        if not isinstance(request, TCCCharacteristicRequest):
+            raise TypeError("request must be a TCCCharacteristicRequest.")
+        if (
+            request.device_family is not self.device_family
+            or request.manufacturer != self.manufacturer
+            or request.equipment_model != self.equipment_model
+            or request.characteristic_id != self.characteristic_id
+            or request.catalogue_revision != self.catalogue_revision
+        ):
+            raise ValueError("Catalogue profile does not match the exact TCC request identity.")
         return TCCCharacteristicResult(
             provider_id=_text(provider_id, "provider_id"),
             provider_version=_text(provider_version, "provider_version"),
@@ -95,6 +107,14 @@ class TCCManufacturerCurveProfile:
             operating_band=self.operating_band,
             source_evidence_ids=tuple(item.evidence_id for item in self.source_evidence),
             source_evidence=self.source_evidence,
+            request_device_id=request.device_id,
+            request_project_id=request.project_id,
+            request_configuration_revision=request.configuration_revision,
+            request_device_family=request.device_family,
+            request_manufacturer=request.manufacturer,
+            request_equipment_model=request.equipment_model,
+            request_characteristic_id=request.characteristic_id,
+            request_catalogue_revision=request.catalogue_revision,
         )
 
 
