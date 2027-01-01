@@ -1106,3 +1106,9 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Draft, revoked, stale and unassociated configurations remain non-executable. This source change does not establish GUI or engineering acceptance.
 
 - WB-127 merge: PR #2239 merged into the #2022 continuation branch at `5303435d58507e7a9382599d0f4c88a3c90aac5c`. The canonical #2022 PR remains open/Draft against `main`; no merge to `main` occurred.
+
+### WB-128 — Multi-function relay TCC identity (2027-01-01)
+- TCC configuration identity is now `(equipment_id, device_family, protection_element_id)`, allowing one relay to hold separate 51 and 51N configurations without collision.
+- Transactional aggregate replacement, creation uniqueness and draft update identity fencing use the same composite identity. A draft cannot silently retarget another Protection function.
+- Coordination snapshots now accept multiple curves for one physical device when each has a distinct Protection-function identity; duplicate device/function pairs and duplicate function identities remain rejected.
+- TCC plot labels include the exact Protection-function identity. Existing persisted `protection_element_id` field is reused; no schema migration or second configuration store was added.
