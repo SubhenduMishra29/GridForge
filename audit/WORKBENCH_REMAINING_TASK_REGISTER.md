@@ -5003,8 +5003,21 @@ No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks w
 - [x] Confirmed target already has versioned DynamicComponent/DynamicStageContext, DynamicComponentStateLayout and MultiMachineSystem heterogeneous component registration/evaluation.
 - [x] Rejected wholesale copy of PR #231's overlapping alternate Core contract/layout/assembly modules to prevent duplicate solver authority and incompatible APIs.
 - [x] Confirmed the generator plugin's GGOV1 block API is distinct, but is not yet adapted to the target DynamicComponent protocol.
-- [ ] Map GGOV1 PID, selector, load limiter, actuator, turbine and AVR state blocks onto target DynamicStateDescriptor/initialization/evaluation contracts.
+- [ ] Map GGOV1 PID, selector, load limiter, actuator, turbine and AVR states onto target DynamicStateDescriptor/initialization/evaluation contracts after the machine mechanical-power stage contract exists.
 - [ ] Bind exact generator machine, Core terminal and Bus identities plus system/turbine power bases; reject inferred or stale bindings.
-- [ ] Integrate sampled feedback and discrete limiter/selector state only through accepted-step commit semantics; rejected stages must remain side-effect-free.
-- [ ] Reconcile augmented DAE execution with the canonical StudyService cancellation, result, checkpoint and provenance lifecycle; do not add a second scheduler or integrator.
+- [ ] Add Core-owned immutable, machine-identity-keyed mechanical-power stage contributions; current DynamicComponentEvaluation has no such output channel.
+- [ ] Integrate GGOV1 sampled feedback and discrete limiter/selector state through accepted-step commit semantics; rejected stages must remain side-effect-free, then reconcile with canonical StudyService cancellation/result/checkpoint/provenance.
 - **Disposition:** no conflicting Core files copied and no unverified equations promoted into the solver. Source-only review; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+
+
+### WB-123 — GGOV1-to-Core coupling feasibility — 2027-01-01
+
+- [x] Traced MultiMachineSystem.derivatives: machine mechanical power is supplied as a separate exact machine_id mapping.
+- [x] Traced DynamicComponentEvaluation: it returns component state derivatives and electrical terminal outputs only; it cannot carry turbine mechanical power into the machine swing equations.
+- [x] Confirmed Madhuri's augmented adapter imports incompatible fork-only DynamicSystemStateLayout/DynamicStateComponent/DynamicComponentBinding contracts.
+- [x] Confirmed sampled GeneratorTransientStudyHandler requires an injected solve_generator_transient host solver capability; no such solver implementation is supplied by the plugin.
+- [x] Rejected electrical-current encoding and mutable side-channel approaches as physically/architecturally invalid.
+- [ ] Define Core-owned immutable mechanical-power stage contributions keyed by exact machine identity and bound to project/activation/topology provenance.
+- [ ] Consume mechanical-power contributions in the same DAE stage as component derivatives; define accepted/rejected trial and rollback semantics.
+- [ ] Implement the narrow GGOV1 adapter only after the Core stage contract and StudyService execution composition are present.
+- **Disposition:** WB-123 is a confirmed target architecture gap, not an adapter coding defect. No incompatible solver files copied; no fake adapter or unverified equations added. Source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
