@@ -1049,3 +1049,6 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 
 
 The existing Protection TCC panel now invokes only an explicitly selected, available Application-registered provider declaring the overcurrent-relay family. Requests carry project/activation scope, a deterministic fingerprint over relay/function/target/curve/pickup/time-dial configuration, typed scalar inputs, and textual Protection/SLD identity attributes. TCCDeviceCurve retains the exact SLD equipment identity and the chart labels it. Plugin failures are isolated per device at the provider boundary. This is not yet a complete multi-family catalogue or bidirectional SLD-selection workflow; provider source evidence and tolerance envelopes remain sourced from validated provider results. No manufacturer characteristic is fabricated.
+
+
+TCC provider selector refresh is re-entrancy guarded: discovery updates descriptors without recursively triggering panel refresh, while an explicit user provider choice triggers a single recalculation/projection refresh. Source-only; visual acceptance remains pending.
