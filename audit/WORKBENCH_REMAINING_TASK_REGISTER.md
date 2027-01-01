@@ -5268,3 +5268,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Reconcile Application bootstrap with an exact-one current, evidence-eligible Protection Study provider scoped to the active project generation, preserving WB-129 GGOV1 bootstrap and accepted-step feedback.
 - [ ] Focused tests, imports/compilation, solver numerical checks, actual direction/current engineering validation, GUI, save/reopen, undo/redo and commissioning acceptance. Not run in this source-only tranche.
 - **Disposition:** source changes selectively integrated on a dedicated branch from current #2022 head; PR #2256 remains open/Draft/unmerged.
+
+
+## WB-136 — Protection Zone lifecycle invalidation — 2027-01-01
+- [x] Confirm commissioned-zone update validation recomputes topology, Study-derived ANSI 67 operating evidence and Breaker interrupting-duty evidence against current source data.
+- [x] Identify gap: no observed Application-owned mutation-triggered invalidation/requalification path for commissioned zones after topology, Protection configuration, Protection Study or Breaker-rating changes.
+- [x] Identify runtime boundary: ProtectionRuntime.compose() does not consume Protection Zones; its configuration snapshot guards directional snapshot issuance, while its equipment fingerprint omits Breaker ratings and topology revision. These safeguards do not constitute Zone operational eligibility.
+- [ ] Implement project/generation-scoped Application-owned Zone eligibility/invalidation. Retain historical commissioning evidence, but fail closed for operational use after any relevant source revision changes; do not disable unrelated relay protection composition.
+- [ ] Add focused tests and authorized runtime/GUI/save-reopen/undo-redo/engineering acceptance. Not run under current source-only restriction.
