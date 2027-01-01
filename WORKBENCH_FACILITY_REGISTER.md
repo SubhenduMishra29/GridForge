@@ -1183,3 +1183,12 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - MultiMachineSystem validates the same stage bundle and consumes its mechanical-power output only for the current derivative evaluation. Electrical injection and control-only stage providers cannot be combined; no empty/fabricated network injection is created.
 - Remaining: adapt the GGOV1 block package to the canonical `DynamicComponent` protocol, bind the exact generator machine, convert turbine MW-base pu to system MVA-base pu, provide accepted-step-only discrete feedback commits, and wire the provider through the Application-owned generator-dynamics composition.
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### WB-126 — GGOV1 canonical adapter and accepted-step foundation (2027-01-01)
+- Selectively reconciled Madhuri's GGOV1 parameter/block implementation into canonical `plugins/generator_dynamics/`: PID, acceleration, temperature conditioning, load limiter, actuator, turbine/fuel path, selector/coordinator and stateless sampled execution.
+- Added explicit plugin-side generator binding and turbine-MW to system-MVA per-unit conversion. The canonical DAE adapter emits immutable `DynamicMechanicalPowerOutput` for the exact machine identity and no electrical terminal-current output.
+- Added detached accepted-step checkpoint/attempt records. Candidate FSR advances only through explicit `accept()`; `reject()` returns the unchanged checkpoint.
+- Added a PreparedTransientStability control-only stage builder that evaluates all registered components from the exact global state and Bus-voltage solution, accepts an explicit host input provider, and constructs no network injection.
+- Prepared transient stage provenance now carries the canonical serialized Core terminal identity and explicit turbine rating for GGOV1 associations; machine identity must match the exact Core equipment owning the terminal.
+- **Not end-to-end wired:** exact GGOV1 model factory and persisted configuration schema; PF-derived block initialization/equilibrium reconciliation; dynamic machine Pe/speed projection into GGOV1 inputs; host accepted-step observer/checkpoint lifecycle; Application/StudyService provider composition; mixed electrical-injection plus control-only component composition.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
