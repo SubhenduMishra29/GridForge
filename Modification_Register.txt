@@ -26499,3 +26499,7 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - The add/remove TCC commits have no net file on `main`. #2022 intentionally contains its branch-local TCC settings dialog and the Protection panel integration that uses it. Preserve the branch implementation; do not apply the main deletion as a standalone change.
 - This is a source/tree reconciliation decision, not a Git ancestry update. The branch remains 3 commits behind by ancestry and #2022 remains open/Draft/unmerged. A safe mainline merge/rebase still requires a Git merge/update-branch operation with explicit conflict resolution; none was performed here.
 - Source-only boundary remains in force: no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks were run.
+
+
+2027-01-01 | Madhuri #2226 — transformer telemetry/RTD plugin source foundation | Selectively added TransformerProfile, telemetry catalogue/snapshot, explicit Core channel binding and IEC 60751 Pt100/Pt1000 RTD conversion/commissioning contracts under plugins/transformer. Sensor publication is fenced through active Application MeasurementChannelService with signed Core-channel attestations. Plugin registration, persistence, UI and operational acceptance remain pending; no tests/imports/compilation/runtime/numerical checks.
+2027-01-01 | Protection Study evidence projection | Study Cases panel now explicitly labels absent detached measurement samples and absent relay decisions per scenario. Source-only; GUI and engineering acceptance pending.
