@@ -65,8 +65,6 @@ class TCCDeviceConfigurationService:
             raise TypeError("replacement must be a TCCProjectConfiguration.")
         if replacement.project_id != project_id or expected.project_id != project_id:
             raise ValueError("TCC configuration replacement belongs to a different project.")
-        if replacement == expected:
-            raise ValueError("TCC configuration replacement must change the current aggregate.")
         if not callable(getattr(transaction, "record_undo", None)):
             raise TypeError("transaction must support record_undo.")
         with self._lock:
@@ -76,6 +74,8 @@ class TCCDeviceConfigurationService:
                 or self._configuration is not expected
             ):
                 raise RuntimeError("Stale TCC configuration replacement rejected.")
+            if replacement == expected:
+                raise ValueError("TCC configuration replacement must change the current aggregate.")
             self._configuration = replacement
 
             def undo() -> None:
