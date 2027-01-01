@@ -5285,3 +5285,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Verify delay interpolation at exact cutoff, between predecessor and successor, before first retained sample, and across multiple accepted steps with focused tests; no tests/runtime/numerical checks run under the current source-only boundary.
 
 - **Contribution provenance:** selectively integrated the source-only WB-129 retention changes from Madhuri PR #2257 onto the dedicated WB-136 reconciliation branch; PR #2257 remains open/Draft/unmerged. No merge or closure performed.
+
+
+## WB-136 — authoritative source mutation and Zone eligibility invalidation — 2027-01-01
+- [x] Trace Core topology revision authority and Application topology-command classification.
+- [x] Trace Breaker create/delete/switching/in-service and rating mutation paths.
+- [x] Confirm Study read-model freshness is derived from project/generation, model/topology source revision, and Study Case revision/fingerprint.
+- [x] Identify Application._coordinate_pre_commit as the transaction-aware invalidation integration point.
+- [ ] Implement project/generation-scoped operational eligibility withdrawal for commissioned Protection Zones when relevant topology, target Breaker ratings, Protection Study evidence, or Protection configuration/equipment inputs change.
+- [ ] Preserve historical commissioning evidence separately from live operational eligibility; fail closed until the affected Zone is requalified.
+- [ ] Cover transaction rollback and user undo/redo without resurrecting stale eligibility.
+- [ ] Resolve whether Protection Zone authoring commands should advance numerical Study model freshness; current generic mutating-command revision path appears to include them.
+- [ ] Wire eligibility into the authoritative Zone operational-use boundary. ProtectionRuntime currently composes relay protection elements/channels but does not consume Zones; avoid whole-runtime shutdown.
+- Verification pending: source-only inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks run.
