@@ -1059,6 +1059,18 @@ class DAESolver:
                 intermediate_time,
             )
 
+        integrator_acceptance = {}
+
+        def capture_integrator_acceptance(accepted_state, accepted_time):
+            if "state" in integrator_acceptance:
+                raise DAEConfigurationError("Integrator published more than one accepted state for a single DAE step.")
+            if not np.isclose(float(accepted_time), new_time, rtol=0.0, atol=1e-12):
+                raise DAEConfigurationError("Integrator accepted-step time differs from the DAE endpoint.")
+            snapshot = np.asarray(accepted_state, dtype=float).copy()
+            if snapshot.shape != accepted_state_snapshot.shape or not np.all(np.isfinite(snapshot)):
+                raise DAEConfigurationError("Integrator accepted-step state is invalid for the DAE state layout.")
+            integrator_acceptance["state"] = snapshot
+
         # --------------------------------------------------------------
         # Numerical integration.
         #
@@ -1072,7 +1084,11 @@ class DAESolver:
                 derivative=derivative,
                 t=time,
                 dt=dt,
+                on_accepted_step=capture_integrator_acceptance,
             )
+            accepted_integrator_state = integrator_acceptance.get("state")
+            if accepted_integrator_state is None or not np.array_equal(new_state, accepted_integrator_state):
+                raise DAEConfigurationError("Integrator return does not match its accepted-step callback snapshot.")
 
         except Exception as exc:
             self._active_step_interval_s = None
