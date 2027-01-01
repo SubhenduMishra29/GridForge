@@ -4977,3 +4977,21 @@ No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical
 
 
 TCC UI follow-up: provider discovery refresh and user selection refresh are separated to avoid recursive refresh during descriptor enumeration. Source-level correction committed; visual interaction acceptance remains pending.
+
+
+### Madhuri PR #231 — instrumentation and transformer tranche update (2027-01-01)
+
+| Contribution | Disposition | Status / next action |
+|---|---|---|
+| Core physical source/interface/installation records | Already present in target Core measurement domain | No duplicate copy; retain Core-owned identities |
+| ProjectInstrumentationCollection and target validation | Already present at core/measurement/project_instrumentation.py | No alternate Application owner |
+| MeasurementSourceReference and physical-source channel fields/provisioning | Already present | Retain exclusive separation from electrical EndpointReference |
+| MeasurementChannelService candidate activation, physical-source provisioning, trusted producer ingress and persistence | Target implementation is newer and stricter than fork patch | No wholesale service replacement; continue call-path tracing |
+| Transformer family/construction profile | Added plugins/transformer/profile.py | Static source review only |
+| Transformer telemetry catalogue/sample/snapshot contracts | Added plugins/transformer/telemetry.py | Host adapter aligned to Application.project_instrumentation and existing MeasurementChannelService |
+| Transformer-to-Core channel binding | Added plugins/transformer/measurement_binding.py | Fail-closed binding only; no channel creation or producer bypass |
+| RTD Pt100/Pt1000 normalization and commissioning evidence | Added plugins/transformer/rtd.py | Uses canonical Core ProjectInstrumentationCollection; no hardware acquisition claim |
+| Generator dynamics and dynamics assembly | Pending | Reconcile against target solver/application architecture before import |
+| Older fork core/application/instrumentation.py and service rewrite | Not copied | Duplicates target Core collection/service authority and is based on older layout |
+
+No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
