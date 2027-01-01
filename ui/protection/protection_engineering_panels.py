@@ -364,9 +364,13 @@ class ProtectionTCCPanel(QGroupBox):
                 "No plugin TCC providers are registered. Built-in ANSI 51/51N read models remain available through the existing curve view."
             )
         else:
-            self._provider_selection_changed(self._provider_selector.currentIndex())
+            self._provider_selection_changed(
+                self._provider_selector.currentIndex(), refresh_projection=False
+            )
 
-    def _provider_selection_changed(self, index: int) -> None:
+    def _provider_selection_changed(
+        self, index: int, *, refresh_projection: bool = True
+    ) -> None:
         if self._disposed:
             return
         provider_id = self._provider_selector.itemData(index)
@@ -408,9 +412,10 @@ class ProtectionTCCPanel(QGroupBox):
             "current Protection functions with validated settings and an explicit SLD "
             "breaker target where the configuration declares one."
         )
-        # A provider choice changes the characteristic source; immediately
-        # rebuild the projection rather than waiting for an unrelated refresh.
-        self.refresh()
+        # A user provider choice changes the characteristic source;
+        # discovery itself runs inside refresh and must not recurse.
+        if refresh_projection:
+            self.refresh()
 
     def _edit_selected_settings(self) -> None:
         if self._disposed or self._application is None:
