@@ -241,6 +241,8 @@ class TCCDeviceConfiguration:
         if self.status in {TCCConfigurationStatus.COMMISSIONED, TCCConfigurationStatus.REVOKED}:
             if not self.prepared_by or not self.verified_by or not self.approved_by or not self.commissioning_record_id:
                 raise ValueError("Commissioned/revoked TCC configuration requires prepared, verified, approved and commissioning-record identities.")
+            if not self.protection_element_id:
+                raise ValueError("Commissioned/revoked TCC configuration requires an explicit Protection-function identity.")
             if any(not item.evidence_ids for item in inputs):
                 raise ValueError("Every commissioned TCC input requires directly linked evidence of its exact source kind.")
         elif self.prepared_by is not None or self.verified_by is not None or self.approved_by is not None or self.commissioning_record_id is not None:
