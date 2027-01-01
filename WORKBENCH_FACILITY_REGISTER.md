@@ -1044,3 +1044,5 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - SelectionManager supports atomic same-identity and explicitly linked cross-domain selection. SLD selection resolves to a relay only through exact identity or configured action-target identity; TCC selection highlights the Protection relay and its explicit SLD target.
 - Remaining: non-relay device-family provider input/editor workflows; general equipment-to-relay associations beyond configured action targets/exact identity; real validated manufacturer provider data/catalogue ingestion; tests and runtime/GUI/numerical/engineering acceptance.
 - Audit: `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/event-loop/numerical checks.
+
+- Follow-up correction: centralized action-target type normalization across provider request metadata, SLD→Protection lookup, TCC curve→SLD mapping and breaker evidence binding. Explicit circuit-breaker and normalized hyphen/space aliases now follow one shared allow-list; source fetch-back only.
