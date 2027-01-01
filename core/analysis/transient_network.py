@@ -405,6 +405,7 @@ class PreparedTransientStability:
         dynamic_system = MultiMachineSystem(
             self.machines,
             components=dynamic_components,
+            machine_base_mva=self.network.machine_base_mva,
         )
         machine_state_vector = np.asarray(self.initial_state, dtype=float)
         expected_machine_state_size = sum(
