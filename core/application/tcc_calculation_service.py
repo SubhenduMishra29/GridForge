@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from core.protection.tcc_device_configuration import TCCConfigurationStatus
 from core.protection.tcc_provider_contract import (
-    TCCCharacteristicRequest, TCCDeviceFamily, TCCScalarInput,
+    TCCCharacteristicRequest, TCCDeviceFamily, TCCScalarInput, TCCTextInput,
 )
 from .tcc_coordination import TCCCoordinationEngine, TCCDeviceCurve
 
@@ -77,7 +77,7 @@ class TCCCalculationApplicationService:
                 equipment_model=config.model,
                 characteristic_id=config.characteristic_id,
                 catalogue_revision=config.catalogue_revision,
-                attributes=tuple(__import__("core.protection.tcc_provider_contract", fromlist=["TCCTextInput"]).TCCTextInput(item.name, item.value) for item in config.attributes),
+                attributes=tuple(TCCTextInput(item.name, item.value) for item in config.attributes),
             )
             result = self._providers.calculate(request, provider_id=config.provider_id)
             if (result.provider_id, result.provider_version, result.characteristic_id) != (
