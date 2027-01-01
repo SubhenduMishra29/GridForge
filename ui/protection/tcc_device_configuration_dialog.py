@@ -154,6 +154,14 @@ class TCCDeviceConfigurationDialog(QDialog):
             self._schema_host.addWidget(QLabel("Selected provider has no exact family schema.", self))
             self._save_button.setEnabled(False)
             return
+        if not contract.inputs:
+            self._schema_host.addWidget(QLabel(
+                "This provider declares no numeric settings. The current persisted TCC device contract "
+                "requires at least one typed scalar input; text-only draft creation is therefore blocked.",
+                self,
+            ))
+            self._save_button.setEnabled(False)
+            return
         from ui.core.qt import QFormLayout
         form = QFormLayout()
         for definition in contract.inputs:
