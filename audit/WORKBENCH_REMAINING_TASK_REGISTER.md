@@ -5089,3 +5089,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Add focused tests for draft edit/revision fencing, trusted commission/revoke, undo, persistence and successor history; complete GUI/accessibility/project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run in this source-only tranche.
 
 - [x] Enforce Edit Mode at the Application command-handler boundary for create, update, commission and revoke; UI disabled states are not the sole authorization boundary.
+
+- [x] Merge WB-129 per-function TCC lifecycle UI into canonical #2022 via PR #2243 (`22716d152cce84a404bc93db712cc754e30d2bf8`).
