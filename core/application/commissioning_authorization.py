@@ -131,6 +131,12 @@ class OrganisationalCommissioningIdentityProvider(Protocol):
         """
         ...
 
+    def verify_commissioning_authorization(
+        self, authorization: CommissioningAuthorization
+    ) -> bool:
+        """Verify the persisted provider attestation, including issuer/signature and policy status."""
+        ...
+
 
 class CommissioningAuthorizationDenied(RuntimeError):
     """Commissioning cannot proceed because trusted authorization is absent or invalid."""
