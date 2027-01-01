@@ -116,13 +116,15 @@ class TCCProviderFamilyInputContract:
         if not isinstance(self.device_family, TCCDeviceFamily):
             raise TypeError("device_family must be a TCCDeviceFamily.")
         values = tuple(self.inputs)
-        if not values or any(not isinstance(item, TCCProviderInputDefinition) for item in values):
-            raise ValueError("Family contract requires typed scalar input definitions.")
+        if any(not isinstance(item, TCCProviderInputDefinition) for item in values):
+            raise TypeError("Family inputs must contain TCCProviderInputDefinition values.")
         if len({item.name.casefold() for item in values}) != len(values):
             raise ValueError("Family scalar input names must be unique.")
         names = tuple(_required_text(item, "text input name") for item in self.text_inputs)
         if len({item.casefold() for item in names}) != len(names):
             raise ValueError("Family text input names must be unique.")
+        if not values and not names:
+            raise ValueError("Family contract must declare at least one scalar or textual input.")
         object.__setattr__(self, "inputs", values)
         object.__setattr__(self, "text_inputs", names)
 
