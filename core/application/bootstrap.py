@@ -1487,6 +1487,41 @@ def create_application(
         active_network = getattr(application.project_lifecycle, "network", None)
         if not isinstance(active_network, Network):
             return False
+
+        # A valid action target is not sufficient on its own: the Protection
+        # function must also retain at least one current-measurement binding
+        # whose exact source equipment and CT primary-side topology still
+        # resolve in the active Network. Reuse the canonical Protection
+        # association validator; do not reconstruct a parallel topology graph.
+        current_bindings = tuple(
+            binding
+            for binding in protection.measurement_bindings
+            if binding.protection_element_id == element.element_id
+            and binding.measurement_type.strip().lower() == "current"
+        )
+        if not current_bindings:
+            return False
+        try:
+            for binding in current_bindings:
+                source = active_network.get_by_identity(binding.source_equipment_id)
+                if source is None or getattr(source, "id", None) != binding.source_equipment_id:
+                    return False
+                endpoint = binding.source_endpoint_reference
+                if endpoint.object_id != binding.source_equipment_id:
+                    return False
+            topology_diagnostics = protection_configuration_service.validate_measurement_binding_associations(
+                active_network
+            )
+            for binding in current_bindings:
+                diagnostic_prefix = (
+                    f"binding={binding.binding_id!r}, "
+                    f"element={binding.protection_element_id!r}:"
+                )
+                if any(item.startswith(diagnostic_prefix) for item in topology_diagnostics):
+                    return False
+        except (TypeError, ValueError, KeyError, AttributeError, RuntimeError):
+            return False
+
         try:
             relay = active_network.get_by_identity(element.relay_id)
             target = active_network.get_by_identity(configuration.equipment_id)
