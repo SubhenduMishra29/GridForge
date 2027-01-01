@@ -39,7 +39,7 @@ from core.analysis.transient_stability import TransientStabilityAnalysis, Transi
 from core.network import Network
 from core.measurement.ct_saturation import CTTransientModelManager
 from core.model.breaker import Breaker
-from core.model import Fuse, Motor, Relay, Transformer
+from core.model import Fuse, Motor, Relay
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
