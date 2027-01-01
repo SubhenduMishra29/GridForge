@@ -150,6 +150,7 @@ class TCCDeviceConfiguration:
     commissioning_record_id: str | None = None
     revoked_by: str | None = None
     revocation_record_id: str | None = None
+    revocation_reason: str | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -188,7 +189,7 @@ class TCCDeviceConfiguration:
         for item in inputs:
             if not set(item.evidence_ids).issubset(available_evidence):
                 raise ValueError(f"TCC input {item.name!r} references evidence absent from this configuration.")
-        for field_name in ("prepared_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id"):
+        for field_name in ("prepared_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"):
             value = getattr(self, field_name)
             if value is not None:
                 object.__setattr__(self, field_name, _text(value, field_name))
@@ -207,9 +208,9 @@ class TCCDeviceConfiguration:
         elif self.commissioned_by is not None or self.commissioning_record_id is not None:
             raise ValueError("Draft TCC configuration cannot carry commissioning disposition fields.")
         if self.status is TCCConfigurationStatus.REVOKED:
-            if not self.revoked_by or not self.revocation_record_id:
-                raise ValueError("Revoked TCC configuration requires revoking engineer and revocation-record identity.")
-        elif self.revoked_by is not None or self.revocation_record_id is not None:
+            if not self.revoked_by or not self.revocation_record_id or not self.revocation_reason:
+                raise ValueError("Revoked TCC configuration requires revoking engineer, revocation-record identity and explicit reason.")
+        elif self.revoked_by is not None or self.revocation_record_id is not None or self.revocation_reason is not None:
             raise ValueError("Only revoked TCC configuration may carry revocation disposition fields.")
 
     def to_dict(self) -> dict[str, Any]:
@@ -225,6 +226,7 @@ class TCCDeviceConfiguration:
             "prepared_by": self.prepared_by, "commissioned_by": self.commissioned_by,
             "commissioning_record_id": self.commissioning_record_id,
             "revoked_by": self.revoked_by, "revocation_record_id": self.revocation_record_id,
+            "revocation_reason": self.revocation_reason,
         }
 
     @classmethod
@@ -244,6 +246,7 @@ class TCCDeviceConfiguration:
             prepared_by=data.get("prepared_by"), commissioned_by=data.get("commissioned_by"),
             commissioning_record_id=data.get("commissioning_record_id"),
             revoked_by=data.get("revoked_by"), revocation_record_id=data.get("revocation_record_id"),
+            revocation_reason=data.get("revocation_reason"),
         )
 
 
