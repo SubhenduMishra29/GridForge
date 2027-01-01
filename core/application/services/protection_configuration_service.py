@@ -1603,34 +1603,74 @@ class ProtectionConfigurationService:
                 # Compare study evidence with the live Breaker rating and the
                 # current topology. The evidence record uses symmetrical RMS kA;
                 # it is not interchangeable with peak/asymmetrical duty.
-                duty_by_breaker = {item.breaker_id: item for item in zone.breaker_duty_evidence}
-                if set(duty_by_breaker) != set(zone.trip_target_ids):
+                duty_by_breaker_scenario: dict[tuple[str, str], list[Any]] = {}
+                for item in zone.breaker_duty_evidence:
+                    duty_by_breaker_scenario.setdefault((item.breaker_id, item.scenario_id), []).append(item)
+                expected_duty_keys = {
+                    (breaker_id, scenario.scenario_id)
+                    for breaker_id in zone.trip_target_ids
+                    for scenario in study.fault_scenarios
+                }
+                if set(duty_by_breaker_scenario) != expected_duty_keys or any(
+                    len(items) != 1 for items in duty_by_breaker_scenario.values()
+                ):
                     raise DomainError(
                         code="PROTECTION_ZONE_BREAKER_DUTY_COVERAGE_INVALID",
-                        message="Every zone trip breaker requires exactly one current interrupting-duty evidence record.",
-                        details={"zone_id": zone.zone_id, "trip_target_ids": zone.trip_target_ids,
-                                 "evidence_breaker_ids": tuple(sorted(duty_by_breaker))},
+                        message="Every trip breaker requires exactly one study-derived duty record for every current fault scenario.",
+                        details={"zone_id": zone.zone_id,
+                                 "expected_breaker_scenario_keys": tuple(sorted(expected_duty_keys)),
+                                 "actual_breaker_scenario_keys": tuple(sorted(duty_by_breaker_scenario))},
                     )
-                for breaker_id, evidence in duty_by_breaker.items():
+                scenarios_by_id = {scenario.scenario_id: scenario for scenario in study.fault_scenarios}
+                for (breaker_id, scenario_id), records in duty_by_breaker_scenario.items():
+                    evidence = records[0]
                     breaker = network.get_by_identity(breaker_id)
                     live_rating = getattr(breaker, "interrupting_ka", None)
                     live_voltage = getattr(breaker, "voltage_kv", None)
                     if (
-                        evidence.topology_revision != current_revision
+                        breaker is None
+                        or getattr(breaker, "element_type", "").casefold() != "breaker"
                         or live_rating is None
                         or live_voltage is None
                         or not isfinite(float(live_rating))
                         or not isfinite(float(live_voltage))
+                        or evidence.topology_revision != current_revision
+                        or evidence.study_id != str(study.study_id)
+                        or evidence.scenario_id != scenario_id
+                        or not evidence.study_derived
                         or abs(float(live_rating) - evidence.interrupting_rating_ka_rms) > 1e-9
-                        or (live_voltage is not None and abs(float(live_voltage) - evidence.voltage_kv) > 1e-6)
-                        or evidence.fault_current_ka_rms > evidence.interrupting_rating_ka_rms
+                        or abs(float(live_voltage) - evidence.voltage_kv) > 1e-6
                     ):
                         raise DomainError(
                             code="PROTECTION_ZONE_BREAKER_DUTY_EVIDENCE_INVALID",
-                            message="Breaker duty evidence is stale, mismatched to the live rating/voltage, or exceeds interrupting capacity.",
+                            message="Breaker duty must be study-derived from exact terminal conductor identities and match the live breaker rating and voltage.",
                             details={"zone_id": zone.zone_id, "breaker_id": breaker_id,
-                                     "evidence_id": evidence.evidence_id, "live_interrupting_ka": live_rating,
-                                     "live_voltage_kv": live_voltage, "fault_current_ka_rms": evidence.fault_current_ka_rms},
+                                     "scenario_id": scenario_id, "evidence_id": evidence.evidence_id,
+                                     "live_interrupting_ka": live_rating, "live_voltage_kv": live_voltage},
+                        )
+                    try:
+                        recomputed = type(evidence).from_fault_scenario(
+                            breaker_id=breaker_id,
+                            terminal_role=evidence.terminal_role,
+                            conductor_ids=evidence.conductor_ids,
+                            study_result=study,
+                            scenario=scenarios_by_id[scenario_id],
+                            interrupting_rating_ka_rms=float(live_rating),
+                            voltage_kv=float(live_voltage),
+                        )
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_BREAKER_DUTY_SOURCE_INVALID",
+                            message="Authoritative short-circuit conductor evidence is missing, ambiguous or inconsistent for this breaker terminal.",
+                            details={"zone_id": zone.zone_id, "breaker_id": breaker_id,
+                                     "scenario_id": scenario_id, "reason": str(exc)},
+                        ) from exc
+                    if recomputed != evidence:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_BREAKER_DUTY_EVIDENCE_TAMPERED",
+                            message="Persisted breaker duty does not exactly match the current authoritative short-circuit conductor records.",
+                            details={"zone_id": zone.zone_id, "breaker_id": breaker_id,
+                                     "scenario_id": scenario_id, "evidence_id": evidence.evidence_id},
                         )
 
                 for binding in bindings:
