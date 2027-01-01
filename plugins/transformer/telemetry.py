@@ -376,13 +376,13 @@ def publish_active_transformer_sensor_snapshot(
     EngineeringPluginContext. It fails closed when project, Network,
     instrumentation, or MeasurementChannel activation identities disagree.
     """
-    from core.application.instrumentation import ProjectInstrumentationCollection
+    from core.measurement.project_instrumentation import ProjectInstrumentationCollection
 
     lifecycle = getattr(application, "project_lifecycle", None)
     context = getattr(lifecycle, "context", None)
     network = getattr(lifecycle, "network", None)
     service = getattr(application, "measurement_channel_service", None)
-    instrumentation = getattr(application, "instrumentation_collection", None)
+    instrumentation = getattr(application, "project_instrumentation", None)
     if context is None or network is None or service is None:
         raise RuntimeError("Transformer telemetry publication requires an active Application project.")
     if not isinstance(instrumentation, ProjectInstrumentationCollection):
