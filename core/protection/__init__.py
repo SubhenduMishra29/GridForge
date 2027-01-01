@@ -89,11 +89,12 @@ from .function_catalog import (
 )
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCRequestIdentity",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
     "TCCCharacteristicResult", "TCCCharacteristicProvider",
     "TCCConfigurationStatus", "TCCInputSourceKind", "TCCConfigurationEvidence",
-    "TCCConfiguredInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
+    "TCCConfiguredInput", "TCCConfiguredTextInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
     "TCCManufacturerCurveProfile", "TCCManufacturerCatalogue",
     "ProtectionContext", "ProtectionDecision", "RelayInput", "DerivedRelayMeasurement", "RelayBase",
     "ProtectionElement", "ProtectionElementState", "ProtectionSystem",
