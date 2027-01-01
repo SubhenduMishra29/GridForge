@@ -95,3 +95,49 @@ def test_tcc_configuration_service_rejects_stale_transactional_replacement():
             project_id="project-1", activation_generation=6,
             transaction=_Transaction(),
         )
+
+
+def _device_configuration(revision):
+    return TCCDeviceConfiguration(
+        configuration_id="cfg-1", project_id="project-1", equipment_id="breaker-1",
+        configuration_revision=revision, device_family="breaker", provider_id="provider.one",
+        provider_version="1.0.0", plugin_id="plugin.one", manufacturer="Maker",
+        model="Model-1", characteristic_id="curve-1", catalogue_revision="rev-1",
+        inputs=(TCCConfiguredInput(
+            "pickup", 100.0, "A", TCCInputSourceKind.ENGINEER_ENTERED,
+        ),),
+    )
+
+
+def test_tcc_configuration_service_requires_revision_increment_for_changed_record():
+    service = TCCDeviceConfigurationService()
+    original = TCCProjectConfiguration("project-1", (_device_configuration(1),))
+    changed_without_revision = TCCProjectConfiguration("project-1", (
+        TCCDeviceConfiguration(
+            configuration_id="cfg-1", project_id="project-1", equipment_id="breaker-1",
+            configuration_revision=1, device_family="breaker", provider_id="provider.one",
+            provider_version="1.0.0", plugin_id="plugin.one", manufacturer="Maker",
+            model="Model-1", characteristic_id="curve-2", catalogue_revision="rev-1",
+            inputs=(TCCConfiguredInput("pickup", 100.0, "A", TCCInputSourceKind.ENGINEER_ENTERED),),
+        ),
+    ))
+    service.activate("project-1", original, activation_generation=7)
+
+    with pytest.raises(ValueError, match="advance its revision"):
+        service.replace_configuration(
+            original, changed_without_revision, project_id="project-1",
+            activation_generation=7, transaction=_Transaction(),
+        )
+
+
+def test_tcc_configuration_service_prevents_silent_device_removal():
+    service = TCCDeviceConfigurationService()
+    original = TCCProjectConfiguration("project-1", (_device_configuration(1),))
+    service.activate("project-1", original, activation_generation=7)
+
+    with pytest.raises(ValueError, match="cannot be silently removed"):
+        service.replace_configuration(
+            original, TCCProjectConfiguration("project-1"),
+            project_id="project-1", activation_generation=7,
+            transaction=_Transaction(),
+        )
