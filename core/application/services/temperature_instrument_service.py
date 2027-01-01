@@ -7,6 +7,7 @@ from typing import Any
 from core.application.command import Command
 from core.application.commands.temperature_instrument_commands import (
     SET_TEMPERATURE_INSTRUMENT_INVENTORY, SetTemperatureInstrumentInventoryCommand,
+    APPEND_TEMPERATURE_COMMISSIONING_RECORD, AppendTemperatureInstrumentCommissioningRecordCommand,
 )
 from core.application.results import ApplicationResult
 from core.application.read_models import TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel
@@ -752,13 +753,32 @@ class TemperatureInstrumentService:
         return replacement
 
     def supports(self, command: Command) -> bool:
-        return command.command_type == SET_TEMPERATURE_INSTRUMENT_INVENTORY
+        return command.command_type in {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD,
+        }
 
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
-        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
-            raise TypeError("command must be SetTemperatureInstrumentInventoryCommand.")
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Temperature instrument mutations require an active transaction.")
+        if isinstance(command, AppendTemperatureInstrumentCommissioningRecordCommand):
+            record = command.payload["record"]
+            updated = self._append_authorized_commissioning_record(
+                record,
+                expected_inventory=command.payload["expected_inventory"],
+                project_id=command.payload["project_id"],
+                activation_generation=command.payload["activation_generation"],
+            )
+            return ApplicationResult.success_result(
+                value=record, message="Temperature commissioning record appended.",
+                metadata={"project_id": command.payload["project_id"],
+                          "activation_generation": command.payload["activation_generation"],
+                          "instrument_id": record.instrument_id, "record_id": record.id,
+                          "changed_collections": ("commissioning_records",),
+                          "append_only": True},
+            )
+        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
+            raise TypeError("command must be a supported temperature instrument command.")
         network = getattr(context, "network", None)
         if self._project_id is None or network is not self._network:
             raise ValueError("Temperature command does not target the active project Network.")
@@ -809,7 +829,10 @@ class TemperatureInstrumentService:
         )
 
     def handlers(self) -> dict[str, Any]:
-        return {SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute}
+        return {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD: self.execute,
+        }
 
     def activate(self, context: Any | None, inventory: TemperatureInstrumentInventory | None = None,
                  *, network: Any | None = None, generation: int = 0) -> TemperatureInstrumentServiceState:

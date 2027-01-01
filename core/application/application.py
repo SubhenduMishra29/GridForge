@@ -122,7 +122,11 @@ from .commissioning_authorization import (
     require_commissioning_authorization,
     verify_persisted_commissioning_authorization,
 )
-from .commands.temperature_instrument_commands import SET_TEMPERATURE_INSTRUMENT_INVENTORY
+from .commands.temperature_instrument_commands import (
+    SET_TEMPERATURE_INSTRUMENT_INVENTORY,
+    APPEND_TEMPERATURE_COMMISSIONING_RECORD,
+    AppendTemperatureInstrumentCommissioningRecordCommand,
+)
 from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 from .protection_dependency import build_protection_dependency_registry
 from .protection_execution import (
@@ -9251,6 +9255,8 @@ class Application:
             records = self._command_manager.undo_commands(scope_key=scope_key)
             record = records[-1] if records else None
             command = record.command if record is not None else None
+            if command is not None and command.command_type == APPEND_TEMPERATURE_COMMISSIONING_RECORD:
+                raise RuntimeError("Commissioning records are append-only; append a provider-authorized revocation instead of undoing the audit record.")
             active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
             if record is not None and record.document_id and record.document_id != active_document_id:
                 return None
@@ -9303,6 +9309,8 @@ class Application:
             records = self._command_manager.redo_commands(scope_key=scope_key)
             record = records[-1] if records else None
             command = record.command if record is not None else None
+            if command is not None and command.command_type == APPEND_TEMPERATURE_COMMISSIONING_RECORD:
+                raise RuntimeError("Commissioning audit records are not redoable; use a new authorized commissioning action.")
             active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
             if record is not None and record.document_id and record.document_id != active_document_id:
                 return None
@@ -10241,11 +10249,13 @@ class Application:
                 reason=reason.strip() if isinstance(reason, str) else None,
                 authorization_json=authorization_json,
             )
-            service._append_authorized_commissioning_record(
-                record, expected_inventory=expected_inventory,
+            result = self.execute(AppendTemperatureInstrumentCommissioningRecordCommand(
+                expected_inventory=expected_inventory, record=record,
                 project_id=lifecycle.context.project_id,
                 activation_generation=lifecycle.activation_generation,
-            )
+            ))
+            if not result.success:
+                raise RuntimeError(result.message or "Temperature commissioning append failed.")
             self._event_bus.publish(TemperatureInstrumentInventoryChanged(
                 operation="execute",
                 project_id=lifecycle.context.project_id,

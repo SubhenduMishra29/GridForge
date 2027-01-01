@@ -36,3 +36,39 @@ class SetTemperatureInstrumentInventoryCommand(ReversibleCommand):
 
 
 __all__ = ["SET_TEMPERATURE_INSTRUMENT_INVENTORY", "SetTemperatureInstrumentInventoryCommand"]
+
+
+APPEND_TEMPERATURE_COMMISSIONING_RECORD = "application.temperature_instruments.append_commissioning_record"
+
+
+class AppendTemperatureInstrumentCommissioningRecordCommand(Command):
+    """Non-reversible append-only commissioning audit operation."""
+
+    def __init__(
+        self, *, expected_inventory: TemperatureInstrumentInventory,
+        record: object, project_id: str, activation_generation: int,
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+    ) -> None:
+        from core.model.temperature_instrument import TemperatureInstrumentCommissioningRecord
+        if not isinstance(expected_inventory, TemperatureInstrumentInventory):
+            raise TypeError("expected_inventory must be a TemperatureInstrumentInventory.")
+        if not isinstance(record, TemperatureInstrumentCommissioningRecord):
+            raise TypeError("record must be a TemperatureInstrumentCommissioningRecord.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be non-empty.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be positive.")
+        super().__init__(
+            command_type=APPEND_TEMPERATURE_COMMISSIONING_RECORD,
+            payload={
+                "expected_inventory": expected_inventory, "record": record,
+                "project_id": project_id.strip(), "activation_generation": activation_generation,
+            },
+            command_id=command_id or uuid4(), correlation_id=correlation_id,
+        )
+
+
+__all__ = [
+    "SET_TEMPERATURE_INSTRUMENT_INVENTORY", "SetTemperatureInstrumentInventoryCommand",
+    "APPEND_TEMPERATURE_COMMISSIONING_RECORD", "AppendTemperatureInstrumentCommissioningRecordCommand",
+]
