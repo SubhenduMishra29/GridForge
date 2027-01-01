@@ -747,41 +747,37 @@ class Integrator:
         t: float,
         dt: float,
         jacobian: JacobianFunction | None = None,
+        *,
+        on_accepted_step: Callable[[State, float], None] | None = None,
     ) -> State:
         """
         Advance the dynamic state by one step.
 
-        Parameters
-        ----------
-        x:
-            Current dynamic state.
-
-        derivative:
-            Differential-equation callback:
-
-                derivative(x, t) -> dx/dt
-
-        t:
-            Current simulation time.
-
-        dt:
-            Positive integration interval.
-
-        jacobian:
-            Optional analytical Jacobian:
-
-                jacobian(x, t) -> df/dx
-
-            Used by the implicit trapezoidal solver.
+        on_accepted_step is invoked exactly once, and only after the selected
+        integrator has returned a successful, finite accepted state.
+        Intermediate RK stages and implicit Newton trial states are never
+        exposed as accepted feedback. The observer receives a detached,
+        read-only state snapshot and the accepted end time. It is optional so
+        existing callers retain the original integration contract.
         """
+        if on_accepted_step is not None and not callable(on_accepted_step):
+            raise TypeError("on_accepted_step must be callable or None.")
 
-        return self.solver.step(
+        accepted_state = self.solver.step(
             x=x,
             derivative=derivative,
             t=t,
             dt=dt,
             jacobian=jacobian,
         )
+        accepted_snapshot = np.asarray(accepted_state, dtype=float).copy()
+        if accepted_snapshot.ndim != 1 or accepted_snapshot.size == 0 or not np.all(np.isfinite(accepted_snapshot)):
+            raise IntegrationError("Integrator returned an invalid accepted state.")
+        accepted_snapshot.setflags(write=False)
+        accepted_time = _validate_time(t) + _validate_dt(dt)
+        if on_accepted_step is not None:
+            on_accepted_step(accepted_snapshot, accepted_time)
+        return accepted_snapshot.copy()
 
 
 # ======================================================================
