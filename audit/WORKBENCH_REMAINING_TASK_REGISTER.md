@@ -5076,3 +5076,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Display Protection-function identity on each TCC coordination curve.
 - [ ] Review configuration dialog/listing behavior for existing draft/commissioned 51 and 51N records and expose clear per-function status/edit actions.
 - [ ] Add focused identity/persistence/undo tests and complete GUI, project-switch and engineering acceptance in the authorized verification tranche. No tests/imports/compilation/CI/runtime/GUI/numerical checks were run here.
+
+- [x] Merge WB-128 multi-function TCC identity into canonical #2022 via PR #2240 (`de2ab91726d124e39491b0c48f299aa31495a465`).
