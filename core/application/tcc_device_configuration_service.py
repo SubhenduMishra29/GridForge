@@ -137,7 +137,6 @@ class TCCDeviceConfigurationService:
         current = self.snapshot(project_id, activation_generation, detached=False)
         if configuration.project_id != project_id:
             raise ValueError("TCC configuration belongs to a different project.")
-        from core.protection.tcc_device_configuration import TCCConfigurationStatus
         if any(
             item.equipment_id == configuration.equipment_id
             and item.device_family == configuration.device_family
