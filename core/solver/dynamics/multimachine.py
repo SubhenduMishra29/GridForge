@@ -66,7 +66,8 @@ from .machine_models import (
 )
 from .component_contract import (
     DynamicComponent, DynamicComponentContractError, DynamicComponentEvaluation,
-    DynamicStageContext, validate_component_evaluation, validate_initialization,
+    DynamicComponentStageEvaluation, DynamicStageContext,
+    validate_component_evaluation, validate_initialization,
 )
 from .component_state_layout import DynamicComponentStateLayout
 
@@ -462,6 +463,77 @@ class MultiMachineSystem:
             dtype=float,
         )
 
+        # Controller mechanical power is a stage-local replacement for the
+        # static machine input. Accept it only from the exact immutable stage
+        # bundle whose contexts/evaluations were supplied to this derivative.
+        stage_mechanical_powers = dict(mechanical_powers)
+        if component_stage_evaluation is not None:
+            if not isinstance(component_stage_evaluation, DynamicComponentStageEvaluation):
+                raise MultiMachineError("component_stage_evaluation must use DynamicComponentStageEvaluation.")
+            if not self._components:
+                raise MultiMachineError("A component stage was supplied without registered dynamic components.")
+            stage = component_stage_evaluation
+            expected_component_ids = {item.identity.component_id for item in self._components}
+            if (
+                set(stage.component_contexts) != expected_component_ids
+                or set(stage.component_evaluations) != expected_component_ids
+                or set(component_contexts or {}) != expected_component_ids
+                or set(component_evaluations or {}) != expected_component_ids
+            ):
+                raise MultiMachineError("Mechanical-power stage evidence must cover the exact registered component identities.")
+            for component_id in expected_component_ids:
+                if (
+                    stage.component_contexts[component_id] is not component_contexts[component_id]
+                    or stage.component_evaluations[component_id] is not component_evaluations[component_id]
+                ):
+                    raise MultiMachineError("Mechanical-power stage evidence differs from the component contexts/evaluations supplied to the solver.")
+            injection_input = stage.injection_input
+            machine_ids = {machine.machine_id for machine in self._machines}
+            published_machine_ids: set[str] = set()
+            component_states = self._component_layout.unpack_states(x[self._machine_state_size:])
+            for component in self._components:
+                component_id = component.identity.component_id
+                context = stage.component_contexts[component_id]
+                evaluation = stage.component_evaluations[component_id]
+                try:
+                    validate_component_evaluation(
+                        component,
+                        component_states[component_id],
+                        evaluation,
+                    )
+                except DynamicComponentContractError as exc:
+                    raise MultiMachineError(f"Component {component_id} mechanical-power stage rejected: {exc}") from exc
+                for output in evaluation.mechanical_power_outputs:
+                    if output.machine_id not in machine_ids:
+                        raise MultiMachineError(
+                            f"Component {component_id} published mechanical power for unknown machine {output.machine_id!r}."
+                        )
+                    if output.machine_id in published_machine_ids:
+                        raise MultiMachineError(
+                            f"Multiple dynamic components published mechanical power for machine {output.machine_id!r}."
+                        )
+                    if (
+                        output.project_id != injection_input.project_id
+                        or output.activation_generation != injection_input.activation_generation
+                        or output.topology_revision != injection_input.topology_revision
+                        or not np.isclose(output.simulation_time, injection_input.simulation_time, rtol=0.0, atol=1e-12)
+                        or not np.isclose(output.system_power_base_mva, injection_input.system_power_base_mva, rtol=1e-9, atol=1e-12)
+                        or context.topology_revision != injection_input.topology_revision
+                        or not np.isclose(context.simulation_time, injection_input.simulation_time, rtol=0.0, atol=1e-12)
+                    ):
+                        raise MultiMachineError(
+                            f"Component {component_id} mechanical-power output has stale or mismatched stage provenance/base."
+                        )
+                    published_machine_ids.add(output.machine_id)
+                    stage_mechanical_powers[output.machine_id] = output.mechanical_power_pu
+        elif any(
+            evaluation.mechanical_power_outputs
+            for evaluation in (component_evaluations or {}).values()
+        ):
+            raise MultiMachineError(
+                "Mechanical-power outputs require the exact unified coupled component/network stage evidence."
+            )
+
         for machine in self._machines:
 
             machine_id = (
@@ -820,6 +892,7 @@ class MultiMachineSystem:
         machine_connection_states: Mapping[str, bool] | None = None,
         component_contexts: Mapping[str, DynamicStageContext] | None = None,
         component_evaluations: Mapping[str, DynamicComponentEvaluation] | None = None,
+        component_stage_evaluation: DynamicComponentStageEvaluation | None = None,
         time: float = 0.0,
     ) -> np.ndarray:
         """
@@ -865,7 +938,7 @@ class MultiMachineSystem:
             )
 
             if machine_id not in (
-                mechanical_powers
+                stage_mechanical_powers
             ):
 
                 raise MultiMachineError(
@@ -885,7 +958,7 @@ class MultiMachineSystem:
                         ]
                     ),
                     mechanical_power=(
-                        mechanical_powers[
+                        stage_mechanical_powers[
                             machine_id
                         ]
                     ),
