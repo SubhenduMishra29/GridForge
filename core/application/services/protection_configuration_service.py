@@ -1575,6 +1575,10 @@ class ProtectionConfigurationService:
                 "zone_id": zone.zone_id,
                 "protected_object_type": zone.protected_object_type,
                 "protected_object_id": zone.protected_object_id,
+                "feeder_root_endpoint": (
+                    dict(zone.feeder_root_endpoint.to_mapping())
+                    if zone.feeder_root_endpoint is not None else None
+                ),
                 "relay_ids": zone.relay_ids,
                 "trip_target_ids": zone.trip_target_ids,
             },
