@@ -33,6 +33,7 @@ class GGOV1AcceptedStepCheckpoint:
     simulation_time_s: float
     selected_fuel_command_pu: float
     governor_output_feedback_pu: float = 0.0
+    state_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.sample_index, bool) or not isinstance(self.sample_index, int) or self.sample_index < 0:
@@ -49,6 +50,13 @@ class GGOV1AcceptedStepCheckpoint:
         object.__setattr__(self, "simulation_time_s", time)
         object.__setattr__(self, "selected_fuel_command_pu", command)
         object.__setattr__(self, "governor_output_feedback_pu", feedback)
+        fingerprint = self.state_fingerprint
+        if fingerprint is not None and (
+            not isinstance(fingerprint, str)
+            or len(fingerprint) != 64
+            or any(character not in "0123456789abcdef" for character in fingerprint)
+        ):
+            raise ValueError("state_fingerprint must be a lowercase SHA-256 hex digest or None")
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +114,7 @@ class GGOV1StepAttempt:
     candidate_time_s: float
     candidate_selected_fuel_command_pu: float
     candidate_governor_output_feedback_pu: float | None = None
+    candidate_state_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.base, GGOV1AcceptedStepCheckpoint):
@@ -118,6 +127,13 @@ class GGOV1StepAttempt:
             raise ValueError("candidate_selected_fuel_command_pu must be finite")
         object.__setattr__(self, "candidate_time_s", time)
         object.__setattr__(self, "candidate_selected_fuel_command_pu", command)
+        fingerprint = self.candidate_state_fingerprint
+        if fingerprint is not None and (
+            not isinstance(fingerprint, str)
+            or len(fingerprint) != 64
+            or any(character not in "0123456789abcdef" for character in fingerprint)
+        ):
+            raise ValueError("candidate_state_fingerprint must be a lowercase SHA-256 hex digest or None")
         if self.candidate_governor_output_feedback_pu is not None:
             feedback = float(self.candidate_governor_output_feedback_pu)
             if not math.isfinite(feedback):
@@ -135,6 +151,7 @@ class GGOV1StepAttempt:
                 if self.candidate_governor_output_feedback_pu is None
                 else self.candidate_governor_output_feedback_pu
             ),
+            state_fingerprint=(self.candidate_state_fingerprint or self.base.state_fingerprint),
         )
 
     def reject(self) -> GGOV1AcceptedStepCheckpoint:
@@ -149,6 +166,8 @@ def begin_ggov1_step_attempt(
     candidate_selected_fuel_command_pu: float,
     expected_start_time_s: float,
     candidate_governor_output_feedback_pu: float | None = None,
+    expected_state_fingerprint: str | None = None,
+    candidate_state_fingerprint: str | None = None,
 ) -> GGOV1StepAttempt:
     """Create an attempt only when the host begins at the committed boundary."""
     if not isinstance(checkpoint, GGOV1AcceptedStepCheckpoint):
@@ -158,15 +177,19 @@ def begin_ggov1_step_attempt(
         start, checkpoint.simulation_time_s, rel_tol=0.0, abs_tol=1e-12
     ):
         raise ValueError("solver step start does not match committed GGOV1 checkpoint time")
+    if checkpoint.state_fingerprint is not None and expected_state_fingerprint != checkpoint.state_fingerprint:
+        raise ValueError("solver step start state does not match the committed GGOV1 checkpoint fingerprint")
     return GGOV1StepAttempt(
         base=checkpoint,
         candidate_time_s=candidate_time_s,
         candidate_selected_fuel_command_pu=candidate_selected_fuel_command_pu,
         candidate_governor_output_feedback_pu=candidate_governor_output_feedback_pu,
+        candidate_state_fingerprint=candidate_state_fingerprint,
     )
 
 
 __all__ = [
+    "ggov1_state_fingerprint",
     "GGOV1AcceptedStepCheckpoint",
     "GGOV1StepAttempt",
     "GGOV1TransportDelayHistory",
