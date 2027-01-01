@@ -1539,6 +1539,7 @@ def create_application(
             authorization_provider=commissioning_identity_provider,
             provider_registry_provider=lambda: application.tcc_provider_registry,
             association_validator=validate_tcc_configuration_association,
+            workbench_mode_provider=lambda: application.workbench_mode,
         ).handlers(),
     )
 
