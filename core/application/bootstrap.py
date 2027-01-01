@@ -3199,7 +3199,16 @@ def create_application(
                     )
                     delay_candidates[component_id] = ggov1_delay_histories[
                         component_id
-                    ].append_accepted(float(solution.time), flow)
+                    ].append_accepted(
+                        float(solution.time),
+                        flow,
+                        # The next accepted DAE step begins at this endpoint.
+                        # Its earliest RK-stage query is endpoint - Teng; retain
+                        # the predecessor sample needed for exact interpolation.
+                        retain_from_time_s=(
+                            float(solution.time) - ggov1_delay_constants[component_id]
+                        ),
+                    )
             # Atomic in-memory replacement after every controller and delay
             # history candidate has passed endpoint/time/value validation.
             ggov1_checkpoints.update(candidates)
