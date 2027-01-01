@@ -6,13 +6,12 @@ data, curve coefficients or commissioning authorization.
 """
 from __future__ import annotations
 
-from math import isfinite
 from typing import Any
 from uuid import uuid4
 
 from ui.core.qt import (
     QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QLabel, QLineEdit,
-    QVBoxLayout, QWidget,
+    QScrollArea, QVBoxLayout, QWidget,
 )
 from ui.styling.presentation_style import resolve_style_tokens
 
@@ -107,7 +106,12 @@ class TCCDeviceConfigurationDialog(QDialog):
             edit.setAccessibleName(label)
             self._metadata[name] = edit
             self._form.addRow(label, edit)
-        self._schema_host = QVBoxLayout()
+        self._schema_scroll = QScrollArea(self)
+        self._schema_scroll.setWidgetResizable(True)
+        self._schema_scroll.setMinimumHeight(260)
+        self._schema_host_widget = QWidget(self._schema_scroll)
+        self._schema_host = QVBoxLayout(self._schema_host_widget)
+        self._schema_scroll.setWidget(self._schema_host_widget)
         self._form.addRow(
             "Provider family inputs",
             QLabel(
@@ -116,7 +120,7 @@ class TCCDeviceConfigurationDialog(QDialog):
                 self,
             ),
         )
-        self._form.addRow("", self._schema_host)
+        self._form.addRow("", self._schema_scroll)
         layout.addLayout(self._form)
         layout.addWidget(self._status)
         buttons = QDialogButtonBox(
