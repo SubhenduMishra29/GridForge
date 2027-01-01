@@ -73,6 +73,7 @@ from .breaker_timing_commissioning import (
 )
 from .tcc_coordination import TCCCoordinationApplicationService
 from .tcc_device_configuration_service import TCCDeviceConfigurationService
+from .tcc_device_configuration_handlers import TCCDeviceConfigurationCommandHandlers
 from .command import Command
 from .commands.drawing_register_commands import (
     DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
@@ -1459,6 +1460,22 @@ def create_application(
     application.tcc_device_configuration_service.activate(
         initial_context.project_id, TCCProjectConfiguration(initial_context.project_id),
         activation_generation=1,
+    )
+
+    def validate_tcc_configuration_association(configuration):
+        """Require an explicit deployment adapter to prove Core equipment/Protection ownership."""
+        validator = getattr(application, "tcc_configuration_association_validator", None)
+        return callable(validator) and validator(configuration) is True
+
+    application.register_extension_handler_factory(
+        "tcc_device_configuration",
+        lambda _candidate_manager: TCCDeviceConfigurationCommandHandlers(
+            application.tcc_device_configuration_service,
+            scope_provider=active_project_scope,
+            authorization_provider=commissioning_identity_provider,
+            provider_registry_provider=lambda: application.tcc_provider_registry,
+            association_validator=validate_tcc_configuration_association,
+        ).handlers(),
     )
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
