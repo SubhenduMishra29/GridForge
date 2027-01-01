@@ -1220,3 +1220,13 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
+
+
+## WB-136 — Protection Zone commissioning — selective source reconciliation 2027-01-01
+- Carried forward canonical phase-domain Breaker internal pole-path MNA constraints and exact A/B/C FROM/TO conductor-current records with physical node, internal-path and lifecycle provenance.
+- Carried forward scenario-specific symmetrical RMS Breaker interrupting-duty derivation and validation against exact Study evidence and live Breaker ratings.
+- Carried forward sealed calculated-scenario ANSI 67 voltage/current phasor snapshots, directional comparator evidence and immutable primary/backup grading evidence. Calculated Study evidence remains distinct from live telemetry.
+- Carried forward Application-side detached commissioning-candidate preparation and native Protection Zones authoring; persistence remains through `UpdateProtectionZoneCommand` and the transactional commissioning validator.
+- Reconciled `core/application/bootstrap.py` additively: Protection Study result selection is constrained to exactly one current, evidence-eligible result for the active project activation generation. The existing WB-129 GGOV1 bootstrap and accepted-step checkpoint path is preserved.
+- **Verification boundary:** source fetch-back only. Solver/protection tests, numerical phasor/current validation, GUI, save/reopen, undo/redo and engineering acceptance remain pending.
+- **Contribution disposition:** selective changes are on `integration/wb136-protection-zone-reconcile-2027-01-01`, based on #2022 head `944411c12fc4a384d633c1f53a49f70aedb95253`. Original Madhuri PR #2256 remains open/Draft and unmerged.
