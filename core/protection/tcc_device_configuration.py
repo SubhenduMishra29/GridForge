@@ -133,6 +133,26 @@ class TCCConfiguredInput:
 
 
 @dataclass(frozen=True, slots=True)
+class TCCConfiguredTextInput:
+    """Persisted textual provider input, kept distinct from numeric settings."""
+    name: str
+    value: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", _text(self.name, "text input name"))
+        object.__setattr__(self, "value", _text(self.value, "text input value"))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "value": self.value}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "TCCConfiguredTextInput":
+        if not isinstance(data, Mapping) or set(data) != {"name", "value"}:
+            raise ValueError("TCC textual input fields do not match the mandatory schema-14 contract.")
+        return cls(data["name"], data["value"])
+
+
+@dataclass(frozen=True, slots=True)
 class TCCDeviceConfiguration:
     """One project-scoped association from canonical equipment to an exact provider."""
 
@@ -150,6 +170,7 @@ class TCCDeviceConfiguration:
     catalogue_revision: str
     inputs: tuple[TCCConfiguredInput, ...]
     protection_element_id: str | None = None
+    attributes: tuple[TCCConfiguredTextInput, ...] = ()
     evidence: tuple[TCCConfigurationEvidence, ...] = ()
     status: TCCConfigurationStatus = TCCConfigurationStatus.DRAFT
     prepared_by: str | None = None
@@ -186,6 +207,15 @@ class TCCDeviceConfiguration:
         if len(names) != len(set(names)):
             raise ValueError("TCC configured input names must be unique.")
         object.__setattr__(self, "inputs", inputs)
+        if not isinstance(self.attributes, (tuple, list)):
+            raise TypeError("attributes must be a tuple or list.")
+        attributes = tuple(self.attributes)
+        if any(not isinstance(item, TCCConfiguredTextInput) for item in attributes):
+            raise TypeError("attributes must contain TCCConfiguredTextInput values.")
+        attribute_names = tuple(item.name.casefold() for item in attributes)
+        if len(attribute_names) != len(set(attribute_names)):
+            raise ValueError("TCC textual input names must be unique.")
+        object.__setattr__(self, "attributes", attributes)
         if not isinstance(self.evidence, (tuple, list)):
             raise TypeError("evidence must be a tuple or list.")
         evidence = tuple(self.evidence)
@@ -233,6 +263,7 @@ class TCCDeviceConfiguration:
             "manufacturer": self.manufacturer, "model": self.model,
             "characteristic_id": self.characteristic_id, "catalogue_revision": self.catalogue_revision,
             "inputs": [item.to_dict() for item in self.inputs],
+            "attributes": [item.to_dict() for item in self.attributes],
             "evidence": [item.to_dict() for item in self.evidence], "status": self.status.value,
             "prepared_by": self.prepared_by, "verified_by": self.verified_by, "commissioned_by": self.commissioned_by,
             "commissioning_record_id": self.commissioning_record_id,
@@ -244,7 +275,7 @@ class TCCDeviceConfiguration:
     def from_dict(cls, data: Mapping[str, Any]) -> "TCCDeviceConfiguration":
         if not isinstance(data, Mapping):
             raise TypeError("TCC device configuration must be an object.")
-        expected = {"configuration_id", "project_id", "equipment_id", "configuration_revision", "device_family", "provider_id", "provider_version", "plugin_id", "manufacturer", "model", "characteristic_id", "catalogue_revision", "inputs", "protection_element_id", "evidence", "status", "prepared_by", "verified_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"}
+        expected = {"configuration_id", "project_id", "equipment_id", "configuration_revision", "device_family", "provider_id", "provider_version", "plugin_id", "manufacturer", "model", "characteristic_id", "catalogue_revision", "inputs", "protection_element_id", "attributes", "evidence", "status", "prepared_by", "verified_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id", "revocation_reason"}
         if set(data) != expected:
             raise ValueError("TCC device fields do not match the mandatory schema-14 contract.")
         return cls(
@@ -256,6 +287,7 @@ class TCCDeviceConfiguration:
             manufacturer=data["manufacturer"], model=data["model"],
             characteristic_id=data["characteristic_id"], catalogue_revision=data["catalogue_revision"],
             inputs=tuple(TCCConfiguredInput.from_dict(item) for item in data["inputs"]),
+            attributes=tuple(TCCConfiguredTextInput.from_dict(item) for item in data["attributes"]),
             evidence=tuple(TCCConfigurationEvidence.from_dict(item) for item in data.get("evidence", ())),
             status=TCCConfigurationStatus(data.get("status", "draft")),
             prepared_by=data["prepared_by"], verified_by=data["verified_by"], commissioned_by=data["commissioned_by"],
@@ -301,5 +333,5 @@ class TCCProjectConfiguration:
 
 __all__ = [
     "TCCConfigurationStatus", "TCCInputSourceKind", "TCCConfigurationEvidence",
-    "TCCConfiguredInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
+    "TCCConfiguredInput", "TCCConfiguredTextInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
 ]
