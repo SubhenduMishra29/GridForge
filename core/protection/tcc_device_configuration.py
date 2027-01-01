@@ -133,8 +133,7 @@ class TCCDeviceConfiguration:
     configuration_id: str
     project_id: str
     equipment_id: str
-    protection_element_id: str | None = None
-    configuration_revision: int = 1
+    configuration_revision: int
     device_family: str
     provider_id: str
     provider_version: str
@@ -144,6 +143,7 @@ class TCCDeviceConfiguration:
     characteristic_id: str
     catalogue_revision: str
     inputs: tuple[TCCConfiguredInput, ...]
+    protection_element_id: str | None = None
     evidence: tuple[TCCConfigurationEvidence, ...] = ()
     status: TCCConfigurationStatus = TCCConfigurationStatus.DRAFT
     prepared_by: str | None = None
