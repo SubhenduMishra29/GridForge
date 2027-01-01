@@ -1228,3 +1228,6 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Contribution status: Draft PR #2256 is open against `balance/engineering-workbench-continuation-2026-12-25`, based on #2022 head `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; it is not merged. Earlier WB-136 drafts remain preserved.
 
 - Breaker current conversion now takes nominal kV from the canonical Network Bus identities carried in the phase-domain graph, rather than requiring an adjacent Line/Cable to supply the base. Any adjacent physical-branch base disagreement is rejected; missing Bus voltage base remains fail-closed. Parallel/cyclic ideal Breaker pole paths are rejected before MNA because individual ideal-path current division is not identifiable.
+
+
+- **2027-01-01 continuation reconciliation:** Rebased the integration graph non-destructively by merging the latest #2022 head `28b85aca465a55aea7c61b4ee1d17e31f79c405b` into WB-136 with merge commit `bff5981eafd7e7b35b8521066ff5419cc946eaa3`. Preserved the concurrent WB-125 accepted-step observer and its register entry. PR #2256 now compares 42 ahead / 0 behind; remains Draft, open and mergeable. Source audit only; no tests or runtime acceptance performed.
