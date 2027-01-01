@@ -1034,3 +1034,11 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 - Redundant legacy toolbar row consolidation and 57-image visual comparison remain open; no GUI acceptance claimed.
 
 - First-row global commands retain Undo/Redo/Delete; duplicate SLD copies were removed from the second-row contextual action list. SLD-specific select/move/wire/navigation/copy/paste/rotation remain in the contextual row.
+
+
+## Madhuri contribution reconciliation — 2027-01-01
+
+- **Protection Study evidence (#278):** reconciled remaining Study Cases presentation gap; explicit absence statuses now shown for zero calculated samples and zero relay decisions. Existing immutable samples, input-evidence provenance and archive-aware accessors retained. Does not claim causal relay reads or alter grading authority.
+- **Already represented in #2022:** SLD optional standard-reference persistence (#262), headless SLD history document scope (#263), optional transient telemetry channels (#264; target has stricter None/length guards), plugin lifecycle dependency/cleanup/observer isolation (#281), Reports QHBoxLayout import (#283), and Protection Study evidence/projection foundation (#278).
+- **Still pending source reconciliation:** instrumentation wiring/measurement source and service integration (#231/#232/#257); generator and motor dynamics; transformer telemetry; DraftNetwork revision fencing; DWG export; remaining CT phase-channel boundary; TCC provider UI contract. Test-only PRs #265–#267 deferred.
+- **Policy:** preserve Madhuri PRs and branch history; integrate only deltas absent from #2022; no wholesale fork synchronization. No tests/runtime checks.
