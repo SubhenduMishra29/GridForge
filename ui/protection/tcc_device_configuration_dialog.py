@@ -200,50 +200,56 @@ class TCCDeviceConfigurationDialog(QDialog):
         ):
             self._metadata[name].setText(value)
 
-        source_kinds = {item.source_kind for item in configuration.inputs}
-        evidence_sets = {tuple(item.evidence_ids) for item in configuration.inputs}
-        if len(source_kinds) != 1 or len(evidence_sets) != 1:
-            self._status.setText(
-                "This draft uses different provenance across scalar inputs. "
-                "The current editor cannot flatten per-input evidence; editing is blocked."
-            )
-            self._save_button.setEnabled(False)
-            return
-        source_kind = next(iter(source_kinds))
-        source_index = self._source_kind.findData(source_kind.value)
-        if source_index < 0:
-            self._status.setText("The draft source kind is not supported by this editor.")
-            self._save_button.setEnabled(False)
-            return
-        self._source_kind.setCurrentIndex(source_index)
-        evidence_ids = next(iter(evidence_sets))
-        configured_evidence_ids = {item.evidence_id for item in configuration.evidence}
-        if len(evidence_ids) > 1 or configured_evidence_ids != set(evidence_ids):
-            self._status.setText(
-                "The draft contains multiple or unlinked evidence records. "
-                "The current editor cannot preserve that provenance; editing is blocked."
-            )
-            self._save_button.setEnabled(False)
-            return
-        if evidence_ids:
-            evidence = next(
-                (item for item in configuration.evidence if item.evidence_id == evidence_ids[0]),
-                None,
-            )
-            if evidence is None or evidence.source_kind is not source_kind:
-                self._status.setText("The draft's exact evidence record cannot be resolved; editing is blocked.")
+        evidence_by_id = {item.evidence_id: item for item in configuration.evidence}
+        used_evidence_ids: set[str] = set()
+        for name, configured_input in configured_inputs.items():
+            fields = self._input_provenance_edits[name]
+            source_index = fields["source_kind"].findData(configured_input.source_kind.value)
+            if source_index < 0:
+                self._status.setText(
+                    f"Input {name!r} uses an unsupported source kind; editing is blocked."
+                )
                 self._save_button.setEnabled(False)
                 return
-            values = {
-                "evidence_id": evidence.evidence_id,
-                "document_title": evidence.document_title,
-                "document_revision": evidence.document_revision,
-                "page_reference": evidence.page_reference,
-                "locator": evidence.locator,
-                "source_uri": evidence.source_uri or "",
-            }
-            for name, value in values.items():
-                self._evidence_edits[name].setText(value)
+            fields["source_kind"].setCurrentIndex(source_index)
+            if len(configured_input.evidence_ids) > 1:
+                self._status.setText(
+                    f"Input {name!r} links multiple evidence records; the current editor supports one exact evidence record per input."
+                )
+                self._save_button.setEnabled(False)
+                return
+            if configured_input.evidence_ids:
+                evidence_id = configured_input.evidence_ids[0]
+                evidence = evidence_by_id.get(evidence_id)
+                if evidence is None or evidence.source_kind is not configured_input.source_kind:
+                    self._status.setText(
+                        f"Input {name!r} has an unresolved or mismatched evidence record; editing is blocked."
+                    )
+                    self._save_button.setEnabled(False)
+                    return
+                used_evidence_ids.add(evidence_id)
+                values = {
+                    "evidence_id": evidence.evidence_id,
+                    "document_title": evidence.document_title,
+                    "document_revision": evidence.document_revision,
+                    "page_reference": evidence.page_reference,
+                    "locator": evidence.locator,
+                    "source_uri": evidence.source_uri or "",
+                }
+                for field_name, value in values.items():
+                    fields[field_name].setText(value)
+            elif configured_input.source_kind.value != "engineer_entered":
+                self._status.setText(
+                    f"Input {name!r} requires evidence for its configured source kind; editing is blocked."
+                )
+                self._save_button.setEnabled(False)
+                return
+        if used_evidence_ids != set(evidence_by_id):
+            self._status.setText(
+                "The draft contains unlinked evidence records; editing is blocked to prevent silent provenance loss."
+            )
+            self._save_button.setEnabled(False)
+            return
         self._save_button.setText("Update draft")
         self._status.setText(
             f"Editing draft revision {configuration.configuration_revision}; "
