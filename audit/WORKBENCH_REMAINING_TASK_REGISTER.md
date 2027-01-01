@@ -5258,3 +5258,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Carry the Integrator's accepted-state callback into DAESolver, verify exact returned state and endpoint time, then defer FSR publication until endpoint algebraic/DAE evaluation succeeds.
 - [x] Preserve rollback semantics: failed integration or endpoint evaluation never invokes the commit observer; a rejected observer leaves the candidate DAE state unpublished and the prior checkpoint/history unchanged.
 - [ ] Run focused transaction/DAE tests and authorized numerical/OEM/plant acceptance; source-only review is not numerical validation.
+
+
+## WB-129 — bounded GGOV1 accepted transport-delay history — source reconciled 2027-01-01
+- [x] Bound each controller's accepted delay history to the live `Teng` window while retaining the latest accepted predecessor at or before the next-step interpolation cutoff.
+- [x] Preserve the initial steady-state prehistory when no accepted sample exists at or before the cutoff.
+- [x] Stage retention with controller checkpoint candidates and publish only after successful endpoint validation; rejected/failed steps preserve prior history.
+- [ ] Focused retention/interpolation/rollback tests and authorized numerical/OEM/plant acceptance remain pending.
+
+## WB-131 — canonical switching topology in short-circuit snapshots — source reconciled 2027-01-01
+- [x] Carry the captured immutable Core `TopologySnapshot` into the detached `SequenceNetworkSnapshot` used by short-circuit execution.
+- [x] Preserve conductive switching-edge identities and validate Bus identity plus project/activation/topology provenance against the physical-conductor snapshot.
+- [ ] Reconcile exact Breaker current reconstruction and Protection Zone evidence separately; topology-edge preservation alone does not establish per-breaker current or commissioning.
+- [ ] Focused snapshot/provenance tests and authorized numerical/engineering acceptance remain pending.
