@@ -1233,3 +1233,15 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - The sequence snapshot retains typed conductive switching-edge identities and validates canonical Bus identity plus project/activation/topology provenance against the physical-conductor snapshot.
 - Conductive-edge preservation is evidence transport only; it does not infer individual Breaker current, resolve ambiguous ideal-switch current division, or claim interrupting-duty / ANSI 67 commissioning acceptance.
 - Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## WB-136 — Protection Zone end-to-end commissioning — source reconciled 2027-01-01
+- Phase-domain preparation now retains ideal Breaker pole paths as explicit MNA constraints; exact per-pole A/B/C FROM/TO terminal current records are derived from the solver constraint multipliers, not adjacent branch or fault-bus currents. Bus nominal-kV bases and topology provenance are carried into the prepared graph; ambiguous parallel/cyclic ideal paths fail closed.
+- Protection Study evaluation seals actual scenario voltage/current phasor pairs for ANSI 67 with project, activation, topology, runtime/configuration, channel, reference-basis, phase-pair and scenario provenance. Calculated Study snapshots remain distinct from live acquisition telemetry.
+- Protection Zone configuration now persists an explicit topology feeder-root endpoint, ordered CT sequence, primary/backup directional grading, exact Breaker duty evidence and ANSI 67 operating evidence. The topology-specific `TopologyEndpointReference` wraps the canonical Core `EndpointReference`; this is the selected contract for the root because the field participates in topology resolution.
+- Application-owned commissioning preparation derives the evidence from the current Protection Study; final configuration changes remain on the existing command/transaction path. The Protection Zones panel exposes feeder root, ordered CTs, directional relationships and Study-backed commissioning.
+- **Boundary:** source implementation only. Focused solver/protection tests, numerical current/phasor checks, commissioning journeys, persistence, undo/redo, GUI and engineering acceptance remain pending. Do not represent the feature as accepted or live-operational.
+
+## WB-130 / WB-136 endpoint reconciliation decision — 2027-01-01
+- Do not independently layer PR #2258's terminal-only `EndpointReference` field over WB-136. WB-136 uses `TopologyEndpointReference`, which embeds the canonical `EndpointReference` for terminal identity and preserves the topology discriminator. This avoids two competing persisted feeder-root fields/contracts.
+- PR #2258 remains open for disposition; its non-duplicate value must be reviewed against the integrated WB-136 model before any further changes.
