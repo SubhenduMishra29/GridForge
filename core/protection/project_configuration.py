@@ -498,7 +498,7 @@ class ProtectionZoneDirectionalOperatingEvidence:
             "direction", "current_phase", "voltage_phase_pair", "voltage_channel_id", "current_channel_id",
             "voltage_reference_basis_id", "current_reference_basis_id", "acquisition_frame_id", "sample_timestamp",
             "sample_timestamp_domain", "voltage_angle", "current_angle", "angle_difference", "reference_difference",
-            "forward_angle", "tolerance", "current_magnitude",
+            "forward_angle", "tolerance", "current_magnitude", "pickup",
         }
         missing = required - set(metadata)
         if missing:
