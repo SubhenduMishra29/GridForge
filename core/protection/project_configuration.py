@@ -676,8 +676,8 @@ class BreakerInterruptingDutyEvidence:
         if len(bases) != 1:
             raise ValueError("Breaker phase conductor records do not share one consistent MVA/kV base.")
         base_voltage = next(iter(bases))[1]
-        if not math.isclose(base_voltage, float(voltage_kv), rel_tol=1e-6, abs_tol=1e-6):
-            raise ValueError("Short-circuit conductor voltage base does not match the live Breaker voltage rating.")
+        if float(voltage_kv) + max(1.0e-6, abs(base_voltage) * 1.0e-6) < base_voltage:
+            raise ValueError("Live Breaker voltage rating is below the canonical Bus nominal voltage base used for duty conversion.")
         duty = max(phase_currents.values())
         if duty <= 0 or duty > float(interrupting_rating_ka_rms):
             raise ValueError("Derived symmetrical RMS breaker duty is invalid or exceeds the live rating.")
