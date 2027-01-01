@@ -12,6 +12,8 @@ from math import isfinite
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from .tcc_provider_contract import TCCDeviceFamily
+
 
 class TCCConfigurationStatus(str, Enum):
     DRAFT = "draft"
@@ -155,6 +157,11 @@ class TCCDeviceConfiguration:
         ):
             object.__setattr__(self, field_name, _text(getattr(self, field_name), field_name))
         _positive_integer(self.configuration_revision, "configuration_revision")
+        if self.device_family not in {item.value for item in TCCDeviceFamily}:
+            raise ValueError("device_family must be an exact TCCDeviceFamily value.")
+        version_parts = self.provider_version.split(".")
+        if len(version_parts) != 3 or any(not part.isdigit() for part in version_parts):
+            raise ValueError("provider_version must use MAJOR.MINOR.PATCH versioning.")
         if not isinstance(self.status, TCCConfigurationStatus):
             raise TypeError("status must be a TCCConfigurationStatus.")
         if not isinstance(self.inputs, (tuple, list)) or not self.inputs:
@@ -186,8 +193,15 @@ class TCCDeviceConfiguration:
         if self.status is TCCConfigurationStatus.COMMISSIONED:
             if not self.commissioned_by or not self.commissioning_record_id:
                 raise ValueError("Commissioned TCC configuration requires engineer and commissioning-record identity.")
-            if not evidence:
-                raise ValueError("Commissioned TCC configuration requires explicit source/test evidence.")
+            if not any(
+                item.source_kind in {
+                    TCCInputSourceKind.MANUFACTURER_PUBLICATION,
+                    TCCInputSourceKind.STANDARD_PUBLICATION,
+                    TCCInputSourceKind.COMMISSIONING_TEST,
+                }
+                for item in evidence
+            ):
+                raise ValueError("Commissioned TCC configuration requires manufacturer, standard, or commissioning-test evidence.")
         elif self.commissioned_by is not None or self.commissioning_record_id is not None:
             raise ValueError("Only commissioned TCC configuration may carry commissioning disposition fields.")
 
