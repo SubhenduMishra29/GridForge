@@ -4954,3 +4954,16 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - **Disposition:** source implementation fetched back; acceptance pending. See `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`.
 
 - [x] Follow-up: normalize action-target type aliases once and use the same explicit SLD trip-target allow-list for provider metadata, SLD→TCC lookup, TCC→SLD selection and breaker evidence association. Source fetch-back only; acceptance remains open.
+
+
+### WB-115 device-family provider contract checkpoint — 2027-01-01
+
+- [x] Define immutable provider-declared family input schemas with exact input names, labels, engineering units and optional positive minimum/maximum bounds.
+- [x] Expose per-family schemas in provider descriptors and the Application registry; reject duplicate schemas and schemas for unsupported families.
+- [x] Validate complete input names, exact units and declared bounds before provider calculation; fail closed for non-relay provider requests without a family schema.
+- [x] Add focused tests for schema validation and registry enforcement (tests added; execution pending).
+- [x] Display provider-declared family schemas in relay TCC provider discovery without changing canonical relay settings.
+- [ ] Build family-specific input/editor workflows for breakers, trip units, fuses, reclosers, motors and transformer protection, bound to authoritative equipment identity and commissioned settings; do not invent generic defaults.
+- [ ] Synchronize non-relay provider curves and selections with exact SLD equipment identities.
+- [ ] Supply and validate real provider implementations and manufacturer publication data.
+- [ ] Run focused tests, GUI/event-loop, visual, numerical and engineering acceptance when authorized.
