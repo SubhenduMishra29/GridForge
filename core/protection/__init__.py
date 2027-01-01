@@ -2,7 +2,8 @@
 
 from .context import ProtectionContext
 from .tcc_provider_contract import (
-    TCCDeviceFamily, TCCScalarInput, TCCCharacteristicRequest,
+    TCCDeviceFamily, TCCScalarInput, TCCTextInput, TCCProviderInputDefinition,
+    TCCProviderFamilyInputContract, TCCCharacteristicRequest,
     TCCCharacteristicPoint, TCCOperatingBand, TCCSourceEvidence,
     TCCCharacteristicResult, TCCCharacteristicProvider,
 )
@@ -84,7 +85,8 @@ from .function_catalog import (
 )
 
 __all__ = [
-    "TCCDeviceFamily", "TCCScalarInput", "TCCCharacteristicRequest",
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCProviderInputDefinition",
+    "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
     "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
     "TCCCharacteristicResult", "TCCCharacteristicProvider",
     "TCCManufacturerCurveProfile", "TCCManufacturerCatalogue",
