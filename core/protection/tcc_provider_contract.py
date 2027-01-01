@@ -131,7 +131,14 @@ class TCCProviderFamilyInputContract:
         expected_names = {item.name.casefold() for item in self.inputs}
         supplied_names = {item.name.casefold() for item in supplied}
         if len(supplied_names) != len(supplied) or supplied_names != expected_names:
-            raise ValueError("Provider scalar input names do not exactly match the family schema.")
+            missing = sorted(expected_names - supplied_names)
+            unexpected = sorted(supplied_names - expected_names)
+            detail = []
+            if missing:
+                detail.append("missing: " + ", ".join(missing))
+            if unexpected:
+                detail.append("unexpected: " + ", ".join(unexpected))
+            raise ValueError("Provider scalar input names do not exactly match the family schema (" + "; ".join(detail) + ").")
         by_name = {item.name.casefold(): item for item in supplied}
         for definition in self.inputs:
             definition.validate(by_name[definition.name.casefold()])
