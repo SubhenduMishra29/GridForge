@@ -1328,6 +1328,84 @@ class ProtectionConfigurationService:
                 details={"zone_id": zone.zone_id, "missing_trip_target_ids": missing_trip_targets},
             )
 
+        # Commissioning is revision-bound: a zone cannot remain commissioned
+        # against a topology that has changed since its evidence was captured.
+        if zone.commissioned:
+            state = getattr(network, "state", None)
+            current_revision = getattr(state, "topology_revision", None)
+            if (
+                isinstance(current_revision, bool)
+                or not isinstance(current_revision, int)
+                or zone.topology_revision != current_revision
+            ):
+                raise DomainError(
+                    code="PROTECTION_ZONE_TOPOLOGY_STALE",
+                    message="Protection zone commissioning requires the current authoritative topology revision.",
+                    details={
+                        "zone_id": zone.zone_id,
+                        "recorded_topology_revision": zone.topology_revision,
+                        "current_topology_revision": current_revision,
+                    },
+                )
+
+            member_elements = tuple(
+                active.get(element_id) for element_id in zone.protection_element_ids
+            )
+            expected_trip_targets = set()
+            for element in member_elements:
+                if (
+                    element.action_target_type != "breaker"
+                    or element.action_type not in {"trip", "open"}
+                    or not element.action_target_id
+                ):
+                    raise DomainError(
+                        code="PROTECTION_ZONE_ACTION_MAPPING_INCOMPLETE",
+                        message="Every commissioned zone Protection function must explicitly map to a supported breaker trip/open action.",
+                        details={"zone_id": zone.zone_id, "element_id": element.element_id},
+                    )
+                expected_trip_targets.add(element.action_target_id)
+            if expected_trip_targets != set(zone.trip_target_ids):
+                raise DomainError(
+                    code="PROTECTION_ZONE_TRIP_TARGET_MAPPING_MISMATCH",
+                    message="Commissioned zone trip targets must exactly match its member Protection functions' explicit action targets.",
+                    details={
+                        "zone_id": zone.zone_id,
+                        "configured_trip_target_ids": tuple(sorted(zone.trip_target_ids)),
+                        "protection_action_target_ids": tuple(sorted(expected_trip_targets)),
+                    },
+                )
+
+            bindings = tuple(
+                active.get_measurement_binding(binding_id)
+                for binding_id in zone.measurement_binding_ids
+            )
+            if not bindings or any(
+                binding.measurement_type.strip().lower() != "current"
+                for binding in bindings
+            ):
+                raise DomainError(
+                    code="PROTECTION_ZONE_MEASUREMENT_BOUNDARY_INVALID",
+                    message="A commissioned zone requires current-measurement boundary bindings.",
+                    details={"zone_id": zone.zone_id, "binding_ids": zone.measurement_binding_ids},
+                )
+            diagnostics = self.validate_measurement_binding_associations(network)
+            for binding in bindings:
+                prefix = (
+                    f"binding={binding.binding_id!r}, "
+                    f"element={binding.protection_element_id!r}:"
+                )
+                matching = tuple(item for item in diagnostics if item.startswith(prefix))
+                if matching:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_MEASUREMENT_ASSOCIATION_INVALID",
+                        message="A commissioned zone contains a stale or unqualified CT measurement association.",
+                        details={
+                            "zone_id": zone.zone_id,
+                            "binding_id": binding.binding_id,
+                            "diagnostics": matching,
+                        },
+                    )
+
     @staticmethod
     def _protection_zone_result(
         zone: ProtectionZoneConfiguration, message: str
