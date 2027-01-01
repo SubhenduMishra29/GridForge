@@ -1004,3 +1004,8 @@ ProtectionExplorer and ProtectionInspector now retain exact SelectionManager sig
 ### WB-119 — Protection binding and coordination panel teardown — 2027-01-01
 
 **Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** Binding editor callbacks are fenced after disposal, its project-scoped caches are cleared and Application reference released. Coordination results panel similarly fences refresh/study markers and releases Application. Both are owned by ProtectionWorkspace's retryable child cleanup queue. Runtime acceptance remains open.
+
+
+### WB-119 — Protection interaction controller lifecycle — 2027-01-01
+
+**Status: SOURCE CORRECTED; ACCEPTANCE OPEN.** ProtectionInteractionController now rejects post-disposal tool activation, cancellation, node interaction, unbind and command execution; disposal closes its transient InteractionSession and releases borrowed collaborators. Cleanup failure remains retryable through ProtectionWorkspace. Runtime acceptance remains open.
