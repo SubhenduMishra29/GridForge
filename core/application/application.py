@@ -10188,10 +10188,57 @@ class Application:
         receiver = next((item for item in raw.get("receiver_inputs", []) if item["id"] == instrument.receiver_input_id), None)
         calibration = next((item for item in raw.get("calibrations", []) if item["instrument_id"] == instrument.id), None)
         terminal = getattr(channel, "source_terminal", None)
+        sensor_terminals = [
+            {
+                "equipment_id": item.equipment_id,
+                "equipment_incarnation_id": item.equipment_incarnation_id,
+                "terminal_role": item.terminal_role,
+                "equipment_type": item.equipment_type,
+                "in_service": item.in_service,
+            }
+            for item in service.sensor_terminal_catalog()
+            if item.equipment_id == instrument.sensor_equipment_id
+        ]
+        wiring_inventory = (
+            service._instrumentation_wiring_service.inventory
+            if service._instrumentation_wiring_service is not None else None
+        )
+        relevant_equipment_ids = {
+            instrument.sensor_equipment_id,
+            *(reference.equipment_id for reference in instrument.sensor_terminals),
+            *(reference.equipment_id for reference in instrument.receiver_terminals),
+        }
+        if instrument.interface_equipment_id:
+            relevant_equipment_ids.add(instrument.interface_equipment_id)
+        carrier_records = []
+        if wiring_inventory is not None:
+            for carrier in tuple(wiring_inventory.cores) + tuple(wiring_inventory.panel_wires):
+                path = tuple(getattr(carrier, "terminal_path", ()))
+                if not any(reference.equipment_id in relevant_equipment_ids for reference in path):
+                    continue
+                carrier_records.append({
+                    "id": getattr(carrier, "id", None),
+                    "lifecycle_status": getattr(carrier, "lifecycle_status", None),
+                    "role": getattr(getattr(carrier, "role", None), "value", getattr(carrier, "role", None)),
+                    "cable_id": getattr(carrier, "cable_id", None),
+                    "thermocouple_type": getattr(carrier, "thermocouple_type", None),
+                    "thermocouple_polarity": getattr(carrier, "thermocouple_polarity", None),
+                    "thermocouple_cable_designation": getattr(carrier, "thermocouple_cable_designation", None),
+                    "conductor_material": getattr(carrier, "conductor_material", None),
+                    "terminal_path": [{
+                        "equipment_id": reference.equipment_id,
+                        "equipment_incarnation_id": getattr(reference, "equipment_incarnation_id", None),
+                        "terminal_role": reference.terminal_role,
+                        "designation": reference.designation,
+                        "terminal_point_id": getattr(reference, "terminal_point_id", None),
+                    } for reference in path],
+                })
         evidence = {
             "schema": 1, "project_id": lifecycle.context.project_id,
             "instrument": instrument_data, "interface": interface,
             "receiver_input": receiver, "calibration": calibration,
+            "sensor_terminals": sensor_terminals,
+            "physical_wiring_carriers": sorted(carrier_records, key=lambda item: str(item["id"])),
             "measurement_channel": {
                 "id": str(channel.id), "source_id": getattr(channel, "source_id", None),
                 "unit": getattr(channel, "unit", None),
