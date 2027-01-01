@@ -195,6 +195,10 @@ class TCCDeviceConfigurationDialog(QDialog):
         )
         from core.protection.tcc_provider_contract import TCCScalarInput, TCCTextInput
 
+        from core.application.workbench_mode import WorkbenchMode
+        if self._application.workbench_mode is not WorkbenchMode.EDIT:
+            self._status.setText("TCC base engineering data can only be changed in Edit Mode. Study Mode is read-only.")
+            return
         if _active_scope(self._application) != self._scope:
             self._status.setText("Save refused: active project or activation generation changed.")
             return
