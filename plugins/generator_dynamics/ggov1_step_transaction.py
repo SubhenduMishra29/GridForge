@@ -10,7 +10,19 @@ unchanged checkpoint, so intermediate RK/Newton stages cannot advance FSRA.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import math
+import struct
+from collections.abc import Sequence
+
+
+def ggov1_state_fingerprint(state: Sequence[float]) -> str:
+    """Return a stable SHA-256 identity for one accepted global DAE state."""
+    values = tuple(float(value) for value in state)
+    if not values or any(not math.isfinite(value) for value in values):
+        raise ValueError("GGOV1 checkpoint state must be a non-empty finite vector.")
+    payload = b"".join(struct.pack("!d", value) for value in values)
+    return hashlib.sha256(payload).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
