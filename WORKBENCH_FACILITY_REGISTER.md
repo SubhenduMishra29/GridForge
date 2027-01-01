@@ -1220,3 +1220,11 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Each GGOV1 checkpoint now carries a SHA-256 fingerprint of the exact accepted global DAE state. The stage provider fences checkpoint time/state against the active step-start snapshot; accepted candidates bind to the endpoint state.
 - Controller checkpoint and transport-delay history candidates are validated before publication. Integrator failure, endpoint failure or observer rejection leaves the previous checkpoint and delay history in place.
 - Source-only fetch-back review; focused tests, numerical stability, OEM model conformance and plant acceptance remain pending.
+
+
+## WB-131 — Preserve canonical switching-edge inventory in short-circuit execution snapshots
+- The canonical Core `TopologySnapshot.conductive_edges` inventory is now carried intact into the detached immutable `SequenceNetworkSnapshot` used by short-circuit execution. The snapshot retains the exact typed switching-equipment identities, terminal roles, Bus endpoints, deterministic edge ordering, and the originating project/activation/topology provenance through the canonical topology object.
+- Short-circuit preparation passes the already captured and validated topology snapshot into the sequence snapshot factory. The detached snapshot rejects a Bus-identity mismatch and rejects project/activation/topology-revision disagreement with any separately retained physical-conductor topology.
+- This preserves only resolved conductive switching edges: the Core topology builder includes a Breaker only when it is in service, closed, and not failed; Switch/Disconnector only when in service and closed; Fuse only when in service and not blown. Open, out-of-service, failed and blown switching equipment are not represented as conductive edges. No ideal-switch impedance or fabricated numerical branch is introduced.
+- This is a prerequisite data-preservation change, not breaker-current reconstruction. It does not infer individual breaker current from adjacent branch currents, solve switching-loop current ambiguity, create breaker-duty evidence, or claim ANSI 67 / commissioning completion. Those remain separate implementation steps.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
