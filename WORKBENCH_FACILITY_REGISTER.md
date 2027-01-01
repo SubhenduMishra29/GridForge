@@ -1198,3 +1198,13 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - [ ] Implement a unified same-stage contract before supporting mixed compositions.
 - [ ] Complete focused tests and authorized transient engineering acceptance.
 - Verification remains source-only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks.
+## WB-129 — GGOV1 end-to-end transient DAE integration — source implementation 2027-01-01
+- Registered exact `PSS_E_GGOV1` model version `1.0.0` through the Application-owned factory registry; configuration validation is strict and has no implicit parameter or state defaults.
+- The factory binds the persisted component to the exact Core machine, terminal role and Bus, verifies the configured system MVA base against the Power Flow stage, and requires the explicit turbine MW rating and machine nameplate MVA base.
+- GGOV1 initialization is checked against the actual converged Power Flow active-power injection and exact classical-machine speed state. The residual is the maximum of all six block derivative magnitudes and turbine mechanical-power/electrical-power mismatch; the factory does not accept caller-asserted equilibrium.
+- The Application transient StudyService supplies live machine electrical power/speed at every DAE stage and adds sample interval plus previous accepted FSR/governor feedback from an immutable checkpoint.
+- `DAESolver` calls the accepted-step observer only after the integrator returns and endpoint algebraic/DAE evaluation succeeds. GGOV1 checkpoints are prepared as candidates and replaced atomically; intermediate RK stages cannot advance discrete FSR.
+- The canonical component stage now carries electrical terminal outputs and control/mechanical outputs together. Control-only components publish no terminal outputs; an empty aggregate node set means no physical current contribution, not a synthetic zero-current terminal. Mixed GGOV1/electrical component sets use this same stage contract.
+- **Explicit limitation:** GGOV1 configurations with `Teng > 0` are rejected until a solver-owned transport-delay history contract is implemented. The current source-only implementation supports the no-transport-delay (`Teng = 0`) path.
+- Previous WB-127 mixed-stage rejection is superseded by this unified stage path.
+- Verification: source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were performed; OEM/plant model validation remains pending.
