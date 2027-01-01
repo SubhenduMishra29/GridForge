@@ -65,7 +65,14 @@ class ManufacturerCatalogueTCCProvider:
         )
         # Bind catalogue output to the exact request; the registry rejects
         # unbound or cross-device/project/revision results.
-        return replace(result, request_identity=request.identity)
+        return replace(
+            result,
+            request_identity=request.identity,
+            request_manufacturer=request.manufacturer,
+            request_equipment_model=request.equipment_model,
+            request_characteristic_id=request.characteristic_id,
+            request_catalogue_revision=request.catalogue_revision,
+        )
 
 
 __all__ = ["ManufacturerCatalogueTCCProvider"]
