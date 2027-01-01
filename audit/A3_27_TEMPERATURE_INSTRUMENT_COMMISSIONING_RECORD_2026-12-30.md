@@ -62,3 +62,5 @@ Source fetch-back and static source inspection only. No tests, imports, compilat
 - Approval records are append-only. Application undo/redo refuses to remove/replay them; transaction rollback compensation restores the prior inventory if the append transaction fails.
 - Revocation is separately provider-authorized, requires an explicit reason, can target the latest approval after source changes, and preserves the earlier approval record. Legacy records without provider attestation remain unqualified.
 - UI wiring, save/reopen, project-switch, clone/fork, tests, accessibility and engineering acceptance remain pending. Source-only integration; no tests/imports/compilation/CI/runtime/GUI/numerical checks run.
+
+- Evidence completeness correction: the immutable snapshot now includes the active acquisition profile definition, runtime adapter identity/registration, channel quality/validity/freshness and physical source, plus sampling-filter profile parameters/revision or an explicit no-filter state. Approval requires a present, non-expired calibration record and a registered adapter with a GOOD/VALID fresh sample.
