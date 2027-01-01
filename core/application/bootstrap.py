@@ -1456,6 +1456,10 @@ def create_application(
         application.breaker_timing_evidence_service
     )
     application.tcc_device_configuration_service = TCCDeviceConfigurationService()
+    application.tcc_device_configuration_service.activate(
+        initial_context.project_id, TCCProjectConfiguration(initial_context.project_id),
+        activation_generation=1,
+    )
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
@@ -2255,6 +2259,11 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+    )
+    lifecycle.configure_tcc_configuration_snapshot_provider(
+        lambda project_id, generation: application.tcc_device_configuration_service.snapshot(
+            project_id, generation
+        )
     )
     def protection_snapshot_for_project(project_id: str, generation: int):
         configuration = protection_configuration_service.configuration
