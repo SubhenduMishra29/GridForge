@@ -241,6 +241,7 @@ class GGOV1DynamicComponent:
             )
         expected_terminal_id = json.dumps(
             [self.binding.machine_id, str(provenance["terminal_role"])],
+            ensure_ascii=False,
             separators=(",", ":"),
         )
         expected = {
