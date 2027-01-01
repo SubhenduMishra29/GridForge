@@ -5265,3 +5265,5 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Extend the native Protection Zones panel with exact feeder-root terminal selection, ordered CT sequence, directional relationship entry and Study-backed commissioning action.
 - [ ] Run focused solver/protection tests, import/compile checks and authorized numerical, GUI, save/reopen, undo/redo and engineering acceptance. These checks were not run in this source-only tranche.
 - **Disposition:** Source implementation on a fresh branch from the latest #2022 head. End-to-end numerical/runtime/GUI acceptance is not claimed.
+
+- **PR disposition:** Draft PR #2256 is open and mergeable against the #2022 continuation branch at base `61ffa4c0f8e7279bd8c939fe47a1dcd3ed91dc52`; no root-main merge was performed. Earlier WB-136 drafts remain preserved.
