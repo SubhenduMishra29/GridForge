@@ -10231,6 +10231,112 @@ class Application:
             (item for item in raw.get("calibrations", []) if item["instrument_id"] == instrument.id),
             None,
         )
+        if calibration is None:
+            raise ValueError("Temperature commissioning requires a current instrument calibration record.")
+        if calibration.get("valid_until"):
+            from datetime import date
+            if date.fromisoformat(str(calibration["valid_until"])[:10]) < date.today():
+                raise ValueError("Temperature instrument calibration has expired.")
+        acquisition_status = self.read_instrumentation_acquisition_status()
+        acquisition_item = next(
+            (item for item in acquisition_status.items if item.equipment_id == instrument.sensor_equipment_id),
+            None,
+        )
+        if acquisition_item is None or acquisition_item.channel_id != instrument.measurement_channel_id:
+            raise ValueError("Temperature instrument has no exact project-scoped acquisition profile/channel join.")
+        quality = getattr(acquisition_item.channel_quality, "value", acquisition_item.channel_quality)
+        validity = getattr(acquisition_item.channel_validity, "value", acquisition_item.channel_validity)
+        if (
+            not acquisition_item.profile_id
+            or not acquisition_item.adapter_id
+            or not acquisition_item.adapter_registered
+            or not acquisition_item.channel_available
+            or str(quality).upper() != "GOOD"
+            or str(validity).upper() != "VALID"
+            or acquisition_item.physical_source_status not in {"PHYSICAL_SOURCE_VALIDATED", "CORE_TERMINAL_SOURCE"}
+            or acquisition_item.sample_age_seconds is None
+            or (
+                acquisition_item.stale_after is not None
+                and acquisition_item.sample_age_seconds > acquisition_item.stale_after
+            )
+        ):
+            raise ValueError(
+                "Temperature commissioning requires a registered acquisition adapter, exact profile/channel binding, "
+                "valid GOOD sample, fresh data and validated physical source."
+            )
+        profile_registry = getattr(self, "acquisition_profile_registry", None)
+        if profile_registry is None:
+            raise RuntimeError("Project acquisition profile registry is unavailable.")
+        profile_definition = next(
+            (
+                dict(item) for item in profile_registry.definitions
+                if item.get("profile_id") == acquisition_item.profile_id
+            ),
+            None,
+        )
+        if profile_definition is None:
+            raise ValueError("Active temperature acquisition profile definition is missing.")
+        acquisition_evidence = {
+            "project_id": acquisition_status.project_id,
+            "activation_generation": acquisition_status.activation_generation,
+            "equipment_id": acquisition_item.equipment_id,
+            "equipment_type": acquisition_item.equipment_type,
+            "channel_id": acquisition_item.channel_id,
+            "profile_id": acquisition_item.profile_id,
+            "profile_definition": profile_definition,
+            "adapter_id": acquisition_item.adapter_id,
+            "adapter_registered": acquisition_item.adapter_registered,
+            "channel_available": acquisition_item.channel_available,
+            "channel_quality": quality,
+            "channel_validity": validity,
+            "channel_unit": acquisition_item.channel_unit,
+            "timestamp": acquisition_item.timestamp,
+            "timestamp_domain": acquisition_item.timestamp_domain,
+            "sample_sequence": acquisition_item.sample_sequence,
+            "stale_after": acquisition_item.stale_after,
+            "sample_age_seconds": acquisition_item.sample_age_seconds,
+            "physical_source_family": acquisition_item.physical_source_family,
+            "physical_interface_id": acquisition_item.physical_interface_id,
+            "physical_installation_id": acquisition_item.physical_installation_id,
+            "physical_interface_quantity": acquisition_item.physical_interface_quantity,
+            "physical_interface_unit": acquisition_item.physical_interface_unit,
+            "monitored_equipment_id": acquisition_item.monitored_equipment_id,
+            "monitored_point_id": acquisition_item.monitored_point_id,
+            "physical_source_status": acquisition_item.physical_source_status,
+            "status": acquisition_item.status,
+            "diagnostics": [
+                {
+                    "profile_id": item.profile_id,
+                    "channel_id": item.channel_id,
+                    "code": item.code,
+                    "message": item.message,
+                    "timestamp": item.timestamp,
+                    "severity": item.severity,
+                }
+                for item in acquisition_status.diagnostics
+                if item.channel_id == acquisition_item.channel_id
+            ],
+        }
+        sampling_service = getattr(self, "sampled_signal_conditioning_service", None)
+        if sampling_service is None:
+            raise RuntimeError("Project sampling-filter service is unavailable.")
+        try:
+            sampling_binding = sampling_service.binding_for_channel(channel.id)
+            sampling_profile = sampling_binding["profile"]
+            sampling_filter_evidence = {
+                "configured": True,
+                "channel_id": sampling_binding["channel_id"],
+                "profile_id": sampling_profile.profile_id,
+                "sampling_frequency_hz": sampling_profile.sampling_frequency_hz,
+                "cutoff_frequency_hz": sampling_profile.cutoff_frequency_hz,
+                "tap_count": sampling_profile.tap_count,
+                "decimation_factor": sampling_profile.decimation_factor,
+                "revision": sampling_profile.revision,
+                "window_cycles": sampling_binding["window_cycles"],
+                "nominal_frequency_hz": sampling_binding["nominal_frequency_hz"],
+            }
+        except KeyError:
+            sampling_filter_evidence = {"configured": False, "channel_id": channel.id}
         terminal = getattr(channel, "source_terminal", None)
         if direct:
             expected_terminals = instrument.sensor_terminals
@@ -10305,6 +10411,8 @@ class Application:
             "interface": interface,
             "receiver_input": receiver,
             "calibration": calibration,
+            "acquisition": acquisition_evidence,
+            "sampling_filter": sampling_filter_evidence,
             "sensor_terminals": sensor_terminals,
             "physical_wiring_carriers": sorted(carrier_records, key=lambda item: str(item["id"])),
             "measurement_channel": {
