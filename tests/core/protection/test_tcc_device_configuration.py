@@ -102,6 +102,7 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
     def test_commissioned_record_accepts_explicit_disposition(self):
         item = _device(
             status=TCCConfigurationStatus.COMMISSIONED,
+            protection_element_id="protection-function-1",
             prepared_by="engineer-10",
             verified_by="engineer-11",
             approved_by="engineer-42",
@@ -126,6 +127,7 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
     def test_revoked_record_preserves_commissioning_and_revocation_identity(self):
         item = _device(
             status=TCCConfigurationStatus.REVOKED,
+            protection_element_id="protection-function-1",
             prepared_by="engineer-10",
             verified_by="engineer-11",
             approved_by="engineer-42",
@@ -144,6 +146,7 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "revoking engineer"):
             _device(
                 status=TCCConfigurationStatus.REVOKED,
+                protection_element_id="protection-function-1",
                 prepared_by="engineer-10",
             verified_by="engineer-11",
             approved_by="engineer-42",
