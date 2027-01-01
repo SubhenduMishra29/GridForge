@@ -33,6 +33,7 @@ class TCCDeviceCurve:
     characteristic: TCCCharacteristicResult
     function_id: str | None = None
     breaker_id: str | None = None
+    equipment_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "device_id", _text(self.device_id, "device_id"))
@@ -44,6 +45,8 @@ class TCCDeviceCurve:
             object.__setattr__(self, "function_id", _text(self.function_id, "function_id"))
         if self.breaker_id is not None:
             object.__setattr__(self, "breaker_id", _text(self.breaker_id, "breaker_id"))
+        if self.equipment_id is not None:
+            object.__setattr__(self, "equipment_id", _text(self.equipment_id, "equipment_id"))
         if self.device_family in {TCCDeviceFamily.OVERCURRENT_RELAY, TCCDeviceFamily.TRIP_UNIT} and not self.function_id:
             raise ValueError("Relay and trip-unit curves require an exact Protection function identity.")
 
