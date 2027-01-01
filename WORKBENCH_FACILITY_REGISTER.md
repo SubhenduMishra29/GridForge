@@ -1150,3 +1150,5 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - No new workspace was created. Temperature commissioning UI integration into the existing Instrumentation/Control workbench remains pending, as do save/reopen, clone/fork, tests, GUI and engineering acceptance.
 
 - WB-132 evidence completeness correction: the fingerprint also captures the active typed acquisition profile definition, runtime adapter identity/registration, channel quality/validity/freshness and physical acquisition source, plus any bound sampling-filter profile parameters/revision. Approval requires a current non-expired instrument calibration record and a GOOD/VALID fresh acquisition sample from the registered adapter. Absence of a sampling filter is recorded explicitly rather than fabricated.
+
+- WB-132 merge: corrected Madhuri #2241 contribution integrated through PR #2246 at `0ec8262237349823ffca3f1bf17b608edb77fe71`. Original PR #2241 closed as superseded with branch/history preserved. #2022 remains open/Draft against `main`. Temperature commissioning UI wiring remains open in the existing Instrumentation/Control workbench.
