@@ -79,7 +79,7 @@ class TCCProviderInputDefinition:
             value = getattr(self, field)
             if value is not None:
                 object.__setattr__(self, field, _positive(value, field))
-        if self.minimum_value is not None and self.maximum_value is not None and self.minimum_value > self.maximum_value:
+        if self.minimum_value is not None and self.maximum_value is not None and self.minimum_value >= self.maximum_value:
             raise ValueError("minimum_value cannot exceed maximum_value.")
 
     def validate(self, value: TCCScalarInput) -> None:
