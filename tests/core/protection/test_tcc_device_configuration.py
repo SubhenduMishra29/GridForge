@@ -109,6 +109,20 @@ class TCCDeviceConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(item.status, TCCConfigurationStatus.COMMISSIONED)
 
+    def test_commissioning_rejects_unsubstantiated_engineer_entered_input(self):
+        evidence_free = TCCConfiguredInput(
+            "pickup_current", 800.0, "A", TCCInputSourceKind.ENGINEER_ENTERED,
+        )
+        with self.assertRaisesRegex(ValueError, "Every commissioned TCC input"):
+            _device(
+                status=TCCConfigurationStatus.COMMISSIONED,
+                inputs=(evidence_free,),
+                evidence=(),
+                prepared_by="engineer-10", verified_by="engineer-11",
+                approved_by="engineer-42",
+                commissioning_record_id="commissioning-2027-0001",
+            )
+
     def test_revoked_record_preserves_commissioning_and_revocation_identity(self):
         item = _device(
             status=TCCConfigurationStatus.REVOKED,
