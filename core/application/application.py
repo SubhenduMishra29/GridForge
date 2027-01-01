@@ -11273,9 +11273,34 @@ class Application:
                 return scoped_result("INVALID", (
                     "Temperature MeasurementChannel source does not match the instrument's declared sensor/interface source.",
                 ))
-            return scoped_result("NOT COMMISSIONED", (
-                "No explicit temperature commissioning approval record exists. Physical continuity, calibration and acquisition readiness do not independently authorize Control use.",
-            ))
+            records = tuple(item for item in temperature_service.inventory.commissioning_records
+                            if item.instrument_id == instrument.id and item.measurement_channel_id == channel_id)
+            if not records:
+                return scoped_result("NOT COMMISSIONED", ("No explicit temperature commissioning approval record exists.",))
+            record = records[-1]
+            if record.action != "APPROVED":
+                return scoped_result("NOT COMMISSIONED", ("The latest commissioning record is a revocation.",))
+            if not record.authorization_json:
+                return scoped_result("NOT COMMISSIONED", ("Legacy commissioning record has no trusted provider attestation.",))
+            try:
+                authorization = CommissioningAuthorization(**json.loads(record.authorization_json))
+                _, current_snapshot, current_fingerprint, _ = self._temperature_commissioning_evidence(instrument.id)
+            except (TypeError, ValueError, KeyError, RuntimeError, PermissionError) as exc:
+                return scoped_result("INVALID", (f"Temperature commissioning evidence cannot be revalidated: {exc}",))
+            if (
+                authorization.action != "APPROVE"
+                or authorization.project_id != scope[0]
+                or authorization.scope_type != "temperature_instrument"
+                or authorization.scope_id != instrument.id
+                or authorization.evidence_revision != record.evidence_revision
+                or authorization.evidence_fingerprint != record.evidence_fingerprint
+                or current_fingerprint != record.evidence_fingerprint
+                or authorization.policy_id != record.policy_id
+                or authorization.authenticated_principal_id != record.actor_id
+                or not verify_persisted_commissioning_authorization(self._commissioning_identity_provider, authorization)
+            ):
+                return scoped_result("INVALID", ("Temperature commissioning approval is stale, mismatched, or not verifiable by the organisational provider.",))
+            return scoped_result("QUALIFIED", ())
         service = getattr(self, "protection_configuration_service", None)
         configuration = getattr(service, "configuration", None) if service is not None else None
         if configuration is None:
