@@ -10198,6 +10198,11 @@ class Application:
         channel = measurement_service.get(instrument.measurement_channel_id)
         if channel is None or str(getattr(channel, "id", "")) != instrument.measurement_channel_id:
             raise ValueError("Temperature instrument MeasurementChannel is unavailable or changed identity.")
+        signal_type = getattr(
+            getattr(channel, "signal_type", None), "value", getattr(channel, "signal_type", None)
+        )
+        if signal_type != "TEMPERATURE":
+            raise ValueError("Temperature commissioning requires a TEMPERATURE MeasurementChannel.")
         continuity, diagnostics, route_ids = service.instrument_physical_continuity_status(instrument.id)
         if continuity != "HEALTHY":
             raise ValueError(
@@ -10226,6 +10231,18 @@ class Application:
             None,
         )
         terminal = getattr(channel, "source_terminal", None)
+        if direct:
+            expected_terminals = instrument.sensor_terminals
+        else:
+            interface_model = next(
+                (item for item in service.inventory.interfaces if item.id == instrument.interface_equipment_id),
+                None,
+            )
+            expected_terminals = () if interface_model is None else interface_model.output_terminals
+        if terminal is None or terminal not in expected_terminals:
+            raise ValueError(
+                "MeasurementChannel source terminal does not exactly match the instrument's declared, incarnation-qualified output terminal."
+            )
         sensor_terminals = [
             {
                 "equipment_id": item.equipment_id,
@@ -10295,6 +10312,7 @@ class Application:
                     ),
                     "terminal_role": getattr(terminal, "terminal_role", None),
                     "designation": getattr(terminal, "designation", None),
+                    "terminal_point_id": getattr(terminal, "terminal_point_id", None),
                     "equipment_incarnation_id": getattr(terminal, "equipment_incarnation_id", None),
                 },
             },
