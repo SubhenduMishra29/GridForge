@@ -1224,14 +1224,20 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
         layout.addWidget(self._tcc_summary)
-        self._provider_selector = QComboBox(self)
-        self._provider_selector.setObjectName("ProtectionCoordinationTCCProviderSelector")
-        self._provider_selector.setAccessibleName("TCC coordination provider")
-        self._provider_selector.setAccessibleDescription(
-            "Choose an explicitly registered provider for the multi-device Protection Study TCC projection. No synthetic provider is used."
+        self._provider_policy = QLabel(
+            "Each device curve uses the provider identity fixed by its exact commissioned TCC configuration. "
+            "Draft, revoked, stale and unassociated configurations are excluded.",
+            self,
         )
-        layout.addWidget(self._provider_selector)
-        self._provider_selector.currentIndexChanged.connect(self.refresh)
+        self._provider_policy.setWordWrap(True)
+        _accessible(
+            self._provider_policy,
+            "Commissioned TCC provider policy",
+            "Provider selection is part of each commissioned device configuration; this panel cannot override it. "
+            "Only current commissioned configurations with exact Core and Protection associations can produce curves.",
+            focusable=False,
+        )
+        layout.addWidget(self._provider_policy)
         self._analysis_splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._analysis_splitter.setObjectName("ProtectionCoordinationAnalysisSplitter")
         self._analysis_splitter.setChildrenCollapsible(False)
@@ -1289,7 +1295,6 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
     def refresh(self) -> None:
         if self._disposed:
             return
-        self._refresh_provider_choices()
         self._table.setRowCount(0)
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
@@ -1428,146 +1433,20 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._refresh_coordination_plot(plot_records)
         self._refresh_tcc_provider_coordination(results, project_scope)
 
-    def _refresh_provider_choices(self) -> None:
-        """Refresh registered providers without silently choosing among them."""
-        current = self._provider_selector.currentData()
-        choices: list[tuple[str, str]] = []
-        registry = getattr(self._application, "tcc_provider_registry", None)
-        try:
-            from core.protection.tcc_provider_contract import TCCDeviceFamily
-            descriptors = registry.descriptors() if registry is not None else ()
-            for descriptor in descriptors:
-                if descriptor.available and TCCDeviceFamily.OVERCURRENT_RELAY in descriptor.supported_families:
-                    choices.append((
-                        f"{descriptor.plugin_id} · {descriptor.provider_id} v{descriptor.provider_version}",
-                        descriptor.provider_id,
-                    ))
-        except (AttributeError, RuntimeError, TypeError, ValueError):
-            choices = []
-        self._provider_selector.blockSignals(True)
-        self._provider_selector.clear()
-        self._provider_selector.addItem("Select registered TCC provider…", None)
-        for label, provider_id in sorted(choices, key=lambda item: item[1]):
-            self._provider_selector.addItem(label, provider_id)
-        index = self._provider_selector.findData(current)
-        self._provider_selector.setCurrentIndex(index if index >= 0 else 0)
-        self._provider_selector.blockSignals(False)
-
     def _refresh_tcc_provider_coordination(
         self, results: tuple[Any, ...], project_scope: tuple[str, int]
     ) -> None:
-        """Bind validated provider curves to each current Protection Study result."""
+        """Project only commissioned device configurations through the Application calculation service."""
         if _active_project_scope(self._application) != project_scope:
             return
-        service = getattr(self._application, "tcc_coordination_service", None)
-        curve_reader = getattr(self._application, "read_protection_tcc_curves", None)
-        if service is None or not callable(getattr(service, "build", None)):
+        calculation_service = getattr(self._application, "tcc_calculation_service", None)
+        if calculation_service is None or not callable(getattr(calculation_service, "calculate", None)):
             self._tcc_summary.setText(
-                "TCC coordination service is not registered; provider coordination is unavailable."
+                "Commissioned TCC calculation service is not registered; provider curves are unavailable."
             )
-            return
-        if not callable(curve_reader):
-            self._tcc_summary.setText(
-                "Canonical Protection TCC read models are unavailable; no device curves were inferred."
-            )
-            return
-        provider_id = self._provider_selector.currentData()
-        if not isinstance(provider_id, str) or not provider_id.strip():
-            self._tcc_summary.setText(
-                "Select an available registered TCC provider to calculate provider-backed multi-device curves. "
-                "No built-in or manufacturer characteristic is fabricated."
-            )
-            return
-        registry = getattr(self._application, "tcc_provider_registry", None)
-        if registry is None:
-            self._tcc_summary.setText("Application TCC provider registry is unavailable.")
-            return
-        try:
-            import hashlib
-            from core.application.tcc_coordination import TCCDeviceCurve
-            from core.protection.tcc_provider_contract import (
-                TCCCharacteristicRequest, TCCDeviceFamily, TCCScalarInput, TCCTextInput,
-            )
-            read_models = tuple(curve_reader())
-            configuration_reader = getattr(
-                self._application, "read_protection_function_configurations", None
-            )
-            configurations = tuple(configuration_reader()) if callable(configuration_reader) else ()
-            configuration_by_id = {
-                str(item.element_id): item for item in configurations
-            }
-            curves = []
-            refused = []
-            for item in read_models:
-                model = getattr(item, "curve", None)
-                if model is None:
-                    diagnostic = str(getattr(item, "diagnostic", "")).strip()
-                    if diagnostic:
-                        refused.append(f"{getattr(item, 'element_id', 'unknown')}: {diagnostic}")
-                    continue
-                configuration = configuration_by_id.get(str(item.element_id))
-                target_type = _normalize_action_target_type(getattr(configuration, "action_target_type", None))
-                target_id = getattr(configuration, "action_target_id", None)
-                has_sld_target = (
-                    _is_sld_trip_target_type(target_type)
-                    and isinstance(target_id, str) and bool(target_id.strip())
-                )
-                device_id = str(item.relay_id)
-                fingerprint = "|".join((
-                    project_scope[0], str(project_scope[1]), device_id, str(item.element_id),
-                    str(item.function_code), target_type, str(target_id or ""),
-                    str(model.curve_standard), str(model.curve),
-                    format(float(model.pickup), ".17g"), format(float(model.time_dial), ".17g"),
-                ))
-                attributes = (
-                    TCCTextInput("protection_function_id", str(item.element_id)),
-                    TCCTextInput("ansi_function_code", str(item.function_code)),
-                    TCCTextInput("curve_standard", str(model.curve_standard)),
-                    TCCTextInput("curve_family", str(model.curve)),
-                ) + ((TCCTextInput("sld_equipment_id", target_id.strip()), TCCTextInput("sld_action_target_type", target_type)) if has_sld_target else ())
-                request = TCCCharacteristicRequest(
-                    device_id=device_id,
-                    project_id=project_scope[0],
-                    configuration_revision=hashlib.sha256(fingerprint.encode("utf-8")).hexdigest(),
-                    device_family=TCCDeviceFamily.OVERCURRENT_RELAY,
-                    inputs=(
-                        TCCScalarInput("pickup_current", float(model.pickup), "A"),
-                        TCCScalarInput("time_dial", float(model.time_dial), "1"),
-                    ),
-                    attributes=attributes,
-                )
-                try:
-                    characteristic = registry.calculate(request, provider_id=provider_id)
-                except Exception as exc:
-                    refused.append(
-                        f"{device_id}/{item.element_id}: provider {provider_id} refused the request "
-                        f"({type(exc).__name__}: {exc})."
-                    )
-                    continue
-                breaker_id = (
-                    target_id.strip()
-                    if target_type in {"breaker", "circuit_breaker"}
-                    and isinstance(target_id, str) and target_id.strip()
-                    else None
-                )
-                curves.append(TCCDeviceCurve(
-                    device_id=device_id,
-                    device_family=TCCDeviceFamily.OVERCURRENT_RELAY,
-                    characteristic=characteristic,
-                    function_id=str(item.element_id),
-                    breaker_id=breaker_id,
-                    equipment_id=target_id.strip() if has_sld_target else None,
-                ))
-        except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
-            if _active_project_scope(self._application) == project_scope:
-                self._tcc_summary.setText(
-                    f"TCC provider projection refused: {type(exc).__name__}: {exc}"
-                )
-            return
-        if _active_project_scope(self._application) != project_scope:
             return
 
-        eligible = [
+        eligible = tuple(
             item for item in results
             if str(getattr(item, "study_type", "")).strip().lower() == "protection"
             and str(getattr(item, "project_id", "")) == project_scope[0]
@@ -1576,31 +1455,28 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             and bool(getattr(item, "evidence_eligible", False))
             and str(getattr(item, "status", "")).strip().lower() == "completed"
             and str(getattr(item, "study_id", "")) not in self._in_progress_study_ids
-        ]
+        )
         if not eligible:
             self._tcc_summary.setText(
-                "No current, completed and evidence-eligible Protection Study is available for TCC binding."
-            )
-            return
-        if not curves:
-            detail = " ".join(refused[:3])
-            self._tcc_summary.setText(
-                f"No validated curves were returned by provider {provider_id}; TCC coordination fails closed. "
-                + detail
+                "No current, completed and evidence-eligible Protection Study is available for commissioned TCC calculation."
             )
             return
 
-        summaries = []
+        summaries: list[str] = []
         for result in eligible:
             study = getattr(result, "value", None)
             try:
-                snapshot = service.build(study, tuple(curves))
-            except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                snapshot = calculation_service.calculate(study)
+            except Exception as exc:
+                if _active_project_scope(self._application) != project_scope:
+                    return
                 summaries.append(
                     f"{str(getattr(result, 'study_id', 'study'))[:8]}: REFUSED — "
                     f"{type(exc).__name__}: {exc}"
                 )
                 continue
+            if _active_project_scope(self._application) != project_scope:
+                return
             binding = snapshot.binding
             if (
                 binding.project_id != project_scope[0]
@@ -1608,32 +1484,36 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             ):
                 summaries.append(
                     f"{str(getattr(result, 'study_id', 'study'))[:8]}: REFUSED — "
-                    "TCC snapshot identity does not match the published Study result."
+                    "TCC snapshot identity does not match the published Protection Study result."
                 )
                 continue
+
             self._overlay_tcc_provider_curves(
                 snapshot, study_label=str(binding.study_id)[:8]
             )
             state = (
-                f"{len(snapshot.curves)} provider curve(s), {len(snapshot.grades)} "
-                f"authoritative grade(s), model revision {binding.model_revision}, "
+                f"{len(snapshot.curves)} commissioned device curve(s), "
+                f"{len(snapshot.grades)} authoritative coordination grade(s), "
+                f"model revision {binding.model_revision}, "
                 f"topology revision {binding.topology_revision}"
             )
             diagnostics = tuple(snapshot.diagnostics)
             summaries.append(
                 f"{str(binding.study_id)[:8]}: {state}."
                 + (
-                    (" Diagnostics: " + " | ".join(diagnostics))
+                    " Diagnostics: " + " | ".join(diagnostics)
                     if diagnostics
-                    else " No coordination diagnostics; breaker evidence is assessed only where an explicit breaker association exists."
+                    else " No coordination diagnostics were reported."
                 )
             )
+
         if _active_project_scope(self._application) == project_scope:
-            suffix = (
-                " Curve refusals: " + " | ".join(refused[:3])
-                if refused else ""
+            self._tcc_summary.setText(
+                "Commissioned TCC calculation — "
+                + " ".join(summaries)
+                + " Only exact commissioned configurations and their recorded provider/evidence identities were used; "
+                "draft or revoked configurations were not executed."
             )
-            self._tcc_summary.setText("TCC provider coordination — " + " ".join(summaries) + suffix)
 
     def _overlay_tcc_provider_curves(self, snapshot: Any, *, study_label: str) -> None:
         """Overlay exact provider samples on the shared log-current/log-time plot."""
