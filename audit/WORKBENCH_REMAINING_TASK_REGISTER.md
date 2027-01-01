@@ -4937,3 +4937,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 - [x] Reconciled first/second toolbar action placement: global Undo, Redo and Delete remain on the first global command row; duplicate SLD-contextual copies were removed from the second workspace-tools row.
 - [ ] Final toolbar ordering/spacing still requires comparison against all 57 reference images and GUI acceptance.
+
+
+### WB-115 implementation checkpoint — provider selection, envelopes and SLD linking — 2027-01-01
+
+- [x] Added explicit registered-provider selection to the existing Protection TCC panel for providers declaring overcurrent-relay support.
+- [x] Routed selected relay TCC calculation through the Application-owned TCCProviderRegistry with project/activation scope, relay/function identity, deterministic configuration fingerprint, ANSI/curve metadata and validated scalar/text inputs.
+- [x] Replaced the multi-device panel's synthetic placeholder provider result with explicit registry selection and provider calculation; provider refusal is visible and fail-closed.
+- [x] Rendered validated provider operating-time bands as logarithmic area envelopes and added minimum/maximum timing columns to the sample table, CSV and HTML report.
+- [x] Added provider evidence IDs to curve labels and explicit SLD equipment identity to requests/coordination curves when the Protection action-target association exists.
+- [x] Added atomic linked SLD NODE / Protection selection and exact action-target resolution; no fuzzy or guessed association is used.
+- [ ] Implement provider selection/input contracts for fuse, breaker/trip-unit, recloser, motor and transformer device families; do not synthesize curves for missing providers.
+- [ ] Define broader authoritative equipment-to-relay association for protected objects where no explicit trip action target or exact shared identity exists.
+- [ ] Supply and validate real manufacturer provider implementations/publication data; catalogue metadata alone does not authenticate source curves.
+- [ ] Run focused tests, GUI/event-loop, visual, numerical and engineering acceptance when authorized.
+- **Disposition:** source implementation fetched back; acceptance pending. See `audit/WB115_TCC_PROVIDER_SELECTION_ENVELOPE_SLD_SYNC_2027-01-01.md`.
