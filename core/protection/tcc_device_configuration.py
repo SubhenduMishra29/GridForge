@@ -148,6 +148,8 @@ class TCCDeviceConfiguration:
     prepared_by: str | None = None
     commissioned_by: str | None = None
     commissioning_record_id: str | None = None
+    revoked_by: str | None = None
+    revocation_record_id: str | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -186,13 +188,13 @@ class TCCDeviceConfiguration:
         for item in inputs:
             if not set(item.evidence_ids).issubset(available_evidence):
                 raise ValueError(f"TCC input {item.name!r} references evidence absent from this configuration.")
-        for field_name in ("prepared_by", "commissioned_by", "commissioning_record_id"):
+        for field_name in ("prepared_by", "commissioned_by", "commissioning_record_id", "revoked_by", "revocation_record_id"):
             value = getattr(self, field_name)
             if value is not None:
                 object.__setattr__(self, field_name, _text(value, field_name))
-        if self.status is TCCConfigurationStatus.COMMISSIONED:
+        if self.status in {TCCConfigurationStatus.COMMISSIONED, TCCConfigurationStatus.REVOKED}:
             if not self.commissioned_by or not self.commissioning_record_id:
-                raise ValueError("Commissioned TCC configuration requires engineer and commissioning-record identity.")
+                raise ValueError("Commissioned/revoked TCC configuration requires engineer and commissioning-record identity.")
             if not any(
                 item.source_kind in {
                     TCCInputSourceKind.MANUFACTURER_PUBLICATION,
@@ -201,9 +203,14 @@ class TCCDeviceConfiguration:
                 }
                 for item in evidence
             ):
-                raise ValueError("Commissioned TCC configuration requires manufacturer, standard, or commissioning-test evidence.")
+                raise ValueError("Commissioned/revoked TCC configuration requires manufacturer, standard, or commissioning-test evidence.")
         elif self.commissioned_by is not None or self.commissioning_record_id is not None:
-            raise ValueError("Only commissioned TCC configuration may carry commissioning disposition fields.")
+            raise ValueError("Draft TCC configuration cannot carry commissioning disposition fields.")
+        if self.status is TCCConfigurationStatus.REVOKED:
+            if not self.revoked_by or not self.revocation_record_id:
+                raise ValueError("Revoked TCC configuration requires revoking engineer and revocation-record identity.")
+        elif self.revoked_by is not None or self.revocation_record_id is not None:
+            raise ValueError("Only revoked TCC configuration may carry revocation disposition fields.")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -217,6 +224,7 @@ class TCCDeviceConfiguration:
             "evidence": [item.to_dict() for item in self.evidence], "status": self.status.value,
             "prepared_by": self.prepared_by, "commissioned_by": self.commissioned_by,
             "commissioning_record_id": self.commissioning_record_id,
+            "revoked_by": self.revoked_by, "revocation_record_id": self.revocation_record_id,
         }
 
     @classmethod
@@ -235,6 +243,7 @@ class TCCDeviceConfiguration:
             status=TCCConfigurationStatus(data.get("status", "draft")),
             prepared_by=data.get("prepared_by"), commissioned_by=data.get("commissioned_by"),
             commissioning_record_id=data.get("commissioning_record_id"),
+            revoked_by=data.get("revoked_by"), revocation_record_id=data.get("revocation_record_id"),
         )
 
 
