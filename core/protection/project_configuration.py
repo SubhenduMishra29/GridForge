@@ -11,6 +11,8 @@ from threading import RLock
 from types import MappingProxyType
 from typing import Any, Mapping
 
+from core.model.endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
+
 from .protection_measurement_binding import ProtectionMeasurementBinding
 from .residual_current import ResidualCurrentInputConfiguration
 
@@ -385,6 +387,7 @@ class ProtectionZoneConfiguration:
     enabled: bool = False
     commissioned: bool = False
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    feeder_root_endpoint: EndpointReference | None = None
 
     def __post_init__(self) -> None:
         for name in ("zone_id", "project_id", "protected_object_id"):
@@ -402,6 +405,13 @@ class ProtectionZoneConfiguration:
             if len(set(values)) != len(values):
                 raise ValueError(f"{name} cannot contain duplicate identities.")
             object.__setattr__(self, name, values)
+        if self.feeder_root_endpoint is not None:
+            if not isinstance(self.feeder_root_endpoint, EndpointReference):
+                raise TypeError("feeder_root_endpoint must be a canonical EndpointReference or None.")
+            if not self.feeder_root_endpoint.is_terminal:
+                raise ValueError("feeder_root_endpoint must identify an equipment terminal, not a Bus attachment.")
+        if self.commissioned and self.feeder_root_endpoint is None:
+            raise ValueError("A commissioned protection zone requires an explicitly authored feeder-root terminal endpoint.")
         if not self.relay_ids or not self.protection_element_ids:
             raise ValueError("A protection zone requires at least one relay and one configured protection element.")
         if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
@@ -435,6 +445,10 @@ class ProtectionZoneConfiguration:
             "enabled": self.enabled,
             "commissioned": self.commissioned,
             "metadata": _thaw_value(self.metadata),
+            "feeder_root_endpoint": (
+                dict(self.feeder_root_endpoint.to_mapping())
+                if self.feeder_root_endpoint is not None else None
+            ),
         }
 
     @classmethod
@@ -454,7 +468,24 @@ class ProtectionZoneConfiguration:
             enabled=data.get("enabled", False),
             commissioned=data.get("commissioned", False),
             metadata=dict(data.get("metadata") or {}),
+            feeder_root_endpoint=(
+                _endpoint_reference_from_mapping(data["feeder_root_endpoint"])
+                if data.get("feeder_root_endpoint") is not None else None
+            ),
         )
+
+
+def _endpoint_reference_from_mapping(data: Mapping[str, Any]) -> EndpointReference:
+    if not isinstance(data, Mapping):
+        raise TypeError("feeder_root_endpoint must be a canonical endpoint mapping.")
+    kind = EndpointReferenceKind(data["kind"])
+    if kind is not EndpointReferenceKind.TERMINAL:
+        raise ValueError("feeder_root_endpoint must identify a terminal endpoint.")
+    return EndpointReference.terminal(
+        equipment_type=EquipmentType(data["equipment_type"]),
+        equipment_id=data["object_id"],
+        terminal_role=data["terminal_role"],
+    )
 
 
 @dataclass(frozen=True, slots=True)
