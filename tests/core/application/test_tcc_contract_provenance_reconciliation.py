@@ -102,6 +102,17 @@ class _EchoProvider:
         )
 
 
+def _descriptor(provider):
+    return TCCProviderDescriptor(
+        provider_id=provider.provider_id, provider_version=provider.provider_version,
+        plugin_id="plugin.test", supported_families=provider.supported_families,
+        input_contracts=(TCCProviderFamilyInputContract(
+            TCCDeviceFamily.BREAKER,
+            (TCCProviderInputDefinition("rated_current", "Rated current", "A"),),
+        ),),
+    )
+
+
 def _request():
     return TCCCharacteristicRequest(
         device_id="breaker-1", project_id="project-1", configuration_revision="7",
@@ -114,13 +125,7 @@ def _request():
 def test_registry_requires_exact_request_result_identity_and_characteristic():
     registry = TCCProviderRegistry()
     provider = _EchoProvider()
-    registry.register(
-        TCCProviderDescriptor(
-            provider_id=provider.provider_id, provider_version=provider.provider_version,
-            plugin_id="plugin.test", supported_families=provider.supported_families,
-        ),
-        lambda: provider,
-    )
+    registry.register(_descriptor(provider), lambda: provider)
     result = registry.calculate(_request(), provider_id=provider.provider_id)
     assert result.request_identity == _request().identity
     assert result.characteristic_id == "curve-A"
