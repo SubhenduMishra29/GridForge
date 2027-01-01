@@ -24,3 +24,10 @@ Date: 2027-01-01
 ## Verification
 - No tests, imports, compilation, lint/type checks, CI, runtime, GUI, numerical or engineering acceptance checks were run.
 - No claim of runtime correctness or merged root integration is made.
+
+
+## 2027-01-01 integration correction
+- The commissioned-only calculation service is now registered in the Application composition root and receives the canonical TCC configuration service, Application-owned provider registry, exact active-project scope provider, Core/Protection association validator and breaker timing evidence service.
+- The Protection TCC panel has not yet been switched to invoke this service; UI/read-projection wiring remains open. Draft configurations remain non-executable.
+- Generic characteristics may omit manufacturer/model/catalogue revision as a complete tuple; when catalogue identity is present, provider evidence manufacturer/model must match it. Exact characteristic identity and linked source-evidence IDs remain mandatory.
+- Source-only fetch-back; tests/imports/compilation/CI/runtime/GUI/numerical acceptance not run.
