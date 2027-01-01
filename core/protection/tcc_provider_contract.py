@@ -57,6 +57,10 @@ class TCCCharacteristicRequest:
     configuration_revision: str
     device_family: TCCDeviceFamily
     inputs: tuple[TCCScalarInput, ...]
+    manufacturer: str | None = None
+    equipment_model: str | None = None
+    characteristic_id: str | None = None
+    catalogue_revision: str | None = None
 
     def __post_init__(self) -> None:
         for field in ("device_id", "project_id", "configuration_revision"):
@@ -72,6 +76,17 @@ class TCCCharacteristicRequest:
         if len(names) != len(set(names)):
             raise ValueError("provider input names must be unique.")
         object.__setattr__(self, "inputs", values)
+        identity_fields = ("manufacturer", "equipment_model", "characteristic_id", "catalogue_revision")
+        for field in identity_fields:
+            value = getattr(self, field)
+            if value is not None:
+                object.__setattr__(self, field, _required_text(value, field))
+        supplied = tuple(getattr(self, field) is not None for field in identity_fields)
+        if any(supplied) and not all(supplied):
+            raise ValueError(
+                "manufacturer, equipment_model, characteristic_id and catalogue_revision "
+                "must be supplied together."
+            )
 
 
 @dataclass(frozen=True, slots=True)
