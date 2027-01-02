@@ -525,6 +525,22 @@ class _ProjectSchema14To15(ProjectMigration):
         return result
 
 
+class _ProjectSchema15To16(ProjectMigration):
+    source_schema = 15
+    target_schema = 16
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 15-to-16 received a non-schema-15 payload.")
+        if "panel_designs" in result:
+            raise ProjectMigrationError("Project schema 15 cannot already contain panel_designs.")
+        # Historical drawing geometry is not a source of physical panel placement.
+        result["panel_designs"] = []
+        result["schema"] = self.target_schema
+        return result
+
+
 class SLDMigrationError(ProjectMigrationError):
     """Raised when an historical SLD representation cannot be migrated."""
 
@@ -1340,6 +1356,7 @@ class ProjectPersistenceMigration:
         12: _ProjectSchema12To13(),
         13: _ProjectSchema13To14(),
         14: _ProjectSchema14To15(),
+        15: _ProjectSchema15To16(),
     }
     _sld_steps: dict[int, SLDMigration] = {
         1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4(), 4: _SLDSchema4To5()
@@ -1376,6 +1393,7 @@ class ProjectPersistenceMigration:
         current.setdefault("study_cases", [])
         current.setdefault("ct_transient_models", [])
         current.setdefault("engineering_reports", [])
+        current.setdefault("panel_designs", [])
         metadata = current.get("project")
         if not isinstance(metadata, Mapping):
             raise ProjectMigrationError("Canonical project metadata is required for TCC configuration migration.")
