@@ -50,6 +50,7 @@ class StudyCaseRow:
     current: bool = True
     message: str = ""
     details: tuple[str, ...] = ()
+    case_available: bool = True
 
 
 def _flatten_result_value(
