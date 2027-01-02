@@ -5897,3 +5897,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Preserve archive integrity verification as a prerequisite for numerical comparison; unverified/invalid archive records fail closed.
 - [x] Retain explicit same-generation/cross-generation scope and provenance diagnostics; do not relabel historical evidence.
 - **Disposition:** WB-145 remains PARTIAL. Audit: `audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md`. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/archive mutation/save-reopen/keyboard/screen-reader/numerical/engineering checks.
+
+
+### 2027-01-02 — WB-145 Study comparison report catalogue lineage
+- [x] Add an immutable Studies report builder for an exact Application Study comparison read model.
+- [x] Preserve both live/archive execution IDs, Study IDs, original activation generations, source revisions, archive record IDs/saved timestamps/integrity, eligibility and draft/case provenance.
+- [x] Preserve comparison scope, compatibility, numerical deltas, exact-grid transient signals, semantic event matches, discontinuity deltas, transformer earth-return evidence and diagnostics.
+- [x] Publish via Application into the existing EngineeringReportDocument catalogue and expose an accessible Reports Comparison action for the exact displayed pair.
+- [x] Re-resolve exact IDs through Application on publication; source revision is package-eligible only when comparison is compatible and both source revisions equal the current project revision.
+- [x] Reuse the existing Study execution/archive lineage extraction in EngineeringReportPackage; no parallel lineage store.
+- **Disposition:** WB-145 remains PARTIAL for genuinely managed long-running progress/cancel where required, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation. Audit: `audit/WB-145_STUDY_COMPARISON_REPORT_CATALOG_LINEAGE_2027-01-02.md`. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/archive mutation/keyboard/screen-reader/numerical/engineering checks.

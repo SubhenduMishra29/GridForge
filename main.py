@@ -3843,7 +3843,7 @@ def _build_application_impl(
         ),
     ); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel)
     resources["validation_projection"] = validation_projection
-     study_projection = StudyProjection(
+    study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
         result_changed=_update_study_result_overlay,
