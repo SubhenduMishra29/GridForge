@@ -2929,7 +2929,12 @@ def create_application(
         if token.cancelled:
             return None
         analysis = ShortCircuitAnalysis.from_prepared(prepared)
-        result = analysis.run()
+        try:
+            result = analysis.run(cancellation_token=token)
+        except InterruptedError:
+            if token.cancelled:
+                return None
+            raise
         if token.cancelled:
             return None
         if not result.success:
