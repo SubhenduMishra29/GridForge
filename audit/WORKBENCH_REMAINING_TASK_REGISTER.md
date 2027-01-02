@@ -5757,3 +5757,6 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - **Still open:** Drawing Register workspace and bounded DXF lifecycle completion; 2D panel/cubicle GA aggregate/editor/clearance rules/persistence; explicit declared installed cable-run schedule inputs; deterministic, revisioned equipment/cable-core/termination QTO; project persistence/export/acceptance. V3 3D plant/tray routing remains separate.
 
 **Verification boundary:** source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical, hardware, accessibility or engineering acceptance checks were run. PR #2022 remains open/Draft/unmerged; no merge/closure performed.
+
+
+**WB-142 follow-up hardening:** persisted transformer bindings are now revalidated on candidate project activation and before project save against the exact active Core Network, MeasurementChannels and ProjectInstrumentationCollection. Invalid/stale binding references fail closed within lifecycle rollback; telemetry-point and Core-channel identities are unique project-wide.
