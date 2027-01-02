@@ -810,7 +810,9 @@ class PhaseDomainShortCircuitSolver:
                 [c, np.zeros((len(constraints), len(constraints)), dtype=complex)],
             ])
             augmented_rhs = np.concatenate((rhs, np.asarray(constraint_values, dtype=complex)))
+            check_cancelled()
             augmented_solution = np.linalg.solve(saddle, augmented_rhs)
+            check_cancelled()
             solution = augmented_solution[:solve_size]
             multipliers = augmented_solution[solve_size:]
             constraint_reaction = c.conjugate().T @ multipliers
@@ -905,6 +907,7 @@ class PhaseDomainShortCircuitSolver:
             connection_currents[edge.connection_id] = delta / edge.impedance_ohm
 
         source_return_reconciliation = _reconcile_source_returns(case, source_currents, connection_currents)
+        check_cancelled()
 
         conductor_records: dict[str, ShortCircuitConductorCurrent] = {}
         check_cancelled()
