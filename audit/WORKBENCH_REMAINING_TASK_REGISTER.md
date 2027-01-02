@@ -5809,3 +5809,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 
 ### Panda contribution scan — 2027-01-02
 - Panda fork `pandaraseswari03-collab/GridForge` currently has no open pull requests. Its default branch's latest commit is a 2026-12-27 revert of an accidental Drawing Manager edit; the additional visible branches are dated work from 2026-12-19 through 2026-12-27, not new current-head contributions. The `fix/project-transition-clean-cancel` branch head is dated 2026-12-19 and concerns PanelsPlugin failed-init observer teardown. No new Panda code was overlaid in this pass; preserve its branch history and continue a branch-specific overlap audit before any future cherry-pick.
+
+
+## 2027-01-02 — CAD-05 Drawing Manager DWG readiness report
+
+- [x] Extend the existing non-mutating readiness inspector to surface missing ODA executable path, empty/unreviewed symbol registry, missing host plan-builder, missing SLD/Control transforms and missing Control symbol mapping.
+- [x] Expose **DWG Readiness…** in the existing Drawing Manager using canonical Application-host configuration; keep it available independently of project activation.
+- [x] Preserve the existing DWG export and recovery workflows; no second CAD pipeline, default engineering mapping or inferred coordinate transform.
+- [ ] Validate actual ODA deployment/launch/conversion and complete reviewed symbol catalogue.
+- [ ] Validate Control mapping coverage against every supported active component type and approved coordinate-frame semantics.
+- [ ] Complete Drawing Register publication/recovery, independent CAD interoperability and Blender downstream acceptance.
+- **Boundary:** the readiness report confirms configuration presence only; it does not prove executable operation, catalogue completeness, CAD interoperability or engineering acceptance. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/ODA/filesystem/persistence/Blender/engineering checks.
