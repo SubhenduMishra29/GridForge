@@ -187,6 +187,8 @@ class PanelDesignService:
             raise ValueError("Panel Designs must be retired, not physically removed.")
         for panel_id, old in old_by_id.items():
             new = new_by_id[panel_id]
+            if new == old:
+                continue
             if new.revision != old.revision + 1:
                 raise ValueError(f"Panel Design {panel_id!r} must advance exactly one revision.")
             if old.lifecycle_status == "RETIRED":
