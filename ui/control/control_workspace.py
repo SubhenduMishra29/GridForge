@@ -1849,6 +1849,7 @@ class ControlWorkspace(QWidget):
                     ),
                 ),
                 ("Control interaction state", self._interaction.clear_project_state),
+                ("Control Inspector event subscriptions", self._inspector.dispose),
                 ("Control zoom listener", lambda: self._view.navigation_controller.remove_zoom_changed_listener(self._zoom_changed_listener)),
                 ("Control view", self._view.dispose),
                 ("Control FBD view", self._fbd_editor.dispose),
