@@ -914,7 +914,7 @@ class StudyCasesPanelWidget(QWidget):
         case_available = bool(getattr(selected_row, "case_available", True)) if selected_row is not None else False
         idle = (
             selected_row is not None
-            and str(getattr(selected_row, "status", "")).strip().lower() not in {"queued", "started", "running"}
+            and str(getattr(selected_row, "status", "")).strip().lower() not in {"queued", "started", "running", "cancelling", "cancellation_requested"}
         )
         self._edit_selected.setEnabled(
             self._study_mode_enabled
@@ -939,6 +939,7 @@ class StudyCasesPanelWidget(QWidget):
             study_id is None
             or row is None
             or not bool(getattr(row, "case_available", True))
+            or str(getattr(row, "status", "")).strip().lower() in {"queued", "started", "running", "cancelling", "cancellation_requested"}
             or not callable(self._delete_handler)
         ):
             self._authoring_feedback.setText("Select an available, non-running Study Case and ensure the Application deletion service is configured.")
