@@ -25,6 +25,7 @@ from plugins.dwg_export import (
     DrawingPlan,
     SymbolProfile,
     compose_dwg_export_workflow,
+    inspect_dwg_host_readiness,
 )
 from plugins.motor_dynamics.plugin import MotorDynamicsPlugin
 from plugins.generator_dynamics.solver_plugin import GeneratorSolverProviderPlugin
@@ -2370,6 +2371,10 @@ def _build_application_impl(
             gridforge_application,
             source_document_navigation_handler=_open_drawing_source_document,
             export_handler=_configured_dwg_export_handler(),
+            readiness_handler=lambda: inspect_dwg_host_readiness(
+                resources.get("dwg_export_configuration"),
+                resources.get("dwg_plan_builder_factory"),
+            ),
             parent=window,
         )
         dialog.exec()
