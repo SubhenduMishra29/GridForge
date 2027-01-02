@@ -38,6 +38,93 @@ class ControlDrawingLayout:
         object.__setattr__(self, "origin", (float(self.origin[0]), float(self.origin[1])))
 
 
+@dataclass(frozen=True, slots=True)
+class ControlSymbolMappingCoverage:
+    """Complete mapping evidence for the component types in one Control snapshot."""
+
+    component_types: tuple[str, ...]
+    missing_component_types: tuple[str, ...]
+    unused_mapping_types: tuple[str, ...]
+    unresolved_symbols: tuple[str, ...]
+    missing_port_anchors: tuple[str, ...]
+
+    @property
+    def complete(self) -> bool:
+        return not (
+            self.missing_component_types
+            or self.unresolved_symbols
+            or self.missing_port_anchors
+        )
+
+
+def inspect_control_symbol_mapping(
+    read_model: ControlProgramReadModel,
+    registry: SymbolRegistry,
+    symbol_ids: Mapping[str, str],
+    profile: SymbolProfile,
+) -> ControlSymbolMappingCoverage:
+    """Check every used Control type, symbol definition and required port anchor.
+
+    This is a pure preflight over the exact Application read model supplied to
+    the export builder. It never consults UI canvas state or invents mappings.
+    """
+    if not isinstance(read_model, ControlProgramReadModel):
+        raise TypeError("read_model must be a ControlProgramReadModel")
+    if not isinstance(registry, SymbolRegistry):
+        raise TypeError("registry must be a DWG SymbolRegistry")
+    if not isinstance(symbol_ids, Mapping):
+        raise TypeError("symbol_ids must be an explicit mapping")
+    try:
+        selected_profile = (
+            profile if isinstance(profile, SymbolProfile) else SymbolProfile(profile)
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError("profile must be ansi_ieee or iec_60617") from exc
+
+    normalized: dict[str, str] = {}
+    for component_type, symbol_id in symbol_ids.items():
+        if (
+            not isinstance(component_type, str) or not component_type.strip()
+            or not isinstance(symbol_id, str) or not symbol_id.strip()
+        ):
+            raise ValueError("Control symbol mappings require non-empty string types and symbol IDs")
+        normalized[component_type.strip()] = symbol_id.strip()
+    if len(normalized) != len(symbol_ids):
+        raise ValueError("Control symbol mapping component types must be unique after normalization")
+
+    used_types = tuple(sorted({component.component_type for component in read_model.components}))
+    missing_types = tuple(item for item in used_types if item not in normalized)
+    unused_types = tuple(sorted(set(normalized).difference(used_types)))
+    unresolved: list[str] = []
+    missing_anchors: list[str] = []
+
+    required_by_type: dict[str, set[str]] = {}
+    for component in read_model.components:
+        required = required_by_type.setdefault(component.component_type, set())
+        required.update(f"input:{name}" for name in component.inputs)
+        required.update(f"output:{name}" for name in component.outputs)
+
+    for component_type in used_types:
+        symbol_id = normalized.get(component_type)
+        if symbol_id is None:
+            continue
+        try:
+            definition = registry.resolve(symbol_id, selected_profile)
+        except (KeyError, ValueError) as exc:
+            unresolved.append(f"{component_type} -> {symbol_id}: {exc}")
+            continue
+        for anchor in sorted(required_by_type.get(component_type, set()).difference(definition.terminal_anchors)):
+            missing_anchors.append(f"{component_type} -> {symbol_id}: {anchor}")
+
+    return ControlSymbolMappingCoverage(
+        component_types=used_types,
+        missing_component_types=missing_types,
+        unused_mapping_types=unused_types,
+        unresolved_symbols=tuple(unresolved),
+        missing_port_anchors=tuple(missing_anchors),
+    )
+
+
 class ControlDrawingEntityBuilder:
     """Translate persisted rung order, component positions and signal links."""
 
@@ -86,7 +173,31 @@ class ControlDrawingEntityBuilder:
         if len(components) != len(read_model.components):
             raise ValueError("Control read model contains duplicate component identities")
 
-        positions: dict[str, tuple[float, float]] = {}
+        coverage = inspect_control_symbol_mapping(
+            read_model, self._registry, self._symbol_ids, profile,
+        )
+        if not coverage.complete:
+            problems: list[str] = []
+            if coverage.missing_component_types:
+                problems.append(
+                    "No explicit Control symbol mapping for component types: "
+                    + ", ".join(coverage.missing_component_types)
+                )
+            if coverage.unresolved_symbols:
+                problems.append(
+                    "Control symbol definitions unavailable or unreviewed: "
+                    + "; ".join(coverage.unresolved_symbols)
+                )
+            if coverage.missing_port_anchors:
+                problems.append(
+                    "Control symbols lack required port anchors: "
+                    + "; ".join(coverage.missing_port_anchors)
+                )
+            raise ValueError(
+                "Control symbol mapping coverage is incomplete: " + " | ".join(problems)
+            )
+
+        positions: dict[str, tuple[float, float]] = []
         anchors: dict[tuple[str, str, str], tuple[float, float]] = {}
         entities: list[DrawingEntity] = []
         ox, oy = self._layout.origin
@@ -227,4 +338,4 @@ class ControlDrawingEntityBuilder:
         return tuple(sorted(entities, key=lambda item: item.entity_id))
 
 
-__all__ = ["ControlDrawingLayout", "ControlDrawingEntityBuilder"]
+__all__ = [\n    "ControlDrawingLayout",\n    "ControlSymbolMappingCoverage",\n    "inspect_control_symbol_mapping",\n    "ControlDrawingEntityBuilder",\n]
