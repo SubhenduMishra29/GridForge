@@ -1804,11 +1804,12 @@ class Application:
         if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
             return ()
         generation = lifecycle.activation_generation
-        return tuple(
-            case for case in self._study_cases.values()
-            if case.project_id == context.project_id
-            and case.activation_generation == generation
-        )
+        with self._execution_lock:
+            return tuple(
+                case for case in self._study_cases.values()
+                if case.project_id == context.project_id
+                and case.activation_generation == generation
+            )
 
     def create_study_case(
         self,
