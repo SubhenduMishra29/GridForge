@@ -166,7 +166,8 @@ class DrawingManagerDialog(QDialog):
         self._remove_button.setEnabled(False)
         self._export_button.setEnabled(False)
         self._recover_button.setEnabled(False)
-        self._readiness_button.setEnabled(False)
+        # Readiness describes host deployment inputs, not the captured project.
+        self._readiness_button.setEnabled(True)
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
 
