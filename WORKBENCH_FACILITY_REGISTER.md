@@ -1271,3 +1271,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - Repository inventory: 45 open PRs total (including #2022). The current reconciliation tranche selectively addressed WB-129/#2257, WB-131/#2259, consolidated WB-136/#2256, and the source-safe transformer monitoring / Study Cases subset of Madhuri #2226. WB-130/#2258 and earlier WB-136 drafts remain open with explicit overlap/supersession comments; no source PR was merged or closed.
 - Remaining open PRs are not all reconciled by this tranche. Continue with lifecycle/editor ownership (#2203), transformer 87T cluster, other staged Madhuri contributions, and remaining source PRs; defer tests-only PRs to the separately authorized test tranche.
 - Source-only: no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance performed.
+
+
+## #2022 mainline ancestry reconciliation — completed 2027-01-02
+- Merged the current `main` tip `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c` into the balance branch with merge commit `4026cd65f8e0b483d6141b1e282ee3f112f74e8c`; first parent is the prior #2022 head `44444099d59e9cd58c210908d9ac55145af39fcb`, second parent is `main`.
+- This was a tree-preserving ancestry merge: the #2022 tree was retained unchanged. The richer A3.19 projection audit (equipment-local display index separate from physical terminal-block numbering, canonical endpoint identity) and the branch's TCC settings dialog remain present. The latter was deliberately retained because #2022 already includes its consuming Protection UI integration; main's final commit had removed the dialog.
+- Fetch-back compare now reports 3,056 ahead / **0 behind** `main`, with merge base equal to main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. The previous three-commits-behind note is superseded.
+- PR #2022 remains open/Draft and GitHub still reports `mergeable=false`; zero ancestry lag does not mean this 492-file, 3,056-commit continuation is ready to merge or accepted. Further scope/staleness review remains necessary.
