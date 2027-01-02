@@ -110,7 +110,7 @@ def test_control_builder_fails_closed_for_unmapped_component_type() -> None:
 
 def test_control_builder_fails_closed_when_symbol_lacks_port_anchor() -> None:
     builder = ControlDrawingEntityBuilder(
-        _registry(omit_target_input=True),
+        _registry(omit_coil_input=True),
         symbol_ids={"normally_open_contact": "control.contact", "coil": "control.coil"},
     )
     with pytest.raises(ValueError, match="lacks required port anchors"):
