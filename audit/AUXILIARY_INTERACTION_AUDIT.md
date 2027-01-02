@@ -404,3 +404,19 @@ Source findings recorded. No production source changed. No tests, imports, compi
 - Transient playback failures across start, pause, stop, step, seek, rate change and timer advance now stop the playback session and report an actionable persistent status with technical detail in the tooltip. The selected result is retained; failure does not silently erase result context.
 - Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks were run.
 - Still open: status message ownership/priority, Reports preview/generation/progress/cancel/export lifecycle, cross-workspace diagnostic routing, and actual accessibility/GUI acceptance.
+
+
+## Pass 10 — Engineering Reports preview, generation and export lifecycle (2027-01-02)
+
+**Earlier finding correction:** the 2026-12-28/31 note that no complete Reports UI/controller path had been located is superseded by the traced existing `ReportsWorkspaceView` + `ControlSurfaceHost` + Application report facade. The current gap was not absence of a report path, but incomplete user-facing lifecycle feedback/preview and duplicate modal reporting.
+
+**Source corrections:**
+- Added an accessible persistent Reports operation-status surface and read-only selected-document preview for discipline/title, project/activation, source identity/revision, section status, record counts and diagnostics.
+- Catalog read failures now remain distinguishable from an empty/populated catalog and expose technical detail without treating a failed refresh as successful.
+- Guarded SLD/Study generation, individual report export and four-discipline package actions. Handler failures report through the persistent status surface; generation refreshes the catalog once on success.
+- Host export reports cancellation, atomic publication failure and exact successful destination through the Reports status surface. Removed duplicate modal error/success notices from the engineering-report-specific host methods; same-directory staging and atomic replacement remain intact.
+- Added accessible action names/descriptions for report generation/export/package controls.
+
+**Remaining:** synchronous generation/export has no true progress/cancel contract; no stale-source-vs-active-revision warning; report pagination/print/PDF not implemented; package incompatibility remains Application validation and needs clear typed UI projection; full archive/comparison and Protection Breaker-current/Zone + TCC tolerance report integration remain open. Keyboard/screen-reader and GUI acceptance pending.
+
+**Verification:** exact source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks.
