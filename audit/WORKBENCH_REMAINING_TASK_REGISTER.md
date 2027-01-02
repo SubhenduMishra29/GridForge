@@ -5525,3 +5525,17 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Next:** complete transformer profile/catalogue and source-installation lifecycle through Application-owned commands/read models, then adapter health and qualified MeasurementChannel provisioning.
 
 - WB-142 follow-up: Application publication rejects a snapshot unless its equipment ID resolves to exactly one active Core Transformer in the active Network.
+
+
+## 2027-01-02 — WB-143 SLD closeout source increment
+
+**SOURCE IMPLEMENTED — reconnect exact hit-target guard**
+- `SelectTool._reconnect_snap()` now permits global object snapping only when the pointer hit is empty canvas. Explicit equipment-body, connection and wire-segment hits fail closed after the exact terminal and Bus attachment branches, preventing a nearest-object fallback from silently selecting another terminal.
+- Existing committed/draft reconnect commands, project/activation/document fences, exact endpoint identity and post-commit read-back are preserved.
+- Audit: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
+
+**Contribution reconciliation**
+- #2149–#2151 renderer diagnostics and Inspector integration, #2152 draft mirroring, and #2203 SLD annotation projection/profile/density source are already represented in current #2022. #2154's geometry audit is evidence-only and explicitly leaves geometric coincidence/standards review unapproved. #2215 is audit-only. No stale branch was copied wholesale; no PR merged/closed.
+- SLD reconnect remains PARTIAL / ACCEPTANCE PENDING: source covers both endpoint choices for committed and draft Simple Wires, but all endpoint permutations, route preservation, ambiguous/stale/foreign cases, undo/redo and save/reopen acceptance remain open.
+- SLD-06/07 insertion combinations, CT first/middle/last and PT/CVT/earth-neutral journeys remain separately open for source-gap reconciliation and acceptance.
+- No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance checks performed.
