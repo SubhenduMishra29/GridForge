@@ -12,6 +12,8 @@ from ui.core.qt import (
     QLabel,
     QPushButton,
     QVBoxLayout,
+    QWidget,
+    Qt,
 )
 
 from .project_merge_sandbox import ProjectMergeSandboxDialog
@@ -51,19 +53,30 @@ class ProjectMergeHeadSelectionDialog(QDialog):
         self._on_apply_merge = on_apply_merge
         self.setObjectName("ProjectMergeHeadSelectionDialog")
         self.setWindowTitle("Compare Project Revisions")
+        self.setAccessibleName("Compare project revisions")
+        self.setAccessibleDescription("Choose two persisted revisions and inspect a detached three-way merge preview. No project changes are applied by comparing revisions.")
         self.setMinimumWidth(620)
 
         root = QVBoxLayout(self)
-        root.addWidget(QLabel(
+        introduction = QLabel(
             "Choose two revisions from this project's persisted history. "
             "GridForge will resolve their common ancestor and build a detached three-way preview.",
             self,
-        ))
+        )
+        introduction.setAccessibleName("Revision comparison instructions")
+        introduction.setAccessibleDescription("Select distinct baseline and incoming revisions. Comparison is detached and does not itself mutate the active project.")
+        root.addWidget(introduction)
         fields = QFormLayout()
         self._baseline = QComboBox(self)
         self._baseline.setObjectName("ProjectMergeBaselineRevision")
+        self._baseline.setAccessibleName("Baseline project revision")
+        self._baseline.setAccessibleDescription("Choose the persisted revision that provides the comparison baseline.")
+        self._baseline.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._incoming = QComboBox(self)
         self._incoming.setObjectName("ProjectMergeIncomingRevision")
+        self._incoming.setAccessibleName("Incoming project revision")
+        self._incoming.setAccessibleDescription("Choose a different persisted revision to compare against the baseline.")
+        self._incoming.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         for record in revision_records:
             parents = ", ".join(record.parent_revision_ids) or "root"
             label = f"{record.revision_id}  ·  parents: {parents}"
@@ -78,16 +91,34 @@ class ProjectMergeHeadSelectionDialog(QDialog):
         self._status = QLabel("No comparison has been run.", self)
         self._status.setObjectName("ProjectMergeHeadSelectionStatus")
         self._status.setWordWrap(True)
+        self._status.setAccessibleName("Revision comparison status")
+        self._status.setAccessibleDescription("Reports validation, comparison results and recoverable failures. Technical details are available in the tooltip.")
+        self._status.setProperty("role", "status")
         root.addWidget(self._status)
 
         actions = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
+        actions.setAccessibleName("Revision comparison dialog actions")
+        actions.setAccessibleDescription("Close the revision selector or start the detached comparison preview.")
+        actions.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._compare_button = QPushButton("Compare Revisions…", self)
         self._compare_button.setObjectName("ProjectMergeCompareRevisions")
+        self._compare_button.setAccessibleName("Compare selected project revisions")
+        self._compare_button.setAccessibleDescription("Build a detached three-way comparison for the selected baseline and incoming revisions.")
+        self._compare_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._compare_button.clicked.connect(self._compare)
         actions.addButton(self._compare_button, QDialogButtonBox.ButtonRole.ActionRole)
         actions.rejected.connect(self.reject)
         root.addWidget(actions)
         self._compare_button.setEnabled(len(revision_records) > 1)
+        close_button = actions.button(QDialogButtonBox.StandardButton.Close)
+        if close_button is not None:
+            close_button.setAccessibleName("Close revision comparison")
+            close_button.setAccessibleDescription("Close without changing the active project.")
+            close_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        focus_order = (self._baseline, self._incoming, self._compare_button, close_button)
+        focus_order = tuple(control for control in focus_order if control is not None)
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
 
     def _compare(self) -> None:
         baseline_id = self._baseline.currentData()
@@ -104,7 +135,8 @@ class ProjectMergeHeadSelectionDialog(QDialog):
                 incoming_id,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(f"Unable to compare selected revisions: {exc}")
+            self._status.setText("The selected revisions could not be compared. Refresh project history and retry.")
+            self._status.setToolTip(f"{type(exc).__name__}: {exc}")
             return
 
         comparison = head_preview.comparison
@@ -113,13 +145,15 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             try:
                 comparison_widget = self._comparison_widget_factory(comparison)
             except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-                self._status.setText(f"Unable to render detached SLD comparison: {exc}")
+                self._status.setText("The detached SLD comparison could not be prepared. Close this dialog and retry.")
+                self._status.setToolTip(f"{type(exc).__name__}: {exc}")
                 return
         self._status.setText(
             f"Common ancestor: {head_preview.merge_base_revision_id} · "
             f"{len(comparison.changes)} independent changes · "
             f"{len(comparison.conflicts)} conflicts"
         )
+        self._status.setToolTip("")
         def _highlight_conflict(conflict: Any) -> None:
             if comparison_widget is None:
                 return
@@ -133,13 +167,18 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             on_apply_merge=self._on_apply_merge,
             parent=self,
         )
-        result = sandbox.exec()
-        if result == QDialog.DialogCode.Accepted:
-            self.accept()
-        if comparison_widget is not None:
-            dispose = getattr(comparison_widget, "dispose", None)
-            if callable(dispose):
-                dispose()
+        try:
+            result = sandbox.exec()
+            if result == QDialog.DialogCode.Accepted:
+                self.accept()
+        except Exception as exc:
+            self._status.setText("The revision comparison workflow did not complete. The active project has not been changed by this comparison dialog.")
+            self._status.setToolTip(f"{type(exc).__name__}: {exc}")
+        finally:
+            if comparison_widget is not None:
+                dispose = getattr(comparison_widget, "dispose", None)
+                if callable(dispose):
+                    dispose()
 
 
 __all__ = ["ProjectMergeHeadSelectionDialog"]
