@@ -26759,3 +26759,11 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Comparison read models continue to expose same_activation_generation, comparison_scope and provenance diagnostics; historical evidence is not rebound or presented as same-generation.
 - Audit: audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md. WB-145 remains PARTIAL.
 - Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/archive mutation/save-reopen/keyboard/screen-reader/numerical/engineering acceptance checks.
+
+[2027-01-02] WB-145 — paginated engineering report PDF and native print
+- Added `ui/reporting/engineering_report_renderer.py` for escaped, provenance-preserving rendering of immutable Application report documents and compatible report packages.
+- Added Qt QTextDocument A4 multipage PDF rendering and native printing using the same renderer; long content is paginated by the document layout.
+- Added accessible Reports PDF export and Print actions. A single report is rendered directly; multi-report selections are gated by Application typed package readiness and exported as the canonical package.
+- ControlSurfaceHost revalidates via Application, renders to same-directory temporary PDF, checks non-empty output and atomically replaces the destination. Failed staging files are removed; print cancellation is not reported as success.
+- Added Qt PDF/print types to the single UI Qt boundary. No engineering calculations, report mutation, evidence rebinding or package schema change.
+- Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. WB-145 remains PARTIAL for remaining Protection Breaker-current/Zone/TCC evidence presentation and any genuine managed progress/cancel contract. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks.
