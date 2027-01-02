@@ -5427,3 +5427,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - WB-141: NOT STARTED — cross-workspace sensor/MeasurementChannel consumer binding.
 - WB-142: NOT STARTED — transformer monitoring lifecycle/persistence/driver.
 - WB-143 onward: retain prior outstanding status.
+
+
+**Live PR state correction (fetch-back):** #2260 is now **CLOSED / NOT MERGED**; #2264 and #2265 remain **OPEN / DRAFT / NOT MERGED**. This supersedes the earlier sentence saying all three PRs remained open. No PR merge/close mutation was issued as part of the source integration. The #2260 source remains integrated in #2022. Reopen/close disposition is not required to retain the integrated source.
