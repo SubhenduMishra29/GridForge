@@ -5460,3 +5460,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 6. WB-143 onward: retain prior outstanding status.
 
 **Acceptance boundary:** source and register reconciliation only. Save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical, plugin-security and engineer-journey acceptance remain PENDING. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks were performed.
+
+
+## 2027-01-02 — WB-139 TCC→SLD contribution integrated; preserve canonical WB-140
+
+- PR #2267 was re-fetched from the Madhuri fork. Its combined branch was 8 commits ahead / 0 behind the stated #2022 base `57a51fa7c53c963b30cbfcba26288eaae32d4db4`.
+- Selectively integrated the unique TCC→SLD exact selection action into `ui/protection/protection_engineering_panels.py`. The family-routing portion was not recopied because that source is already present from #2260.
+- Action-time resolution now requires exactly one current Protection function configuration, confirms exact relay identity, uses an explicit supported SLD trip-device target or exact shared relay identity, checks active project/activation stability, and uses the existing SelectionManager.
+- Audit: `audit/WB-139_TCC_SLD_SELECTION_SYNC_2027-01-02.md`.
+- PR #2267 remains OPEN / DRAFT / UNMERGED. Its WB-140 label is not adopted: canonical WB-140 remains A3.20 Instrumentation channel/acquisition-profile authoring. Family-aware TCC routing is already integrated from #2260. Record TCC→SLD as a WB-139 Protection closeout increment.
+- **Next source implementation: WB-140 A3.20 Instrumentation authoring**; retain WB-141 cross-workspace signal projection and WB-142 transformer monitoring as subsequent tasks.
+- Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance.
