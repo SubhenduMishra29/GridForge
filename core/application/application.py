@@ -2225,8 +2225,8 @@ class Application:
         snapshot: Any,
         catalogue: Any,
         *,
-        bindings: Any,
         attestations: Mapping[str, Any],
+        bindings: Any | None = None,
     ) -> tuple[Any, ...]:
         """Publish one transformer sensor batch through the active Application authorities.
 
@@ -2278,6 +2278,15 @@ class Application:
             profile_record = profiles.get(transformer_id)
             if profile_record is None:
                 raise ValueError(f"Transformer {transformer_id!r} has no authored construction profile.")
+            persisted_bindings = tuple(profile_record.measurement_bindings)
+            if bindings is None:
+                bindings = persisted_bindings
+            else:
+                bindings = tuple(bindings)
+                if bindings != persisted_bindings:
+                    raise ValueError(
+                        "Transformer telemetry bindings must match the active project's persisted binding set."
+                    )
             from plugins.transformer.profile import validate_transformer_profile_windings
             core_transformer = lifecycle.network.get_by_identity(transformer_id)
             validate_transformer_profile_windings(profile_record.profile, core_transformer)
