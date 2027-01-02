@@ -1326,3 +1326,19 @@ These are SOURCE-INTEGRATED, NOT ACCEPTED. Provider-family completeness, SLD↔T
 
 
 **Live PR state correction:** fetch-back now reports #2260 CLOSED/unmerged; #2264 and #2265 OPEN/Draft/unmerged. This supersedes the earlier all-open statement. Source from all three remains integrated in #2022; no merge/close action was performed as part of this integration.
+
+
+## 2027-01-02 — live branch and Protection contribution status correction
+
+The live branch comparison for `balance/engineering-workbench-continuation-2026-12-25` against `main` is 3,101 commits ahead / 0 behind, merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains OPEN / DRAFT / UNMERGED. This supersedes the earlier 3,081-ahead checkpoint.
+
+**Protection facility source status — corrected**
+- Family-aware TCC device routing (#2260), WB-137 rooted feeder reachability / Study-backed Zone grading (#2264), and WB-138 provider timing-band tolerance grading (#2265) are selectively SOURCE-INTEGRATED in #2022.
+- Live PR state: #2260 CLOSED / UNMERGED; #2264 OPEN / DRAFT / UNMERGED; #2265 OPEN / DRAFT / UNMERGED. PR state does not remove the integrated source from #2022.
+- WB-139 source integration is complete for these three reviewed deltas. Full provider-family coverage, SLD↔TCC synchronization, reporting/persistence and acceptance remain partial/pending.
+
+**New contribution:** PR #2267 is OPEN / DRAFT / UNMERGED. It proposes exact TCC-panel → SLD equipment selection synchronization and carries family-routing source already represented in #2022. Its description reports 8 commits ahead / 0 behind the stated refreshed #2022 head `57a51fa7c53c963b30cbfcba26288eaae32d4db4`; it has not modified the canonical continuation branch. The new synchronization path is a candidate only; do not mark it integrated until exact source comparison and fetch-back.
+
+**Task identity conflict:** the canonical WB-140 in the task register is A3.20 Instrumentation authoring. PR #2267 also labels TCC family routing WB-140. Preserve the existing Instrumentation identity; require the duplicate PR label to be corrected/renumbered. Keep the TCC→SLD synchronization delta unnumbered until canonical assignment.
+
+**Verification:** source fetch-back and register reconciliation only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance. No PR merge/close operation performed in this update.
