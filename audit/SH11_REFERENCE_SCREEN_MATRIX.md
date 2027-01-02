@@ -213,7 +213,7 @@ The following classifications were checked against the individual full-resolutio
 
 | 23 | Transient Stability Study View with network one-line, generator operating annotations, and separate generator electrical-power and impedance plots | `ui/workspace/engineering_workspace_tabs.py` and `ui/panels/transient_result_view.py`, with SLD projection for the network | Hybrid Studies + SLD reference; distinct plots are Study-owned and the network one-line remains SLD-owned. |
 | 43 | Protection coordination workspace showing a feeder one-line, multi-device TCC plot, fault-type results matrix and Protection Coordination Assistant | Protection coordination/TCC panels and SLD canvas for the feeder | Protection reference, not a general Studies/Reports dashboard. |
-| 56 | IEC 909 Short Circuit Report with faulted-bus duty tables, branch contributions and breaker interrupting-current columns | `ReportsWorkspaceView` and Application-published Short-Circuit report document/export projection | Direct report artifact reference. The report is a rendered/exported document, not an interactive Study workspace; exact PDF/page-layout parity remains unproven. |
+| 56 | IEC 909 Short Circuit Report with faulted-bus duty tables, branch contributions and breaker interrupting-current columns | `ReportsWorkspaceView`, Application-published Short-Circuit Study report document/export projection and `ui/reporting/engineering_report_renderer.py` | Direct report artifact reference. GridForge now has source-level A4 multipage PDF export and native print for immutable report/package snapshots; exact IEC 909 title-block, table-width, page-break and printed-layout parity remains unproven. |
 
 ### Other explicit classification exclusions
 
