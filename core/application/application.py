@@ -69,7 +69,10 @@ from .report_document import (
 )
 from .report_package import (
     EngineeringReportPackage,
+    EngineeringReportPackageIssue,
+    EngineeringReportPackageReadiness,
     build_engineering_report_package as _build_engineering_report_package,
+    inspect_engineering_report_package_readiness as _inspect_engineering_report_package_readiness,
 )
 from .control_signal_mapping import (
     ControlSignalMapping, ControlSignalResolutionError, ControlSignalDestination,
@@ -1344,6 +1347,66 @@ class Application:
             # Do not republish/rebind an older report to the current activation.
             # Its original activation and source revision are evidence provenance.
             return document.to_json()
+
+    def inspect_engineering_report_package_readiness(
+        self,
+        documents: tuple[EngineeringReportDocument, ...] | list[EngineeringReportDocument],
+    ) -> EngineeringReportPackageReadiness:
+        """Return typed package readiness for exact active-project catalog snapshots.
+
+        This is a read-only preflight. It does not generate reports, recalculate
+        engineering results, mutate the catalog or rebind historical provenance.
+        The final package builder repeats every authoritative validation.
+        """
+        readiness = _inspect_engineering_report_package_readiness(documents)
+        selected = tuple(documents) if isinstance(documents, (tuple, list)) else ()
+        application_issues: list[EngineeringReportPackageIssue] = []
+        unavailable = False
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                unavailable = True
+                application_issues.append(EngineeringReportPackageIssue(
+                    "ACTIVE_PROJECT_UNAVAILABLE",
+                    "An active project is required to build an Engineering Reports package.",
+                ))
+            else:
+                for index, document in enumerate(selected):
+                    if not isinstance(document, EngineeringReportDocument):
+                        continue
+                    if document.project_id != context.project_id:
+                        application_issues.append(EngineeringReportPackageIssue(
+                            "FOREIGN_PROJECT_REPORT",
+                            f"Selected report {index + 1} belongs to a different project.",
+                            (document.source_identity,),
+                        ))
+                        continue
+                    identity = document.to_json()
+                    if self._engineering_report_documents.get(identity) is not document:
+                        application_issues.append(EngineeringReportPackageIssue(
+                            "REPORT_NOT_IN_ACTIVE_CATALOG",
+                            f"Selected report {index + 1} is not the exact immutable snapshot in the active project's report catalogue.",
+                            (document.source_identity,),
+                        ))
+        issues = (*readiness.issues, *application_issues)
+        status = (
+            "unavailable" if unavailable else
+            "ready" if not issues and readiness.can_build else
+            "incompatible" if application_issues or readiness.status == "incompatible" else
+            "incomplete"
+        )
+        return EngineeringReportPackageReadiness(
+            status=status,
+            can_build=status == "ready",
+            selected_document_count=readiness.selected_document_count,
+            project_id=readiness.project_id,
+            activation_generation=readiness.activation_generation,
+            revision_basis=readiness.revision_basis,
+            included_disciplines=readiness.included_disciplines,
+            missing_disciplines=readiness.missing_disciplines,
+            issues=tuple(issues),
+        )
 
     def build_engineering_report_package(
         self,
