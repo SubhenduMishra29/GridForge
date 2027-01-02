@@ -143,7 +143,7 @@ class ShortCircuitSolver:
         diagnostics: list[str] = []
         self._check_cancelled()
         for index, bus_id in enumerate(self.input.bus_ids):
-            check_cancelled()
+            self._check_cancelled()
             unavailable = tuple(
                 sequence for sequence in required
                 if not snapshot.is_bus_available(sequence, index)
@@ -360,7 +360,7 @@ class ShortCircuitSolver:
         required = self._required_for_fault()
         self._check_cancelled()
         for source in snapshot.sources:
-            check_cancelled()
+            self._check_cancelled()
             if not all(snapshot.is_bus_available(name, source.bus_index) for name in required):
                 continue
             sequence_currents = self._source_current_sequences(source, voltages)
@@ -392,7 +392,7 @@ class ShortCircuitSolver:
 
         self._check_cancelled()
         for branch in snapshot.branches:
-            check_cancelled()
+            self._check_cancelled()
             if not all(
                 snapshot.is_bus_available(name, index)
                 for name in required
@@ -446,7 +446,7 @@ class ShortCircuitSolver:
         transformer_two_bus = {item.transformer_id: item for item in snapshot.transformer_zero_two_bus_stamps}
         self._check_cancelled()
         for branch in snapshot.branches:
-            check_cancelled()
+            self._check_cancelled()
             if branch.equipment_type == "Transformer":
                 # Positive and negative sequence traverse the two-winding
                 # primitive. Zero sequence is checked only at the explicitly
@@ -518,8 +518,8 @@ class ShortCircuitSolver:
                 )
                 continue
             self._check_cancelled()
-        for role, bus_id, signed_sequence in terminal_sequence_records:
-            check_cancelled()
+            for role, bus_id, signed_sequence in terminal_sequence_records:
+                self._check_cancelled()
                 phase_currents = self._phase_from_sequence(signed_sequence)
                 key = f"{branch.branch_id}:{role}"
                 if key in records:
