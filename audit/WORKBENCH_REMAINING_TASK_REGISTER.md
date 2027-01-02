@@ -5509,3 +5509,17 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Still OPEN:** consumer dependency invalidation/refresh on channel/profile/commissioning/source-terminal lifecycle changes; full temperature signal endpoint and physical route coverage; project-switch/reopen, undo/redo and end-to-end Control/Protection journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks performed.
 
 **Next:** WB-142 transformer monitoring lifecycle, preserving separate canonical Core transformer identity, MeasurementChannel ownership and Application telemetry/commissioning orchestration.
+
+
+## 2027-01-02 — WB-142 transformer monitoring lifecycle
+
+**PARTIAL — Application-owned atomic telemetry ingress SOURCE IMPLEMENTED**
+- Added Application-owned `publish_transformer_sensor_snapshot()`, which validates ACTIVE project, exact project/Network/instrumentation/channel service activation identities under the shared execution lock and delegates to canonical MeasurementChannel atomic-frame ingress.
+- The active plugin entrypoint now delegates to Application; plugin code no longer captures host Network/instrumentation/channel registry directly.
+- Transformer snapshot publication now resolves all explicit plugin-point/Core-channel bindings and signed attestations before mutation, requires one common authenticated project/activation/timestamp/clock-domain/acquisition-frame identity and commits one atomic `publish_samples` frame. Existing service rollback restores every channel if any sample fails.
+- Reuses existing transformer profile/winding, measurement-binding, RTD conversion and MeasurementChannel producer-authentication contracts.
+- Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`.
+
+**Still OPEN / not implemented:** transformer profile persistence/revision, catalogue authoring, sensor installation/binding UI, adapter registration/health lifecycle, channel provisioning/update/removal and dependent consumer invalidation, full monitoring UI/reporting. Core MeasurementChannel rejects Boolean raw values; digital Boolean transformer points require a deliberate Core measurement-domain contract change and are not coerced. Save/reopen, project-switch, rollback, GUI and engineering acceptance pending.
+
+**Next:** complete transformer profile/catalogue and source-installation lifecycle through Application-owned commands/read models, then adapter health and qualified MeasurementChannel provisioning.
