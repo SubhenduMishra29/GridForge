@@ -45,7 +45,7 @@ __all__ = [
     "SymbolCatalogueEntry", "assemble_unreviewed_symbol_definitions",
     "SymbolCatalogueCoverage", "symbol_catalogue_coverage",
     "ApplicationDrawingSnapshot", "DrawingPlanFactory",
-    "ApplicationDrawingSnapshotAdapter", "ApplicationDrawingRegisterAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout", "ControlSymbolMappingCoverage", "inspect_control_symbol_mapping", "SLDCoordinateTransform", "ControlCoordinateTransform",
+    "ApplicationDrawingSnapshotAdapter", "ApplicationDrawingRegisterAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout",\n    "ControlSymbolMappingCoverage", "inspect_control_symbol_mapping", "SLDCoordinateTransform", "ControlCoordinateTransform",
     "SLDNodeEntityBuilder", "ODAFileConverterBackend",
     "DWGExportConfiguration", "DWGExportPlugin", "PLUGIN_DESCRIPTOR",
     "DWGHostReadiness", "PlanBuilderFactory", "compose_dwg_export_workflow",
