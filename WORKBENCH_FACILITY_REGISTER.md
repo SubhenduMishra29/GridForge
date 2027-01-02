@@ -1378,3 +1378,13 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - The existing Application-owned ControlSignalMapping and SetControlSignalMapping command, MeasurementChannel resolver, receiver reconciliation, physical endpoint resolver and Protection input binding are reused. No duplicate binding authority or inferred producer/equipment identity is introduced.
 - Status: **SOURCE IMPLEMENTED — terminal provenance and selection revalidation; ACCEPTANCE PENDING.** Consumer dependency invalidation on channel/profile/commissioning/source-terminal changes remains open, as do end-to-end, project lifecycle, undo/redo and GUI/engineering journeys.
 - Audit: `audit/WB-141_CROSS_WORKSPACE_TEMPERATURE_TERMINAL_CONSUMER_BINDING_2027-01-02.md`.
+
+
+## 2027-01-02 — WB-142 transformer monitoring Application ingress
+
+- Added an Application-owned transformer sensor snapshot publication API with exact active project, Network, instrumentation and MeasurementChannel activation checks under the shared execution lock.
+- The transformer plugin's active publication entrypoint now delegates to Application; Application supplies the canonical channel registry and atomic multi-channel frame ingress.
+- Snapshot publication prevalidates all point/channel bindings and producer attestations, requires one common authenticated frame identity, and commits all samples in one rollback-capable MeasurementChannel frame. This prevents partial channel publication when a later sample fails validation.
+- Existing transformer family/profile/winding checks, physical sensor installation association, CT/PT/CVT source terminal binding and RTD producer conversion contracts are reused.
+- Status: **PARTIAL — Application-owned atomic telemetry ingress SOURCE IMPLEMENTED; complete transformer monitoring facility NOT IMPLEMENTED.** Profile/catalogue persistence and authoring, sensor installation lifecycle, adapter management, channel lifecycle/dependency invalidation and end-to-end acceptance remain outstanding. Boolean digital telemetry remains incompatible with Core MeasurementChannel numeric raw-value contract.
+- Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`.
