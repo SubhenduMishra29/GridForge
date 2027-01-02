@@ -4508,3 +4508,12 @@ The allocation does not replace the existing journey order or mark any journey a
 - Added a Study-bound Application report builder for TCC coordination snapshots. It retains provider/version, curve samples, exact operating-time bands, source evidence, tolerance grades, Breaker timing evidence and diagnostics.
 - Report publication requires matching Study/project/model/topology identity and the current active source revision. The immutable report catalog is the persistence boundary; no duplicate result store was added.
 - Provider service composition, explicit engineer save action, package inclusion, save/reopen and engineering acceptance remain pending.
+
+
+## 2027-01-02 — Study Case save/reopen and deletion gap (STD-001)
+
+- The Study Case authoring and execution path supports five typed families and retains stable UUID, project/activation scope, source revision, case revision and configuration fingerprint in Application-owned definitions.
+- The current definitions are held in Application memory. The inspected ProjectLifecycle save contract does not serialize or restore them, and active case listing is filtered to the current activation generation.
+- The inspected Application, StudyCaseController and StudyCasesPanelWidget paths do not expose a Study Case deletion operation.
+- **Journey status: PARTIALLY IMPLEMENTED; SAVE/CLOSE/REOPEN AND DELETE NOT IMPLEMENTED IN THE INSPECTED PATH; ACCEPTANCE PENDING.** Complete versioned project persistence through the existing project lifecycle, preserve typed case identity/provenance, define clone/fork and dirty/revision behavior, add scoped deletion, then verify create/edit/delete/save/close/reopen/run and stale-revision journeys.
+- Source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or persistence round-trip checks were run.
