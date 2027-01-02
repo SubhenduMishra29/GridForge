@@ -4438,3 +4438,11 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Only explicitly QUALIFIED channels with complete source-terminal identity are offered. On mapping submission, the current configuration is re-read and compared to the selected terminal identity; stale or changed terminal provenance fails closed.
 - Existing Application-owned Control mapping, commissioning/quality/freshness validation, instrumentation receiver reconciliation, physical wiring endpoint resolution and Protection input mapping remain authoritative.
 - Journey status: **SOURCE IMPLEMENTED — terminal provenance and revalidation; ACCEPTANCE PENDING**. Consumer invalidation on lifecycle changes, project-switch/reopen, undo/redo and full Control/Protection journey acceptance remain open.
+
+
+## 2027-01-02 — Transformer monitoring telemetry publication journey
+
+- The active transformer plugin entrypoint now submits telemetry snapshots through an Application-owned API. Application validates active project, Network, instrumentation and MeasurementChannel activation identity under the shared execution lock.
+- All plugin telemetry point → canonical Core MeasurementChannel bindings and producer attestations are resolved before mutation. The snapshot requires one authenticated acquisition frame and is committed through the existing atomic MeasurementChannel multi-sample transaction; commit failure restores all affected channels.
+- The transformer plugin no longer reaches into host Network, instrumentation or channel registry from its active publication entrypoint. Core MeasurementChannel remains the sample authority.
+- Journey status: **PARTIAL — atomic Application ingress SOURCE IMPLEMENTED; full profile/catalogue/source installation/adapter/channel lifecycle NOT IMPLEMENTED; ACCEPTANCE PENDING.** Boolean digital values remain unsupported by Core MeasurementChannel and are not coerced.
