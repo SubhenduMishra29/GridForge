@@ -621,7 +621,7 @@ class ControlWorkspace(QWidget):
                 time_step=time_step, period_seconds=period
             )
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not start: {exc}")
+            self._status.set_failure("Control scheduler could not start. Review the scheduler configuration and retry.", exc)
             return
         self._scheduler_activation = activation
         self._scheduler_session_pending = True
@@ -635,7 +635,7 @@ class ControlWorkspace(QWidget):
         try:
             snapshot = self._application.pause_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not pause: {exc}")
+            self._status.set_failure("Control scheduler could not pause. The current execution state is retained for review.", exc)
             return
         state = str(snapshot["state"])
         if state == "pausing":
@@ -650,7 +650,7 @@ class ControlWorkspace(QWidget):
         try:
             snapshot = self._application.resume_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not resume: {exc}")
+            self._status.set_failure("Control scheduler could not resume. Review the active scheduler session and retry.", exc)
             return
         self._refresh_scheduler_controls(str(snapshot["state"]))
         self._scheduler_timer.start()
@@ -667,7 +667,7 @@ class ControlWorkspace(QWidget):
             snapshot = self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
             if manual_current or scheduler_current:
-                self._status.set_status(f"Control execution could not stop: {exc}")
+                self._status.set_failure("Control execution could not be stopped. Review the active execution state before retrying.", exc)
             return
         if manual_future is not None and not manual_future.done():
             if manual_current:
@@ -693,7 +693,7 @@ class ControlWorkspace(QWidget):
                     )
                     self._status.set_status(
                         "Manual Control cycle stopped before evaluation commit."
-                        if manual_running else f"Manual Control cycle failed: {exc}"
+                        if manual_running else "Manual Control cycle failed. Review the execution report for technical details."
                     )
                 else:
                     self._present_cycle_result(result)
@@ -718,7 +718,7 @@ class ControlWorkspace(QWidget):
                         self._execution_report.setPlainText(
                             f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
                         )
-                        self._status.set_status(f"Control scheduler stopped: {exc}")
+                        self._status.set_failure("Control scheduler stopped after an execution failure. Review the execution report.", exc)
                     else:
                         if result is not None:
                             self._present_cycle_result(result)
@@ -758,7 +758,7 @@ class ControlWorkspace(QWidget):
             try:
                 result = manual_future.result()
             except Exception as exc:
-                self._status.set_status(f"Manual Control cycle stopped: {exc}")
+                self._status.set_failure("Manual Control cycle stopped after an execution failure. Review the execution report.", exc)
                 self._execution_report.setPlainText(
                     f"Manual Control execution stopped: {type(exc).__name__}: {exc}"
                 )
@@ -860,7 +860,7 @@ class ControlWorkspace(QWidget):
         try:
             bindings = tuple(self._application.control_service.configuration.feedback_bindings)
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control feedback configuration unavailable: {exc}")
+            self._status.set_failure("Control feedback configuration is unavailable. Refresh the Control project context.", exc)
             return
         executed_ids = {
             decision.control_id for decision in result.execution.executed_decisions
@@ -1090,7 +1090,7 @@ class ControlWorkspace(QWidget):
                 source_identities=source_identities,
             )
         except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.set_status(f"Diagnostic navigation unavailable: {exc}")
+            self._status.set_failure("Control diagnostic navigation is unavailable. Refresh the current cycle and retry.", exc)
             return False
         if (
             resolution.project_id != cycle.project_id
@@ -1110,7 +1110,7 @@ class ControlWorkspace(QWidget):
         try:
             current = self._application.read_control()
         except RuntimeError as exc:
-            self._status.set_status(f"Diagnostic target is no longer available: {exc}")
+            self._status.set_failure("The Control diagnostic target is no longer available. Refresh the current cycle.", exc)
             return False
         if (
             str(getattr(current, "project_id", "")).strip() != resolution.project_id
@@ -1185,7 +1185,7 @@ class ControlWorkspace(QWidget):
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._manual_cycle_future = None
             self._manual_cycle_activation = None
-            self._status.set_status(f"Control cycle rejected: {exc}")
+            self._status.set_failure("The Control cycle was rejected. Review the execution report and correct the reported prerequisites.", exc)
             lines = [f"Cycle could not start: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", None)
             if diagnostics is None:
@@ -1508,7 +1508,7 @@ class ControlWorkspace(QWidget):
                 )
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(
-                f"Control {operation} failed: {type(exc).__name__}: {exc}"
+                f"Control {operation} failed. Review the execution report for technical details."
             )
         finally:
             # Re-read the Application projection even after a rejected
