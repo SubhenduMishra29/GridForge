@@ -728,7 +728,7 @@ class ProtectionTCCPanel(QGroupBox):
             item for item in matching if item.status is not TCCConfigurationStatus.REVOKED
         )
         if not matching:
-            self._device_config_selector.addItem("No {device_family.value} TCC configuration for this function", None)
+            self._device_config_selector.addItem(f"No {device_family.value} TCC configuration for this function", None)
             self._device_config_status.setText(
                 "No device-specific configuration exists for this exact equipment-family/Protection-function association. "
                 "Create a draft; it will not be executable until trusted commissioning succeeds."
