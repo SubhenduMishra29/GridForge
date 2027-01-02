@@ -4410,3 +4410,13 @@ Live #2022 continuation comparison: 3,101 ahead / 0 behind `main`; merge base `e
 - Existing WB-140 remains A3.20 Instrumentation channel/acquisition-profile authoring. PR #2267's use of WB-140 for TCC family routing is a duplicate-ID conflict. Do not overwrite the Instrumentation task; require renumbering and keep the TCC→SLD delta unnumbered until canonical assignment.
 
 All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-journey acceptance remains PENDING. Source fetch-back/register reconciliation only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/accessibility checks performed.
+
+
+## 2027-01-02 — TCC-to-SLD selection journey source increment
+
+- The TCC panel now has an explicit action to select the exact SLD trip-device associated with the selected Protection function and the corresponding canonical Protection relay.
+- Resolution is action-time and exact: exactly one current Protection function configuration, matching relay identity, explicit supported SLD trip-device target or exact shared relay/equipment identity only. No name, adjacency or fuzzy matching.
+- Uses the existing shared SelectionManager and verifies active project/activation scope before applying the selection.
+- Source increment selectively integrated from PR #2267; overlapping family-aware TCC routing was already represented from #2260 and was not duplicated.
+- Journey status: SOURCE IMPLEMENTED; GUI, active-workspace, project-switch, multi-document and engineer acceptance remain PENDING.
+- PR #2267 remains OPEN / DRAFT / UNMERGED. Canonical WB-140 remains Instrumentation A3.20; the PR's duplicate WB-140 label is not adopted.
