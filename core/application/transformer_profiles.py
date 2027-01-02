@@ -99,6 +99,12 @@ class TransformerProfileCollection:
         ids = [item.profile.transformer_id for item in records]
         if len(ids) != len(set(ids)):
             raise ValueError("Transformer profile collection contains duplicate transformer identities.")
+        bound_channel_ids = [
+            binding.measurement_channel_id
+            for item in records for binding in item.measurement_bindings
+        ]
+        if len(bound_channel_ids) != len(set(bound_channel_ids)):
+            raise ValueError("A Core MeasurementChannel cannot be bound to more than one transformer telemetry point.")
         if any(item.project_id != self.project_id or item.activation_generation != self.activation_generation for item in records):
             raise ValueError("Transformer profile record project or activation identity is stale.")
         history = tuple(self.revision_history)
