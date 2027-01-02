@@ -446,8 +446,10 @@ class MainWindow(QMainWindow):
             action.setObjectName(f"GridForgeProjectCommand_{action_id.replace('.', '_')}")
             action.setToolTip(label)
             action.setStatusTip(definition.description or label)
-            action.setAccessibleName(label)
-            action.setAccessibleDescription(definition.description or label)
+            # QAction is not a QWidget and PySide6 does not expose the
+            # QWidget accessible-name/description setters on it. Its text,
+            # tooltip and status tip provide the action metadata; the actual
+            # toolbar QToolButton receives the accessible name below.
             action.triggered.connect(lambda _checked=False, selected_id=action_id: action_router.dispatch(selected_id))
             toolbar.addAction(action)
             button = toolbar.widgetForAction(action)
