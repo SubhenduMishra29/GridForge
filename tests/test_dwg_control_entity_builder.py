@@ -15,6 +15,7 @@ from plugins.dwg_export import (
     SymbolDefinition,
     SymbolProfile,
     SymbolRegistry,
+    inspect_control_symbol_mapping,
 )
 
 
