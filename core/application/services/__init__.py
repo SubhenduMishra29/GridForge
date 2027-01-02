@@ -40,10 +40,12 @@ from .voltage_instrument_measurement_association_service import VoltageInstrumen
 from .simple_wire_service import SimpleWireConnectionCommandHandlers, SimpleWireConnectionService
 from .phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHandlers, PhaseDomainConductorNetworkService
 from .junction_service import JunctionCommandHandlers, JunctionService
+from .panel_design_service import PanelDesignService, PanelDesignServiceState
 from .electrical_insertion_service import ElectricalInsertionCommandHandlers, ElectricalInsertionService
 from .insertion_contract import INSERTION_CONTRACTS, InsertionContract
 
 __all__ = [
+    "PanelDesignService", "PanelDesignServiceState",
     "InstrumentationWiringService",
     "InstrumentationWiringServiceState",
     "InstrumentationWiringCommandHandlers",
