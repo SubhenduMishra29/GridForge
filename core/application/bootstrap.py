@@ -2317,6 +2317,7 @@ def create_application(
             history_parent_revision_ids=history_parent_revision_ids,
             drawing_register=drawing_register,
             transformer_profiles=application._transformer_profile_collection,
+            panel_designs=application.panel_design_service.designs,
             engineering_report_documents=tuple(
                 item for item in application.read_engineering_report_catalog(include_stale=True)
                 if item.project_id == context.project_id
@@ -2491,6 +2492,61 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+    )
+
+    # Panel Design is an Application-owned project aggregate. Its equipment
+    # references are resolved against the candidate Network on every activation.
+    from core.application.services.panel_design_service import PanelDesignService
+    panel_network_scope = {"network": network}
+
+    def validate_panel_equipment_reference(project_id, reference):
+        candidate = panel_network_scope["network"]
+        if candidate is None:
+            return False
+        try:
+            equipment = candidate.get_by_identity(reference.equipment_id)
+        except (KeyError, LookupError):
+            return False
+        return (
+            getattr(candidate, "project_id", project_id) in (None, project_id)
+            and getattr(equipment, "equipment_incarnation_id", None)
+            == reference.equipment_incarnation_id
+        )
+
+    panel_design_service = PanelDesignService(validate_panel_equipment_reference)
+    application.panel_design_service = panel_design_service
+    application.register_extension_handler_factory(
+        "panel_design", lambda _candidate_manager: panel_design_service.handlers()
+    )
+    panel_design_callback_owner = object()
+
+    def activate_panel_design_state(context, loaded, candidate_network, generation):
+        previous = panel_design_service.snapshot_state()
+        previous_network = panel_network_scope["network"]
+        panel_network_scope["network"] = candidate_network
+        designs = tuple(loaded.panel_designs) if loaded is not None else ()
+        try:
+            panel_design_service.activate(
+                context.project_id if context is not None else None,
+                candidate_network if context is not None else None,
+                generation=generation, designs=designs,
+            )
+        except BaseException:
+            panel_network_scope["network"] = previous_network
+            raise
+
+        def rollback_panel_design_state():
+            panel_design_service.restore_state(previous)
+            panel_network_scope["network"] = previous_network
+        return rollback_panel_design_state
+
+    lifecycle.compose_project_state_activator(
+        activate_panel_design_state, owner=panel_design_callback_owner
+    )
+    panel_design_service.activate(
+        initial_context.project_id if initial_context is not None else None,
+        network if initial_context is not None else None,
+        generation=lifecycle.activation_generation, designs=(),
     )
     lifecycle.configure_tcc_configuration_snapshot_provider(
         lambda project_id, generation: application.tcc_device_configuration_service.snapshot(
