@@ -46,6 +46,8 @@ from .insertion_contract import INSERTION_CONTRACTS, InsertionContract
 from .panel_design_service import PanelDesignService, PanelDesignServiceState
 
 __all__ = [
+    "PanelDesignService",
+    "PanelDesignServiceState",
     "InstrumentationWiringService",
     "InstrumentationWiringServiceState",
     "InstrumentationWiringCommandHandlers",
