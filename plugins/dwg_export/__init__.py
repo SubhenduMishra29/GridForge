@@ -29,9 +29,6 @@ from .validation import DrawingPlanValidationError, validate_drawing_plan
 from .backends import ODAFileConverterBackend
 from .plugin import DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR
 from .composition import PlanBuilderFactory, compose_dwg_export_workflow
-from .production_host import (
-    ProductionDWGPlanBuilderFactory, compose_production_dwg_export_workflow,
-)
 
 __all__ = [
     "DrawingDocumentMetadata", "DrawingSheet", "DrawingEntity", "DrawingPlan", "SymbolProfile", "drawing_plan_to_dict",
@@ -49,5 +46,4 @@ __all__ = [
     "SLDNodeEntityBuilder", "ODAFileConverterBackend",
     "DWGExportConfiguration", "DWGExportPlugin", "PLUGIN_DESCRIPTOR",
     "PlanBuilderFactory", "compose_dwg_export_workflow",
-    "ProductionDWGPlanBuilderFactory", "compose_production_dwg_export_workflow",
 ]
