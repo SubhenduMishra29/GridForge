@@ -378,9 +378,6 @@ class StatusPlugin(QObject):
             project_adapter.subscribe(project_changed)
             self.refresh_authoritative_state()
         except BaseException as exc:
-            self._message_timer.stop()
-            self._message_owner = None
-            self._message_priority = -1
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
@@ -657,6 +654,9 @@ class StatusPlugin(QObject):
             # ------------------------------------------------
             # Transactional rollback
             # ------------------------------------------------
+            self._message_timer.stop()
+            self._message_owner = None
+            self._message_priority = -1
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
