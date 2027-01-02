@@ -5601,3 +5601,11 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - Do not create parallel plugin managers, schedulers, event buses or result stores.
 
 This scope allocation does not mark any existing WB/A3 item complete or accepted and does not change the current execution order. Source-only review; no tests, imports, compilation, CI, startup, runtime, GUI, numerical, hardware or performance verification.
+
+
+2027-01-02 | WB-146 Protection report Zone and Breaker-duty evidence projection | Source implemented
+- Extended the immutable Protection Engineering Report with a distinct `protection_zones_and_breaker_duty` section sourced from a detached, project/activation-scoped `ProtectionProjectConfigurationSnapshot` captured by Application.
+- Projects explicit zone boundary/membership, feeder-root endpoint, ordered CT sequence, trip targets, commissioning/enabled state, topology revision, directional grading references, ANSI 67 operating evidence, time-grading evidence and Breaker interrupting-duty evidence. Breaker-current values remain sourced from the stored Study evidence; no report-side engineering calculation or inferred association was introduced.
+- Each Study evidence record retains its source identities and reports project/activation/topology provenance matches. Zone configuration is labelled as a separately captured active-project snapshot, not as part of the Protection execution cycle. Legacy/unscoped or mismatched evidence is marked rather than promoted to verified.
+- Application snapshot failures and absent configuration are reported as unavailable with diagnostics; an actually empty zone collection is reported as empty. The existing report schema version and existing section IDs are preserved.
+- WB-146 source status: IMPLEMENTED IN SOURCE; report rendering/serialization/export, save/reopen and engineer acceptance PENDING. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks.
