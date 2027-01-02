@@ -56,6 +56,7 @@ class StudyCasesPanelWidget(QWidget):
         self._create_handler: Callable[..., object] | None = None
         self._read_case_handler: Callable[[UUID], object] | None = None
         self._update_handler: Callable[..., object] | None = None
+        self._delete_handler: Callable[[UUID], object] | None = None
         self._editing_study_id: UUID | None = None
         self._protection_catalog_handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None = None
         self._protection_functions: tuple[object, ...] = ()
@@ -258,6 +259,9 @@ class StudyCasesPanelWidget(QWidget):
         self._edit_selected = QPushButton("Edit Selected Case", self)
         self._edit_selected.clicked.connect(self._begin_edit_selected_case)
         self._edit_selected.setEnabled(False)
+        self._delete_selected = QPushButton("Delete Selected Case", self)
+        self._delete_selected.clicked.connect(self._delete_selected_case)
+        self._delete_selected.setEnabled(False)
         self._cancel_edit = QPushButton("Cancel Edit", self)
         self._cancel_edit.clicked.connect(self._cancel_case_edit)
         self._cancel_edit.setVisible(False)
@@ -419,6 +423,7 @@ class StudyCasesPanelWidget(QWidget):
         self._authoring_feedback.setWordWrap(True)
         authoring_layout.addWidget(self._authoring_feedback)
         authoring_layout.addWidget(self._edit_selected)
+        authoring_layout.addWidget(self._delete_selected)
         authoring_layout.addWidget(self._create)
         authoring_layout.addWidget(self._cancel_edit)
         self._authoring_form = form
@@ -566,6 +571,7 @@ class StudyCasesPanelWidget(QWidget):
             ("_remove_protection_pair", "Remove selected Protection coordination pair", "Remove the selected coordination pair from the draft Study Case."),
             ("_create", "Create or update Study Case", "Validate and submit the current Study Case definition through the configured Application handler."),
             ("_edit_selected", "Edit selected Study Case", "Load the selected case into the authoring form when editing is supported."),
+            ("_delete_selected", "Delete selected Study Case", "Delete only the runnable Study Case definition. Published live and archived execution history is retained."),
             ("_cancel_edit", "Cancel Study Case editing", "Discard the current authoring edit session and restore the new-case form."),
             ("_authoring_feedback", "Study Case authoring feedback", "Reports validation rejection or successful creation/update of the Study Case."),
             ("_run", "Run selected Study", "Queue execution of the selected Study Case through the Study service."),
@@ -665,6 +671,7 @@ class StudyCasesPanelWidget(QWidget):
             "_protection_coordination_list",
             "_create",
             "_edit_selected",
+            "_delete_selected",
             "_cancel_edit",
             "_run",
             "_run_draft",
@@ -777,10 +784,16 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
-                status_label = {"queued": "queued", "started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
+                case_available = bool(getattr(row, "case_available", True))
+                status_label = (
+                    "history only" if not case_available
+                    else {"queued": "queued", "started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
+                )
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
+                if not case_available and not message:
+                    message = "No current Study Case definition; execution history retained."
                 suffix = f" — {message}" if message else ""
                 labels.append(f"{display_name} — {study_type.replace('_', ' ').title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
@@ -792,6 +805,7 @@ class StudyCasesPanelWidget(QWidget):
                     f"Type: {getattr(row, 'study_type', 'unknown')}",
                     f"Status: { {'started': 'running', 'ready': 'ready'}.get(str(getattr(row, 'status', 'unknown')), str(getattr(row, 'status', 'unknown'))) }",
                     f"Revision freshness: {'CURRENT' if bool(getattr(row, 'current', True)) else 'STALE'}",
+                    f"Current Study Case definition: {'available' if case_available else 'deleted/not available; execution history retained'}",
                 ]
                 if message:
                     tooltip_lines.append(f"Status detail: {message}")
@@ -886,6 +900,7 @@ class StudyCasesPanelWidget(QWidget):
         self._refresh_phase_domain_node_catalog()
         self._read_case_handler = getattr(owner, "read_study_case", None)
         self._update_handler = getattr(owner, "update_study_case", None)
+        self._delete_handler = getattr(owner, "delete_study_case", None)
         if callable(catalog_provider):
             self.set_protection_catalog_handler(catalog_provider)
         self._update_edit_enabled()
@@ -894,12 +909,62 @@ class StudyCasesPanelWidget(QWidget):
         if selected_row is None:
             selected_id = self.selected_case_id()
             selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == selected_id), None)
+        case_available = bool(getattr(selected_row, "case_available", True)) if selected_row is not None else False
+        idle = (
+            selected_row is not None
+            and str(getattr(selected_row, "status", "")).strip().lower() not in {"queued", "started", "running"}
+        )
         self._edit_selected.setEnabled(
             self._study_mode_enabled
-            and selected_row is not None
-            and str(getattr(selected_row, "status", "")).strip().lower() not in {"started", "running"}
+            and case_available
+            and idle
             and callable(self._read_case_handler)
             and callable(self._update_handler)
+        )
+        self._delete_selected.setEnabled(
+            self._study_mode_enabled
+            and case_available
+            and idle
+            and callable(self._delete_handler)
+        )
+
+    def _delete_selected_case(self) -> None:
+        if not self._study_mode_enabled:
+            return
+        study_id = self.selected_case_id()
+        row = self.selected_case()
+        if (
+            study_id is None
+            or row is None
+            or not bool(getattr(row, "case_available", True))
+            or not callable(self._delete_handler)
+        ):
+            self._authoring_feedback.setText("Select an available, non-running Study Case and ensure the Application deletion service is configured.")
+            return
+        response = QMessageBox.question(
+            self,
+            "Delete Study Case",
+            "Delete this runnable Study Case definition? Published live results and archived execution history will be retained and remain inspectable.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if response != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            deleted = self._delete_handler(study_id)
+        except Exception as exc:
+            present_operation_failure(
+                self._authoring_feedback,
+                "The Study Case could not be deleted. Its definition and execution history remain available.",
+                exc,
+            )
+            return
+        if deleted is None:
+            self._authoring_feedback.setText("Study Case deletion was not accepted. The definition and execution history remain available; review Messages/diagnostics.")
+            return
+        self._cancel_case_edit()
+        self._authoring_feedback.setText(
+            "Study Case definition deleted. Published live results and archived execution history were retained."
         )
 
     def _begin_edit_selected_case(self) -> None:
