@@ -1420,3 +1420,15 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Catalog read failure is distinct from empty/populated success; report generation, document export and four-discipline package actions guard handler failures without duplicate modal dialogs.
 - ControlSurfaceHost routes cancellation, atomic publication failure and exact success destination to the Reports status surface. Atomic same-directory file publication is preserved.
 - STD-014 remains PARTIAL. Generation/export remain synchronous with no real progress/cancel contract; stale-source warning, print/PDF/pagination, full archive/comparison and Breaker-current/Zone/TCC evidence projection remain open. GUI/accessibility acceptance pending. Fetch-back only.
+
+
+## 2027-01-02 — SAD V5 product-scope disposition
+
+Architecture/product scope reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_SCOPE_RECONCILIATION.md`.
+
+- **V2 product commitment:** dependable desktop electrical engineering workbench; complete SLD, Control, Protection, Instrumentation, Studies and Reports journeys; foundational supported load-flow/short-circuit/motor/transient/protection studies; project lifecycle, history, provenance, CPU baseline, essential interoperability and safe recovery.
+- **V2 foundation only:** typed backend capability/fallback contracts, versioned import/export adapters, provenance-bearing cross-domain signal contracts and structural fingerprint semantics.
+- **V3 product expansion:** advanced optimization and large-scale studies (OPF, continuation PF, N-2, full EMT, QSTS, Monte Carlo, advanced BESS/microgrid), validated CUDA/NPU workloads, third-party sandboxed plugin ecosystem, enterprise database/time-series storage, distributed collaboration and web/client-server deployment.
+- **Format decision:** canonical V2 `.gridforge` remains authoritative; SAD `.gfproj` is not adopted as a replacement.
+- **Architecture decision:** existing UI plugin lifecycle and Application StudyService/event/result owners remain distinct; no universal SecondarySignalFrame or duplicate shared infrastructure.
+- This is a scope allocation only. Facility statuses remain governed by source evidence and acceptance criteria; no SAD feature is marked implemented solely because it is described in the SAD.
