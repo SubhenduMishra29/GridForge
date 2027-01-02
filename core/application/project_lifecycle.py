@@ -959,7 +959,6 @@ class ProjectLifecycleService:
             )
             if not isinstance(current_study_cases, tuple) or current_study_cases != study_cases_snapshot:
                 raise RuntimeError("Study Case definitions changed during save; persisted project baseline was not advanced.")
-            self._study_cases_saved_snapshot = study_cases_snapshot
         if saved_history is not None:
             if not isinstance(saved_history, ProjectHistoryArchive):
                 raise TypeError("Project saver must return ProjectHistoryArchive or None.")
@@ -1063,6 +1062,8 @@ class ProjectLifecycleService:
                 mark_clean = getattr(self._presentation, "mark_clean", None)
                 if callable(mark_clean):
                     mark_clean()
+        if self._study_case_snapshot_provider is not None:
+            self._study_cases_saved_snapshot = study_cases_snapshot
         if context.path != target:
             context = ProjectContext(project_id=context.project_id, name=context.name, path=target)
             self._context = context
