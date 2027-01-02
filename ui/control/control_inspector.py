@@ -365,6 +365,10 @@ class ControlInspector(QWidget):
         self._targets.clear()
         try:
             network = self._application.read_network()
+            channel_configurations = {
+                str(item.channel_id): item
+                for item in self._application.read_measurement_channel_configurations()
+            }
             for element in network.elements:
                 target_type = str(element.element_type).lower()
                 if target_type in _ACTIONS:
@@ -1148,9 +1152,39 @@ class ControlInspector(QWidget):
                         (channel.channel_id, channel.commissioning_status, tuple(channel.commissioning_diagnostics))
                     )
                     continue
+                configuration = channel_configurations.get(str(channel.channel_id))
+                source_reference = (
+                    getattr(configuration, "source_terminal_reference", None)
+                    if configuration is not None else None
+                )
+                source_equipment_type = (
+                    str(source_reference.get("equipment_type") or "").strip().casefold()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                source_equipment_id = (
+                    str(source_reference.get("object_id") or "").strip()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                source_terminal_role = (
+                    str(source_reference.get("terminal_role") or "").strip()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                instrument_backed = is_instrument_backed_measurement_source_type(
+                    channel.source_equipment_type
+                )
+                if instrument_backed and not all((source_equipment_type, source_equipment_id, source_terminal_role)):
+                    withheld_instrument_channels.append((
+                        channel.channel_id, "SOURCE TERMINAL UNRESOLVED",
+                        ("Canonical Core source equipment and terminal-role provenance is unavailable.",),
+                    ))
+                    continue
                 availability = "available" if channel.available else "unavailable"
+                source_label = (
+                    f" · {source_equipment_type}:{source_equipment_id}.{source_terminal_role}"
+                    if source_equipment_id else ""
+                )
                 self._signal_sources.addItem(
-                    f"Measurement {channel.channel_id}.{channel.signal_type} "
+                    f"Measurement {channel.channel_id}.{channel.signal_type}{source_label} "
                     f"[{channel.phase}, {channel.unit}, {channel.quality}/{availability}, "
                     f"t={channel.timestamp!r} {channel.timestamp_domain or 'no-domain'}, "
                     f"seq={channel.sample_sequence!r}, stale_after={channel.stale_after!r}]"
@@ -1160,6 +1194,7 @@ class ControlInspector(QWidget):
                     (
                         "measurement", "measurement_channel", channel.channel_id, "value",
                         (channel.signal_type,), (channel.phase,), (channel.unit,),
+                        source_equipment_type, source_equipment_id, source_terminal_role,
                     ),
                 )
             if withheld_instrument_channels:
@@ -1364,6 +1399,8 @@ class ControlInspector(QWidget):
             (
                 source_domain, source_type, source_id, signal_name,
                 expected_signal_types, expected_phases, accepted_units,
+                selected_source_equipment_type, selected_source_equipment_id,
+                selected_source_terminal_role,
             ) = source_item.data(Qt.ItemDataRole.UserRole)
             component_id, input_name, input_type_name = input_item.data(Qt.ItemDataRole.UserRole)
             action_id = str(action_item.data(Qt.ItemDataRole.UserRole))
@@ -1425,6 +1462,34 @@ class ControlInspector(QWidget):
                 )
                 if channel is None:
                     raise ValueError("Selected MeasurementChannel no longer exists.")
+                if is_instrument_backed_measurement_source_type(channel.source_equipment_type):
+                    configurations = {
+                        str(item.channel_id): item
+                        for item in self._application.read_measurement_channel_configurations()
+                    }
+                    current_configuration = configurations.get(str(channel.channel_id))
+                    current_reference = (
+                        getattr(current_configuration, "source_terminal_reference", None)
+                        if current_configuration is not None else None
+                    )
+                    current_identity = (
+                        str(current_reference.get("equipment_type") or "").strip().casefold(),
+                        str(current_reference.get("object_id") or "").strip(),
+                        str(current_reference.get("terminal_role") or "").strip(),
+                    ) if current_reference is not None else ("", "", "")
+                    selected_identity = (
+                        str(selected_source_equipment_type or "").strip().casefold(),
+                        str(selected_source_equipment_id or "").strip(),
+                        str(selected_source_terminal_role or "").strip(),
+                    )
+                    if not all(current_identity) or current_identity != selected_identity:
+                        raise ValueError(
+                            "The instrument-backed MeasurementChannel source equipment/terminal identity changed or is unresolved; refresh and select the exact current Core terminal."
+                        )
+                    if current_identity[1] != str(channel.producer_id or "").strip() and str(channel.producer_id or "").strip():
+                        raise ValueError(
+                            "MeasurementChannel producer identity does not match the selected Core source equipment."
+                        )
                 actual_contract = (
                     str(channel.signal_type).upper(),
                     str(channel.phase).upper(),
