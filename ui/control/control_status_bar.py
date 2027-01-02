@@ -30,6 +30,11 @@ class ControlStatusBar(QWidget):
     def set_status(self, text: str) -> None:
         self._label.setText(str(text))
 
+    def set_failure(self, summary: str, error: BaseException) -> None:
+        """Show a concise Control failure and retain technical detail separately."""
+        self._label.setText(str(summary))
+        self._label.setToolTip(f"{type(error).__name__}: {error}")
+
     def set_zoom_level(self, level: float) -> None:
         """Project the canonical NavigationController scale as a percentage."""
         self._zoom_label.setText(f"Canvas zoom: {int(round(float(level) * 100.0))}%")
