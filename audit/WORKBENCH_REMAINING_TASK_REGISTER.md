@@ -5559,3 +5559,16 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - Instrumentation wiring schedule export now has explicit accessible names/descriptions for status and action controls. Failure is concise inline feedback with technical detail in the tooltip; success reports destination/files inline without duplicate modal dialogs. The atomic all-or-none publication and no-overwrite behavior are unchanged.
 - Transient playback start/pause/stop/step/seek/rate/timer failures now stop the playback session safely and retain an actionable persistent message plus technical tooltip; the selected result context is not discarded by the failure path.
 - Fetch-back confirmed both changed files. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks were run. WB-144 remains PARTIAL pending message arbitration, report lifecycle, diagnostic routing and authorized acceptance.
+
+
+## 2027-01-02 — WB-145 Reports lifecycle source tranche
+
+**SOURCE IMPLEMENTED — Reports catalog preview and synchronous action feedback; WB-145 remains PARTIAL.**
+- `ReportsWorkspaceView` now exposes a persistent accessible Reports operation-status surface and a read-only selected-report preview containing discipline/title, project/activation, source identity/revision, section availability, record counts and section diagnostics.
+- Report catalog refresh distinguishes unavailable/failed reads from a successfully refreshed empty/populated catalog. Failed refresh is actionable and carries technical detail in the tooltip.
+- SLD/Study report generation, individual report export and package assembly are guarded at the UI boundary; handler failures are caught and reported without duplicate modal error dialogs. The catalog refreshes once after successful generation.
+- Host report export retains same-directory temporary-file staging and atomic replacement; cancellation is reported as cancellation, and success reports the exact destination. Export/package and generation technical failures flow back to the persistent Reports status surface.
+- Report action buttons now expose accessible names/descriptions. Package action remains gated on all four disciplines; Application package builder remains authority for project, activation and engineering-revision compatibility.
+- Source files: `ui/workspace/engineering_workspace_tabs.py`, `ui/control/control_surface_host.py`. Exact fetch-back confirmed both.
+- **Still open:** operations remain synchronous; no real progress/cancel job contract exists. Stale-source comparison/warnings, durable progress/queue ownership, report pagination/print/PDF output, complete archive/comparison evidence, Breaker-current/Zone evidence and TCC tolerance persistence/report projection remain open. Keyboard/screen-reader and GUI acceptance remain pending.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard/screen-reader or numerical checks. No merge/closure performed.
