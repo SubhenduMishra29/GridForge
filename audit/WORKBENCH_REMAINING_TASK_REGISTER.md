@@ -5918,3 +5918,7 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [ ] Define managed progress/cancellation only for operations with a real cancellable task contract; do not simulate progress around synchronous operations.
 - [ ] PDF/print pagination, readability, printer, keyboard/screen-reader and report-reference parity acceptance — deferred until source programme completion.
 - **Disposition:** WB-145 remains PARTIAL. Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks.
+
+### 2027-01-02 — startup source indentation correction
+- [x] Corrected the extra indentation before `study_projection = StudyProjection(...)` in `main.py` line 3846, matching the surrounding composition scope.
+- This is a source correction for the reported `IndentationError`; it is not a startup/compile acceptance claim. No imports, compilation, startup or runtime checks were run.
