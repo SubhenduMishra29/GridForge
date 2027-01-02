@@ -191,7 +191,7 @@ class ProjectMergeSandboxDialog(QDialog):
             self._conflict_list, self._details, self._baseline_button,
             self._incoming_button, self._apply_button, close_button,
         )
-        focus_order = tuple(control for control in focus_order if control is not None and control.isVisible())
+        focus_order = tuple(control for control in focus_order if control is not None)
         for previous, current in zip(focus_order, focus_order[1:]):
             QWidget.setTabOrder(previous, current)
 
