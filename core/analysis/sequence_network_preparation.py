@@ -35,14 +35,24 @@ class SequenceNetworkPreparation:
             raise ValueError("Sequence preparation requires at least one Bus.")
         if base_mva is not None and (not np.isfinite(base_mva) or base_mva <= 0.0):
             raise ValueError("base_mva must be finite and greater than zero.")
+        if check_cancelled is not None and not callable(check_cancelled):
+            raise TypeError("check_cancelled must be callable or None.")
         self.network = network
         self.base_mva = None if base_mva is None else float(base_mva)
+        self._check_cancelled_callback = check_cancelled
+        self._check_cancelled()
         if topology_snapshot is None:
             self.network.rebuild_topology()
+            self._check_cancelled()
             topology_snapshot = self.network.topology_snapshot
             if topology_snapshot is None:
                 raise ValueError("Sequence preparation requires a canonical TopologySnapshot.")
         self.topology_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
+        self._check_cancelled()
+
+    def _check_cancelled(self) -> None:
+        if self._check_cancelled_callback is not None:
+            self._check_cancelled_callback()
 
     @staticmethod
     def _validate_topology_snapshot(network: Any, supplied: TopologySnapshot) -> TopologySnapshot:
