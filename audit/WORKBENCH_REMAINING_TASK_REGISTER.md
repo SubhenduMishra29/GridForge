@@ -5718,3 +5718,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
 - The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
 - **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+
+
+## CAD-02 — Revision-consistent production DWG host composition — source foundation 2027-01-02
+- [x] Add the UI-side production composition factory binding the exact Application, active persisted SLD document, SLD projection, reviewed symbol registry, reviewed SLD/Control coordinate mappings and explicit Control component-to-symbol mapping.
+- [x] Capture detached SLD and Control snapshots under one outer project, activation-generation and Application-revision fence; emit separate SLD-only and Control-only plans with shared source revision and export identity for the existing paired workflow.
+- [x] Keep UI imports at the host boundary; the optional `plugins.dwg_export` package does not import UI composition code.
+- [ ] Supply and approve the actual ODA executable, complete reviewed symbol catalogue, site-specific coordinate mappings and complete Control component mapping.
+- [ ] Wire the concrete factory into the normal Application startup/recovery composition and New DWG Export UI action.
+- [ ] Complete Drawing Register publication/recovery acceptance, independent CAD interoperability, and downstream Blender panel-design integration.
+- **Status:** production host composition API SOURCE IMPLEMENTED; production activation and CAD acceptance NOT ESTABLISHED. PR #2277 is draft/unmerged. Source fetch-back only; no tests/imports/compilation/startup/runtime/GUI/ODA/numerical/independent interoperability checks.
