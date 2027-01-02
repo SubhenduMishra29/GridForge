@@ -794,7 +794,7 @@ class ReportsWorkspaceView(QWidget):
                 self._refresh_archive_button, self._verify_archive_button,
                 self._archive_verification_details,
             ),
-            (self._comparison_details, self._transient_signal_comparison, self._archive_comparison),
+            (self._comparison_details, self._comparison_report_button, self._transient_signal_comparison, self._archive_comparison),
             (
                 self._catalog_search, self._catalog_source_filter, self._catalog_evidence_filter,
                 self._catalog_integrity_filter, self._catalog_export_button, self._catalog_table,
