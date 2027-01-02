@@ -1951,6 +1951,47 @@ class Application:
             }))
             return updated
 
+    def delete_study_case(self, study_id: UUID) -> StudyCaseDefinition:
+        """Delete a runnable Study Case while retaining all published execution history."""
+        self._ensure_active()
+        self._require_study_mode("delete study case")
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("study_id must be a valid UUID.") from exc
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Cannot delete a Study Case without a valid active project.")
+            existing = self._study_cases.get(study_id)
+            if existing is None:
+                raise KeyError(f"Study Case {study_id} is not registered.")
+            if (
+                existing.project_id != context.project_id
+                or existing.activation_generation != lifecycle.activation_generation
+            ):
+                raise ValueError("Study Case project scope does not match the active project generation.")
+            if self._study_service.is_active(
+                study_id,
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            ):
+                raise RuntimeError("A queued or running Study Case cannot be deleted. Request cancellation and wait for its terminal state first.")
+            del self._study_cases[study_id]
+            self._event_bus.publish(StudyCaseDeleted(metadata={
+                "study_id": str(existing.study_id),
+                "study_type": existing.study_type,
+                "display_name": existing.display_name,
+                "project_id": existing.project_id,
+                "activation_generation": existing.activation_generation,
+                "case_revision": existing.case_revision,
+                "case_fingerprint": existing.case_fingerprint,
+                "execution_history_retained": True,
+            }))
+            return existing
+
     def study_case(self, study_id: UUID) -> StudyCaseDefinition:
         """Resolve one structured Study Case without exposing Core state to UI."""
         if not isinstance(study_id, UUID):
