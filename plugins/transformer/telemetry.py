@@ -370,40 +370,23 @@ def publish_active_transformer_sensor_snapshot(
     bindings: Iterable[object],
     attestations: Mapping[str, object],
 ) -> tuple[object, ...]:
-    """Resolve active project authorities and publish through Application.
+    """Publish through the Application-owned active-project ingress boundary.
 
-    Intended for a transformer plugin initialized with the host-created
-    EngineeringPluginContext. It fails closed when project, Network,
-    instrumentation, or MeasurementChannel activation identities disagree.
+    The plugin supplies immutable telemetry contracts and explicit bindings;
+    it does not inspect or retain the host's live Network, instrumentation or
+    MeasurementChannel registry. Application validates activation identity
+    under its execution lock and delegates to the canonical sample ingress.
     """
-    from core.measurement.project_instrumentation import ProjectInstrumentationCollection
-
-    lifecycle = getattr(application, "project_lifecycle", None)
-    context = getattr(lifecycle, "context", None)
-    network = getattr(lifecycle, "network", None)
-    service = getattr(application, "measurement_channel_service", None)
-    instrumentation = getattr(application, "project_instrumentation", None)
-    if context is None or network is None or service is None:
-        raise RuntimeError("Transformer telemetry publication requires an active Application project.")
-    if not isinstance(instrumentation, ProjectInstrumentationCollection):
-        raise RuntimeError("Active Application project has no canonical instrumentation collection.")
-    if (
-        instrumentation.project_id != context.project_id
-        or service.project_id != context.project_id
-        or service.network is not network
-        or getattr(lifecycle, "state", None) != "ACTIVE"
-        or service.activation_generation <= 0
-        or service.activation_generation != getattr(lifecycle, "activation_generation", None)
-    ):
-        raise RuntimeError("Application project, instrumentation and measurement activation identities disagree.")
-    return publish_transformer_sensor_snapshot(
+    publisher = getattr(application, "publish_transformer_sensor_snapshot", None)
+    if not callable(publisher):
+        raise RuntimeError(
+            "Active Application does not expose the transformer telemetry publication boundary."
+        )
+    return publisher(
         snapshot,
         catalogue,
         bindings=bindings,
-        measurement_channels=service.channels,
-        instrumentation=instrumentation,
         attestations=attestations,
-        publish_sample=service.publish_sample,
     )
 
 def validate_transformer_snapshot(
