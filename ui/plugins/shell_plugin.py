@@ -778,9 +778,7 @@ class ShellPlugin:
         # results and uses the canonical transient selection authority.
         router = getattr(self._context, "action_router", None) if self._context is not None else None
         if callable(getattr(router, "dispatch", None)):
-            if not router.dispatch("view.sld_workspace"):
-                QMessageBox.warning(parent, "Project Search", "The SLD workspace could not be activated. The current selection was not changed.")
-                return
+            router.dispatch("view.sld_workspace")
         selection_manager = (
             self._context.metadata.get("selection_manager")
             if self._context is not None
