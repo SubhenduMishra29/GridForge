@@ -2173,7 +2173,7 @@ class Application:
                 measurement_channels=measurement_service.channels,
                 instrumentation=instrumentation,
                 attestations=attestations,
-                publish_sample=measurement_service.publish_sample,
+                publish_samples=measurement_service.publish_samples,
             )
 
     def evaluate_protection_cycle(
