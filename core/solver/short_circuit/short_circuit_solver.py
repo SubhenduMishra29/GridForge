@@ -441,6 +441,7 @@ class ShortCircuitSolver:
         required = self._required_for_fault()
         transformer_shunts = {item.transformer_id: item for item in snapshot.transformer_zero_shunts}
         transformer_two_bus = {item.transformer_id: item for item in snapshot.transformer_zero_two_bus_stamps}
+        self._check_cancelled()
         for branch in snapshot.branches:
             if branch.equipment_type == "Transformer":
                 # Positive and negative sequence traverse the two-winding
