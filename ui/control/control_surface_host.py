@@ -408,11 +408,6 @@ class ControlSurfaceHost(QWidget):
             normalized[0][0], normalized[0][1],
             normalized[1][0], normalized[1][1],
         )
-        if self._study_reports_view is not None:
-            self._study_reports_view.refresh()
-            self._study_reports_view.set_engineering_report_status(
-                f"Study comparison report published: {document.source_identity}"
-            )
         return document
 
     def _save_engineering_report_payload(
