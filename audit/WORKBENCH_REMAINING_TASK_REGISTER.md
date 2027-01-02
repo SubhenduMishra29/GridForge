@@ -5347,3 +5347,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 **Verification and disposition**
 - Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance were run.
 - PR #2022 remains Draft. Review and split the 493-file PR into coherent successor PRs before requesting merge; do not merge the whole branch merely because GitHub reports mergeable=true.
+
+
+## 2027-01-02 — A3.20–A3.22 cross-workspace status clarification
+
+- [x] The A3.21 Application read-only join of Core sensor terminals, route health, MeasurementChannel configuration/sample state and exact Control/Protection consumer bindings is already source-implemented and projected in the Instrumentation workspace.
+- [x] A3.22 dependency invalidation subscriptions for Core, wiring, MeasurementChannel, acquisition profile/adapter, Control, Protection and project lifecycle events are already source-implemented.
+- [x] The new A3.14 RTD/Thermocouple delete command is source-implemented and blocks removal while active instrument, channel or physical wiring references remain.
+- [ ] A3.20 engineer-facing authoring remains a genuine source gap: explicit Temperature MeasurementChannel and acquisition-profile creation/editing with source interface, producer identity, unit, time domain, freshness, coefficients, calibration and adapter binding.
+- [ ] Complete trusted commissioning of the selected physical source/interface and prove only qualified/valid channels are offered to Control consumers.
+- [ ] Tests, save/reopen, project-switch, worker-thread refresh, accessibility and engineer acceptance remain pending.
+- **Scope correction:** do not report the existing A3.21/A3.22 read-only projection or event invalidation as missing implementation. Keep authoring and trusted commissioning as separate outstanding work.
