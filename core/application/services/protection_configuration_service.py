@@ -1554,13 +1554,23 @@ class ProtectionConfigurationService:
                                  "protected_bus_ids": protected_bus_ids},
                     )
                 try:
-                    feeder_bus_path = snapshot.resolve_unique_bus_path(
-                        downstream_bus_ids[0], protected_bus_ids
+                    # A two-terminal protected Branch/Transformer has two
+                    # physical boundary Buses. Prove each exact terminal
+                    # boundary from the rooted CT exit instead of choosing
+                    # whichever terminal happens to be nearest.
+                    feeder_bus_paths = tuple(
+                        (
+                            target_bus_id,
+                            snapshot.resolve_unique_bus_path(
+                                downstream_bus_ids[0], (target_bus_id,)
+                            ),
+                        )
+                        for target_bus_id in protected_bus_ids
                     )
                 except (TypeError, ValueError) as exc:
                     raise DomainError(
                         code="PROTECTION_ZONE_DIRECTIONAL_FEEDER_PATH_INVALID",
-                        message="A unique conducting path from the downstream side of the ordered CT feeder sequence to the protected object could not be proven.",
+                        message="A unique conducting path from the downstream side of the ordered CT feeder sequence to every protected-object Bus boundary could not be proven.",
                         details={"zone_id": zone.zone_id,
                                  "downstream_bus_id": downstream_bus_ids[0],
                                  "protected_bus_ids": protected_bus_ids,
@@ -1568,7 +1578,8 @@ class ProtectionConfigurationService:
                     ) from exc
                 feeder_path_pairs = {
                     frozenset((left, right))
-                    for left, right in zip(feeder_bus_path, feeder_bus_path[1:])
+                    for _, bus_path in feeder_bus_paths
+                    for left, right in zip(bus_path, bus_path[1:])
                 }
                 feeder_path_breakers = {
                     edge.equipment_id
@@ -1584,7 +1595,7 @@ class ProtectionConfigurationService:
                         code="PROTECTION_ZONE_TRIP_BREAKER_OUTSIDE_FEEDER_PATH",
                         message="Every declared Protection Zone trip Breaker must be a conducting edge on the unique feeder-root-to-protected-object path.",
                         details={"zone_id": zone.zone_id,
-                                 "feeder_bus_path": feeder_bus_path,
+                                 "feeder_bus_paths": feeder_bus_paths,
                                  "path_breaker_ids": tuple(sorted(feeder_path_breakers)),
                                  "missing_trip_breaker_ids": missing_path_breakers},
                     )
