@@ -5554,3 +5554,8 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks performed. No PR merge/closure performed.
 
 **Next:** continue WB-144 against the remaining auxiliary interaction findings; then WB-145 Studies/report lifecycle and evidence integration.
+
+### WB-144 follow-through — Instrumentation export and transient playback
+- Instrumentation wiring schedule export now has explicit accessible names/descriptions for status and action controls. Failure is concise inline feedback with technical detail in the tooltip; success reports destination/files inline without duplicate modal dialogs. The atomic all-or-none publication and no-overwrite behavior are unchanged.
+- Transient playback start/pause/stop/step/seek/rate/timer failures now stop the playback session safely and retain an actionable persistent message plus technical tooltip; the selected result context is not discarded by the failure path.
+- Fetch-back confirmed both changed files. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks were run. WB-144 remains PARTIAL pending message arbitration, report lifecycle, diagnostic routing and authorized acceptance.
