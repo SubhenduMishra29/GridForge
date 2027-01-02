@@ -136,6 +136,13 @@ class Controller(QObject):
 
     def show_status_message(self, message: str) -> None:
         """Route transient informational tool feedback to the canonical status presentation."""
+        self._publish_status_message(message, owner="controller.tool-status", priority=0)
+
+    def show_failure_message(self, message: str) -> None:
+        """Route recoverable tool failures above routine informational status."""
+        self._publish_status_message(message, owner="controller.tool-failure", priority=2)
+
+    def _publish_status_message(self, message: str, *, owner: str, priority: int) -> None:
         self._ensure_active()
         if not isinstance(message, str) or not message.strip():
             return
@@ -143,11 +150,7 @@ class Controller(QObject):
         self.status_message_reported.emit(normalized)
         plugin = self._status_plugin
         if plugin is not None:
-            plugin.set_message(
-                normalized,
-                owner="controller.tool-status",
-                priority=0,
-            )
+            plugin.set_message(normalized, owner=owner, priority=priority)
 
     def _on_tool_manager_changed(self, tool_id: str | None, previous_tool_id: str | None) -> None:
         """Receive authoritative tool lifecycle changes from ToolManager."""
