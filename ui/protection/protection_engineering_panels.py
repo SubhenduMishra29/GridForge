@@ -200,6 +200,13 @@ class ProtectionTCCPanel(QGroupBox):
         )
         self._configure_device_button.setEnabled(False)
         self._configure_device_button.clicked.connect(self._configure_selected_device_tcc)
+        self._device_family_selector = QComboBox(self)
+        self._device_family_selector.setObjectName("ProtectionTCCDeviceFamilySelector")
+        self._device_family_selector.setAccessibleName("TCC device family and equipment association")
+        self._device_family_selector.setAccessibleDescription(
+            "Choose an explicitly associated relay, breaker, trip unit, fuse or motor-protection identity for device-specific TCC configuration."
+        )
+        self._device_family_selector.currentIndexChanged.connect(self._refresh_device_configuration_choices)
         self._device_config_selector = QComboBox(self)
         self._device_config_selector.setObjectName("ProtectionTCCDeviceConfigurationSelector")
         self._device_config_selector.setAccessibleName("TCC configuration for selected Protection function")
@@ -307,6 +314,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._select_sld_button.clicked.connect(self._select_associated_sld_equipment)
         layout.addWidget(self._select_sld_button)
         layout.addWidget(self._edit_button)
+        layout.addWidget(self._device_family_selector)
         layout.addWidget(self._configure_device_button)
         layout.addWidget(self._device_config_selector)
         layout.addWidget(self._device_config_status)
@@ -553,28 +561,76 @@ class ProtectionTCCPanel(QGroupBox):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh()
 
+    def _available_device_tcc_identities(self, element_id: str) -> tuple[tuple[str, Any], ...]:
+        """Resolve exact TCC family/equipment pairs from the Protection aggregate.
+
+        Relay identity is always retained. Breaker/trip-unit, fuse and motor
+        families are added only when the same Protection function carries the
+        corresponding explicit action-target identity and supported action.
+        """
+        if not isinstance(element_id, str) or not element_id.strip():
+            return ()
+        relay_id = self._tcc_relay_by_element_id.get(element_id)
+        if not isinstance(relay_id, str) or not relay_id.strip():
+            return ()
+        try:
+            configurations = tuple(self._application.read_protection_function_configurations())
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            return ()
+        matches = tuple(item for item in configurations if str(item.element_id) == element_id)
+        if len(matches) != 1:
+            return ()
+        protection = matches[0]
+        from core.protection.tcc_provider_contract import TCCDeviceFamily
+        identities = [(relay_id.strip(), TCCDeviceFamily.OVERCURRENT_RELAY)]
+        target_type = _normalize_action_target_type(getattr(protection, "action_target_type", None))
+        target_id = getattr(protection, "action_target_id", None)
+        action_type = str(getattr(protection, "action_type", "") or "").strip().lower()
+        if not isinstance(target_id, str) or not target_id.strip():
+            return tuple(identities)
+        if target_type == "breaker" and action_type in {"trip", "open"}:
+            identities.extend((
+                (target_id.strip(), TCCDeviceFamily.BREAKER),
+                (target_id.strip(), TCCDeviceFamily.TRIP_UNIT),
+            ))
+        elif target_type == "fuse" and action_type in {"trip", "open", "blow"}:
+            identities.append((target_id.strip(), TCCDeviceFamily.FUSE))
+        elif target_type == "motor" and action_type in {"stop", "trip"}:
+            identities.append((target_id.strip(), TCCDeviceFamily.MOTOR_PROTECTION))
+        return tuple(identities)
+
+    def _selected_device_tcc_identity(self, element_id: str) -> tuple[str, Any] | None:
+        """Return the selected family identity only when it remains canonically associated."""
+        identities = self._available_device_tcc_identities(element_id)
+        selected_family = self._device_family_selector.currentData()
+        if isinstance(selected_family, str):
+            for equipment_id, family in identities:
+                if family.value == selected_family:
+                    return equipment_id, family
+        return identities[0] if identities else None
+
     def _configure_selected_device_tcc(self) -> None:
-        """Open the provider-schema-driven draft editor for the exact selected relay."""
+        """Open a provider-schema-driven draft editor for the exact supported device association."""
         if self._disposed or self._application is None:
             return
         element_id = self._edit_selector.currentData()
         if not isinstance(element_id, str) or not element_id:
             self._summary.setText("Select an exact Protection function before configuring its device TCC settings.")
             return
-        relay_id = self._tcc_relay_by_element_id.get(element_id)
-        if not isinstance(relay_id, str) or not relay_id:
-            self._summary.setText("The selected Protection function no longer has a verified relay identity.")
+        identity = self._selected_device_tcc_identity(element_id)
+        if identity is None:
+            self._summary.setText("The selected Protection function has no unique, verified TCC equipment association.")
             return
+        equipment_id, device_family = identity
         scope = _active_project_scope(self._application)
         if scope is None:
             self._summary.setText("No active project; TCC configuration cannot be created.")
             return
         try:
-            from core.protection.tcc_provider_contract import TCCDeviceFamily
             dialog = TCCDeviceConfigurationDialog(
                 application=self._application,
-                equipment_id=relay_id,
-                device_family=TCCDeviceFamily.OVERCURRENT_RELAY,
+                equipment_id=equipment_id,
+                device_family=device_family,
                 protection_element_id=element_id,
                 parent=self,
             )
@@ -625,13 +681,24 @@ class ProtectionTCCPanel(QGroupBox):
         from core.protection.tcc_device_configuration import TCCConfigurationStatus
 
         element_id = self._edit_selector.currentData()
-        relay_id = self._tcc_relay_by_element_id.get(element_id) if isinstance(element_id, str) else None
+        identities = self._available_device_tcc_identities(element_id) if isinstance(element_id, str) else ()
+        self._device_family_selector.blockSignals(True)
+        previous_family = self._device_family_selector.currentData()
+        self._device_family_selector.clear()
+        for equipment_id, family in identities:
+            self._device_family_selector.addItem(f"{family.value} · {equipment_id}", family.value)
+        selected_index = self._device_family_selector.findData(previous_family)
+        self._device_family_selector.setCurrentIndex(selected_index if selected_index >= 0 else (0 if identities else -1))
+        self._device_family_selector.setEnabled(bool(identities))
+        self._device_family_selector.blockSignals(False)
+        identity = self._selected_device_tcc_identity(element_id) if isinstance(element_id, str) else None
+        equipment_id, device_family = identity if identity is not None else (None, None)
         self._device_configurations_by_id.clear()
         self._device_config_selector.blockSignals(True)
         self._device_config_selector.clear()
         self._configure_device_button.setEnabled(False)
-        if not isinstance(element_id, str) or not element_id or not isinstance(relay_id, str):
-            self._device_config_selector.addItem("Select a Protection function first…", None)
+        if not isinstance(element_id, str) or not element_id or not isinstance(equipment_id, str):
+            self._device_config_selector.addItem("Select a uniquely associated Protection function first…", None)
             self._device_config_selector.blockSignals(False)
             self._update_device_configuration_actions()
             return
@@ -657,8 +724,8 @@ class ProtectionTCCPanel(QGroupBox):
         matching = tuple(
             item for item in configurations
             if item.project_id == scope[0]
-            and item.equipment_id == relay_id
-            and item.device_family == "overcurrent_relay"
+            and item.equipment_id == equipment_id
+            and item.device_family == device_family.value
             and item.protection_element_id == element_id
         )
         for item in matching:
@@ -672,9 +739,9 @@ class ProtectionTCCPanel(QGroupBox):
             item for item in matching if item.status is not TCCConfigurationStatus.REVOKED
         )
         if not matching:
-            self._device_config_selector.addItem("No device TCC configuration for this function", None)
+            self._device_config_selector.addItem(f"No {device_family.value} TCC configuration for this function", None)
             self._device_config_status.setText(
-                "No device-specific configuration exists for this exact relay/Protection-function pair. "
+                "No device-specific configuration exists for this exact equipment-family/Protection-function association. "
                 "Create a draft; it will not be executable until trusted commissioning succeeds."
             )
         elif not active_matching:
@@ -1290,9 +1357,9 @@ class ProtectionTCCPanel(QGroupBox):
                 )
                 self._tcc_relay_by_element_id[element_id] = relay_id
         self._edit_button.setEnabled(self._edit_selector.count() > 0)
-        self._update_sld_selection_action()
         self._configure_device_button.setEnabled(False)
         self._refresh_device_configuration_choices()
+        self._update_sld_selection_action()
 
         rows: list[tuple[str, str, str, str, str]] = []
         chart_points: dict[str, list[tuple[float, float]]] = {}
