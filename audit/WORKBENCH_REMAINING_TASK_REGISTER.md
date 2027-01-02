@@ -5363,3 +5363,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete trusted commissioning of the selected physical source/interface and prove only qualified/valid channels are offered to Control consumers.
 - [ ] Tests, save/reopen, project-switch, worker-thread refresh, accessibility and engineer acceptance remain pending.
 - **Scope correction:** do not report the existing A3.21/A3.22 read-only projection or event invalidation as missing implementation. Keep authoring and trusted commissioning as separate outstanding work.
+
+
+## #2022 latest baseline re-fetch — 2027-01-02
+- Current PR #2022 head: `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; compare to base/main: 3,081 ahead / 0 behind; 493 changed files; PR remains open/Draft/not merged.
+- This supersedes the 0a274 snapshot; source fetch-back is not runtime or engineering acceptance.
