@@ -4603,3 +4603,10 @@ All save/reopen, clone/fork, undo/redo, GUI, accessibility, numerical, hardware,
 
 
 **WB-142 follow-up:** profile/binding dependencies are revalidated during project activation and before save; exact active Core Transformer/winding, MeasurementChannel and physical instrumentation installation associations must resolve. Project-wide binding identity collisions and stale profile replacement are rejected. Acceptance remains pending.
+
+## 2027-01-02 — WB-144 common workbench interaction source closeout
+
+- Status: SOURCE COMPLETE — ACCEPTANCE PENDING. Shared status messages have stable operation owners and severity priorities; lower-priority work cannot overwrite active higher-priority failures, and unrelated operations cannot clear another owner's persistent message.
+- Control/Protection/FBD/SLD and instrumentation-facing feedback surfaces retain concise actionable status with technical detail separated from primary user text. Messages selection is non-navigating; explicit navigation preserves exact project/activation target fencing.
+- Ambiguous project search requires a deliberate result choice. SLD terminal chooser and canvas/route menus have explicit keyboard/accessibility descriptions. DWG export, recovery-artifact management and project merge dialogs expose accessible actions and recoverable operation outcomes.
+- The source journey is complete for the WB-144 shared interaction foundation. Actual GUI rendering, keyboard-only traversal, screen-reader announcement/reading order, focus restoration and end-to-end cross-workspace failure journeys remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks were run.
