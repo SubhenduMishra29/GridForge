@@ -77,6 +77,8 @@ from .instrument_wiring import (
     WiringTagSeries, WiringTagPolicy, InstrumentationWiringInventory,
 )
 
+from .panel_design import PanelDimensions, PanelEquipmentReference, PanelPlacement, PanelDesign
+
 from .endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
 from .temperature_instrument import (
     TemperatureService, TemperatureSensorTechnology, TemperatureInputMode,
@@ -92,5 +94,5 @@ __all__ = (
     "Breaker", "Disconnector", "Fuse", "Load", "Generator", "SynchronousMachine", "SyncMachine", "Motor",
     "Shunt", "Capacitor", "Reactor", "Solar", "Battery", "Grid", "CTPolarity", "CurrentTransformer", "PT",
     "PotentialTransformer", "CVT", "Relay", "RTDWiringConfiguration", "ThermocoupleType", "RTD", "Thermocouple", "WiringTerminalReference", "WiringConductorRole", "SignalKind", "CarrierKind", "CableAssembly", "CableCore", "PanelWire", "SignalDefinition", "SignalCarrierBinding", "SignalEndpointKind", "SignalEndpointReference", "SignalEndpointBinding", "PhysicalConnectionHop", "TerminalAccessoryKind", "TerminalAccessoryState", "TerminalBlock", "TerminalPoint", "TerminalAccessory", "CTSecondaryCircuitState", "CTSecondaryCircuit", "VoltageTransformerKind", "VoltageTransformerSecondaryState", "VoltageTransformerSecondaryCircuit", "WiringTagSeries", "WiringTagPolicy", "InstrumentationWiringInventory", "EndpointReference", "EndpointReferenceKind", "EquipmentType", "TemperatureService", "TemperatureSensorTechnology", "TemperatureInputMode", "TemperatureConsumerKind", "TemperatureInstrument", "TemperatureInterfaceDevice", "TemperatureTerminalMapping", "TemperatureReceiverInputKind", "TemperatureReceiverInput", "TemperatureThermocoupleCableClass", "TemperatureThermocoupleCableSpec", "TemperatureInstrumentCommissioningRecord",
-    "TemperatureAlarmTripBinding", "TemperatureInstrumentInventory", "TemperatureCalibrationPoint", "TemperatureCalibrationRecord",
+    "TemperatureAlarmTripBinding", "TemperatureInstrumentInventory", "TemperatureCalibrationPoint", "TemperatureCalibrationRecord", "PanelDimensions", "PanelEquipmentReference", "PanelPlacement", "PanelDesign",
 )

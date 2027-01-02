@@ -42,8 +42,11 @@ from .phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHa
 from .junction_service import JunctionCommandHandlers, JunctionService
 from .electrical_insertion_service import ElectricalInsertionCommandHandlers, ElectricalInsertionService
 from .insertion_contract import INSERTION_CONTRACTS, InsertionContract
+from .panel_design_service import PanelDesignService, PanelDesignServiceState
 
 __all__ = [
+    "PanelDesignService",
+    "PanelDesignServiceState",
     "InstrumentationWiringService",
     "InstrumentationWiringServiceState",
     "InstrumentationWiringCommandHandlers",

@@ -1562,3 +1562,17 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - **Failure behaviour:** all missing type mappings, unresolved/unreviewed definitions and missing anchors are reported together before drawing entities are generated. Unused mapping entries are surfaced separately.
 - **Authority:** existing `ControlProjectionDrawingSnapshotAdapter` and `ControlDrawingEntityBuilder`; no ControlCanvas dependency or inferred electrical mapping.
 - **Evidence:** `audit/CAD-06_CONTROL_DWG_MAPPING_COVERAGE_2027-01-02.md`. Tests added but not run; symbol correctness and engineering acceptance remain pending.
+
+### Panel Design — canonical Core model — 2027-01-02
+
+- **Source implemented:** immutable physical enclosure, exact equipment-incarnation reference, equipment/accessory placement and PanelDesign revision records in `core/model/panel_design.py`, exported through `core.model`.
+- **Validation:** finite positive dimensions, finite local coordinates/rotation, unique identities and placement containment within declared enclosure bounds.
+- **Authority:** Core owns the physical arrangement and references existing Core equipment only. Application lifecycle/transactions/revisions/persistence/read models remain the sole publication and project-state authority. Blender remains downstream-only through PANEL-01.
+- **Evidence:** `audit/PANEL-02_CANONICAL_PANEL_DESIGN_CORE_MODEL_2027-01-02.md`. Source fetch-back only; no tests or runtime/GUI/Blender/engineering acceptance.
+
+### Panel Design — Application lifecycle foundation — 2027-01-02
+
+- **Source implemented:** reversible `SetPanelDesignCollectionCommand`; project-scoped `PanelDesignService`; activation generation and active Network fencing; stale snapshot rejection; transaction undo journal; exact equipment-incarnation resolver callback; sequential revisioning and retire-only removal policy; lifecycle transition guard.
+- **Public API:** exported via `core.application.commands` and `core.application.services`.
+- **Remaining:** bind service to ProjectLifecycleService activation, persist and migrate snapshots, expose read models, and compose the existing PANEL-01 Blender interchange as downstream consumer.
+- **Evidence:** `audit/PANEL-02_CANONICAL_PANEL_DESIGN_CORE_MODEL_2027-01-02.md` plus PANEL-03 source changes. No tests or runtime/GUI/Blender/engineering acceptance.
