@@ -634,7 +634,12 @@ class ShortCircuitPreparation:
                 else ("positive",)
             )
             check()
-            sequence_network = SequenceNetworkPreparation(network, base_mva=self.base_mva, topology_snapshot=topology_snapshot).prepare(required)
+            sequence_network = SequenceNetworkPreparation(
+                network,
+                base_mva=self.base_mva,
+                topology_snapshot=topology_snapshot,
+                check_cancelled=check,
+            ).prepare(required)
             check()
         if self._sequence_network is not None:
             # External sequence matrices do not own physical-conductor inputs.
