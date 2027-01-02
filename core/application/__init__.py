@@ -9,6 +9,11 @@
 from __future__ import annotations
 
 from .application import Application
+from .transformer_profiles import (
+    TransformerProfileRecord, TransformerProfileCollection,
+    PutTransformerProfileCommand, RemoveTransformerProfileCommand,
+    SetTransformerMeasurementBindingsCommand, TransformerProfileApplicationService,
+)
 from .events import TemperatureInstrumentInventoryChanged
 from .commissioning_authorization import (
     CommissioningAuthorizationRequest,
@@ -227,6 +232,12 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "TransformerProfileRecord",
+    "TransformerProfileCollection",
+    "PutTransformerProfileCommand",
+    "RemoveTransformerProfileCommand",
+    "SetTransformerMeasurementBindingsCommand",
+    "TransformerProfileApplicationService",
     "CommissioningAuthorizationRequest",
     "CommissioningAuthorization",
     "OrganisationalCommissioningIdentityProvider",
