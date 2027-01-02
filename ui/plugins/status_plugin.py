@@ -378,6 +378,9 @@ class StatusPlugin(QObject):
             project_adapter.subscribe(project_changed)
             self.refresh_authoritative_state()
         except BaseException as exc:
+            self._message_timer.stop()
+            self._message_owner = None
+            self._message_priority = -1
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
@@ -678,9 +681,16 @@ class StatusPlugin(QObject):
 
         The application's QStatusBar is not destroyed.
 
-        Only status fields created by this plugin are removed.
+        Only status fields and message presentation owned by this plugin are
+        released. The application's QStatusBar lifetime remains external.
         """
 
+        self._message_timer.stop()
+        status_bar = self._status_bar
+        if status_bar is not None and self._message_owner is not None:
+            status_bar.clearMessage()
+        self._message_owner = None
+        self._message_priority = -1
         self._unbind_authoritative_state()
         if not self._initialized:
             return
