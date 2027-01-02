@@ -1343,6 +1343,36 @@ class Application:
             raise ValueError("Report catalog snapshot contains duplicate identities.")
         with self._execution_lock:
             self._engineering_report_documents = dict(zip(identities, documents))
+    def read_panel_designs(self):
+        """Return the exact active project's immutable Panel Design read model."""
+        from .read_models import PanelDesignReadModel
+
+        with self._execution_lock:
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            if (
+                lifecycle is None
+                or context is None
+                or not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+            ):
+                return PanelDesignReadModel(None, 0, ())
+            service = getattr(self, "panel_design_service", None)
+            if service is None:
+                raise RuntimeError("Application Panel Design service is not configured.")
+            state = service.snapshot_state()
+            if (
+                state.project_id != context.project_id
+                or state.activation_generation != lifecycle.activation_generation
+                or state.network is not lifecycle.network
+            ):
+                raise RuntimeError("Panel Design service is not aligned with the active project activation.")
+            return PanelDesignReadModel(
+                state.project_id,
+                state.activation_generation,
+                tuple(state.designs),
+            )
+
     def read_engineering_report_catalog(
         self, *, include_stale: bool = False
     ) -> tuple[EngineeringReportDocument, ...]:
