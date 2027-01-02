@@ -29,6 +29,7 @@ class ControlStatusBar(QWidget):
 
     def set_status(self, text: str) -> None:
         self._label.setText(str(text))
+        self._label.setToolTip("")
 
     def set_failure(self, summary: str, error: BaseException) -> None:
         """Show a concise Control failure and retain technical detail separately."""
