@@ -5525,3 +5525,13 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Next:** complete transformer profile/catalogue and source-installation lifecycle through Application-owned commands/read models, then adapter health and qualified MeasurementChannel provisioning.
 
 - WB-142 follow-up: Application publication rejects a snapshot unless its equipment ID resolves to exactly one active Core Transformer in the active Network.
+
+## 2027-01-02 — WB-142 transformer profile serialization contract
+
+- [x] Add plugin-owned schema-v1 mapping for `TransformerProfile`, preserving exact Core Transformer ID and ordered winding IDs.
+- [x] Add strict deserialization: exact field set, schema validation, enum validation, numeric/boolean/null type checks and no coercion of winding identities.
+- [x] Keep project identity, revision lineage, Application transactions and project-package persistence outside the plugin profile mapping; this source increment does not claim those integrations complete.
+- [x] Preserve the Core Transformer as equipment identity authority and existing MeasurementChannelService as telemetry publication authority.
+- [ ] Implement the project-scoped Application profile aggregate, revision/dirty-state lifecycle, package save/load integration and migration.
+- [ ] Implement operator catalogue/profile authoring, source installation/RTD commissioning UI, adapter health lifecycle, qualified channel provisioning/update/removal and dependent consumer invalidation.
+- **Verification:** profile source fetch-back and register edits only. No imports, tests, compilation, package save/reopen, runtime, GUI or engineering acceptance checks run.
