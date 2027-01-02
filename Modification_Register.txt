@@ -26509,3 +26509,6 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 
 
 2027-01-02 | #2022 mainline ancestry merge | Created merge commit `4026cd65f8e0b483d6141b1e282ee3f112f74e8c` with parents prior balance head `44444099d59e9cd58c210908d9ac55145af39fcb` and main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`, preserving the #2022 tree. Compare now 3,056 ahead / 0 behind main. The previous 3-behind entry is superseded. PR remains Draft/open and GitHub reports not mergeable; merge-readiness and acceptance are not implied.
+
+
+2027-01-02 | WB-137 rooted Protection Zone feeder reachability | Added deterministic unique conducting Bus-path resolution from the downstream side of the final ordered CT to protected-object Bus boundaries. Protection Zone commissioning now rejects absent, equally-near ambiguous or alternate/meshed routes and requires every declared trip Breaker to be a canonical conducting Breaker edge on the rooted path. WB-136 remains the authority for exact Breaker pole-current/duty and ANSI 67 operating evidence. Time-current/selectivity grading and acceptance remain pending. Source-only; no tests/imports/compilation/CI/runtime/GUI/save-reopen/numerical acceptance.
