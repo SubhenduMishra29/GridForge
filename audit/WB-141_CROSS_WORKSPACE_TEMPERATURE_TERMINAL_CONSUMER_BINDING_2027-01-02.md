@@ -35,12 +35,12 @@ Canonical branch: `balance/engineering-workbench-continuation-2026-12-25`
 - `ControlInspector` now subscribes to the owning Application events that can change source eligibility or provenance: Core element create/update/remove, Network change/commit, MeasurementChannel change, acquisition profile/adapter change, temperature commissioning inventory change, instrumentation wiring change and project lifecycle transitions.
 - Event callbacks emit a Qt signal; source catalogue refresh is performed by the Inspector slot, so event delivery from a non-UI execution thread does not directly mutate widgets.
 - Refresh re-reads the current Application Control read model and current MeasurementChannel read projections. It preserves the selected source only when the exact source identity remains available; a removed, stale or no-longer-qualified source is not silently rebound.
-- If the selected Control component incarnation changed, the Inspector clears its stale project-bound selection rather than applying the old selection to a replacement component.
+- If the selected Control component was deleted or its incarnation changed, the Inspector clears its stale project-bound selection rather than applying the old selection to a replacement component.
 - `ControlWorkspace.dispose()` now releases the Inspector's exact event subscriptions. Failed unsubscriptions remain retryable and do not clear unrelated subscribers.
 - This closes the source-level event-driven invalidation/refresh gap for Control's source picker. It does not claim that every physical route or Protection composite-input journey is complete.
 
 **Updated source evidence**
-- `ui/control/control_inspector.py`: `83d7f780f627812a93f6c516d9054f722d00e2ad` (latest fetched blob)
+- `ui/control/control_inspector.py`: `f6c59e16fbeb589ab92df2b43155af90ce50ebc6` (latest fetched blob)
 - `ui/control/control_workspace.py`: `d029ea629b4c45517b223b4cd086c52b0f86c83d`
 
 **Disposition:** Control source-catalogue invalidation/refresh is SOURCE IMPLEMENTED; WB-141 remains PARTIAL until remaining endpoint/route coverage and project lifecycle/undo/redo/GUI/keyboard/screen-reader/engineering acceptance are completed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
