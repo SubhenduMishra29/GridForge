@@ -425,3 +425,8 @@ Source findings recorded. No production source changed. No tests, imports, compi
 ## WB-146 — Protection report evidence surface (2027-01-02)
 - Reports now have a dedicated Zone/Breaker-duty section sourced from the active project's detached Protection configuration snapshot. Missing configuration is unavailable; a valid empty collection is empty.
 - The section labels the snapshot as current active configuration rather than cycle evidence and retains Study/evidence identities plus project/activation/topology match flags. Report UI presentation and accessibility acceptance remain pending.
+
+
+## WB-147 — TCC tolerance report action (2027-01-02)
+- Application can publish a durable immutable TCC coordination report from an exact Protection Study-bound snapshot. Provider operating bands and source evidence are retained; absent bands remain explicitly not provided.
+- The TCC panel does not yet expose the explicit report-save action and the Application TCC calculation service is not composed on this branch; do not claim the engineer journey is complete. Keyboard/screen-reader and save/reopen acceptance remain pending.
