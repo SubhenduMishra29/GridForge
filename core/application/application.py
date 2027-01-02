@@ -2166,6 +2166,18 @@ class Application:
                     "Transformer telemetry publication rejected: project, instrumentation, "
                     "Network and MeasurementChannel activation identities disagree."
                 )
+            transformer_id = str(getattr(snapshot, "equipment_id", "")).strip()
+            if not transformer_id:
+                raise ValueError("Transformer telemetry snapshot must identify one canonical Core transformer.")
+            transformer_matches = tuple(
+                item for item in self.read_network().elements
+                if str(getattr(item, "element_type", "")).strip().casefold() == "transformer"
+                and str(getattr(item, "object_id", "")).strip() == transformer_id
+            )
+            if len(transformer_matches) != 1:
+                raise ValueError(
+                    f"Transformer telemetry target {transformer_id!r} must resolve to exactly one active Core Transformer; found {len(transformer_matches)}."
+                )
             return publish_transformer_sensor_snapshot(
                 snapshot,
                 catalogue,
