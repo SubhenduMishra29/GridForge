@@ -5646,3 +5646,10 @@ This scope allocation does not mark any existing WB/A3 item complete or accepted
 - Transient Stability uses a prepared initial Power Flow, versioned event-scenario manifest, detached dynamic system and DAE solver cancellation callback. This is the V2 electromechanical transient-stability foundation; full EMT remains V3.
 - **Register action:** refine existing STD-003, STD-005 and STD-006 rows. No new task IDs created. No solver code changed.
 - **Verification:** source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical/cancellation-latency checks were run.
+
+
+2027-01-02 | WB-147 TCC service-composition and engineer save-action correction
+- **Supersedes the earlier WB-147 source-fetch-back correction:** `core/application/bootstrap.py` already composes `TCCDeviceConfigurationService`, `TCCCalculationApplicationService`, `TCCCoordinationApplicationService`, the Application-owned TCC provider registry, Breaker timing evidence service, command handlers, project activation/deactivation, and project package save/restore. The earlier statement that TCC calculation service composition was absent was incorrect.
+- Added an accessible Protection Coordination action, **Save commissioned TCC report to Engineering Reports**. It publishes only the exact current, completed, evidence-eligible Protection Study-bound commissioned snapshots already calculated and displayed by the panel, through `Application.build_tcc_coordination_report`; it refuses stale project scopes and reports per-study publication failures.
+- Publication enters the existing immutable Application report catalog. Project save persists catalog documents through the existing project package lifecycle; the UI explicitly instructs the engineer to save the project after publication. No parallel TCC store was introduced.
+- **Remaining:** project save/close/reopen and report package/serialization acceptance; keyboard/screen-reader and full engineer journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
