@@ -129,6 +129,172 @@ def _snapshot_document(document: Any) -> tuple[dict[str, Any], ProjectRevision]:
 
 
 @dataclass(frozen=True, slots=True)
+class EngineeringReportPackageIssue:
+    """One stable, user-presentable reason a report package is not ready."""
+
+    code: str
+    message: str
+    document_identities: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.code, str) or not self.code.strip():
+            raise ValueError("Package readiness issue code must be non-empty.")
+        if not isinstance(self.message, str) or not self.message.strip():
+            raise ValueError("Package readiness issue message must be non-empty.")
+        identities = tuple(self.document_identities)
+        if any(not isinstance(value, str) or not value.strip() for value in identities):
+            raise ValueError("Package readiness issue document identities must be non-empty strings.")
+        object.__setattr__(self, "document_identities", identities)
+
+
+@dataclass(frozen=True, slots=True)
+class EngineeringReportPackageReadiness:
+    """Detached compatibility decision for the exact selected report snapshots."""
+
+    status: str
+    can_build: bool
+    selected_document_count: int
+    project_id: str | None
+    activation_generation: int | None
+    revision_basis: Mapping[str, int] | None
+    included_disciplines: tuple[str, ...]
+    missing_disciplines: tuple[str, ...]
+    issues: tuple[EngineeringReportPackageIssue, ...]
+
+    def __post_init__(self) -> None:
+        if self.status not in {"ready", "incomplete", "incompatible", "unavailable"}:
+            raise ValueError("Unsupported report package readiness status.")
+        if not isinstance(self.can_build, bool):
+            raise TypeError("can_build must be bool.")
+        if isinstance(self.selected_document_count, bool) or not isinstance(self.selected_document_count, int) or self.selected_document_count < 0:
+            raise ValueError("selected_document_count must be a non-negative integer.")
+        if self.can_build != (self.status == "ready"):
+            raise ValueError("Only ready report packages may be buildable.")
+        if self.project_id is not None and (not isinstance(self.project_id, str) or not self.project_id.strip()):
+            raise ValueError("project_id must be a non-empty string or None.")
+        if self.activation_generation is not None and (
+            isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be positive or None.")
+        if self.revision_basis is not None:
+            object.__setattr__(self, "revision_basis", _freeze(self.revision_basis))
+        object.__setattr__(self, "included_disciplines", tuple(self.included_disciplines))
+        object.__setattr__(self, "missing_disciplines", tuple(self.missing_disciplines))
+        issues = tuple(self.issues)
+        if any(not isinstance(item, EngineeringReportPackageIssue) for item in issues):
+            raise TypeError("issues must contain EngineeringReportPackageIssue values.")
+        object.__setattr__(self, "issues", issues)
+
+
+def inspect_engineering_report_package_readiness(
+    documents: tuple[Any, ...] | list[Any],
+) -> EngineeringReportPackageReadiness:
+    """Explain package coverage and revision compatibility without assembling a package."""
+    issues: list[EngineeringReportPackageIssue] = []
+    if not isinstance(documents, (tuple, list)):
+        documents = ()
+        issues.append(EngineeringReportPackageIssue(
+            "INVALID_SELECTION",
+            "Select report documents from the Engineering Reports catalogue.",
+        ))
+    selected = tuple(documents)
+    if len(selected) < 2:
+        issues.append(EngineeringReportPackageIssue(
+            "INSUFFICIENT_REPORTS",
+            "Select at least two discipline reports; a complete package requires all four disciplines.",
+        ))
+
+    snapshots: list[dict[str, Any]] = []
+    revisions: list[ProjectRevision] = []
+    for index, document in enumerate(selected):
+        try:
+            snapshot, revision = _snapshot_document(document)
+        except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+            issues.append(EngineeringReportPackageIssue(
+                "INVALID_REPORT_DOCUMENT",
+                f"Selected report {index + 1} is not a complete immutable package source: {exc}",
+            ))
+            continue
+        snapshots.append(snapshot)
+        revisions.append(revision)
+
+    project_ids = {item["project_id"] for item in snapshots}
+    generations = {item["activation_generation"] for item in snapshots}
+    if len(project_ids) > 1:
+        issues.append(EngineeringReportPackageIssue(
+            "PROJECT_MISMATCH",
+            "Selected reports belong to different projects; select reports from one project.",
+        ))
+    if len(generations) > 1:
+        issues.append(EngineeringReportPackageIssue(
+            "ACTIVATION_MISMATCH",
+            "Selected reports come from different project activations; do not combine their evidence.",
+        ))
+
+    source_identities = [item["source_identity"] for item in snapshots]
+    duplicate_sources = tuple(sorted({
+        identity for identity in source_identities
+        if source_identities.count(identity) > 1
+    }))
+    if duplicate_sources:
+        issues.append(EngineeringReportPackageIssue(
+            "DUPLICATE_SOURCE_IDENTITY",
+            "The selection contains duplicate report source identities.",
+            duplicate_sources,
+        ))
+
+    included = tuple(sorted({item["discipline"] for item in snapshots}))
+    unknown = tuple(item for item in included if item not in _REQUIRED_DISCIPLINES)
+    if unknown:
+        issues.append(EngineeringReportPackageIssue(
+            "UNSUPPORTED_DISCIPLINE",
+            "Selected reports contain unsupported disciplines: " + ", ".join(unknown) + ".",
+        ))
+    missing = tuple(item for item in _REQUIRED_DISCIPLINES if item not in included)
+    if missing:
+        issues.append(EngineeringReportPackageIssue(
+            "MISSING_DISCIPLINES",
+            "The complete package is missing discipline reports: " + ", ".join(missing) + ".",
+        ))
+
+    revision_bases = tuple(_revision_basis(item) for item in revisions)
+    distinct_bases = {
+        tuple(sorted(basis.items()))
+        for basis in revision_bases
+    }
+    if len(distinct_bases) > 1:
+        issues.append(EngineeringReportPackageIssue(
+            "ENGINEERING_REVISION_MISMATCH",
+            "Selected reports have different model, topology, instrumentation or Protection engineering revisions.",
+        ))
+    common_basis = revision_bases[0] if revision_bases and len(distinct_bases) == 1 else None
+
+    blocking_codes = {
+        "INVALID_SELECTION", "INVALID_REPORT_DOCUMENT", "PROJECT_MISMATCH",
+        "ACTIVATION_MISMATCH", "DUPLICATE_SOURCE_IDENTITY",
+        "UNSUPPORTED_DISCIPLINE", "ENGINEERING_REVISION_MISMATCH",
+    }
+    status = (
+        "ready" if not issues else
+        "incompatible" if any(item.code in blocking_codes for item in issues) else
+        "incomplete"
+    )
+    return EngineeringReportPackageReadiness(
+        status=status,
+        can_build=status == "ready",
+        selected_document_count=len(selected),
+        project_id=next(iter(project_ids)) if len(project_ids) == 1 else None,
+        activation_generation=next(iter(generations)) if len(generations) == 1 else None,
+        revision_basis=common_basis,
+        included_disciplines=included,
+        missing_disciplines=missing,
+        issues=tuple(issues),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class EngineeringReportPackage:
     """Immutable, deterministic package of compatible discipline reports."""
 
@@ -437,6 +603,9 @@ def build_engineering_report_package(
 
 __all__ = [
     "EngineeringReportPackage",
+    "EngineeringReportPackageIssue",
+    "EngineeringReportPackageReadiness",
     "EngineeringReportPackageBuilder",
+    "inspect_engineering_report_package_readiness",
     "build_engineering_report_package",
 ]
