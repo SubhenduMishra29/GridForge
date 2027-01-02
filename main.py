@@ -2061,6 +2061,10 @@ def _build_application_impl(
         # Publish context only after the canonical workspace transition succeeds.
         # The visible editor and action router must share one active discipline.
         workspace_controller.activate(workspace_id)
+        if workspace_controller.active_workspace_id != workspace_id:
+            raise RuntimeError(
+                f"Workspace activation did not reach the requested diagnostic target: {workspace_id!r}."
+            )
 
         # Ordinary workspace changes clear outgoing SLD selection. A navigation
         # request originating from the Element List is the exception: its exact
@@ -3572,7 +3576,7 @@ def _build_application_impl(
     control_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     protection_workspace.bind_diagnostic_navigation_router(diagnostic_navigation_router)
     messages_panel.bind_diagnostic_navigation_router(diagnostic_navigation_router)
-     def _publish_shared_diagnostics(source: str, entries: object) -> None:
+    def _publish_shared_diagnostics(source: str, entries: object) -> None:
         messages_panel.set_routed_diagnostics(source, entries)
  
     control_workspace.bind_diagnostic_sink(_publish_shared_diagnostics)
