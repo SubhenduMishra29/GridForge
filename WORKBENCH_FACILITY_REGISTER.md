@@ -1278,3 +1278,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - This was a tree-preserving ancestry merge: the #2022 tree was retained unchanged. The richer A3.19 projection audit (equipment-local display index separate from physical terminal-block numbering, canonical endpoint identity) and the branch's TCC settings dialog remain present. The latter was deliberately retained because #2022 already includes its consuming Protection UI integration; main's final commit had removed the dialog.
 - Fetch-back compare now reports 3,056 ahead / **0 behind** `main`, with merge base equal to main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. The previous three-commits-behind note is superseded.
 - PR #2022 remains open/Draft and GitHub still reports `mergeable=false`; zero ancestry lag does not mean this 492-file, 3,056-commit continuation is ready to merge or accepted. Further scope/staleness review remains necessary.
+
+
+## WB-137 — rooted Protection Zone feeder reachability — 2027-01-02
+- Added a canonical unique Bus-path resolver to the immutable Core TopologySnapshot. It starts from the downstream side of the final ordered CT and rejects missing, equally-near ambiguous or alternate/meshed routes.
+- Protection Zone commissioning now maps the exact final CT exit and protected-object endpoint components to canonical Bus identities, then proves the rooted path on the current snapshot.
+- Every declared trip Breaker must be present as a conducting Breaker edge on that exact rooted path. Existing exact breaker-current/duty and ANSI 67 operating evidence remain owned by WB-136.
+- Zone selectivity and time-current grading remain open for actual Protection Study operating-time evidence and dedicated grading contracts. Source-only; no tests, numerical, GUI, save/reopen or engineering acceptance were performed.
