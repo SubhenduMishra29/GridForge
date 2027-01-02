@@ -2123,6 +2123,59 @@ class Application:
             raise RuntimeError("Application project instrumentation service is not configured.")
         return self._project_instrumentation_service
 
+    def publish_transformer_sensor_snapshot(
+        self,
+        snapshot: Any,
+        catalogue: Any,
+        *,
+        bindings: Any,
+        attestations: Mapping[str, Any],
+    ) -> tuple[Any, ...]:
+        """Publish one transformer sensor batch through the active Application authorities.
+
+        Transformer plugin contracts perform catalogue/binding/attestation
+        validation; Application owns active-project scope, canonical channel
+        registry access and the only sample-publication ingress.
+        """
+        from plugins.transformer.telemetry import publish_transformer_sensor_snapshot
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if (
+                lifecycle is None
+                or not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+                or lifecycle.context is None
+                or lifecycle.network is None
+            ):
+                raise RuntimeError("Transformer telemetry publication requires an active project.")
+            measurement_service = self._measurement_channel_service
+            instrumentation = self.project_instrumentation
+            if measurement_service is None:
+                raise RuntimeError("Application MeasurementChannel service is not configured.")
+            project_id = str(lifecycle.context.project_id)
+            generation = int(lifecycle.activation_generation)
+            if (
+                instrumentation.project_id != project_id
+                or measurement_service.project_id != project_id
+                or measurement_service.network is not lifecycle.network
+                or measurement_service.activation_generation != generation
+                or generation < 1
+            ):
+                raise RuntimeError(
+                    "Transformer telemetry publication rejected: project, instrumentation, "
+                    "Network and MeasurementChannel activation identities disagree."
+                )
+            return publish_transformer_sensor_snapshot(
+                snapshot,
+                catalogue,
+                bindings=bindings,
+                measurement_channels=measurement_service.channels,
+                instrumentation=instrumentation,
+                attestations=attestations,
+                publish_sample=measurement_service.publish_sample,
+            )
+
     def evaluate_protection_cycle(
         self,
         evaluation_time: float,
