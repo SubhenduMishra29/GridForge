@@ -45,7 +45,7 @@ class MessagesPanelWidget(QWidget):
             int, tuple[Any, str, str | None, str | None, int | None]
         ] = {}
         self._events: tuple[str, ...] = ()
-        self._targeted_diagnostics: tuple[tuple[str, Any, str], ...] = ()
+        self._targeted_diagnostics: tuple[tuple[Any, ...], ...] = ()
         self._selection_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._diagnostic_document_activator: Callable[[str, str, int], bool] | None = None
@@ -379,14 +379,47 @@ class MessagesPanelWidget(QWidget):
         self._targeted_diagnostics = ()
         self._render()
 
-    def append_targeted_diagnostic(self, message: str, identity: Any, domain: str) -> None:
+    def append_targeted_diagnostic(
+        self,
+        message: str,
+        identity: Any,
+        domain: str,
+        *,
+        document_id: str | None = None,
+        project_id: str | None = None,
+        activation_generation: int | None = None,
+    ) -> None:
+        """Append a targeted diagnostic, enabling navigation only with full SLD provenance.
+
+        Legacy callers may omit all scope fields; those rows remain visible but
+        intentionally non-actionable. Supplying any scope field requires the
+        complete document/project/activation identity tuple.
+        """
         if not isinstance(message, str) or not message.strip():
             raise ValueError("diagnostic message must be non-empty.")
         if identity is None or not isinstance(domain, str) or not domain.strip():
             raise ValueError("diagnostic target identity and domain are required.")
+        supplied_scope = (document_id, project_id, activation_generation)
+        if any(value is not None for value in supplied_scope):
+            if (
+                not isinstance(document_id, str) or not document_id.strip()
+                or not isinstance(project_id, str) or not project_id.strip()
+                or isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise ValueError(
+                    "Actionable SLD diagnostics require document, project and positive activation-generation identity."
+                )
+            entry = (
+                message.strip(), identity, domain.strip(), document_id.strip(),
+                project_id.strip(), activation_generation,
+            )
+        else:
+            entry = (message.strip(), identity, domain.strip())
         self._targeted_diagnostics = (
             *self._targeted_diagnostics,
-            (message.strip(), identity, domain.strip()),
+            entry,
         )[-self._MAX_TARGETED_ROWS:]
         self._render()
 
@@ -771,13 +804,23 @@ class MessagesPanelWidget(QWidget):
                     target=target,
                     tooltip="Activate to navigate to the exact workspace diagnostic target in its originating project activation.",
                 )
-        for message, identity, domain in self._targeted_diagnostics:
+        for diagnostic in self._targeted_diagnostics:
+            message, identity, domain = diagnostic[:3]
+            scoped = len(diagnostic) == 6
+            target = (
+                (identity, domain, diagnostic[3], diagnostic[4], diagnostic[5])
+                if scoped else (identity, domain)
+            )
             self._add_item(
                 message,
                 stream="targeted_diagnostic",
-                source_hint="Legacy targeted diagnostic",
-                target=(identity, domain),
-                tooltip="Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance.",
+                source_hint="SLD" if scoped else "Legacy targeted diagnostic",
+                target=target,
+                tooltip=(
+                    "Activate to open the originating SLD document and select the exact diagnostic target."
+                    if scoped else
+                    "Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance."
+                ),
                 severity_override="UNSPECIFIED",
             )
         self._refresh_source_filter()
