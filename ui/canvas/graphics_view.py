@@ -1511,6 +1511,8 @@ class GraphicsView(QGraphicsView):
                     menu = QMenu(self)
                     menu.setTitle("Overlapping electrical terminals — choose endpoint")
                     menu.setAccessibleName("Ambiguous electrical terminal chooser")
+                    menu.setAccessibleDescription("Choose one exact equipment terminal when multiple electrical terminals overlap. Use arrow keys to review candidates and Enter to select; Escape cancels the pointer action.")
+                    menu.setFocusPolicy(Qt.StrongFocus)
                     menu.setToolTipsVisible(True)
                     menu.addSection("Overlapping electrical terminals — choose endpoint")
                     action_candidates = []
@@ -1522,6 +1524,9 @@ class GraphicsView(QGraphicsView):
                         action = menu.addAction(label)
                         action.setToolTip(
                             "Select this canonical equipment terminal as the pointer target."
+                        )
+                        action.setStatusTip(
+                            f"Equipment {candidate.equipment_id}; terminal {candidate.terminal_role}; identity {candidate.terminal_id}."
                         )
                         action.setData(candidate_index)
                         action_candidates.append(candidate)
@@ -1668,6 +1673,9 @@ class GraphicsView(QGraphicsView):
         menu = QMenu(self)
         menu.setObjectName("SLDCanvasContextMenu")
         menu.setTitle("SLD Canvas")
+        menu.setAccessibleName("SLD canvas context menu")
+        menu.setAccessibleDescription("Selection-aware SLD editing actions. Disabled actions are unavailable for the current selection; use the canonical toolbar or Inspector for more context.")
+        menu.setFocusPolicy(Qt.StrongFocus)
         router = self._action_router
         if router is not None:
             # The menu is a projection of the canonical action router. Keep
@@ -1699,7 +1707,13 @@ class GraphicsView(QGraphicsView):
                         continue
                     action = menu.addAction(label)
                     action.setObjectName(f"context.action.{action_id}")
-                    action.setEnabled(bool(router.is_enabled(action_id)))
+                    enabled = bool(router.is_enabled(action_id))
+                    action.setEnabled(enabled)
+                    action.setToolTip(
+                        f"{label} for the current SLD selection."
+                        if enabled else f"{label} is unavailable for the current SLD selection."
+                    )
+                    action.setStatusTip(action.toolTip())
                     action.triggered.connect(
                         lambda _checked=False, selected_id=action_id, bound_router=router:
                             bound_router.dispatch(selected_id)
@@ -1708,6 +1722,8 @@ class GraphicsView(QGraphicsView):
 
         manage_layers = menu.addAction("Manage SLD Layers…")
         manage_layers.setObjectName("context.manage_sld_layers")
+        manage_layers.setToolTip("Open the SLD layer manager to inspect layer visibility and ordering.")
+        manage_layers.setStatusTip(manage_layers.toolTip())
         selected = menu.exec(event.globalPos())
         if selected == manage_layers:
             self.layers_requested.emit()
