@@ -5881,3 +5881,11 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Show package incompatibility/incompleteness reasons and explicitly distinguish internally compatible historical evidence from a source set stale against the active engineering revision.
 - [x] Show current/stale/unknown source freshness in single-report preview without rebinding or rewriting historical evidence.
 - **Disposition:** WB-145 remains PARTIAL. Managed progress/cancel for Reports/archive work, broader archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC package evidence integration remain open. Audit: `audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks.
+
+
+### 2027-01-02 — WB-145 Study result and comparison export lifecycle
+- [x] Route Study result and comparison export cancellation/success/failure through persistent Reports status rather than modal duplication.
+- [x] Distinguish save-dialog failure/cancellation, invalid selection, unavailable execution/service, activation failure and atomic publication failure; retain technical detail separately.
+- [x] Fence comparison export to the captured project ID and activation generation across destination selection, Application serialization and final publication.
+- [x] Preserve Application-owned live/archive identity resolution and same-directory staged atomic output; remove incomplete staged output on failure.
+- **Disposition:** WB-145 remains PARTIAL. Comparison report-catalog lineage, genuinely managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. No artificial progress/cancel UI was added without a cancellable task contract. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering checks.
