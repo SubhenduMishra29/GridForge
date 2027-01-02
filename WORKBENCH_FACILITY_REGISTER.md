@@ -1647,3 +1647,11 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 ## 2027-01-02 — main.py StudyProjection indentation correction
 - Corrected the unexpected extra leading space before `study_projection = StudyProjection(...)` at the reported line 3846. The statement now aligns with the surrounding composition block.
 - Source fetch-back only; no imports, compilation, startup or runtime checks were run.
+
+## 2027-01-02 — WB-145 Reports/Studies source closeout
+
+- Application report publication now emits a typed project/activation-scoped `EngineeringReportPublished` event for new immutable snapshots. Reports consumes it on the Qt owner thread, rejects stale scopes, preserves selection by exact source identity and releases its weak subscription during disposal/destruction.
+- Reports supports immutable single-report and compatible multi-report PDF/print. The Qt renderer preserves document/package metadata, revision provenance, section status, diagnostics and nested records; A4 document layout paginates long reports. PDF publication is staged and atomic; native print cancellation is distinguished from submission.
+- Source evidence coverage is present: Protection cycle report contains Zone, ANSI 67, time-grading and exact Breaker duty/phase-current/interrupting-rating evidence; TCC is a separate immutable Protection report with provider tolerance and commissioned Breaker timing evidence; Short-Circuit Study report retains the full lossless Study result payload. The package builder permits multiple distinct reports from one discipline while preserving common project/activation/engineering revision constraints.
+- Report generation/export remains synchronous; no artificial progress/cancel UI is added without a managed cancellable task contract.
+- **Status: WB-145 REPORTS/STUDIES SOURCE COMPLETE — ACCEPTANCE PENDING.** PDF/page-layout parity, printer, GUI, keyboard/screen-reader, package round-trip, save-close-reopen and engineering acceptance remain deferred until source programme completion. Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. No tests/imports/compilation/CI/startup/runtime/GUI/PDF/printer/archive mutation/numerical/accessibility/engineering checks.
