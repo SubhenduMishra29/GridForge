@@ -5871,3 +5871,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Workspace activation now verifies the requested workspace became active before any diagnostic resolver is trusted; no-op/failed activation is surfaced as navigation failure.
 - [x] Reconciled the earlier arbitration follow-through checklist: canonical Controller publishers and shell workspace-reconciliation publishers use explicit owner/priority; direct shell status-bar message publication is not used outside StatusPlugin.
 - **Disposition:** WB-144 common workbench source COMPLETE — ACCEPTANCE PENDING. GUI, keyboard-only, screen-reader, focus/announcement and integrated engineer-journey acceptance are deferred until source-programme completion. WB-145-specific report/Study work and the broader AUX-UI-01 project/file-picker lifecycle audit remain separately tracked. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks.
+
+
+### 2027-01-02 — WB-145 typed report-package readiness and source freshness
+- [x] Add immutable typed report-package readiness and issue contracts with stable mismatch codes/reasons.
+- [x] Inspect report selection coverage, duplicate source identities, project/activation scope, schema/source validity and shared engineering revision basis without generating or recalculating reports.
+- [x] Add Application-owned readiness preflight requiring exact immutable reports from the active project's report catalog; final package assembly retains authoritative revalidation.
+- [x] Wire the typed readiness contract through ControlSurfaceHost to Reports; enable package action only when Application says the exact selection is buildable and recheck immediately before export.
+- [x] Show package incompatibility/incompleteness reasons and explicitly distinguish internally compatible historical evidence from a source set stale against the active engineering revision.
+- [x] Show current/stale/unknown source freshness in single-report preview without rebinding or rewriting historical evidence.
+- **Disposition:** WB-145 remains PARTIAL. Managed progress/cancel for Reports/archive work, broader archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC package evidence integration remain open. Audit: `audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks.
