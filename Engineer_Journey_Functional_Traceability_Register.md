@@ -4496,3 +4496,9 @@ Reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_SCOPE_RECONCILIATION.md`.
 - Enterprise multi-user revision conflict resolution, high-frequency time-series, client-server/web deployment and third-party plugin installation/governance.
 
 The allocation does not replace the existing journey order or mark any journey accepted. Each V2 journey remains SOURCE IMPLEMENTED/PARTIAL/MISSING/ACCEPTANCE PENDING according to its own evidence. No runtime, GUI, numerical, hardware, accessibility or standards acceptance is claimed.
+
+
+## WB-146 — Protection report Zone and Breaker-duty evidence
+- Protection report journey now projects explicit Zone membership and stored Study-backed Breaker interrupting-duty evidence from a detached Application configuration snapshot.
+- Evidence is kept separate from the live Protection execution cycle and carries project/activation/topology provenance. No inferred feeder/relay/breaker relationship or recalculated fault current is introduced.
+- Source implementation complete; report/export, stale-source comprehension, save/reopen and engineer acceptance remain pending.
