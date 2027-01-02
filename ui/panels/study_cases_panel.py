@@ -395,6 +395,12 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel = QPushButton("Cancel Study", self)
         self._cancel.setEnabled(False)
         self._cancel.clicked.connect(self._cancel_active_study)
+        self._study_status = QLabel("No Study execution is active.", self)
+        self._study_status.setWordWrap(True)
+        self._study_status.setAccessibleName("Study execution status")
+        self._study_status.setAccessibleDescription(
+            "Persistent status for Study submission, execution and cancellation requests. Detailed failures remain in diagnostics."
+        )
         self._list.currentRowChanged.connect(self._on_case_selected)
 
         self._authoring_widget = QWidget(self)
@@ -460,6 +466,7 @@ class StudyCasesPanelWidget(QWidget):
         command_layout.addWidget(self._run)
         command_layout.addWidget(self._run_draft)
         command_layout.addWidget(self._cancel)
+        command_layout.addWidget(self._study_status, 1)
 
         # Detailed and specialized result projections are re-homed into the
         # central Reports canvas. StudyProjection continues to populate these
@@ -1251,7 +1258,13 @@ class StudyCasesPanelWidget(QWidget):
         try:
             self._export_handler(result, path)
         except Exception as exc:
-            QMessageBox.warning(self, "Study Result Export Failed", str(exc))
+            self._study_status.setText(
+                "Study result export failed. The selected result was retained; check the destination and diagnostics, then retry."
+            )
+            self._study_status.setToolTip(f"{type(exc).__name__}: {exc}")
+        else:
+            self._study_status.setText(f"Study result exported successfully to: {path}")
+            self._study_status.setToolTip(path)
 
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
@@ -1392,7 +1405,14 @@ class StudyCasesPanelWidget(QWidget):
 
     def _compare_selected_archives(self) -> None:
         if self._archive_comparison_handler is not None:
-            self._archive_comparison_handler(self.selected_archived_record_ids())
+            selected = self.selected_archived_record_ids()
+            try:
+                self._archive_comparison_handler(selected)
+            except Exception as exc:
+                self._study_status.setText(
+                    "Archive comparison failed. The selected records were retained; review Messages/diagnostics and retry."
+                )
+                self._study_status.setToolTip(f"{type(exc).__name__}: {exc}")
 
     def selected_archived_record_id(self) -> UUID | None:
         item = self._archive_list.currentItem()
@@ -2403,8 +2423,27 @@ class StudyCasesPanelWidget(QWidget):
             return
         if study_id is None or handler is None or self._run_future is not None:
             return
-        submitted = handler(study_id)
+        try:
+            submitted = handler(study_id)
+        except Exception as exc:
+            button.setText("Study submission failed")
+            button.setToolTip(f"{type(exc).__name__}: {exc}")
+            self._study_status.setText(
+                "Study could not be queued. Review Messages/diagnostics and retry; the selected Study Case was retained."
+            )
+            if self._run_error_handler is not None:
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Submission: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
+            self._update_draft_run_enabled()
+            return
         if not callable(getattr(submitted, "done", None)):
+            self._study_status.setText(
+                "Study submission returned no trackable execution handle; no running state was assumed."
+            )
             self._update_draft_run_enabled()
             return
         self._run_future = submitted
@@ -2414,6 +2453,7 @@ class StudyCasesPanelWidget(QWidget):
         self._run_draft.setEnabled(False)
         button.setText("Study queued…")
         self._cancel.setEnabled(True)
+        self._study_status.setText("Study queued. Execution status will update when the Study service reports a terminal state.")
         self._run_timer.start()
 
     def _run_selected(self) -> None:
@@ -2427,10 +2467,28 @@ class StudyCasesPanelWidget(QWidget):
         if study_id is None or self._cancel_handler is None:
             return
         self._cancel.setEnabled(False)
-        if self._cancel_handler(study_id):
+        try:
+            accepted = self._cancel_handler(study_id)
+        except Exception as exc:
+            self._cancel.setEnabled(True)
+            self._study_status.setText(
+                "Cancellation request failed. The Study may still be running; retry or inspect Messages/diagnostics."
+            )
+            self._cancel.setToolTip(f"{type(exc).__name__}: {exc}")
+            if self._run_error_handler is not None:
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Cancellation: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
+            return
+        if accepted:
             self._cancel.setText("Cancellation Requested")
+            self._study_status.setText("Cancellation request accepted; waiting for the Study service to confirm its terminal state.")
         else:
             self._cancel.setEnabled(True)
+            self._study_status.setText("Cancellation request was not accepted. The Study may still be running.")
 
     def _disconnect_run_timer_callback(self) -> None:
         """Disconnect the exact Study Future poll callback owned by this panel."""
@@ -2460,9 +2518,15 @@ class StudyCasesPanelWidget(QWidget):
             result = future.result()
         except Exception as exc:
             if self._run_error_handler is not None:
-                self._run_error_handler(exc)
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Study failure: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
             active_button.setText("Study failed")
-            active_button.setToolTip(str(exc))
+            active_button.setToolTip(f"{type(exc).__name__}: {exc}")
+            self._study_status.setText("Study execution failed. Review Messages/diagnostics for the recorded failure; the result is not treated as successful.")
         else:
             status = str(getattr(result, "status", "")).strip().lower()
             message = str(getattr(result, "message", "") or "").strip()
@@ -2474,6 +2538,7 @@ class StudyCasesPanelWidget(QWidget):
             label = terminal_labels.get(status, "Study finished")
             active_button.setText(label)
             active_button.setToolTip(message or f"StudyService terminal status: {status or 'not reported'}.")
+            self._study_status.setText(message or f"Study service reported terminal state: {status or 'not reported'}.")
         self._cancel.setEnabled(False)
         self._cancel.setText("Cancel Study")
         self._run.setEnabled(True)
