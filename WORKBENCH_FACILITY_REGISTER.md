@@ -1543,3 +1543,11 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - **PANEL-01 FOUNDATION IMPLEMENTED:** added a downstream-only GridForge-to-Blender exchange contract with revision-bound panel snapshot, explicit enclosure/component placements, reviewed GLB references, content hashes, package manifest and Blender importer preserving GridForge identity/provenance. Blender is not an engineering authority; no 2D SLD/DWG symbol-to-solid inference or writeback is permitted.
 - PANEL-01 remains partial: no canonical Panel Design Core/Application aggregate, commands, transactional lifecycle, read model, persistence/migration, workspace or host composition; approved 3D equipment catalogue, asset mapping, multi-object/hierarchy and governed clearance/collision analysis remain open. Blender runtime and engineering acceptance pending.
 - Audits: `audit/CAD-04_DWG_DRAWING_MANAGER_RECOVERY_2027-01-02.md`; `audit/PANEL-01_GOVERNED_BLENDER_INTERCHANGE_2027-01-02.md`. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/filesystem/ODA/Blender/geometry/persistence/interoperability/engineering checks.
+
+
+### CAD / DWG — production host readiness visibility (2027-01-02)
+
+- **Source implemented:** the existing Drawing Manager exposes a non-mutating DWG readiness report for explicit ODA path, reviewed symbol registry, host factory, SLD/Control transforms and Control mapping presence.
+- **Not accepted as operational readiness:** ODA launch/conversion, complete equipment-symbol coverage, complete Control mapping coverage, coordinate-frame approval, Drawing Register publication/recovery, external CAD interoperability and Blender downstream panel-design acceptance remain pending.
+- **Authority:** existing `plugins/dwg_export/composition.py` readiness inspector and canonical Drawing Manager/Application-host composition; no second CAD or register authority.
+- **Evidence:** `audit/CAD-05_DWG_DRAWING_MANAGER_READINESS_2027-01-02.md`. Source-only; no tests or runtime/GUI/engineering acceptance.
