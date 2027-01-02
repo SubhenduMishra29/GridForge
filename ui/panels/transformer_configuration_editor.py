@@ -11,6 +11,8 @@ existing Application command pipeline.
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import json
 import math
 from collections.abc import Mapping
@@ -359,7 +361,7 @@ class TransformerConfigurationEditor(QWidget):
         try:
             self._build_matrix_grid()
         except (TypeError, ValueError, OverflowError) as exc:
-            self._status.setText(f"Cannot import terminal matrix: {exc}")
+            present_operation_failure(self._status, "The terminal matrix could not be imported. Review the matrix structure and retry.", exc)
 
     def _build_matrix_grid(self, matrix: Any = None, *, allow_projection_matrix: bool = False) -> None:
         labels = self._terminal_labels()
@@ -487,7 +489,7 @@ class TransformerConfigurationEditor(QWidget):
         try:
             self._submit(self._winding_values(), "Winding and zero-sequence test configuration accepted.")
         except (RuntimeError, TypeError, ValueError, OverflowError) as exc:
-            self._status.setText(f"Transformer configuration rejected: {exc}")
+            present_operation_failure(self._status, "The transformer winding or zero-sequence configuration was rejected. Correct the engineering values and retry.", exc)
 
     def _submit_multiport(self) -> None:
         try:
@@ -523,7 +525,7 @@ class TransformerConfigurationEditor(QWidget):
             })
             self._submit(values, "Transformer multiport and evidence configuration accepted.")
         except (RuntimeError, TypeError, ValueError, OverflowError) as exc:
-            self._status.setText(f"Transformer multiport rejected: {exc}")
+            present_operation_failure(self._status, "The transformer multiport configuration was rejected. Correct the connection and evidence values and retry.", exc)
 
     def _optional_float(self, field: str) -> float | None:
         raw = self._controls[field].text().strip()
