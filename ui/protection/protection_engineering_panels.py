@@ -242,6 +242,7 @@ class ProtectionTCCPanel(QGroupBox):
         self._device_configuration_actions.addWidget(self._revoke_device_config_button)
         self._device_configurations_by_id: dict[str, Any] = {}
         self._edit_selector.currentIndexChanged.connect(self._refresh_device_configuration_choices)
+        self._edit_selector.currentIndexChanged.connect(self._update_sld_selection_action)
         self._provider_selector = QComboBox(self)
         self._provider_selector.setObjectName("ProtectionTCCProviderSelector")
         self._provider_selector.setAccessibleName("TCC characteristic provider")
@@ -295,6 +296,16 @@ class ProtectionTCCPanel(QGroupBox):
         layout.setSpacing(tokens.space_sm_px)
         layout.addWidget(self._summary)
         layout.addWidget(self._edit_selector)
+        self._select_sld_button = QPushButton("Select associated SLD equipment", self)
+        self._select_sld_button.setObjectName("SelectTCCAssociatedSLDEquipment")
+        self._select_sld_button.setAccessibleName("Select the associated SLD equipment")
+        self._select_sld_button.setAccessibleDescription(
+            "Select the exact SLD trip-device identity associated with the chosen Protection function. "
+            "If no explicit trip-device association exists, select only an exact shared relay/equipment identity."
+        )
+        self._select_sld_button.setEnabled(False)
+        self._select_sld_button.clicked.connect(self._select_associated_sld_equipment)
+        layout.addWidget(self._select_sld_button)
         layout.addWidget(self._edit_button)
         layout.addWidget(self._configure_device_button)
         layout.addWidget(self._device_config_selector)
@@ -816,6 +827,60 @@ class ProtectionTCCPanel(QGroupBox):
             return
         self.refresh()
 
+    def _update_sld_selection_action(self, *_: Any) -> None:
+        """Enable cross-canvas navigation only for a resolved Protection function."""
+        element_id = self._edit_selector.currentData()
+        relay_id = (
+            self._tcc_relay_by_element_id.get(element_id)
+            if isinstance(element_id, str) else None
+        )
+        self._select_sld_button.setEnabled(
+            not self._disposed and isinstance(relay_id, str) and bool(relay_id)
+        )
+
+    def _select_associated_sld_equipment(self) -> None:
+        """Select the exact linked SLD trip device through the shared selection authority."""
+        if self._disposed or self._application is None or self._selection_manager is None:
+            return
+        element_id = self._edit_selector.currentData()
+        relay_id = (
+            self._tcc_relay_by_element_id.get(element_id)
+            if isinstance(element_id, str) else None
+        )
+        if not isinstance(element_id, str) or not element_id or not isinstance(relay_id, str):
+            self._summary.setText("Select an exact Protection function before navigating to its SLD equipment.")
+            return
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None:
+            self._summary.setText("No active project; SLD selection synchronization is unavailable.")
+            return
+        try:
+            configurations = tuple(
+                self._application.read_protection_function_configurations()
+            )
+            configuration = next(
+                (item for item in configurations if str(item.element_id) == element_id),
+                None,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(
+                f"SLD association unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        if _active_project_scope(self._application) != project_scope:
+            return
+        target_type = _normalize_action_target_type(
+            getattr(configuration, "action_target_type", None)
+        )
+        target_id = getattr(configuration, "action_target_id", None)
+        sld_identity = (
+            target_id.strip()
+            if _is_sld_trip_target_type(target_type)
+            and isinstance(target_id, str) and target_id.strip()
+            else relay_id
+        )
+        self._select_curve_identity(relay_id, sld_identity=sld_identity)
+
     def _on_curve_table_cell_clicked(self, row: int, _column: int) -> None:
         if self._disposed or row < 0 or row >= self._table.rowCount():
             return
@@ -1118,6 +1183,7 @@ class ProtectionTCCPanel(QGroupBox):
                 # ProtectionWorkspace can retain and retry this cleanup step.
                 pass
         self._selection_changed_signal = None
+        self._select_sld_button.setEnabled(False)
         self._selection_manager = None
         self._application = None
 
@@ -1224,6 +1290,7 @@ class ProtectionTCCPanel(QGroupBox):
                 )
                 self._tcc_relay_by_element_id[element_id] = relay_id
         self._edit_button.setEnabled(self._edit_selector.count() > 0)
+        self._update_sld_selection_action()
         self._configure_device_button.setEnabled(False)
         self._refresh_device_configuration_choices()
 
