@@ -125,6 +125,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             self._catalog.addItem(item)
             self._entries[entry.path] = entry
         self._status.setText(f"{len(entries)} artifact(s) found.")
+        self._status.setToolTip("")
         if entries:
             self._catalog.setCurrentRow(0)
 
@@ -168,6 +169,7 @@ class RecoveryArtifactManagerDialog(QDialog):
                 + "\nSnapshot: detached read-only evidence; not applied."
             )
             self._status.setText("Inspection completed; no project state was changed.")
+            self._status.setToolTip("")
         except Exception as exc:
             self._report_failure("The selected recovery artifact could not be inspected. Refresh the catalogue and retry.", exc)
 
@@ -183,6 +185,7 @@ class RecoveryArtifactManagerDialog(QDialog):
         try:
             exported = self._store.export(path, destination)
             self._status.setText(f"Evidence exported to {exported}")
+            self._status.setToolTip("")
         except Exception as exc:
             self._report_failure("The selected recovery artifact could not be exported. Check the destination and retry.", exc)
 
@@ -201,6 +204,7 @@ class RecoveryArtifactManagerDialog(QDialog):
         try:
             self._store.discard(path, confirmed=True)
             self._status.setText("Selected diagnostic artifact discarded.")
+            self._status.setToolTip("")
             self.refresh()
         except Exception as exc:
             self._report_failure("The selected recovery artifact could not be discarded. The artifact remains available for review.", exc)
@@ -216,6 +220,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             )
             self._apply_button.setEnabled(bool(self._retention_preview))
             self._status.setText(f"{len(self._retention_preview)} artifact(s) eligible for retention cleanup.")
+            self._status.setToolTip("")
         except Exception as exc:
             self._report_failure("Recovery artifact retention could not be previewed. No files were deleted.", exc)
 
@@ -235,6 +240,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             )
             self._apply_button.setEnabled(bool(current_preview))
             self._status.setText("Retention preview changed; review the updated list and confirm again.")
+            self._status.setToolTip("")
             return
         answer = QMessageBox.question(
             self, "Apply Recovery Retention",
