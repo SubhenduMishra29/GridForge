@@ -19,6 +19,7 @@ from .revision import ProjectRevision
 from core.protection.decision import ProtectionDecision
 from core.protection.tcc_read_model import ProtectionTCCReadModel
 from core.network.topology_endpoint_reference import TopologyEndpointReference
+from core.model.panel_design import PanelDesign
 
 
 _CANONICAL_ATTRIBUTES: dict[str, tuple[str, ...]] = {
@@ -1985,8 +1986,39 @@ class PhaseDomainEndpointCatalog:
         object.__setattr__(self, "bus_ids", tuple(sorted(item.strip() for item in buses)))
 
 
+@dataclass(frozen=True, slots=True)
+class PanelDesignReadModel:
+    """Detached active-project projection of physical Panel Design revisions."""
+
+    project_id: str | None
+    activation_generation: int
+    designs: tuple[PanelDesign, ...]
+
+    def __post_init__(self) -> None:
+        if self.project_id is None:
+            if self.activation_generation != 0 or self.designs:
+                raise ValueError("An inactive Panel Design read model must be empty at generation zero.")
+            return
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("Panel Design read-model project_id must be non-empty.")
+        if (
+            isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
+            raise ValueError("Panel Design read-model activation_generation must be positive.")
+        if not isinstance(self.designs, tuple) or any(not isinstance(item, PanelDesign) for item in self.designs):
+            raise TypeError("Panel Design read-model designs must be an immutable tuple.")
+        if any(item.project_id != self.project_id for item in self.designs):
+            raise ValueError("Panel Design read model contains a foreign project record.")
+        if len({item.panel_id for item in self.designs}) != len(self.designs):
+            raise ValueError("Panel Design read model contains duplicate panel identities.")
+        object.__setattr__(self, "designs", tuple(sorted(self.designs, key=lambda item: item.panel_id)))
+
+
 
 __all__ = [
+    "PanelDesignReadModel",
     "ConfigurationReviewReadModel",
     "ElementReadModel",
     "EngineeringParameterReadModel",
