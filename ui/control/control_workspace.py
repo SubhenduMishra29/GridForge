@@ -1848,7 +1848,7 @@ class ControlWorkspace(QWidget):
                         self._on_canonical_selection,
                     ),
                 ),
-                ("Control interaction state", self._interaction.clear_project_state),
+                ("Control interaction state", lambda: self._interaction.clear_project_state(notify=False)),
                 ("Control Inspector event subscriptions", self._inspector.dispose),
                 ("Control zoom listener", lambda: self._view.navigation_controller.remove_zoom_changed_listener(self._zoom_changed_listener)),
                 ("Control view", self._view.dispose),
