@@ -610,11 +610,12 @@ class InstrumentationWorkspace(QWidget):
             ))
             if not bool(getattr(result, "success", False)):
                 raise RuntimeError(str(getattr(result, "message", "Application rejected temperature channel/profile authoring.")))
-            self._authoring_status.setText(
+            success_message = (
                 f"Created {profile_kind} MeasurementChannel {channel_id} and acquisition profile {profile_id} atomically. "
                 "No acquisition driver was started; adapter registration and trusted commissioning remain separate."
             )
             self.refresh()
+            self._authoring_status.setText(success_message)
         except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._authoring_status.setText(f"Temperature channel/profile authoring rejected: {exc}")
 
