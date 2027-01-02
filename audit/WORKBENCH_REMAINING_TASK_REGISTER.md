@@ -5863,3 +5863,11 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Thread cooperative cancellation through Short-Circuit preparation, sequence-network preparation, sequence solver and phase-domain solver; preserve cancellation through draft-preparation exception boundaries.
 - [ ] Implement typed report-package compatibility readiness, managed progress/cancel, stale-source warnings, print/PDF/pagination and remaining archive/Breaker/Zone/TCC report evidence integration.
 - Disposition: WB-145 remains PARTIAL. Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/keyboard/screen-reader/engineering checks were run.
+
+
+### WB-144 source closeout addendum — scoped SLD diagnostic routing (2027-01-02)
+- [x] Controller-targeted SLD diagnostics capture document ID, project ID and activation generation; MessagesPanel makes them actionable only when the complete scope is present.
+- [x] Scoped SLD diagnostics use the shared project/activation-fenced router and exact originating-document activation. Legacy/unscoped rows remain visible and non-actionable.
+- [x] Workspace activation now verifies the requested workspace became active before any diagnostic resolver is trusted; no-op/failed activation is surfaced as navigation failure.
+- [x] Reconciled the earlier arbitration follow-through checklist: canonical Controller publishers and shell workspace-reconciliation publishers use explicit owner/priority; direct shell status-bar message publication is not used outside StatusPlugin.
+- **Disposition:** WB-144 common workbench source COMPLETE — ACCEPTANCE PENDING. GUI, keyboard-only, screen-reader, focus/announcement and integrated engineer-journey acceptance are deferred until source-programme completion. WB-145-specific report/Study work and the broader AUX-UI-01 project/file-picker lifecycle audit remain separately tracked. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks.
