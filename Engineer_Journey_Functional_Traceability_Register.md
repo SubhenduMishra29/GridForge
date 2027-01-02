@@ -4378,3 +4378,13 @@ This addendum normalizes source implementation against end-to-end journey accept
 7. Electrical CAD, Panel Design and Administration.
 
 Acceptance remains pending and no runtime/GUI/engineering validation is claimed. Source-only reconciliation; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
+
+
+## 2027-01-02 — Protection journey source integration update
+
+The Protection TCC and Zone journeys have advanced from prior partial source foundations:
+- TCC authoring now exposes exact relay, Breaker, Trip Unit, Fuse and Motor Protection identities from the selected Protection function's canonical action-target association.
+- Protection Zone authoring now supports deterministic rooted feeder path validation and explicit Study/scenario-bound ANSI 51/51N primary/backup CTI grading.
+- TCC provider tolerance grading now uses exact Study-current operating-band samples and conservative provider/breaker-clearing bounds, with evidence provenance and explicit non-evaluable states.
+
+JOURNEY STATUS REMAINS PARTIAL. Full provider coverage, SLD↔TCC synchronization, persistence/reporting, all-scenario engineering acceptance, GUI and save/reopen remain outstanding. PRs #2260/#2264/#2265 remain open Draft although their reviewed source changes are now integrated into #2022.
