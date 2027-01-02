@@ -190,14 +190,14 @@ class ControlDrawingEntityBuilder:
                 )
             if coverage.missing_port_anchors:
                 problems.append(
-                    "Control symbols lack required port anchors: "
+                    "Control symbol lacks required port anchors: "
                     + "; ".join(coverage.missing_port_anchors)
                 )
             raise ValueError(
                 "Control symbol mapping coverage is incomplete: " + " | ".join(problems)
             )
 
-        positions: dict[str, tuple[float, float]] = []
+        positions: dict[str, tuple[float, float]] = {}
         anchors: dict[tuple[str, str, str], tuple[float, float]] = {}
         entities: list[DrawingEntity] = []
         ox, oy = self._layout.origin
