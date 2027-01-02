@@ -1486,10 +1486,6 @@ class ControlInspector(QWidget):
                         raise ValueError(
                             "The instrument-backed MeasurementChannel source equipment/terminal identity changed or is unresolved; refresh and select the exact current Core terminal."
                         )
-                    if current_identity[1] != str(channel.producer_id or "").strip() and str(channel.producer_id or "").strip():
-                        raise ValueError(
-                            "MeasurementChannel producer identity does not match the selected Core source equipment."
-                        )
                 actual_contract = (
                     str(channel.signal_type).upper(),
                     str(channel.phase).upper(),
