@@ -158,6 +158,7 @@ class ProjectLifecycleService:
         self._tcc_configuration_snapshot_provider = tcc_configuration_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._study_case_snapshot_provider: Callable[[str, int], tuple[Any, ...]] | None = None
+        self._study_cases_saved_snapshot: tuple[Any, ...] = ()
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
         self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._post_network_activator_owned: list[tuple[object, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = []
@@ -301,6 +302,7 @@ class ProjectLifecycleService:
         self._network = None
         self._presentation = None
         self._protection_saved_snapshot = None
+        self._study_cases_saved_snapshot = ()
         # A retained rollback exception can hold traceback frames and therefore
         # references to the retired project/runtime composition.
         self._rollback_error = None
@@ -398,6 +400,27 @@ class ProjectLifecycleService:
         if not callable(provider):
             raise TypeError("Study Case snapshot provider must be callable.")
         self._study_case_snapshot_provider = provider
+        if self._context is None or self._state != "ACTIVE":
+            self._study_cases_saved_snapshot = ()
+        else:
+            snapshot = provider(self._context.project_id, self._activation_generation)
+            if not isinstance(snapshot, tuple):
+                raise TypeError("Study Case snapshot provider must return a tuple.")
+            self._study_cases_saved_snapshot = snapshot
+
+    @property
+    def study_cases_dirty(self) -> bool:
+        """Return whether the active Study Case definitions differ from the saved package."""
+        if self._context is None or self._state != "ACTIVE" or self._study_case_snapshot_provider is None:
+            return False
+        try:
+            current = self._study_case_snapshot_provider(
+                self._context.project_id,
+                self._activation_generation,
+            )
+        except Exception:
+            return True
+        return not isinstance(current, tuple) or current != self._study_cases_saved_snapshot
 
     def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider) -> None:
         """Configure the typed ANSI 24/32 runtime-state save boundary."""
@@ -936,6 +959,7 @@ class ProjectLifecycleService:
             )
             if not isinstance(current_study_cases, tuple) or current_study_cases != study_cases_snapshot:
                 raise RuntimeError("Study Case definitions changed during save; persisted project baseline was not advanced.")
+            self._study_cases_saved_snapshot = study_cases_snapshot
         if saved_history is not None:
             if not isinstance(saved_history, ProjectHistoryArchive):
                 raise TypeError("Project saver must return ProjectHistoryArchive or None.")
@@ -1115,6 +1139,7 @@ class ProjectLifecycleService:
         old_state = self._state
         old_rollback_error = self._rollback_error
         old_protection_saved_snapshot = self._protection_saved_snapshot
+        old_study_cases_saved_snapshot = self._study_cases_saved_snapshot
         next_generation = old_generation + 1
 
         rollback_stack: list[Callable[[], None]] = []
@@ -1182,6 +1207,13 @@ class ProjectLifecycleService:
             self._activation_generation = next_generation
             self._protection_saved_snapshot = candidate_protection_snapshot
             self._state = "ACTIVE" if context is not None else "NO_PROJECT"
+            if self._study_case_snapshot_provider is not None:
+                self._study_cases_saved_snapshot = (
+                    self._study_case_snapshot_provider(context.project_id, next_generation)
+                    if context is not None else ()
+                )
+            else:
+                self._study_cases_saved_snapshot = ()
             self._rollback_error = None
             return context if context is not None else previous_context
         except BaseException as activation_error:
@@ -1205,6 +1237,7 @@ class ProjectLifecycleService:
             self._drawing_register = old_drawing_register
             self._activation_generation = old_generation
             self._protection_saved_snapshot = old_protection_saved_snapshot
+            self._study_cases_saved_snapshot = old_study_cases_saved_snapshot
 
             if rollback_errors:
                 self._state = "ROLLBACK_FAILED"
