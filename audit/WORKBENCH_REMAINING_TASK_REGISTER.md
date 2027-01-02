@@ -5922,3 +5922,15 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 ### 2027-01-02 — startup source indentation correction
 - [x] Corrected the extra indentation before `study_projection = StudyProjection(...)` in `main.py` line 3846, matching the surrounding composition scope.
 - This is a source correction for the reported `IndentationError`; it is not a startup/compile acceptance claim. No imports, compilation, startup or runtime checks were run.
+
+### 2027-01-02 — WB-145 Reports/Studies source closeout
+- [x] Publish a typed `EngineeringReportPublished` event from Application when a new immutable report snapshot enters the catalog; identical duplicate snapshots do not cause redundant publication events.
+- [x] Refresh Reports on the Qt owner thread from exact project/activation-scoped publication events; reject stale/foreign activation notifications.
+- [x] Preserve selected report identity across catalog refresh by project, activation generation and source identity.
+- [x] Use weak event subscription plus explicit/retryable disposal and QObject-destruction unsubscribe so the Application event bus does not retain a dead Reports view.
+- [x] Source-trace and render the exact Breaker duty/phase-current/interrupting-rating evidence in the Protection cycle report; preserve Zone/ANSI 67/time grading and topology provenance.
+- [x] Include the separately published TCC tolerance/coordination/commissioned Breaker timing report as a distinct immutable Protection report; package builder supports multiple distinct reports per discipline.
+- [x] Preserve complete Short-Circuit Study result payload in the Studies report; generic nested renderer retains the raw result evidence without report-side calculation.
+- [x] Complete accessible PDF/print actions, A4 multipage document pagination, native print dialog, package revalidation and atomic PDF publication.
+- [x] Defer artificial progress/cancel controls because the current report operations are synchronous and have no cancellable task contract. A future asynchronous producer must supply managed task state, cancellation acknowledgement and source-scope fencing.
+- **Disposition: WB-145 REPORTS/STUDIES SOURCE COMPLETE — ACCEPTANCE PENDING.** GUI/PDF/printer/keyboard/screen-reader, save-close-reopen, package round-trip, archive and engineering acceptance remain deferred until source programme completion. Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/PDF/printer/archive mutation/numerical/engineering checks.
