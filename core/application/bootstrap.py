@@ -541,9 +541,29 @@ def create_application(
 
     def build_runtime(active_network: Any) -> tuple[CommandManager, NetworkReadService, ValidationService]:
         context = ApplicationContext(network=active_network)
+
+        def temperature_sensor_is_referenced(sensor_id: str) -> bool:
+            if any(
+                str(getattr(item, "sensor_equipment_id", "")) == sensor_id
+                for item in temperature_instrument_service.inventory.instruments
+            ):
+                return True
+            for channel in tuple(getattr(measurement_channel_service, "channels", ())):
+                if any(
+                    str(getattr(reference, "equipment_id", "")) == sensor_id
+                    for reference in (
+                        getattr(channel, "source_terminal", None),
+                        getattr(channel, "secondary_terminal", None),
+                    )
+                    if reference is not None
+                ):
+                    return True
+            return False
+
         model_service = ModelService(
             network=active_network,
             breaker_close_authorizer=authorize_breaker_close,
+            temperature_sensor_reference_checker=temperature_sensor_is_referenced,
         )
         handlers: dict[str, Any] = {}
         register_handlers(handlers, build_model_command_handlers(model_service), "model")
