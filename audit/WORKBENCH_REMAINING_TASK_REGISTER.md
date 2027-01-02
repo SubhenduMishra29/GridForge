@@ -5406,3 +5406,24 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 **Contribution status:** #2260, #2264 and #2265 are OPEN DRAFT contribution candidates, not integrated work. #2264/#2265 declare baseline `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; re-fetch and compare before integration. No PR is merged/closed by this register update.
 
 **Verification boundary:** source fetch-back and register reconciliation only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical, accessibility or engineering acceptance performed.
+
+
+## 2027-01-02 — WB-139 Protection contribution integration outcome
+
+**Integrated selectively into #2022 continuation branch:**
+- **#2260 / WB-115-WB-124:** ui/protection/protection_engineering_panels.py now contains exact device-family routing for overcurrent relay, Breaker, Trip Unit, Fuse and Motor Protection based on the selected Protection function's canonical identity/action target. Existing provider registry and Application commissioning validator remain authoritative. Recloser/Transformer remain fail-closed.
+- **#2264 / WB-137:** core/application/services/protection_configuration_service.py, core/network/topology_snapshot.py, core/protection/project_configuration.py and ui/protection/protection_zone_panel.py now include rooted feeder reachability and Study-backed ANSI 51/51N primary/backup CTI grading. Deterministic conducting Bus path rejects missing/ambiguous/meshed routes; declared trip Breakers must lie on the rooted path. Each relationship binds to exact Study/project/activation/topology/scenario evidence. WB-136 Breaker pole-current/duty and ANSI 67 authorities remain separate and preserved.
+- **#2265 / WB-138:** core/application/tcc_coordination.py now projects provider operating bands at exact Study scenario currents, preserves nominal grades, computes conservative tolerance CTI including maximum downstream breaker clearing time, retains source evidence and fails to TOLERANCE_NOT_EVALUABLE when exact samples are missing. No interpolation or nearest-point substitution.
+
+**Reconciliation method:** each affected source file was compared against the exact PR base and found byte-identical to the base before replacement with the PR-head version. #2260 used base 5a98e2c94ab8184b92313516c00acab7d92f99a7; #2264/#2265 used base 015ac20d7f4b7ab8d961bb0276220b9a47bc4da5. This establishes no intervening source edits were overwritten in those paths. Only source files and the two PR audit notes were integrated; stale PR register copies were intentionally not copied. The #2022 branch's newer register history was preserved.
+
+**Disposition:** WB-139 source integration completed for the three reviewed contributions. PR #2260, #2264 and #2265 remain open Draft and unmerged; no PR closure/merge performed. Provider coverage beyond supported explicit identities, full TCC/Zone persistence and reporting, SLD synchronization and all acceptance work remain outstanding.
+
+**Acceptance boundary:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical, accessibility or engineering acceptance checks performed.
+
+### Updated task statuses
+- WB-139: SOURCE INTEGRATION COMPLETE; PR disposition and acceptance pending.
+- WB-140: NOT STARTED — A3.20 Instrumentation authoring.
+- WB-141: NOT STARTED — cross-workspace sensor/MeasurementChannel consumer binding.
+- WB-142: NOT STARTED — transformer monitoring lifecycle/persistence/driver.
+- WB-143 onward: retain prior outstanding status.
