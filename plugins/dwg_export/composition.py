@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from core.plugin_sdk import EngineeringPluginHost
@@ -35,7 +36,7 @@ def inspect_dwg_host_readiness(
         blockers.append("dwg.configuration.missing")
     else:
         executable = configuration.executable
-        if not __import__("pathlib").Path(executable).is_file():
+        if not Path(executable).is_file():
             blockers.append("dwg.oda.executable_not_found")
         definitions = configuration.symbol_registry.definitions()
         if not definitions:
@@ -75,6 +76,24 @@ def compose_dwg_export_workflow(
         raise TypeError("configuration must be DWGExportConfiguration")
     if not callable(plan_builder_factory):
         raise TypeError("plan_builder_factory must be callable")
+
+    # Production activation is fail-closed: reject incomplete catalogues before
+    # acquiring the plugin lifecycle slot or constructing the ODA backend.
+    definitions = configuration.symbol_registry.definitions()
+    if not definitions:
+        raise ValueError(
+            "production DWG export requires a non-empty reviewed SymbolRegistry"
+        )
+    unreviewed = tuple(
+        f"{item.profile.value}:{item.symbol_id}@{item.definition_version}"
+        for item in definitions
+        if item.review_status != "reviewed"
+    )
+    if unreviewed:
+        raise ValueError(
+            "production DWG export cannot activate with unreviewed symbols: "
+            + ", ".join(unreviewed)
+        )
 
     plugin = DWGExportPlugin()
     host.activate(
