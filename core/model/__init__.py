@@ -77,6 +77,8 @@ from .instrument_wiring import (
     WiringTagSeries, WiringTagPolicy, InstrumentationWiringInventory,
 )
 
+from .panel_design import PanelDimensions, PanelEquipmentReference, PanelPlacement, PanelDesign
+
 from .endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
 from .temperature_instrument import (
     TemperatureService, TemperatureSensorTechnology, TemperatureInputMode,
