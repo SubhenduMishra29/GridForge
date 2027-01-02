@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, Callable
 
 from core.analysis.dynamic_model_association import (
     DynamicMachineModelRegistry,
@@ -117,7 +117,14 @@ class StudyPreparationService:
             ),
         )
 
-    def prepare_short_circuit(self, configuration: ShortCircuitStudyConfiguration) -> ShortCircuitInput:
+    def prepare_short_circuit(
+        self,
+        configuration: ShortCircuitStudyConfiguration,
+        *,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> ShortCircuitInput:
+        if should_cancel is not None and not callable(should_cancel):
+            raise TypeError("should_cancel must be callable or None.")
         if not isinstance(configuration, ShortCircuitStudyConfiguration):
             raise TypeError("configuration must be ShortCircuitStudyConfiguration.")
         try:
@@ -135,6 +142,7 @@ class StudyPreparationService:
                 phase_domain_case=configuration.phase_domain_case,
                 phase_domain_sources=configuration.phase_domain_sources or None,
                 phase_domain_faults=configuration.phase_domain_faults or None,
+                should_cancel=should_cancel,
             )
         except Exception as exc:
             if self._execution_context.draft_snapshot_id is None:
