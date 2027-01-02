@@ -357,3 +357,14 @@ are approved. Without both arguments the New DWG Export action remains
 disabled. No default ODA path, example registry, guessed coordinate transform,
 or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
 persistence and CAD interoperability acceptance remain outstanding.
+
+
+### Non-mutating host readiness diagnostics
+
+`inspect_dwg_host_readiness(configuration, plan_builder_factory)` reports
+stable blocker identifiers for absent configuration, a missing ODA executable
+file, an empty or unreviewed symbol registry, and a missing plan-builder
+factory. It does not activate the plugin, launch ODA, authenticate catalogue
+reviewers, or certify coordinate mappings and revision consistency. A
+`ready` result therefore means only that the explicit host inputs pass these
+structural presence checks; it is not export or interoperability acceptance.
