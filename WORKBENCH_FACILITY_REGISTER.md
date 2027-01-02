@@ -1575,3 +1575,14 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - No parallel message store/event bus was introduced. Durable diagnostics remain in the owning workspace and Messages surfaces.
 - **Status: SOURCE CORRECTION IMPLEMENTED; WB-144 PARTIAL.** Existing publishers still need migration to stable operation owners and explicit priorities; direct QStatusBar calls/local status surfaces and accessible recovery navigation remain to audit. Acceptance pending.
 - Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader checks.
+
+## 2027-01-02 — WB-144 common workbench interaction source closeout
+
+- SOURCE COMPLETE — ACCEPTANCE PENDING: StatusPlugin now provides owner-scoped, priority-arbitrated status messages, timed expiry, owner-qualified clearing, persistent errors and technical-detail tooltips. Controller publishers and shell workspace-reconciliation publishers use explicit owners/severity; direct shell QStatusBar message calls were migrated.
+- Messages single-click selection no longer navigates; explicit navigation and item activation use the existing project/activation-fenced SLD/Control/Protection DiagnosticNavigationRouter. Ambiguous project search now requires an explicit result choice.
+- Added keyboard/accessibility descriptions and action guidance to ambiguous-terminal, SLD canvas and route-edit context menus. Added accessible Control status/project-state presentation.
+- Standardized concise failure summaries with technical details retained separately across Control, Protection, FBD, CT/transformer/phase-domain editors, Protection measurement binding, Drawing Manager, DWG export, Recovery Artifact Manager and project merge dialogs.
+- DWG export now validates exact ExportResult count/type, project, destination and metadata before accepting; Drawing Manager reports exact published destinations. Recovery and merge dialogs preserve safe confirmation and detached/transactional boundaries.
+- Shell project/SLD close, Study, clone/commit and shutdown failures now use concise summaries with expandable technical details.
+- Acceptance remains pending: GUI, keyboard-only, screen-reader, focus/announcement and integrated engineer journeys. Broader AUX-UI-01 project/file-picker lifecycle audit and WB-145 Studies/transient/Reports-specific source work remain separate.
+- Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks.
