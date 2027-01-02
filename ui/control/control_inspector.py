@@ -30,6 +30,20 @@ from core.application.control_signal_mapping import (
     ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
 )
 from core.application.measurement_channel_qualification import is_instrument_backed_measurement_source_type
+from core.application.events import (
+    AcquisitionAdapterChanged,
+    AcquisitionProfileChanged,
+    ElementRemoved,
+    ElementUpdated,
+    InstrumentationWiringChanged,
+    MeasurementChannelChanged,
+    NetworkChanged,
+    NetworkCommitted,
+    ProjectClosed,
+    ProjectLoaded,
+    ProjectTransitionFailed,
+    TemperatureInstrumentInventoryChanged,
+)
 
 
 _ACTIONS = {
@@ -42,10 +56,28 @@ _ACTIONS = {
 
 
 class ControlInspector(QWidget):
+    source_catalog_refresh_requested = Signal()
+    _SOURCE_INVALIDATION_EVENTS = (
+        AcquisitionAdapterChanged,
+        AcquisitionProfileChanged,
+        ElementRemoved,
+        ElementUpdated,
+        InstrumentationWiringChanged,
+        MeasurementChannelChanged,
+        NetworkChanged,
+        NetworkCommitted,
+        ProjectClosed,
+        ProjectLoaded,
+        ProjectTransitionFailed,
+        TemperatureInstrumentInventoryChanged,
+    )
     def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("ControlInspector")
         self._application = application
+        self._disposed = False
+        self._event_subscriptions: list[tuple[type, object]] = []
+        self._source_catalog_refresh_pending = False
         self._editing_enabled = True
         self._selected_id: str | None = None
         self._selected_instance_id: str | None = None
@@ -223,7 +255,102 @@ class ControlInspector(QWidget):
         diagnostics_section.addStretch(1)
 
         root.addWidget(self._sections, 1)
+        self.source_catalog_refresh_requested.connect(
+            self._refresh_signal_catalog_after_invalidation
+        )
+        event_bus = getattr(application, "event_bus", None)
+        if event_bus is not None:
+            subscribe = getattr(event_bus, "subscribe", None)
+            if not callable(subscribe):
+                raise TypeError("Application event_bus must expose subscribe().")
+            for event_type in self._SOURCE_INVALIDATION_EVENTS:
+                subscribe(event_type, self._on_source_invalidation_event)
+                self._event_subscriptions.append((event_type, self._on_source_invalidation_event))
         self._set_enabled(False)
+
+    def _on_source_invalidation_event(self, _event: object) -> None:
+        """Queue a fresh qualified-source projection after an owning-domain change."""
+        if not self._disposed:
+            self.source_catalog_refresh_requested.emit()
+
+    def _refresh_signal_catalog_after_invalidation(self) -> None:
+        """Refresh source choices without rebinding a stale Control component incarnation."""
+        if self._disposed:
+            return
+        selected_item = self._signal_sources.currentItem()
+        selected_data = (
+            selected_item.data(Qt.ItemDataRole.UserRole)
+            if selected_item is not None else None
+        )
+        try:
+            read_model = self._application.read_control()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            self.reset_project_context()
+            return
+        component = next(
+            (
+                item for item in read_model.components
+                if self._selected_id is not None
+                and item.component_id == self._selected_id
+            ),
+            None,
+        )
+        if component is not None and (
+            self._selected_instance_id is None
+            or str(component.component_instance_id) != self._selected_instance_id
+        ):
+            self.reset_project_context()
+            self._signal_status.setText(
+                "Signal source catalogue refreshed; the selected Control component changed. Select it again."
+            )
+            return
+        self._refresh_signal_mapping_lists(read_model, component)
+        if component is not None:
+            self.refresh_wiring_provenance(component.component_id)
+        if selected_data is not None:
+            for row in range(self._signal_sources.count()):
+                item = self._signal_sources.item(row)
+                if item.data(Qt.ItemDataRole.UserRole) == selected_data:
+                    self._signal_sources.setCurrentRow(row)
+                    break
+            else:
+                self._signal_status.setText(
+                    "The previously selected signal source is no longer available or qualified. "
+                    "Refresh the mapping and choose a current source."
+                )
+
+    def dispose(self) -> None:
+        """Release exact Application event subscriptions; retain failures for retry."""
+        if self._disposed and not self._event_subscriptions:
+            return
+        event_bus = getattr(self._application, "event_bus", None)
+        unsubscribe = getattr(event_bus, "unsubscribe", None)
+        if not callable(unsubscribe) and self._event_subscriptions:
+            raise RuntimeError("Application event_bus no longer exposes unsubscribe().")
+        remaining: list[tuple[type, object]] = []
+        failures: list[BaseException] = []
+        for event_type, handler in reversed(self._event_subscriptions):
+            try:
+                unsubscribe(event_type, handler)
+            except (RuntimeError, TypeError):
+                # The event bus may already have removed this exact subscription.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, handler))
+        self._event_subscriptions = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Control Inspector event subscription teardown remains incomplete.",
+                failures,
+            )
+        try:
+            self.source_catalog_refresh_requested.disconnect(
+                self._refresh_signal_catalog_after_invalidation
+            )
+        except (RuntimeError, TypeError):
+            pass
+        self._disposed = True
 
     def set_editing_enabled(self, enabled: bool) -> None:
         """Keep Control properties inspectable while gating all base-data editors."""
