@@ -1604,3 +1604,14 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - SLD, Control and Protection diagnostic activation now shares the project/activation-fenced route boundary. The shell verifies the requested workspace became active before target resolution.
 - This supersedes the earlier WB-144 PARTIAL facility notes above: common workbench interaction source is COMPLETE; GUI, keyboard-only, screen-reader, focus/announcement and engineer-journey acceptance remain pending. WB-145 Studies/transient/Reports source gaps and broader AUX-UI-01 file-picker lifecycle audit remain separate.
 - Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
+
+
+## 2027-01-02 — WB-145 typed report package readiness and source freshness
+
+- Added typed `EngineeringReportPackageIssue` and `EngineeringReportPackageReadiness` contracts plus a pure read-only compatibility inspector.
+- Application preflight now requires exact immutable report snapshots from the active project's catalog and returns stable reasons for inactive project, foreign report, non-catalog snapshot, project/activation mismatch, duplicate source, missing/unsupported discipline and engineering revision mismatch.
+- Reports package enablement and pre-export recheck now consume the Application readiness contract rather than maintaining a parallel UI compatibility algorithm.
+- Reports preview labels single-report source freshness as current/stale/unknown and distinguishes an internally compatible historical package from one matching the active engineering revision.
+- No report evidence is recalculated or rebound; final package assembly retains its existing authoritative validation. No package schema change or parallel report catalog.
+- **Status: WB-145 remains PARTIAL.** Managed progress/cancel, archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC report evidence integration remain open. GUI/save-reopen/keyboard/screen-reader/engineering acceptance pending.
+- Audit: `audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/accessibility checks.
