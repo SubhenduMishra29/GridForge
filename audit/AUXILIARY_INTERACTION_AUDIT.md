@@ -420,3 +420,8 @@ Source findings recorded. No production source changed. No tests, imports, compi
 **Remaining:** synchronous generation/export has no true progress/cancel contract; no stale-source-vs-active-revision warning; report pagination/print/PDF not implemented; package incompatibility remains Application validation and needs clear typed UI projection; full archive/comparison and Protection Breaker-current/Zone + TCC tolerance report integration remain open. Keyboard/screen-reader and GUI acceptance pending.
 
 **Verification:** exact source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks.
+
+
+## WB-146 — Protection report evidence surface (2027-01-02)
+- Reports now have a dedicated Zone/Breaker-duty section sourced from the active project's detached Protection configuration snapshot. Missing configuration is unavailable; a valid empty collection is empty.
+- The section labels the snapshot as current active configuration rather than cycle evidence and retains Study/evidence identities plus project/activation/topology match flags. Report UI presentation and accessibility acceptance remain pending.
