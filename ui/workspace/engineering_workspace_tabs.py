@@ -1497,9 +1497,16 @@ class ReportsWorkspaceView(QWidget):
         selected = self._selected_engineering_report_documents()
         if len(selected) == 1:
             document = selected[0]
+            lifecycle = getattr(self._application, "project_lifecycle", None)
+            current_generation = getattr(lifecycle, "activation_generation", None)
+            activation_label = (
+                "current activation"
+                if current_generation == document.activation_generation
+                else "historical activation — original provenance preserved"
+            )
             lines = [
                 f"{document.discipline.upper()} — {document.title}",
-                f"Project: {document.project_id} | Activation: {document.activation_generation}",
+                f"Project: {document.project_id} | Activation: {document.activation_generation} ({activation_label})",
                 f"Source: {document.source_identity}",
                 f"Revision: {document.source_revision or 'unavailable'}",
             ]
