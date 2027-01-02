@@ -357,3 +357,29 @@ are approved. Without both arguments the New DWG Export action remains
 disabled. No default ODA path, example registry, guessed coordinate transform,
 or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
 persistence and CAD interoperability acceptance remain outstanding.
+
+
+## Concrete production host composition (source foundation)
+
+`ui.cad.dwg_export_host.ProductionDWGPlanBuilderFactory` is the UI-side
+composition boundary for the existing plugin. It binds the exact Application,
+active persisted SLD document, SLD projection, reviewed SymbolRegistry,
+reviewed SLD and Control coordinate mappings, and explicit Control
+component-to-symbol mappings. The plugin package remains independent of UI
+modules.
+
+The plan builder captures SLD and Control through the existing detached
+snapshot adapters, verifies one active project, activation generation and
+Application revision, and returns separate SLD-only and Control-only plans.
+The two plans carry one shared export identity and source revision, matching
+the existing multi-drawing workflow contract. It does not create CAD
+engineering identities, infer symbol mappings, invent coordinate transforms,
+or supply a reviewed symbol catalogue.
+
+This is a composition API, not an activated deployment. The production
+executable, reviewed catalogue, site-specific transform evidence and complete
+Control symbol mapping still have to be supplied by the host. The composition
+is not yet wired to the New DWG Export UI action or the application's normal
+startup/recovery path. Source fetch-back only; no tests, imports, compilation,
+startup, runtime, GUI, ODA conversion or independent CAD interoperability
+acceptance was performed.
