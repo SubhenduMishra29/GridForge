@@ -4348,3 +4348,33 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Control Ladder, Protection and FBD spatial canvases now expose live zoom percentages from their existing `NavigationController`; listeners initialize from actual scale and are removed during workspace disposal. SLD zoom remains in its own status strip.
 - Control selection reconciliation now fails closed for additive multi-component, multi-connection or mixed-domain selection, clearing both Control-owned selection domains and suppressing recursive projection notifications during reconciliation.
 - Source-only integration; wheel/toolbar/fit/reset, selection transitions and disposal acceptance remain pending.
+
+
+## 2027-01-02 — engineer journey status reconciliation
+
+This addendum normalizes source implementation against end-to-end journey acceptance. Existing source foundations must not be counted as accepted engineer journeys.
+
+| Journey family | Source status | Remaining journey work |
+|---|---|---|
+| Project create/open/save/close/reopen and package integrity | PARTIAL | Exercise complete project lifecycle and schema migration; verify recovery, revision/save state and package round-trip after authorization. |
+| SLD equipment creation/configuration/insertion | PARTIAL | Complete all equipment families, insertion combinations, terminal snapping, reconnect from either endpoint, dependencies, atomic delete and undo/redo. |
+| SLD CT/PT/CVT and earth/neutral commissioning | PARTIAL | Complete multiple CT/PT/CVT arrangements, phase-neutral-earth, primary local-earth endpoint/impedance provenance and engineer diagnostics; acceptance pending. |
+| Instrumentation sensor installation/wiring/commissioning | PARTIAL | Implement A3.20 channel/profile authoring, trusted source commissioning, terminal projection and Control/Protection consumer qualification; transformer monitoring host/driver/persistence remains. |
+| Control/FBD authoring and project geometry | PARTIAL | Complete sensor consumer binding and interaction gaps; save/reopen, clone/fork geometry and undo/redo acceptance remain. |
+| Protection TCC configuration/coordination | PARTIAL | Complete device-family provider selection, manufacturer evidence/tolerance, SLD synchronization, persistence/reporting and Study grading. #2260/#2265 are candidates only. |
+| Protection Zone commissioning | PARTIAL | Complete rooted feeder reachability, all-scenario primary/backup grading and exact Breaker-duty/ANSI 67 evidence acceptance. #2264 is a candidate only. |
+| Studies/transient/GGOV1 | PARTIAL | WB-129 source foundation exists; focused rollback/interpolation/solver tests and authorized numerical/OEM/plant acceptance remain. |
+| Reports/archive/comparison | PARTIAL | Complete result/report lifecycle, archive comparison and TCC tolerance evidence projection/persistence. |
+| Shared workbench interaction/accessibility | PARTIAL | Complete diagnostic routing, keyboard-only, screen-reader, auxiliary interaction and GUI acceptance. |
+| Electrical CAD, Panel Design and Administration | NOT IMPLEMENTED as complete journeys | Define and implement each workspace and its end-to-end engineer journey. |
+
+### Next journey execution order
+1. Instrumentation source/profile authoring and qualified consumer binding.
+2. Protection provider-family selection, WB-137 feeder reachability/grading and WB-138 tolerance evidence.
+3. SLD cross-workspace terminal and complete insertion/reconnection lifecycle.
+4. Control/FBD sensor-consumer authoring and project geometry persistence.
+5. Shared workbench diagnostics, interaction and accessibility.
+6. Studies, reports, archive/comparison and solver acceptance.
+7. Electrical CAD, Panel Design and Administration.
+
+Acceptance remains pending and no runtime/GUI/engineering validation is claimed. Source-only reconciliation; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
