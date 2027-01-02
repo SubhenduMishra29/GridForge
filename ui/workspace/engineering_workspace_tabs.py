@@ -170,6 +170,8 @@ class ReportsWorkspaceView(QWidget):
         self._results_list.currentRowChanged.connect(self._show_selected_result)
         self._results_list.itemSelectionChanged.connect(self._update_live_compare_enabled)
         self._export_handler: Any | None = None
+        self._study_comparison_report_handler: Any | None = None
+        self._last_comparison_execution_refs: tuple[tuple[str, str], tuple[str, str]] | None = None
         self._study_cases_panel: Any | None = None
         self._case_selection_handler: Any | None = None
         self._archive_selection_handler: Any | None = None
@@ -415,6 +417,22 @@ class ReportsWorkspaceView(QWidget):
             self._comparison_page,
         ))
         comparison_layout.addWidget(self._comparison_details)
+        self._comparison_report_button = QPushButton(
+            "Publish Comparison to Engineering Reports",
+            self._comparison_page,
+        )
+        self._comparison_report_button.setObjectName("PublishStudyComparisonReport")
+        self._comparison_report_button.setAccessibleName(
+            "Publish selected Study comparison to Engineering Reports"
+        )
+        self._comparison_report_button.setAccessibleDescription(
+            "Re-resolve the exact two live/archive execution identities through Application and publish an immutable comparison report with both source lineages."
+        )
+        self._comparison_report_button.setEnabled(False)
+        self._comparison_report_button.clicked.connect(
+            self._request_publish_comparison_report
+        )
+        comparison_layout.addWidget(self._comparison_report_button)
         self._transient_signal_comparison = QTableWidget(0, 6, self._comparison_page)
         self._transient_signal_comparison.setHorizontalHeaderLabels((
             "Signal", "Unit", "Source Samples",
@@ -734,6 +752,7 @@ class ReportsWorkspaceView(QWidget):
             (self._verify_archive_button, "Verify Study archive integrity", "Request integrity verification for the displayed archive records."),
             (self._archive_verification_details, "Study archive integrity verification report", "Read-only integrity verification status and evidence details."),
             (self._comparison_details, "Study execution comparison details", "Read-only compatibility, provenance and comparison outcome details."),
+            (self._comparison_report_button, "Publish Study comparison report", "Publish an immutable Studies report containing the exact selected execution pair, original live/archive lineage and comparison evidence."),
             (self._transient_signal_comparison, "Transient signal comparison table", "Read-only aligned signal units, source samples, values and deltas for the selected runs."),
             (self._catalog_search, "Search Study execution catalog", "Search live and archived Study records by case, project, source revision, execution identity or provenance."),
             (self._catalog_source_filter, "Execution source filter", "Filter the catalog to live executions, archived executions or both."),
@@ -1357,6 +1376,53 @@ class ReportsWorkspaceView(QWidget):
             )
             return None
         return readiness
+
+    def set_study_comparison_report_handler(self, handler: Any | None) -> None:
+        """Bind Application publication for an exact previously compared execution pair."""
+        if handler is not None and not callable(handler):
+            raise TypeError("Study comparison report handler must be callable or None.")
+        self._study_comparison_report_handler = handler
+        self._comparison_report_button.setEnabled(
+            callable(handler) and self._last_comparison_execution_refs is not None
+        )
+
+    def _request_publish_comparison_report(self) -> None:
+        references = self._last_comparison_execution_refs
+        handler = self._study_comparison_report_handler
+        if references is None or not callable(handler):
+            self.set_engineering_report_status(
+                "Run a live/archive comparison and ensure the Application report publisher is configured."
+            )
+            return
+        self._comparison_report_button.setEnabled(False)
+        self.set_engineering_report_status(
+            "Revalidating the exact selected executions and publishing their immutable comparison report…"
+        )
+        try:
+            document = handler(references)
+            if not isinstance(document, EngineeringReportDocument):
+                raise RuntimeError("Application did not return a published EngineeringReportDocument.")
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Study comparison report was not published. The selected comparison remains available; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            self._comparison_report_button.setEnabled(
+                self._last_comparison_execution_refs is not None
+                and callable(self._study_comparison_report_handler)
+            )
+            return
+        self._refresh_engineering_report_catalog()
+        self.set_engineering_report_status(
+            f"Study comparison report published to Engineering Reports: {document.source_identity}"
+        )
+        self._comparison_details.addItem(
+            f"Engineering Reports catalogue: published {document.source_identity}"
+        )
+        self._comparison_report_button.setEnabled(
+            self._last_comparison_execution_refs is not None
+            and callable(self._study_comparison_report_handler)
+        )
 
     def focus_engineering_report_catalog(self) -> None:
         """Focus the immutable engineering report catalog page."""
@@ -2851,6 +2917,8 @@ class ReportsWorkspaceView(QWidget):
 
     def _clear_comparison_projection(self) -> None:
         """Remove all prior comparison values before showing a new outcome."""
+        self._last_comparison_execution_refs = None
+        self._comparison_report_button.setEnabled(False)
         self._comparison_details.clear()
         self._archive_comparison.setRowCount(0)
         self._archive_comparison.setVisible(False)
@@ -2891,6 +2959,10 @@ class ReportsWorkspaceView(QWidget):
             self._comparison_details.addItem("Project activation changed; execution comparison was withheld.")
             return False
         self._clear_comparison_projection()
+        self._last_comparison_execution_refs = tuple(execution_refs)
+        self._comparison_report_button.setEnabled(
+            callable(self._study_comparison_report_handler)
+        )
         archive_integrity_report = None
         archive_integrity_error = None
         compared_records = (
@@ -3126,6 +3198,9 @@ class EngineeringWorkspaceTabs(QWidget):
         self._reports.set_engineering_report_handlers(
             export_handler, package_handler, sld_builder, study_builder, readiness_handler
         )
+
+    def set_study_comparison_report_handler(self, handler: Any | None) -> None:
+        self._reports.set_study_comparison_report_handler(handler)
 
     def focus_engineering_report_catalog(self) -> None:
         self._reports.focus_engineering_report_catalog()
