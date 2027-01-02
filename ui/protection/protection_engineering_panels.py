@@ -590,7 +590,6 @@ class ProtectionTCCPanel(QGroupBox):
 
     def _selected_device_tcc_identity(self, element_id: str) -> tuple[str, Any] | None:
         """Return the selected family identity only when it remains canonically associated."""
-        from core.protection.tcc_provider_contract import TCCDeviceFamily
         identities = self._available_device_tcc_identities(element_id)
         selected_family = self._device_family_selector.currentData()
         if isinstance(selected_family, str):
