@@ -1320,7 +1320,7 @@ def _build_application_impl(
             _show_operation_failure(
                 window,
                 f"{action_label} Project Failed",
-                f"The project could not be {action_label.lower()}d. The active project and workspace were not changed.",
+                f"The project could not be {("cloned" if mode == "clone" else "forked")}. The active project and workspace were not changed.",
                 f"{type(exc).__name__}: {exc}",
             )
             return
@@ -2951,6 +2951,8 @@ def _build_application_impl(
     workspace_sync_retry_delays_ms = (250, 1000, 3000)
 
     def _publish_workspace_sync_health() -> None:
+        if status_plugin is None:
+            return
         if workspace_sync_failures:
             failed = ", ".join(sorted(workspace_sync_failures))
             status_plugin.set_message(
