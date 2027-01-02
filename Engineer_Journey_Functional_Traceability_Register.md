@@ -4388,3 +4388,6 @@ The Protection TCC and Zone journeys have advanced from prior partial source fou
 - TCC provider tolerance grading now uses exact Study-current operating-band samples and conservative provider/breaker-clearing bounds, with evidence provenance and explicit non-evaluable states.
 
 JOURNEY STATUS REMAINS PARTIAL. Full provider coverage, SLD↔TCC synchronization, persistence/reporting, all-scenario engineering acceptance, GUI and save/reopen remain outstanding. PRs #2260/#2264/#2265 remain open Draft although their reviewed source changes are now integrated into #2022.
+
+
+**Live PR state correction:** #2260 is CLOSED/unmerged; #2264 and #2265 remain OPEN/Draft/unmerged. This corrects the earlier all-open statement. The three contributions' reviewed source changes remain integrated into #2022.
