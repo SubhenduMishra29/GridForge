@@ -199,6 +199,7 @@ class ControlSurfaceHost(QWidget):
             self._export_engineering_report_package,
             self._generate_current_sld_report,
             self._generate_selected_study_report,
+            getattr(self._application, "inspect_engineering_report_package_readiness", None),
         )
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
