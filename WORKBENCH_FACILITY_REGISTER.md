@@ -1388,3 +1388,5 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Existing transformer family/profile/winding checks, physical sensor installation association, CT/PT/CVT source terminal binding and RTD producer conversion contracts are reused.
 - Status: **PARTIAL — Application-owned atomic telemetry ingress SOURCE IMPLEMENTED; complete transformer monitoring facility NOT IMPLEMENTED.** Profile/catalogue persistence and authoring, sensor installation lifecycle, adapter management, channel lifecycle/dependency invalidation and end-to-end acceptance remain outstanding. Boolean digital telemetry remains incompatible with Core MeasurementChannel numeric raw-value contract.
 - Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`.
+
+- WB-142 follow-up: exact snapshot equipment identity must resolve to one active Core Transformer in the active Network before publication.
