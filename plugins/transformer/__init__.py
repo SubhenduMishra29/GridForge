@@ -64,6 +64,7 @@ from .vector_group import VectorGroup
 from .grounding import Grounding
 from .tap_changer import TapChanger
 from .equivalent import TransformerEquivalent
+from .profile import (TRANSFORMER_PROFILE_SCHEMA_VERSION, TransformerProfile, TransformerFamily, InsulationSystem, CoolingMethod, validate_transformer_profile_windings)
 
 
 __all__ = [
@@ -73,6 +74,12 @@ __all__ = [
     "Grounding",
     "TapChanger",
     "TransformerEquivalent",
+    "TRANSFORMER_PROFILE_SCHEMA_VERSION",
+    "TransformerProfile",
+    "TransformerFamily",
+    "InsulationSystem",
+    "CoolingMethod",
+    "validate_transformer_profile_windings",
 ]
 
 
