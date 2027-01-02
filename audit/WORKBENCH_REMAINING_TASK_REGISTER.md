@@ -5314,3 +5314,11 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Selective source reconciliation completed for WB-129/#2257, WB-131/#2259, consolidated WB-136/#2256, and the transformer-monitoring / Study Cases subset of Madhuri #2226. WB-130/#2258 and earlier WB-136 drafts remain open with comments; no source PR was merged or closed.
 - 45 open PRs remain in the repository. Lifecycle/editor ownership (#2203), transformer 87T and other source contributions still require separate review. Tests-only contributions remain deferred.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance were performed.
+
+
+## #2022 mainline ancestry reconciliation — completed 2027-01-02
+- [x] Preserve the current #2022 tree and add `main` as second parent in merge commit `4026cd65f8e0b483d6141b1e282ee3f112f74e8c`.
+- [x] Retain the richer A3.19 projection document and the TCC settings dialog used by the balance branch's Protection UI integration.
+- [x] Fetch-back compare confirms 3,056 commits ahead / **0 behind** `main`; merge base is current main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`.
+- [ ] Review the large continuation PR for staleness/scope and determine a smaller successor PR or staged PR split before requesting merge. GitHub currently reports PR #2022 as open/Draft and `mergeable=false`.
+- [ ] No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run as part of this ancestry-only operation.
