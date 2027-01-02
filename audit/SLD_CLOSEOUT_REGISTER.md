@@ -746,3 +746,13 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Define an Instrumentation projection over canonical Core terminal references and physical wiring carrier paths; preserve terminal-block stable point IDs and avoid synthetic SLD nodes.
 - [ ] Define Control consumer bindings separately from physical continuity and MeasurementChannel signal semantics.
 - Status: source audit complete for this tranche; implementation and runtime/GUI acceptance pending.
+
+### 2027-01-02 — A3.14 transactional RTD/Thermocouple deletion source correction
+
+- [x] Add typed Application delete intents for RTD and Thermocouple equipment.
+- [x] Route deletion through the existing TemperatureSensorModelService and canonical Network; preserve exact Core object identity in the transaction undo inverse.
+- [x] Guard deletion against active TemperatureInstrument references, MeasurementChannel source/secondary terminal references, cable-core and panel-wire terminal paths, physical connection hops, and signal endpoint bindings.
+- [x] Add the two sensor families to the shared typed equipment-delete capability map and Application instrumentation revision domain.
+- [ ] Complete the cross-workspace terminal projection/consumer-binding audit; do not create synthetic SLD equipment nodes or conflate physical wiring with Control signal consumption.
+- [ ] Add focused delete/dependency/undo/redo/persistence regressions and perform authorized SLD/Instrumentation/Control engineer acceptance.
+- **Status:** source implementation added; no tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
