@@ -1438,3 +1438,9 @@ Architecture/product scope reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_
 
 
 | PRO-015 | TCC provider tolerance evidence report persistence | Application TCC coordination snapshot + immutable EngineeringReportDocument | Protection Engineering Reports | PARTIAL — REPORT PERSISTENCE API IMPLEMENTED; PROVIDER SERVICE/EXPLICIT UI SAVE PENDING | Exact Study-bound provider curves, operating bands, source evidence, nominal/tolerance grades and commissioned Breaker timing evidence | Verify service composition, explicit save action, report package inclusion and project save/reopen. | Source fetch-back only; no tests/runtime/GUI/numerical/engineering acceptance. | WB-147 / #2022 |
+
+
+2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
+- Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
+- The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
+- TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
