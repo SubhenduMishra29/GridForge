@@ -66,6 +66,7 @@ from .report_document import (
     build_tcc_coordination_report as _build_tcc_coordination_report,
     build_sld_document_report as _build_sld_document_report,
     build_study_result_report as _build_study_result_report,
+    build_study_comparison_report as _build_study_comparison_report,
 )
 from .report_package import (
     EngineeringReportPackage,
@@ -1067,6 +1068,55 @@ class Application:
                     execution_record_id=record_id,
                 )
             )
+
+    def build_study_comparison_report(
+        self,
+        left_source: str,
+        left_record_id: UUID,
+        right_source: str,
+        right_record_id: UUID,
+    ) -> EngineeringReportDocument:
+        """Publish a report for an exact live/archive comparison in the current project."""
+        if (
+            not isinstance(left_source, str) or left_source not in {"live", "archive"}
+            or not isinstance(right_source, str) or right_source not in {"live", "archive"}
+        ):
+            raise ValueError("Study comparison sources must be 'live' or 'archive'.")
+        if not isinstance(left_record_id, UUID) or not isinstance(right_record_id, UUID):
+            raise TypeError("Study comparison report requires exact UUID execution identities.")
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("An active project is required to publish a Study comparison report.")
+            capture_project_id = context.project_id
+            capture_generation = lifecycle.activation_generation
+            capture_revision = self.revision
+
+        comparison = self.compare_study_execution_results(
+            left_source,
+            left_record_id,
+            right_source,
+            right_record_id,
+        )
+        with self._execution_lock:
+            if (
+                lifecycle.context is not context
+                or lifecycle.activation_generation != capture_generation
+                or lifecycle.state != "ACTIVE"
+                or self.revision != capture_revision
+            ):
+                raise RuntimeError(
+                    "Project activation or engineering revision changed while the Study comparison report was captured."
+                )
+            document = _build_study_comparison_report(
+                comparison=comparison,
+                capture_project_id=capture_project_id,
+                capture_activation_generation=capture_generation,
+                capture_revision=capture_revision,
+            )
+            return self.publish_engineering_report_document(document)
 
     def export_study_report(self, record_id: UUID, *, source: str = "live") -> str:
         """Return canonical JSON for one existing live or archived Study report."""
