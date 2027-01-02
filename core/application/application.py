@@ -1343,6 +1343,30 @@ class Application:
             raise ValueError("Report catalog snapshot contains duplicate identities.")
         with self._execution_lock:
             self._engineering_report_documents = dict(zip(identities, documents))
+    def prepare_panel_design_create(self, design):
+        """Prepare an immutable create command for one physical Panel Design."""
+        with self._execution_lock:
+            service = getattr(self, "panel_design_service", None)
+            if service is None:
+                raise RuntimeError("Application Panel Design service is not configured.")
+            return service.create_design_command(design)
+
+    def prepare_panel_design_revision(self, design):
+        """Prepare one exact next revision of an existing Panel Design."""
+        with self._execution_lock:
+            service = getattr(self, "panel_design_service", None)
+            if service is None:
+                raise RuntimeError("Application Panel Design service is not configured.")
+            return service.create_revision_command(design)
+
+    def prepare_panel_design_retirement(self, panel_id: str):
+        """Prepare the append-only retirement revision of one Panel Design."""
+        with self._execution_lock:
+            service = getattr(self, "panel_design_service", None)
+            if service is None:
+                raise RuntimeError("Application Panel Design service is not configured.")
+            return service.create_retire_command(panel_id)
+
     def read_panel_designs(self):
         """Return the exact active project's immutable Panel Design read model."""
         from .read_models import PanelDesignReadModel
