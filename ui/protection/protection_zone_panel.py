@@ -12,6 +12,7 @@ from core.application.commands.protection_configuration_commands import (
 from core.protection.project_configuration import (
     ProtectionZoneConfiguration,
     ProtectionZoneDirectionalGrading,
+    ProtectionZoneTimeGrading,
 )
 from core.model import EquipmentType
 from core.model.endpoint_reference import EndpointReference
@@ -61,6 +62,11 @@ class ProtectionZonePanel(QGroupBox):
         self._directional_grading = QLineEdit(self)
         self._directional_grading.setObjectName("ProtectionZoneDirectionalGrading")
         self._directional_grading.setPlaceholderText("primary|backup|FORWARD|scenario|0|0; ...")
+        self._time_grading = QLineEdit(self)
+        self._time_grading.setObjectName("ProtectionZoneTimeGrading")
+        self._time_grading.setPlaceholderText(
+            "primary|backup|study|project|activation|scenario|topology|required-CTI-s|evaluated-CTI-s; ..."
+        )
         self._relay_ids = self._membership_list("ProtectionZoneRelayMembership")
         self._element_ids = self._membership_list("ProtectionZoneElementMembership")
         self._binding_ids = self._membership_list("ProtectionZoneMeasurementMembership")
@@ -75,6 +81,7 @@ class ProtectionZonePanel(QGroupBox):
         form.addRow("Feeder root (exact topology terminal)", self._feeder_root)
         form.addRow("Ordered CT sequence", self._ct_sequence)
         form.addRow("Directional grading records", self._directional_grading)
+        form.addRow("Inverse-time CTI grading records", self._time_grading)
         form.addRow("Relay membership (select all that apply)", self._relay_ids)
         form.addRow("Protection elements (select all that apply)", self._element_ids)
         form.addRow("Measurement bindings (required for commissioning)", self._binding_ids)
@@ -376,6 +383,12 @@ class ProtectionZonePanel(QGroupBox):
                       item.scenario_id, str(item.minimum_margin_s), str(item.evaluated_margin_s)))
             for item in zone.directional_grading
         ))
+        self._time_grading.setText("; ".join(
+            "|".join((item.primary_element_id, item.backup_element_id, item.study_id,
+                      item.project_id, str(item.activation_generation), item.scenario_id,
+                      str(item.topology_revision), str(item.required_cti_s), str(item.evaluated_cti_s)))
+            for item in zone.time_grading
+        ))
         self._render_membership_catalogs(
             relay_ids=zone.relay_ids, element_ids=zone.protection_element_ids,
             binding_ids=zone.measurement_binding_ids, trip_target_ids=zone.trip_target_ids,
@@ -420,6 +433,7 @@ class ProtectionZonePanel(QGroupBox):
         if len(ct_sequence) != len(set(ct_sequence)):
             raise ValueError("Ordered CT sequence contains duplicate equipment identities.")
         grading = self._parse_directional_grading(existing.zone_id)
+        time_grading = self._parse_time_grading(existing.zone_id)
         return ProtectionZoneConfiguration(
             zone_id=existing.zone_id, project_id=scope[0],
             protected_object_type=target_type, protected_object_id=target_id,
@@ -428,6 +442,7 @@ class ProtectionZonePanel(QGroupBox):
             topology_revision=existing.topology_revision,
             trip_target_ids=trip_ids, feeder_root_endpoint=root_endpoint,
             expected_ct_sequence_ids=ct_sequence, directional_grading=grading,
+            time_grading=time_grading,
             enabled=False, commissioned=False, metadata=existing.metadata,
         )
 
@@ -451,6 +466,32 @@ class ProtectionZonePanel(QGroupBox):
                 minimum_margin_s=float(minimum),
                 evaluated_margin_s=float(evaluated),
                 evidence_id=f"zone-grade:{zone_id}:{scenario_id}:{primary}:{backup}",
+            ))
+        return tuple(records)
+
+    def _parse_time_grading(self, zone_id: str) -> tuple[ProtectionZoneTimeGrading, ...]:
+        records = []
+        raw = self._time_grading.text().strip()
+        if not raw:
+            return ()
+        for index, entry in enumerate(raw.split(";"), start=1):
+            fields = tuple(part.strip() for part in entry.split("|"))
+            if len(fields) != 9 or any(not value for value in fields):
+                raise ValueError(
+                    f"Time grading entry {index} must contain primary|backup|study|project|activation|scenario|topology|required-CTI-s|evaluated-CTI-s."
+                )
+            primary, backup, study_id, project_id, activation, scenario_id, topology, required, evaluated = fields
+            records.append(ProtectionZoneTimeGrading(
+                primary_element_id=primary,
+                backup_element_id=backup,
+                study_id=study_id,
+                project_id=project_id,
+                activation_generation=int(activation),
+                scenario_id=scenario_id,
+                topology_revision=int(topology),
+                required_cti_s=float(required),
+                evaluated_cti_s=float(evaluated),
+                evidence_id=f"protection-study-cti:{study_id}:{scenario_id}:{primary}:{backup}",
             ))
         return tuple(records)
 
