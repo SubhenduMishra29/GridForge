@@ -5494,3 +5494,18 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 **Next task order:** WB-141 cross-workspace RTD/Thermocouple terminal and qualified MeasurementChannel consumer binding; WB-142 transformer monitoring lifecycle; WB-143 SLD; WB-144 workbench interaction; WB-145 Studies/reporting; WB-146 product-scope expansion. Preserve canonical WB-140 as Instrumentation; PR #2267's duplicate WB-140 TCC-family label remains invalid and is not adopted.
 
 Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance checks.
+
+
+## 2027-01-02 — WB-141 cross-workspace temperature terminal and consumer binding
+
+**SOURCE IMPLEMENTED — exact terminal provenance in Control consumer authoring**
+- Control Inspector MeasurementChannel choices now show exact Core equipment type, equipment ID and terminal role from the Application configuration read model.
+- Instrument-backed channels are withheld unless the active channel configuration resolves a complete terminal identity and the channel is explicitly QUALIFIED.
+- Mapping submission re-reads current channel configuration and checks exact selected-versus-current terminal identity. A source-terminal change or missing configuration rejects the stale choice.
+- Existing canonical Application SetControlSignalMapping, Control resolver/execution, instrumentation receiver reconciliation, instrumentation endpoint route resolver and Protection measurement-binding path remain authoritative.
+- Adapter producer identity is not treated as Core equipment identity.
+- Audit: `audit/WB-141_CROSS_WORKSPACE_TEMPERATURE_TERMINAL_CONSUMER_BINDING_2027-01-02.md`.
+
+**Still OPEN:** consumer dependency invalidation/refresh on channel/profile/commissioning/source-terminal lifecycle changes; full temperature signal endpoint and physical route coverage; project-switch/reopen, undo/redo and end-to-end Control/Protection journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks performed.
+
+**Next:** WB-142 transformer monitoring lifecycle, preserving separate canonical Core transformer identity, MeasurementChannel ownership and Application telemetry/commissioning orchestration.
