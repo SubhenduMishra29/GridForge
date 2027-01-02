@@ -4477,3 +4477,22 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Catalog refresh failure is distinguished from an empty or populated catalog. SLD/Study report generation, single-document export and four-discipline package actions provide persistent accessible success/failure/cancellation feedback; no duplicate modal error/success dialogs remain in those report-specific host paths.
 - Host JSON publication continues to stage in the destination directory and atomically replace only after complete write; exact destination is reported on success.
 - Source journey remains PARTIAL: operations are synchronous (no progress/cancel contract), stale-source warning, print/PDF/pagination, package compatibility projection, archive/comparison, Breaker-current/Zone and TCC tolerance report evidence remain open. GUI, keyboard and screen-reader acceptance PENDING.
+
+## 2027-01-02 — SAD V5 V2/V3 journey allocation
+
+Reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_SCOPE_RECONCILIATION.md`.
+
+**V2 engineer journeys to complete**
+1. Create/edit/connect/insert/reconnect/delete/undo/redo/save/reopen electrical SLD, including instrument transformers, CT sequence, neutral/earth/ground and endpoint provenance.
+2. Configure Control/FBD and consume qualified, provenance-bound MeasurementChannels without confusing physical wiring and logical signal bindings.
+3. Configure Protection relays/functions, measurement associations, TCC/coordination, zones, breaker duty, IEC 61850 mapping and sequence-of-events evidence.
+4. Author/commission Instrumentation sources, sensor terminals, acquisition profiles and MeasurementChannels; trace consumers across Control/Protection.
+5. Create/run/cancel/inspect/archive/compare foundational Studies with explicit source revision and solver capability; produce traceable engineering Reports.
+6. Complete shared project/workbench diagnostics, accessibility, save/discard/cancel, project switching and recovery journeys.
+
+**V3 journeys to carry forward**
+- Advanced OPF/voltage-collapse/large contingency, full EMT, portfolio QSTS, Monte Carlo reliability, advanced BESS/microgrid optimization.
+- GPU/NPU-accelerated engineering workflows with numerical/performance evidence.
+- Enterprise multi-user revision conflict resolution, high-frequency time-series, client-server/web deployment and third-party plugin installation/governance.
+
+The allocation does not replace the existing journey order or mark any journey accepted. Each V2 journey remains SOURCE IMPLEMENTED/PARTIAL/MISSING/ACCEPTANCE PENDING according to its own evidence. No runtime, GUI, numerical, hardware, accessibility or standards acceptance is claimed.
