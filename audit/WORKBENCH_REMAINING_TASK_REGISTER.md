@@ -5322,3 +5322,28 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [x] Fetch-back compare confirms 3,056 commits ahead / **0 behind** `main`; merge base is current main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`.
 - [ ] Review the large continuation PR for staleness/scope and determine a smaller successor PR or staged PR split before requesting merge. GitHub currently reports PR #2022 as open/Draft and `mergeable=false`.
 - [ ] No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run as part of this ancestry-only operation.
+
+## 2027-01-02 — current #2022 head, register correction and critical-path source tranche
+
+**Authoritative snapshot**
+- PR #2022 head: `c1455e6ff9a46085ea70969fc74ac0bbb2f9fa74`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`.
+- Live compare: **3,069 ahead / 0 behind**; merge base equals current main. PR is **open / Draft / not merged**, GitHub reports **mergeable=true**, and PR changed-file count is **493**.
+- This supersedes the preceding 3,056-ahead / mergeable=false checkpoint. Mergeability does not imply review completion or acceptance.
+
+**Source corrections applied**
+- [x] Add `protection.create_zone`, `protection.update_zone`, and `protection.delete_zone` to `RevisionService._PROTECTION_CONFIGURATION_COMMANDS`, so each committed zone mutation advances the Protection configuration revision and invalidates stale commissioning/read-model evidence.
+- [x] Remove duplicate Zone command identities from Application Protection runtime-recomposition membership; retain the existing semantic-event branch.
+- [x] Complete typed RTD/Thermocouple delete commands and handlers through the canonical ModelService / TemperatureSensorModelService path.
+- [x] Preserve exact Core sensor objects for transaction undo; reject deletion while referenced by a TemperatureInstrument, MeasurementChannel terminal, cable-core/panel-wire route, physical connection hop or signal endpoint binding.
+- [x] Add RTD/Thermocouple to the typed equipment-delete capability map and instrumentation revision domain.
+
+**Critical path status after source reconciliation**
+- **SLD:** RTD/Thermocouple Core deletion is now implemented as a typed transactional command. Remaining: complete terminal projection and Control consumer-binding ownership across workspaces; prove all-family create/update/delete/undo/redo and package save/reopen. Do not invent SLD nodes for instrument-only sensors.
+- **Control/FBD:** engineering document commands and separate project-owned FBD layout mutation are source-present. Remaining source gap: finish any missing consumer-binding paths identified by the SH-11/SLD cross-workspace matrix. FBD save/reopen, clone/fork geometry and accessible interaction acceptance remain pending.
+- **Instrumentation:** temperature commissioning provider authorization, append-only approval/revocation records and Instrumentation workspace controls are source-present. Remaining: Transformer monitoring plugin host lifecycle and persisted profile/RTD commissioning configuration; complete sensor cross-workspace consumer projections and driver integration.
+- **Protection:** Zone revision invalidation correction is source-implemented. Remaining: validated TCC providers for additional families, exact physical association/reachability, focused solver/evidence/freshness/transaction tests and persistence/GUI/engineering acceptance.
+- **Studies:** WB-129 GGOV1 factory/equilibrium/unified DAE/accepted-step feedback and WB-131 topology snapshot transport are source-implemented. Remaining: focused rollback/interpolation/solver tests and authorized numerical/OEM/plant acceptance. WB-124/125/126 historical open checkboxes are superseded by WB-129 where the later implementation explicitly closes the same requirement; do not re-open them as separate work.
+
+**Verification and disposition**
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance were run.
+- PR #2022 remains Draft. Review and split the 493-file PR into coherent successor PRs before requesting merge; do not merge the whole branch merely because GitHub reports mergeable=true.
