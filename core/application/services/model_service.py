@@ -41,6 +41,7 @@ class ModelService(ModelServiceSupport):
         network: Network,
         *,
         breaker_close_authorizer: Callable[[Breaker, str], bool] | None = None,
+        temperature_sensor_reference_checker: Callable[[str], bool] | None = None,
     ) -> None:
         if not isinstance(network, Network): raise TypeError("network must be a Network.")
         self._network = network
@@ -64,7 +65,9 @@ class ModelService(ModelServiceSupport):
         self._measurement_service = MeasurementModelService(network)
         self._pt_service = PTModelService(network)
         self._battery_service = BatteryModelService(network)
-        self._temperature_sensor_service = TemperatureSensorModelService(network)
+        self._temperature_sensor_service = TemperatureSensorModelService(
+            network, reference_checker=temperature_sensor_reference_checker
+        )
 
     @property
     def bus_service(self): return self._bus_service
@@ -187,8 +190,10 @@ class ModelService(ModelServiceSupport):
     def take_battery_out_of_service(self, **kwargs): return self._battery_service.take_battery_out_of_service(**kwargs)
     def create_rtd(self, **kwargs): return self._temperature_sensor_service.create_rtd(**kwargs)
     def update_rtd(self, **kwargs): return self._temperature_sensor_service.update_rtd(**kwargs)
+    def delete_rtd(self, **kwargs): return self._temperature_sensor_service.delete_rtd(**kwargs)
     def create_thermocouple(self, **kwargs): return self._temperature_sensor_service.create_thermocouple(**kwargs)
     def update_thermocouple(self, **kwargs): return self._temperature_sensor_service.update_thermocouple(**kwargs)
+    def delete_thermocouple(self, **kwargs): return self._temperature_sensor_service.delete_thermocouple(**kwargs)
 
 
 __all__ = ["ModelService"]
