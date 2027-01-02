@@ -1851,6 +1851,17 @@ def create_application(
                 generation=generation,
                 instrumentation=candidate_project_instrumentation,
             )
+            if context is not None:
+                transformer_profiles = application._transformer_profile_collection
+                if (
+                    transformer_profiles is None
+                    or transformer_profiles.project_id != context.project_id
+                    or transformer_profiles.activation_generation != generation
+                ):
+                    raise RuntimeError("Transformer profiles are not bound to the candidate project activation.")
+                transformer_profiles.validate_bindings(
+                    network, measurement_channel_service.channels, candidate_project_instrumentation
+                )
             temperature_instrument_service.validate_measurement_channels()
             if context is None:
                 sampled_signal_conditioning_service.deactivate_project()
@@ -2264,6 +2275,16 @@ def create_application(
             raise RuntimeError("CT transient model snapshot does not match the active project activation.")
         if control_signal_mapping is not None and mapping_owner != context.project_id:
             raise RuntimeError("Captured Control signal mapping belongs to a different project and cannot be saved.")
+        transformer_profiles = application._transformer_profile_collection
+        if (
+            transformer_profiles is None
+            or transformer_profiles.project_id != context.project_id
+            or transformer_profiles.activation_generation != lifecycle.activation_generation
+        ):
+            raise RuntimeError("Project save requires transformer profiles from the exact active project activation.")
+        transformer_profiles.validate_bindings(
+            active_network, measurement_channel_service.channels, project_instrumentation_service.collection
+        )
         return persistence.save(
             context,
             active_network,
