@@ -1615,3 +1615,12 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - No report evidence is recalculated or rebound; final package assembly retains its existing authoritative validation. No package schema change or parallel report catalog.
 - **Status: WB-145 remains PARTIAL.** Managed progress/cancel, archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC report evidence integration remain open. GUI/save-reopen/keyboard/screen-reader/engineering acceptance pending.
 - Audit: `audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — WB-145 Study result and comparison export lifecycle
+
+- Single Study result and two-execution comparison export now use persistent Reports status for cancellation, success and failure; duplicate modal notices are removed from these export paths.
+- Failure reasons distinguish invalid selection, unavailable execution/service, dialog failure, activation change and atomic publication failure. Technical details remain separate from the concise user-facing status.
+- Comparison export is fenced to the exact active project/activation across file selection, Application serialization and final staged publication. Same-directory staging/atomic replacement and cleanup remain intact.
+- Application still owns exact live/archive resolution and comparison serialization; UI does not calculate comparison values.
+- **WB-145 remains PARTIAL:** comparison report-catalog lineage, managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering checks.
