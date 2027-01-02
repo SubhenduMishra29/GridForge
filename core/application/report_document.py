@@ -353,6 +353,9 @@ def build_protection_cycle_report(
     audit_records: tuple[Any, ...] = (),
     audit_integrity_status: str = "unavailable",
     audit_integrity_diagnostics: tuple[str, ...] = (),
+    protection_configuration_snapshot: Mapping[str, Any] | None = None,
+    protection_configuration_status: str = "unavailable",
+    protection_configuration_diagnostics: tuple[str, ...] = (),
 ) -> EngineeringReportDocument:
     """Build a detached Protection report from one Application-scoped cycle."""
     if not isinstance(result, ProtectionExecutionResult):
@@ -368,6 +371,8 @@ def build_protection_cycle_report(
         raise ValueError("Protection report generation requires complete Application cycle identity, time and revision provenance.")
     if not isinstance(audit_integrity_status, str) or not audit_integrity_status.strip():
         raise ValueError("audit_integrity_status must be a non-empty string.")
+    if protection_configuration_status not in {"available", "empty", "unavailable"}:
+        raise ValueError("protection_configuration_status must be available, empty or unavailable.")
 
     decision_records = tuple({
         "relay_id": str(item.relay_id),
@@ -503,6 +508,109 @@ def build_protection_cycle_report(
         else "unavailable"
     )
 
+    zone_diagnostics = tuple(protection_configuration_diagnostics)
+    zone_records = []
+    if protection_configuration_status == "available":
+        if not isinstance(protection_configuration_snapshot, Mapping):
+            zone_diagnostics += ("Protection configuration snapshot payload is unavailable.",)
+        elif (
+            protection_configuration_snapshot.get("project_id") != result.project_id
+            or protection_configuration_snapshot.get("activation_generation") != result.activation_generation
+        ):
+            zone_diagnostics += (
+                "Protection configuration snapshot belongs to a different project activation; zone evidence was withheld.",
+            )
+        else:
+            raw_zones = protection_configuration_snapshot.get("zones", ())
+            if not isinstance(raw_zones, (list, tuple)):
+                zone_diagnostics += ("Protection configuration zone collection is not an array.",)
+            else:
+                snapshot_revision = protection_configuration_snapshot.get("revision")
+                snapshot_identity = protection_configuration_snapshot.get("content_identity")
+                for zone in raw_zones:
+                    if not isinstance(zone, Mapping):
+                        zone_diagnostics += ("A malformed Protection zone record was excluded from the report.",)
+                        continue
+                    if zone.get("project_id") != result.project_id:
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} belongs to another project and was excluded.",
+                        )
+                        continue
+                    zone_topology_matches = (
+                        zone.get("topology_revision") == result.source_revision.topology_revision
+                    )
+
+                    def scoped_zone_evidence(field_name: str, *, requires_activation: bool = True) -> tuple[Mapping[str, Any], ...]:
+                        projected = []
+                        raw_items = zone.get(field_name, ())
+                        if not isinstance(raw_items, (list, tuple)):
+                            zone_diagnostics_local = (
+                                f"Protection zone {zone.get('zone_id', '<unknown>')!r} has malformed {field_name} evidence.",
+                            )
+                            return ({"evidence_status": "malformed", "diagnostic": zone_diagnostics_local[0]},)
+                        for evidence in raw_items:
+                            if not isinstance(evidence, Mapping):
+                                projected.append({"evidence_status": "malformed"})
+                                continue
+                            item = dict(evidence)
+                            project_match = item.get("project_id") == result.project_id
+                            activation_match = (
+                                item.get("activation_generation") == result.activation_generation
+                                if requires_activation else None
+                            )
+                            topology_match = item.get("topology_revision") == zone.get("topology_revision")
+                            item["evidence_scope"] = "protection_study"
+                            item["project_identity_matches_report"] = project_match
+                            item["activation_matches_report"] = activation_match
+                            item["topology_matches_zone"] = topology_match
+                            item["zone_topology_matches_report_source"] = zone_topology_matches
+                            item["evidence_status"] = (
+                                "scoped"
+                                if project_match and (activation_match is True or activation_match is None) and topology_match
+                                else "provenance_mismatch_or_legacy_unscoped"
+                            )
+                            projected.append(item)
+                        return tuple(projected)
+
+                    directional_grading = tuple(
+                        dict(item, evidence_scope="zone_configuration_reference",
+                             provenance_status="not_self_scoped")
+                        for item in zone.get("directional_grading", ())
+                        if isinstance(item, Mapping)
+                    ) if isinstance(zone.get("directional_grading", ()), (list, tuple)) else ()
+                    zone_records.append({
+                        "zone_id": zone.get("zone_id"),
+                        "project_id": zone.get("project_id"),
+                        "protected_object_type": zone.get("protected_object_type"),
+                        "protected_object_id": zone.get("protected_object_id"),
+                        "relay_ids": zone.get("relay_ids", ()),
+                        "protection_element_ids": zone.get("protection_element_ids", ()),
+                        "measurement_binding_ids": zone.get("measurement_binding_ids", ()),
+                        "trip_target_ids": zone.get("trip_target_ids", ()),
+                        "feeder_root_endpoint": zone.get("feeder_root_endpoint"),
+                        "expected_ct_sequence_ids": zone.get("expected_ct_sequence_ids", ()),
+                        "topology_revision": zone.get("topology_revision"),
+                        "zone_topology_matches_report_source": zone_topology_matches,
+                        "enabled": zone.get("enabled", False),
+                        "commissioned": zone.get("commissioned", False),
+                        "configuration_snapshot_revision": snapshot_revision,
+                        "configuration_snapshot_content_identity": snapshot_identity,
+                        "configuration_snapshot_scope": "active_project_configuration_at_report_capture",
+                        "directional_grading": directional_grading,
+                        "directional_operating_evidence": scoped_zone_evidence("directional_operating_evidence"),
+                        "time_grading": scoped_zone_evidence("time_grading"),
+                        "breaker_duty_evidence": scoped_zone_evidence("breaker_duty_evidence"),
+                    })
+    elif protection_configuration_status == "unavailable":
+        zone_diagnostics += ("Active Protection configuration snapshot is unavailable; zone and breaker-duty evidence could not be projected.",)
+
+    zone_section_status = (
+        "available" if zone_records
+        else "empty" if protection_configuration_status == "empty"
+        else "partial" if zone_diagnostics and protection_configuration_status == "available"
+        else "unavailable"
+    )
+
     sections = (
         ReportSection(
             section_id="cycle_summary",
@@ -547,6 +655,16 @@ def build_protection_cycle_report(
             status=audit_section_status,
             diagnostics=effective_audit_diagnostics,
             records=({"summary": audit_record}, *tuple(audit_payloads)),
+        ),
+        ReportSection(
+            section_id="protection_zones_and_breaker_duty",
+            title="Protection zone configuration and Study-backed breaker-duty evidence",
+            status=zone_section_status,
+            diagnostics=zone_diagnostics + (
+                ("Zone configuration is a separately captured active-project snapshot, not part of the Protection execution cycle.",)
+                if zone_records else ()
+            ),
+            records=tuple(zone_records),
         ),
         ReportSection(
             section_id="diagnostics",
