@@ -1278,3 +1278,10 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - This was a tree-preserving ancestry merge: the #2022 tree was retained unchanged. The richer A3.19 projection audit (equipment-local display index separate from physical terminal-block numbering, canonical endpoint identity) and the branch's TCC settings dialog remain present. The latter was deliberately retained because #2022 already includes its consuming Protection UI integration; main's final commit had removed the dialog.
 - Fetch-back compare now reports 3,056 ahead / **0 behind** `main`, with merge base equal to main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. The previous three-commits-behind note is superseded.
 - PR #2022 remains open/Draft and GitHub still reports `mergeable=false`; zero ancestry lag does not mean this 492-file, 3,056-commit continuation is ready to merge or accepted. Further scope/staleness review remains necessary.
+
+
+## WB-115/WB-124 — family-aware TCC device configuration routing — 2027-01-02
+- The Protection TCC panel now exposes exact relay, breaker, trip-unit, fuse and motor-protection associations from the selected Protection function's canonical relay identity and explicit action-target mapping.
+- Draft creation and configuration discovery are scoped to the exact project, equipment ID, family and Protection-function ID. Breaker/trip-unit use the explicit Breaker action target; fuse and motor protection use their exact Fuse/Motor action targets and supported actions.
+- The existing Application commissioning validator remains authoritative and independently resolves the exact Core equipment class, Protection action target and current measurement/CT topology. Unsupported recloser/transformer associations remain fail-closed.
+- Source-only fetch-back; tests, imports, compilation, CI, runtime, GUI, save/reopen and numerical/engineering acceptance were not performed.
