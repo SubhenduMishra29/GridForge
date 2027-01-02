@@ -58,9 +58,41 @@ class TransformerProfile:
             raise TypeError("cooling must be a CoolingMethod.")
         if isinstance(self.rated_frequency_hz, bool) or not isinstance(self.rated_frequency_hz, (int, float)):
             raise TypeError("rated_frequency_hz must be numeric.")
-        if not self.transformer_id.strip():
-            raise ValueError("Transformer profile requires a Core transformer id.")
-        windings = tuple(str(item).strip() for item in self.winding_ids)
+        if not isinstance(self.transformer_id, str) or not self.transformer_id or self.transformer_id != self.transformer_id.strip():
+            raise ValueError("Transformer profile requires a canonical Core transformer id.")
+        boolean_fields = (
+            "has_on_load_tap_changer", "has_off_circuit_tap_changer",
+            "has_phase_shifting_capability", "has_online_dga",
+            "has_partial_discharge_monitoring", "has_fiber_optic_hotspot_sensors",
+        )
+        for field in boolean_fields:
+            if not isinstance(getattr(self, field), bool):
+                raise TypeError(f"{field} must be boolean.")
+        for field in ("has_conservator", "has_gas_relay"):
+            value = getattr(self, field)
+            if value is not None and not isinstance(value, bool):
+                raise TypeError(f"{field} must be boolean or None.")
+        for field in ("minimum_frequency_hz", "maximum_frequency_hz"):
+            value = getattr(self, field)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, (int, float))
+            ):
+                raise TypeError(f"{field} must be numeric or None.")
+        if self.converter_interface is not None and (
+            not isinstance(self.converter_interface, str)
+            or not self.converter_interface
+            or self.converter_interface != self.converter_interface.strip()
+        ):
+            raise ValueError("converter_interface must be canonical text or None.")
+        if isinstance(self.winding_ids, (str, bytes)):
+            raise TypeError("winding_ids must be an ordered iterable of canonical strings.")
+        raw_windings = tuple(self.winding_ids)
+        if any(
+            not isinstance(item, str) or not item or item != item.strip()
+            for item in raw_windings
+        ):
+            raise ValueError("winding_ids must contain canonical non-empty strings.")
+        windings = raw_windings
         if not windings or any(not item for item in windings):
             raise ValueError("At least one non-empty winding id is required.")
         if len(set(windings)) != len(windings):
@@ -154,6 +186,10 @@ class TransformerProfile:
         converter_interface = data["converter_interface"]
         if converter_interface is not None and not isinstance(converter_interface, str):
             raise TypeError("Transformer profile converter_interface must be text or null.")
+        if not isinstance(data["transformer_id"], str):
+            raise TypeError("Transformer profile transformer_id must be text.")
+        if any(not isinstance(item, str) for item in winding_ids):
+            raise TypeError("Transformer profile winding_ids must contain only text.")
         return cls(
             transformer_id=data["transformer_id"],
             family=TransformerFamily(data["family"]),
@@ -173,6 +209,7 @@ class TransformerProfile:
             has_fiber_optic_hotspot_sensors=data["has_fiber_optic_hotspot_sensors"],
             converter_interface=converter_interface,
         )
+
     @property
     def winding_count(self) -> int:
         return len(self.winding_ids)
