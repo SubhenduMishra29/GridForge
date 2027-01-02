@@ -606,8 +606,32 @@ class ReportsWorkspaceView(QWidget):
         self._engineering_report_package_button.clicked.connect(
             self._request_engineering_report_package
         )
+        self._engineering_report_pdf_button = QPushButton(
+            "Export Selected as PDF", self._engineering_report_page
+        )
+        self._engineering_report_pdf_button.setEnabled(False)
+        self._engineering_report_pdf_button.setAccessibleName("Export selected engineering report or compatible package as PDF")
+        self._engineering_report_pdf_button.setAccessibleDescription(
+            "Render the selected immutable report, or the compatible selected four-discipline package, as a paginated PDF without recalculating engineering evidence."
+        )
+        self._engineering_report_pdf_button.clicked.connect(
+            self._request_engineering_report_pdf
+        )
+        self._engineering_report_print_button = QPushButton(
+            "Print Selected Report", self._engineering_report_page
+        )
+        self._engineering_report_print_button.setEnabled(False)
+        self._engineering_report_print_button.setAccessibleName("Print selected engineering report or compatible package")
+        self._engineering_report_print_button.setAccessibleDescription(
+            "Open the native print dialog for the selected immutable report or compatible four-discipline package."
+        )
+        self._engineering_report_print_button.clicked.connect(
+            self._request_engineering_report_print
+        )
         engineering_report_actions.addWidget(self._engineering_report_export_button)
         engineering_report_actions.addWidget(self._engineering_report_package_button)
+        engineering_report_actions.addWidget(self._engineering_report_pdf_button)
+        engineering_report_actions.addWidget(self._engineering_report_print_button)
         engineering_report_layout.addLayout(engineering_report_actions)
         self._engineering_report_status = QLabel(
             "Reports catalog is ready. Select a report to inspect its immutable sections and provenance.",
@@ -1336,8 +1360,10 @@ class ReportsWorkspaceView(QWidget):
         sld_builder: Any | None = None,
         study_builder: Any | None = None,
         readiness_handler: Any | None = None,
+        pdf_handler: Any | None = None,
+        print_handler: Any | None = None,
     ) -> None:
-        """Bind Application-owned report generation, export and compatibility preflight."""
+        """Bind Application-owned report generation, export, print and compatibility preflight."""
         if export_handler is not None and not callable(export_handler):
             raise TypeError("Engineering report export handler must be callable or None.")
         if package_handler is not None and not callable(package_handler):
@@ -1348,6 +1374,12 @@ class ReportsWorkspaceView(QWidget):
             raise TypeError("Study report builder must be callable or None.")
         if readiness_handler is not None and not callable(readiness_handler):
             raise TypeError("Report package readiness handler must be callable or None.")
+        if pdf_handler is not None and not callable(pdf_handler):
+            raise TypeError("Report PDF handler must be callable or None.")
+        if print_handler is not None and not callable(print_handler):
+            raise TypeError("Report print handler must be callable or None.")
+        self._engineering_report_pdf_handler = pdf_handler
+        self._engineering_report_print_handler = print_handler
         self._engineering_report_export_handler = export_handler
         self._engineering_report_package_handler = package_handler
         self._engineering_report_sld_builder = sld_builder
@@ -1714,6 +1746,17 @@ class ReportsWorkspaceView(QWidget):
             and package_readiness is not None
             and package_readiness.can_build
         )
+        pdf_selection_ready = len(selected) == 1 or (
+            len(selected) > 1 and package_readiness is not None and package_readiness.can_build
+        )
+        self._engineering_report_pdf_button.setEnabled(
+            callable(getattr(self, "_engineering_report_pdf_handler", None))
+            and pdf_selection_ready
+        )
+        self._engineering_report_print_button.setEnabled(
+            callable(getattr(self, "_engineering_report_print_handler", None))
+            and pdf_selection_ready
+        )
         self._engineering_report_generate_sld_button.setEnabled(
             callable(getattr(self, "_engineering_report_sld_builder", None))
         )
@@ -1773,6 +1816,54 @@ class ReportsWorkspaceView(QWidget):
         except Exception as exc:
             self.set_engineering_report_status(
                 "Engineering report export failed. The selected report remains in the catalog; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+
+    def _request_engineering_report_pdf(self) -> None:
+        selected = self._selected_engineering_report_documents()
+        handler = getattr(self, "_engineering_report_pdf_handler", None)
+        if not callable(handler):
+            self.set_engineering_report_status("Engineering report PDF rendering is not configured.")
+            return
+        if len(selected) != 1:
+            readiness = self._inspect_selected_package_readiness(selected)
+            if readiness is None or not readiness.can_build:
+                reasons = tuple(issue.message for issue in getattr(readiness, "issues", ()))
+                self.set_engineering_report_status(
+                    "PDF package not exported: select one report or a compatible four-discipline package. "
+                    + " ".join(reasons)
+                )
+                return
+        self.set_engineering_report_status("Preparing paginated engineering report PDF…")
+        try:
+            handler(selected)
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "PDF rendering or publication failed. The selected immutable report evidence was retained; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+
+    def _request_engineering_report_print(self) -> None:
+        selected = self._selected_engineering_report_documents()
+        handler = getattr(self, "_engineering_report_print_handler", None)
+        if not callable(handler):
+            self.set_engineering_report_status("Engineering report printing is not configured.")
+            return
+        if len(selected) != 1:
+            readiness = self._inspect_selected_package_readiness(selected)
+            if readiness is None or not readiness.can_build:
+                reasons = tuple(issue.message for issue in getattr(readiness, "issues", ()))
+                self.set_engineering_report_status(
+                    "Print not started: select one report or a compatible four-discipline package. "
+                    + " ".join(reasons)
+                )
+                return
+        self.set_engineering_report_status("Opening the native print dialog…")
+        try:
+            handler(selected)
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Engineering report printing failed. The selected immutable report evidence was retained; review diagnostics and retry.",
                 detail=f"{type(exc).__name__}: {exc}",
             )
 
@@ -3193,10 +3284,13 @@ class EngineeringWorkspaceTabs(QWidget):
         sld_builder: Any | None = None,
         study_builder: Any | None = None,
         readiness_handler: Any | None = None,
+        pdf_handler: Any | None = None,
+        print_handler: Any | None = None,
     ) -> None:
-        """Bind immutable report generation, export and typed compatibility preflight."""
+        """Bind immutable report generation, export, print and typed compatibility preflight."""
         self._reports.set_engineering_report_handlers(
-            export_handler, package_handler, sld_builder, study_builder, readiness_handler
+            export_handler, package_handler, sld_builder, study_builder,
+            readiness_handler, pdf_handler, print_handler
         )
 
     def set_study_comparison_report_handler(self, handler: Any | None) -> None:
