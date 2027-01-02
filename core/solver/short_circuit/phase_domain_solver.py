@@ -816,8 +816,8 @@ class PhaseDomainShortCircuitSolver:
             constraint_reaction = c.conjugate().T @ multipliers
         else:
             check_cancelled()
-        solution = np.linalg.solve(y, rhs)
-        check_cancelled()
+            solution = np.linalg.solve(y, rhs)
+            check_cancelled()
         if (
             not np.all(np.isfinite(solution.real))
             or not np.all(np.isfinite(solution.imag))
@@ -1150,7 +1150,7 @@ class PhaseDomainShortCircuitSolver:
                 continue
             current_a = connection_currents[edge.connection_id]
             check_cancelled()
-        for side, node_id, signed_current in (
+            for side, node_id, signed_current in (
                 ("FROM", edge.from_node_id, current_a),
                 ("TO", edge.to_node_id, -current_a),
             ):
@@ -1269,7 +1269,7 @@ class PhaseDomainShortCircuitSolver:
         for primitive in case.transformer_primitives:
             terminal_map = transformer_terminal_currents[primitive.transformer_id]
             check_cancelled()
-        for label, terminal_current in terminal_map.items():
+            for label, terminal_current in terminal_map.items():
                 if not label.endswith(":N"):
                     continue
                 neutral_node = next(
