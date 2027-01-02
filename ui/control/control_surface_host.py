@@ -201,6 +201,9 @@ class ControlSurfaceHost(QWidget):
             self._generate_selected_study_report,
             getattr(self._application, "inspect_engineering_report_package_readiness", None),
         )
+        study_surface.set_study_comparison_report_handler(
+            self._publish_study_comparison_report
+        )
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
         self._host.register_editor(
@@ -379,6 +382,38 @@ class ControlSurfaceHost(QWidget):
             self._set_engineering_report_status("Application Study report generation is not configured.")
             raise RuntimeError("Application Study report generation is not configured.")
         builder(UUID(execution_ref[1]), source=execution_ref[0])
+
+    def _publish_study_comparison_report(
+        self,
+        execution_refs: tuple[tuple[str, str], tuple[str, str]],
+    ) -> object:
+        """Re-resolve and publish one exact live/archive comparison via Application."""
+        if not isinstance(execution_refs, tuple) or len(execution_refs) != 2:
+            raise ValueError("Select exactly two live/archive executions before publishing a comparison report.")
+        normalized: list[tuple[str, UUID]] = []
+        for reference in execution_refs:
+            if (
+                not isinstance(reference, tuple)
+                or len(reference) != 2
+                or reference[0] not in {"live", "archive"}
+                or not isinstance(reference[1], str)
+                or not reference[1].strip()
+            ):
+                raise ValueError("Study comparison report contains an invalid execution identity.")
+            normalized.append((reference[0], UUID(reference[1])))
+        builder = getattr(self._application, "build_study_comparison_report", None)
+        if not callable(builder):
+            raise RuntimeError("Application Study comparison report publication is unavailable.")
+        document = builder(
+            normalized[0][0], normalized[0][1],
+            normalized[1][0], normalized[1][1],
+        )
+        if self._study_reports_view is not None:
+            self._study_reports_view.refresh()
+            self._study_reports_view.set_engineering_report_status(
+                f"Study comparison report published: {document.source_identity}"
+            )
+        return document
 
     def _save_engineering_report_payload(
         self, payload: str, *, title: str, default_filename: str
