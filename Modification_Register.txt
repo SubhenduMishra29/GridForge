@@ -26574,3 +26574,11 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks.
 
 - WB-142 follow-up: Application now also resolves the telemetry snapshot equipment ID against the active Network read model and requires exactly one active Core Transformer before any plugin telemetry validation/publication.
+
+
+[2027-01-02] WB-143 — SLD reconnect exact hit-target guard and contribution reconciliation
+- Corrected `ui/tools/select_tool.py::_reconnect_snap()`: after exact equipment/draft-terminal and exact Bus-attachment branches, only an empty-canvas (`CanvasHitKind.NONE`) hit may use general object snapping. Explicit equipment-body, connection and wire-segment hits now fail closed instead of falling through to nearest-object resolution and potentially selecting an unrelated nearby terminal.
+- Preserved committed/draft reconnect Application commands, project/activation/document fences, exact endpoint identity and post-commit read-back. No Core topology, route geometry or command ownership change.
+- Reconciled SLD PRs #2149–#2154 and #2203/#2215: renderer read-model diagnostic classification, Inspector diagnostics binding, draft symbol mirroring, annotation profiles/live measurement/nameplate projection and density/reflow are already present in current #2022 source; #2154's audit confirms geometric coincidence is not approved. No stale branch copied wholesale and no PR merged/closed.
+- Audit: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
+- Status: source correction implemented; full reconnect endpoint permutations, route preservation, insertion combinations, atomic deletion/history and save/reopen remain acceptance/open work. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance checks.
