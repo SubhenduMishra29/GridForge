@@ -130,3 +130,6 @@ from .tcc_device_configuration_commands import (
 )
 
 __all__ = [name for name in globals() if not name.startswith("_")]
+
+from .panel_design_commands import SET_PANEL_DESIGN_COLLECTION, SetPanelDesignCollectionCommand
+__all__ += ["SET_PANEL_DESIGN_COLLECTION", "SetPanelDesignCollectionCommand"]
