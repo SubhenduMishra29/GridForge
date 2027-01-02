@@ -527,9 +527,11 @@ def build_protection_cycle_report(
 
     zone_diagnostics = tuple(protection_configuration_diagnostics)
     zone_records = []
+    zone_projection_incomplete = False
     if protection_configuration_status == "available":
         if not isinstance(protection_configuration_snapshot, Mapping):
             zone_diagnostics += ("Protection configuration snapshot payload is unavailable.",)
+            zone_projection_incomplete = True
         elif (
             protection_configuration_snapshot.get("project_id") != result.project_id
             or protection_configuration_snapshot.get("activation_generation") != result.activation_generation
@@ -537,37 +539,52 @@ def build_protection_cycle_report(
             zone_diagnostics += (
                 "Protection configuration snapshot belongs to a different project activation; zone evidence was withheld.",
             )
+            zone_projection_incomplete = True
         else:
             raw_zones = protection_configuration_snapshot.get("zones", ())
             if not isinstance(raw_zones, (list, tuple)):
                 zone_diagnostics += ("Protection configuration zone collection is not an array.",)
+                zone_projection_incomplete = True
             else:
                 snapshot_revision = protection_configuration_snapshot.get("revision")
                 snapshot_identity = protection_configuration_snapshot.get("content_identity")
                 for zone in raw_zones:
                     if not isinstance(zone, Mapping):
                         zone_diagnostics += ("A malformed Protection zone record was excluded from the report.",)
+                        zone_projection_incomplete = True
                         continue
                     if zone.get("project_id") != result.project_id:
                         zone_diagnostics += (
                             f"Protection zone {zone.get('zone_id', '<unknown>')!r} belongs to another project and was excluded.",
                         )
+                        zone_projection_incomplete = True
                         continue
                     zone_topology_matches = (
                         zone.get("topology_revision") == result.source_revision.topology_revision
                     )
+                    if not zone_topology_matches:
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} topology does not match the Protection report source revision.",
+                        )
 
                     def scoped_zone_evidence(field_name: str, *, requires_activation: bool = True) -> tuple[Mapping[str, Any], ...]:
+                        nonlocal zone_projection_incomplete
                         projected = []
                         raw_items = zone.get(field_name, ())
                         if not isinstance(raw_items, (list, tuple)):
-                            zone_diagnostics_local = (
-                                f"Protection zone {zone.get('zone_id', '<unknown>')!r} has malformed {field_name} evidence.",
-                            )
-                            return ({"evidence_status": "malformed", "diagnostic": zone_diagnostics_local[0]},)
+                            zone_projection_incomplete = True
+                            return ({
+                                "evidence_status": "malformed",
+                                "evidence_status_reasons": ("evidence_collection_is_not_an_array",),
+                            },)
                         for evidence in raw_items:
                             if not isinstance(evidence, Mapping):
-                                projected.append({"evidence_status": "malformed"})
+                                zone_projection_incomplete = True
+                                projected.append({
+                                    "evidence_status": "malformed",
+                                    "evidence_status_reasons": ("evidence_record_is_not_a_mapping",),
+                                })
                                 continue
                             item = dict(evidence)
                             project_match = item.get("project_id") == result.project_id
@@ -576,16 +593,100 @@ def build_protection_cycle_report(
                                 if requires_activation else None
                             )
                             topology_match = item.get("topology_revision") == zone.get("topology_revision")
+                            reasons = []
+                            if not project_match:
+                                reasons.append("project_identity_mismatch_or_legacy_unscoped")
+                            if requires_activation and activation_match is not True:
+                                reasons.append("activation_generation_mismatch_or_legacy_unscoped")
+                            if not topology_match:
+                                reasons.append("topology_revision_mismatch")
+                            if not zone_topology_matches:
+                                reasons.append("zone_topology_differs_from_report_source")
+                            if not all(
+                                isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                for name in ("study_id", "scenario_id", "evidence_id")
+                            ):
+                                reasons.append("study_scenario_or_evidence_identity_missing")
+
+                            if field_name == "directional_operating_evidence":
+                                phase = str(item.get("current_phase", "")).upper()
+                                expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(phase)
+                                if (
+                                    item.get("sample_timestamp_domain") != "PROTECTION_STUDY_SCENARIO"
+                                    or item.get("voltage_phase_pair") != expected_pair
+                                    or item.get("direction") not in {"FORWARD", "REVERSE", "INDETERMINATE"}
+                                    or not all(
+                                        isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                        for name in (
+                                            "element_id", "voltage_channel_id", "current_channel_id",
+                                            "voltage_reference_basis_id", "current_reference_basis_id",
+                                            "acquisition_frame_id",
+                                        )
+                                    )
+                                    or any(
+                                        not isinstance(item.get(name), bool)
+                                        for name in ("pickup", "operate", "trip_request", "blocked", "valid")
+                                    )
+                                    or item.get("valid") is not True
+                                    or item.get("blocked") is not False
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in (
+                                            "sample_timestamp", "voltage_angle_deg", "current_angle_deg",
+                                            "angle_difference_deg", "reference_difference_deg", "forward_angle_deg",
+                                            "operating_tolerance_deg", "current_magnitude_a",
+                                        )
+                                    )
+                                ):
+                                    reasons.append("ansi_67_polarization_or_decision_evidence_incomplete")
+                            elif field_name == "breaker_duty_evidence":
+                                conductor_ids = item.get("conductor_ids")
+                                phase_currents = item.get("phase_currents_ka_rms")
+                                if (
+                                    item.get("rating_basis") != "SYMMETRICAL_RMS"
+                                    or item.get("terminal_role") not in {"FROM", "TO"}
+                                    or not isinstance(conductor_ids, Mapping)
+                                    or set(conductor_ids) != {"A", "B", "C"}
+                                    or any(not isinstance(value, str) or not value.strip() for value in conductor_ids.values())
+                                    or len(set(conductor_ids.values())) != 3
+                                    or not isinstance(phase_currents, Mapping)
+                                    or set(phase_currents) != {"A", "B", "C"}
+                                    or any(
+                                        not isinstance(value, (int, float)) or isinstance(value, bool)
+                                        for value in phase_currents.values()
+                                    )
+                                    or not isinstance(item.get("breaker_id"), str)
+                                    or not item.get("breaker_id", "").strip()
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in (
+                                            "voltage_kv", "fault_current_ka_rms", "interrupting_rating_ka_rms",
+                                        )
+                                    )
+                                ):
+                                    reasons.append("exact_breaker_terminal_or_abc_duty_evidence_incomplete")
+                            elif field_name == "time_grading":
+                                if (
+                                    not all(
+                                        isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                        for name in ("primary_element_id", "backup_element_id")
+                                    )
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in ("required_cti_s", "evaluated_cti_s")
+                                    )
+                                ):
+                                    reasons.append("time_grading_relationship_evidence_incomplete")
+
                             item["evidence_scope"] = "protection_study"
                             item["project_identity_matches_report"] = project_match
                             item["activation_matches_report"] = activation_match
                             item["topology_matches_zone"] = topology_match
                             item["zone_topology_matches_report_source"] = zone_topology_matches
-                            item["evidence_status"] = (
-                                "scoped"
-                                if project_match and (activation_match is True or activation_match is None) and topology_match
-                                else "provenance_mismatch_or_legacy_unscoped"
-                            )
+                            item["evidence_status_reasons"] = tuple(reasons)
+                            item["evidence_status"] = "scoped" if not reasons else "incomplete_or_provenance_mismatch"
+                            if reasons:
+                                zone_projection_incomplete = True
                             projected.append(item)
                         return tuple(projected)
 
@@ -595,6 +696,69 @@ def build_protection_cycle_report(
                         for item in zone.get("directional_grading", ())
                         if isinstance(item, Mapping)
                     ) if isinstance(zone.get("directional_grading", ()), (list, tuple)) else ()
+                    directional_evidence = scoped_zone_evidence("directional_operating_evidence")
+                    time_grading = scoped_zone_evidence("time_grading")
+                    breaker_duty = scoped_zone_evidence("breaker_duty_evidence")
+
+                    directional_by_key = {
+                        (item.get("element_id"), item.get("scenario_id")): item
+                        for item in directional_evidence
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    projected_grading = []
+                    for relationship in directional_grading:
+                        relationship = dict(relationship)
+                        primary = directional_by_key.get((
+                            relationship.get("primary_element_id"), relationship.get("scenario_id")
+                        ))
+                        backup = directional_by_key.get((
+                            relationship.get("backup_element_id"), relationship.get("scenario_id")
+                        ))
+                        relationship_matches = (
+                            primary is not None
+                            and backup is not None
+                            and primary.get("direction") == relationship.get("direction")
+                            and backup.get("direction") == relationship.get("direction")
+                        )
+                        relationship["operating_evidence_status"] = (
+                            "matched" if relationship_matches else "missing_or_direction_mismatch"
+                        )
+                        if not relationship_matches:
+                            zone_projection_incomplete = True
+                        projected_grading.append(relationship)
+
+                    scoped_breakers = {
+                        item.get("breaker_id")
+                        for item in breaker_duty
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    missing_trip_targets = tuple(
+                        breaker_id for breaker_id in zone.get("trip_target_ids", ())
+                        if breaker_id not in scoped_breakers
+                    )
+                    commissioned = zone.get("commissioned", False)
+                    if commissioned and (
+                        not directional_evidence
+                        or not directional_grading
+                        or not breaker_duty
+                        or missing_trip_targets
+                    ):
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Commissioned Protection zone {zone.get('zone_id', '<unknown>')!r} has incomplete ANSI 67 grading or exact Breaker duty report evidence.",
+                        )
+                    study_ids = {
+                        item.get("study_id")
+                        for collection in (directional_evidence, time_grading, breaker_duty)
+                        for item in collection
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    if len(study_ids) > 1:
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} combines evidence from different Protection Studies.",
+                        )
+
                     zone_records.append({
                         "zone_id": zone.get("zone_id"),
                         "project_id": zone.get("project_id"),
@@ -609,22 +773,33 @@ def build_protection_cycle_report(
                         "topology_revision": zone.get("topology_revision"),
                         "zone_topology_matches_report_source": zone_topology_matches,
                         "enabled": zone.get("enabled", False),
-                        "commissioned": zone.get("commissioned", False),
+                        "commissioned": commissioned,
                         "configuration_snapshot_revision": snapshot_revision,
                         "configuration_snapshot_content_identity": snapshot_identity,
                         "configuration_snapshot_scope": "active_project_configuration_at_report_capture",
-                        "directional_grading": directional_grading,
-                        "directional_operating_evidence": scoped_zone_evidence("directional_operating_evidence"),
-                        "time_grading": scoped_zone_evidence("time_grading"),
-                        "breaker_duty_evidence": scoped_zone_evidence("breaker_duty_evidence"),
+                        "directional_grading": tuple(projected_grading),
+                        "directional_operating_evidence": directional_evidence,
+                        "time_grading": time_grading,
+                        "breaker_duty_evidence": breaker_duty,
+                        "protection_study_ids": tuple(sorted(study_ids)),
+                        "missing_breaker_duty_trip_target_ids": missing_trip_targets,
+                        "directional_operating_evidence_count": len(directional_evidence),
+                        "directional_operating_evidence_scoped_count": sum(
+                            item.get("evidence_status") == "scoped" for item in directional_evidence
+                        ),
+                        "breaker_duty_evidence_count": len(breaker_duty),
+                        "breaker_duty_evidence_scoped_count": sum(
+                            item.get("evidence_status") == "scoped" for item in breaker_duty
+                        ),
                     })
     elif protection_configuration_status == "unavailable":
         zone_diagnostics += ("Active Protection configuration snapshot is unavailable; zone and breaker-duty evidence could not be projected.",)
+        zone_projection_incomplete = True
 
     zone_section_status = (
-        "available" if zone_records
+        "available" if zone_records and not zone_projection_incomplete and not zone_diagnostics
+        else "partial" if zone_records or (zone_diagnostics and protection_configuration_status == "available")
         else "empty" if protection_configuration_status == "empty"
-        else "partial" if zone_diagnostics and protection_configuration_status == "available"
         else "unavailable"
     )
 
