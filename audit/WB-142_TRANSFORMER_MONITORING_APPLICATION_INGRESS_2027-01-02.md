@@ -23,3 +23,5 @@ Canonical branch: `balance/engineering-workbench-continuation-2026-12-25`
 - Core MeasurementChannel currently rejects Boolean raw values; digital transformer telemetry encoded as bool cannot be published as a Core measurement sample and remains an explicit source-model gap (do not coerce bool to numeric).
 - No tests/imports/compilation/lint/type checks/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks were run. Save/reopen, project-switch and rollback acceptance remain pending.
 - Status: **WB-142 PARTIAL — Application-owned, atomic sensor telemetry ingress SOURCE IMPLEMENTED; complete transformer monitoring lifecycle NOT IMPLEMENTED.**
+
+- The Application boundary also resolves `snapshot.equipment_id` against the active Network read model and requires exactly one Core Transformer with that identity before any telemetry validation/publication proceeds.
