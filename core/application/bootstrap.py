@@ -2256,6 +2256,7 @@ def create_application(
         project_history_archive=None,
         history_parent_revision_ids=None,
         drawing_register=None,
+        study_cases=None,
     ):
         if (
             not isinstance(tcc_configuration_snapshot, TCCProjectConfiguration)
@@ -2285,6 +2286,17 @@ def create_application(
         transformer_profiles.validate_bindings(
             active_network, measurement_channel_service.channels, project_instrumentation_service.collection
         )
+        if not isinstance(study_cases, tuple):
+            raise RuntimeError("Project save requires the exact detached Study Case snapshot captured at save entry.")
+        study_case_ids = tuple(getattr(item, "study_id", None) for item in study_cases)
+        if any(
+            getattr(item, "project_id", None) != context.project_id
+            or getattr(item, "activation_generation", None) != snapshot_generation
+            for item in study_cases
+        ):
+            raise RuntimeError("Study Case snapshot contains a foreign project or activation identity.")
+        if len(study_case_ids) != len(set(study_case_ids)):
+            raise RuntimeError("Study Case snapshot contains duplicate identities.")
         return persistence.save(
             context,
             active_network,
@@ -2300,7 +2312,7 @@ def create_application(
             control_runtime_state=control_runtime_state,
             draft_network_collection=application.draft_network_collection,
             presentation_collection=presentation_collection,
-            study_cases=application.study_cases,
+            study_cases=study_cases,
             instrumentation_wiring=instrumentation_wiring_service.inventory,
             temperature_instruments=temperature_instrument_service.inventory,
             instrumentation=project_instrumentation_service.collection,
@@ -2836,6 +2848,19 @@ def create_application(
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
     lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
+    def study_case_snapshot_for_project(project_id: str, generation: int):
+        cases = tuple(application.study_cases)
+        ordered = tuple(sorted(cases, key=lambda item: str(item.study_id)))
+        if any(
+            item.project_id != project_id or item.activation_generation != generation
+            for item in ordered
+        ):
+            raise RuntimeError("Study Case snapshot contains a foreign project or activation identity.")
+        if len({item.study_id for item in ordered}) != len(ordered):
+            raise RuntimeError("Study Case snapshot contains duplicate identities.")
+        return ordered
+
+    lifecycle.configure_study_case_snapshot_provider(study_case_snapshot_for_project)
     application.attach_project_lifecycle(
         lifecycle,
         measurement_activation_managed_by_project_state=True,
