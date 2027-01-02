@@ -5471,3 +5471,26 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - PR #2267 remains OPEN / DRAFT / UNMERGED. Its WB-140 label is not adopted: canonical WB-140 remains A3.20 Instrumentation channel/acquisition-profile authoring. Family-aware TCC routing is already integrated from #2260. Record TCC→SLD as a WB-139 Protection closeout increment.
 - **Next source implementation: WB-140 A3.20 Instrumentation authoring**; retain WB-141 cross-workspace signal projection and WB-142 transformer monitoring as subsequent tasks.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance.
+
+
+## 2027-01-02 — WB-140 A3.20 source implementation and contribution recheck
+
+**WB-140 A3.20 — SOURCE IMPLEMENTED (create path)**
+- Instrumentation workspace now selects an existing canonical RTD/Thermocouple and one exact existing Core terminal, then captures a temperature MeasurementChannel plus typed acquisition profile.
+- RTD profile captures Core wiring configuration, nominal resistance, A/B/C Callendar–Van Dusen coefficients, lead-resistance correction and temperature limits. Thermocouple captures exact Core type, both explicit ascending-power polynomial coefficient sets and limits. Optional calibration is explicit/versioned; no manufacturer or standard coefficients are invented.
+- Captures explicit adapter ID, trusted timestamp domain, stale-after duration, channel scale/polarity/nominal value and producer identity.
+- Uses the existing `CreateTemperatureMeasurementChannelCommand` and Application transactional handler. Channel and profile are committed/rolled back together; no direct UI registry/Core mutation and no hardware driver startup.
+- Audit: `audit/A3_20_TEMPERATURE_CHANNEL_PROFILE_AUTHORING_2027-01-02.md`.
+- **Acceptance remains PENDING:** undo/redo, save/reopen, project switch, active adapter registration/health, GUI and engineer journey. Existing-profile update/removal/dependency handling remains a separate lifecycle increment.
+
+**Contribution reconciliation — current canonical source**
+- #2226: transformer plugin measurement-binding/profile/RTD/telemetry files and Study Cases panel are byte-identical to #2022. TCC/dynamics files differ and are older than the current target; do not overwrite newer canonical solver/provider source. No unique compatible source delta was copied.
+- #2256: #2022 already contains feeder-root, exact Breaker terminal current/Study-duty, scenario-derived ANSI 67 evidence and Zone authoring foundations. The 45-commit branch overlaps many Application/Protection files and is not copied wholesale. Remaining source gaps must be demonstrated by exact file/semantic comparison, not inferred from PR claims.
+- #2257: bounded accepted-step delay-history retention is already present in #2022, including predecessor retention for interpolation at the next step's earliest RK query.
+- #2258/#2259: typed feeder-root persistence and topology snapshot propagation are already present in #2022.
+- #2218 is tests-only; no test source was imported under the current no-tests instruction. #2247 is documentation-only and not part of this source tranche.
+- All reviewed PRs remain open/Draft/unmerged; no PR merge/closure performed.
+
+**Next task order:** WB-141 cross-workspace RTD/Thermocouple terminal and qualified MeasurementChannel consumer binding; WB-142 transformer monitoring lifecycle; WB-143 SLD; WB-144 workbench interaction; WB-145 Studies/reporting; WB-146 product-scope expansion. Preserve canonical WB-140 as Instrumentation; PR #2267's duplicate WB-140 TCC-family label remains invalid and is not adopted.
+
+Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance checks.
