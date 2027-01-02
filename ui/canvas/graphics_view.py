@@ -525,16 +525,16 @@ class GraphicsView(QGraphicsView):
         draft_id, equipment, _item = resolved
         raw_presentation = equipment.get("presentation", {})
         if not isinstance(raw_presentation, Mapping):
-            self.controller.show_status_message("Draft equipment transform rejected: invalid presentation data.")
+            self.controller.show_failure_message("Draft equipment transform rejected: invalid presentation data.")
             return False
         presentation = dict(raw_presentation)
         raw_rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
         if isinstance(raw_rotation, bool) or not isinstance(raw_rotation, (int, float)):
-            self.controller.show_status_message("Draft equipment transform rejected: invalid current orientation.")
+            self.controller.show_failure_message("Draft equipment transform rejected: invalid current orientation.")
             return False
         rotation = float(raw_rotation)
         if not math.isfinite(rotation):
-            self.controller.show_status_message("Draft equipment transform rejected: non-finite current orientation.")
+            self.controller.show_failure_message("Draft equipment transform rejected: non-finite current orientation.")
             return False
         if operation == "rotate_ccw":
             rotation = (rotation - 90.0) % 360.0
@@ -550,7 +550,7 @@ class GraphicsView(QGraphicsView):
             mirror_key = "mirror_x" if operation == "flip_h" else "mirror_y"
             current_mirror = presentation.get(mirror_key, False)
             if not isinstance(current_mirror, bool):
-                self.controller.show_status_message(
+                self.controller.show_failure_message(
                     f"Draft equipment transform rejected: {mirror_key} is not a boolean presentation flag."
                 )
                 return False
@@ -566,10 +566,10 @@ class GraphicsView(QGraphicsView):
                 draft_id=draft_id, changes={"presentation": presentation}, document_id=document_id,
             ))
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(f"Draft equipment transform rejected: {exc}")
+            self.controller.show_failure_message("Draft equipment transform rejected. The selected equipment remains unchanged.")
             return False
         if not getattr(result, "success", False):
-            self.controller.show_status_message(
+            self.controller.show_failure_message(
                 "Draft equipment transform rejected: "
                 + str(getattr(result, "message", "Application command failed."))
             )
@@ -963,7 +963,7 @@ class GraphicsView(QGraphicsView):
                     values[parameter_id] = value
             errors = definition.validate_values(values)
             if errors:
-                self.controller.show_status_message(
+                self.controller.show_failure_message(
                     "Branch replacement parameters are invalid: " + "; ".join(errors)
                 )
                 return
@@ -975,7 +975,7 @@ class GraphicsView(QGraphicsView):
             )
             self.tool_manager.activate("branch-replacement")
         except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
-            self.controller.show_status_message(f"Branch replacement could not start: {exc}")
+            self.controller.show_failure_message("Branch replacement could not start. The selected wire remains unchanged.")
             return
         self.controller.show_status_message(
             f"{equipment_type.title()} branch replacement is armed for the selected wire. Click and release on that wire to continue."
@@ -1035,7 +1035,7 @@ class GraphicsView(QGraphicsView):
         try:
             self.sld_controller.set_annotation_blocks(updated)
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(f"Annotation placement update rejected: {exc}")
+            self.controller.show_failure_message("Annotation placement update rejected. The current SLD annotation state was retained.")
             return
         self._refresh_contextual_tool_strip()
 
@@ -1044,7 +1044,7 @@ class GraphicsView(QGraphicsView):
         from ui.equipment.symbol.symbol_base import SymbolBase
 
         if self.sld_controller is None:
-            self.controller.show_status_message("Contextual SLD editing is not bound to the active document.")
+            self.controller.show_failure_message("Contextual SLD editing is not bound to the active document.")
             return False
         if self._selected_draft_equipment() is not None:
             if operation in {"rotate_ccw", "rotate_cw", "flip_h", "flip_v"}:
@@ -1077,9 +1077,7 @@ class GraphicsView(QGraphicsView):
                 presentation,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(
-                f"SLD symbol presentation update rejected: {exc}"
-            )
+            self.controller.show_failure_message("SLD symbol presentation update rejected. The current symbol presentation was retained.")
             return False
         self._refresh_contextual_tool_strip()
         return True
@@ -1361,7 +1359,7 @@ class GraphicsView(QGraphicsView):
             if insertion_started:
                 self._palette_drag_insertion_started = True
             elif self._palette_drag_insertion_ambiguous:
-                self.controller.show_status_message(
+                self.controller.show_failure_message(
                     "Insertion target is ambiguous. Move away from the crossing or cancel the drop."
                 )
                 event.acceptProposedAction()
@@ -1399,7 +1397,7 @@ class GraphicsView(QGraphicsView):
                 and getattr(insertion_tool, "last_resolution_ambiguous", False)
             )
         if self._palette_drag_insertion_ambiguous:
-            self.controller.show_status_message(
+            self.controller.show_failure_message(
                 "Insertion target is ambiguous. Drop cancelled; move away from the crossing."
             )
             self._finish_palette_drag(restore_previous_tool=True)
