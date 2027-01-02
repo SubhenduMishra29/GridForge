@@ -1296,3 +1296,13 @@ This addendum supersedes the stale #1696-era baseline and the earlier #2022 ance
 - Studies: WB-129 GGOV1 exact factory, Power Flow equilibrium, unified DAE stage and accepted-step feedback are source-implemented. Numerical, rollback and OEM/plant acceptance remain open.
 
 **Verification boundary:** source fetch-back and static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/field acceptance was performed. No facility is newly marked accepted.
+
+
+## WB-138 — TCC provider tolerance reconciliation (2027-01-02)
+- Application TCC projection now maps provider operating bands to the existing Study `CoordinationGrade` tolerance authority at exact scenario currents.
+- Conservative CTI uses upstream minimum operating time minus downstream maximum operating time minus the declared maximum downstream breaker clearing time.
+- No interpolation is performed. If provider bands exist but do not cover the exact Study current for both functions, the grade is explicitly `TOLERANCE_NOT_EVALUABLE`; nominal Study grading is preserved.
+- Existing already-assessed tolerance evidence is not overwritten. Provider source evidence IDs are retained in typed timing-envelope references.
+- Scope is a source implementation increment, not a completed TCC workflow: SLD↔TCC synchronization, provider registry-driven UI selection, full reporting integration, tests, persistence and engineer acceptance remain open.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI, runtime, GUI, numerical or engineering acceptance performed.
