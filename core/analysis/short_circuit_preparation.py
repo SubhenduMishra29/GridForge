@@ -581,11 +581,22 @@ class ShortCircuitPreparation:
                 "discard the partial preparation and retry against a stable Network."
             )
 
-    def _prepare_sequence_snapshot(self, network: Any, fault_type: FaultType, bus_ids: tuple[str, ...], topology_snapshot: TopologySnapshot | None = None) -> SequenceNetworkSnapshot:
+    def _prepare_sequence_snapshot(
+        self,
+        network: Any,
+        fault_type: FaultType,
+        bus_ids: tuple[str, ...],
+        topology_snapshot: TopologySnapshot | None = None,
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> SequenceNetworkSnapshot:
+        check = check_cancelled or (lambda: None)
+        check()
         if self._sequence_network is not None:
             sequence_network = self._sequence_network
             if fault_type.requires_zero_sequence:
                 for transformer in (item for item in self._branch_elements(network) if isinstance(item, Transformer) and bool(getattr(item, "in_service", True))):
+                    check()
                     if (
                         getattr(transformer, "hv_winding_connection", None) is not None
                         and getattr(transformer, "lv_winding_connection", None) is not None
@@ -622,7 +633,9 @@ class ShortCircuitPreparation:
                 if fault_type.is_unbalanced
                 else ("positive",)
             )
+            check()
             sequence_network = SequenceNetworkPreparation(network, base_mva=self.base_mva, topology_snapshot=topology_snapshot).prepare(required)
+            check()
         if self._sequence_network is not None:
             # External sequence matrices do not own physical-conductor inputs.
             # Re-prepare this separate product from the authoritative Network
@@ -632,7 +645,9 @@ class ShortCircuitPreparation:
                 PhysicalConductorImpedanceSnapshot,
                 prepare_physical_conductor_impedance_snapshot,
             )
+            check()
             physical_topology = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+            check()
             if not physical_topology.branches:
                 physical_impedances = PhysicalConductorImpedanceSnapshot(
                     project_id=physical_topology.project_id,
@@ -645,9 +660,11 @@ class ShortCircuitPreparation:
                 physical_impedances = None
                 physical_diagnostics = ("UNAVAILABLE: explicit study base_mva is required for physical-conductor per-unit preparation.",)
             else:
+                check()
                 physical_impedances = prepare_physical_conductor_impedance_snapshot(
                     network, physical_topology, base_mva=self.base_mva
                 )
+                check()
                 physical_diagnostics = ()
             try:
                 sequence_network.physical_conductor_topology = physical_topology
@@ -656,19 +673,31 @@ class ShortCircuitPreparation:
             except (AttributeError, TypeError) as exc:
                 if physical_topology.branches:
                     raise ValueError("Externally supplied immutable sequence data cannot carry the required D15E physical-conductor snapshot.") from exc
-        return SequenceNetworkSnapshot.from_sequence_network(
+        check()
+        result = SequenceNetworkSnapshot.from_sequence_network(
             sequence_network,
             bus_ids=bus_ids,
-            branches=self._prepare_branch_snapshots(network, sequence_network, bus_ids),
-            sources=self._prepare_source_snapshots(network, sequence_network, bus_ids),
+            branches=self._prepare_branch_snapshots(network, sequence_network, bus_ids, check_cancelled=check),
+            sources=self._prepare_source_snapshots(network, sequence_network, bus_ids, check_cancelled=check),
             topology_snapshot=topology_snapshot,
         )
+        check()
+        return result
 
-    def _prepare_branch_snapshots(self, network: Any, sequence_network: Any, bus_ids: tuple[str, ...]) -> tuple[SequenceBranchSnapshot, ...]:
+    def _prepare_branch_snapshots(
+        self,
+        network: Any,
+        sequence_network: Any,
+        bus_ids: tuple[str, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[SequenceBranchSnapshot, ...]:
+        check = check_cancelled or (lambda: None)
         index = {bus_id: position for position, bus_id in enumerate(bus_ids)}
         records: list[SequenceBranchSnapshot] = []
         seen: set[str] = set()
         for element in self._branch_elements(network):
+            check()
             if not bool(getattr(element, "in_service", True)):
                 continue
             bus_a, bus_b = self._end_buses(element)
@@ -704,10 +733,19 @@ class ShortCircuitPreparation:
             seen.add(branch_id)
         return tuple(records)
 
-    def _prepare_source_snapshots(self, network: Any, sequence_network: Any, bus_ids: tuple[str, ...]) -> tuple[SequenceSourceSnapshot, ...]:
+    def _prepare_source_snapshots(
+        self,
+        network: Any,
+        sequence_network: Any,
+        bus_ids: tuple[str, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[SequenceSourceSnapshot, ...]:
+        check = check_cancelled or (lambda: None)
         index = {bus_id: position for position, bus_id in enumerate(bus_ids)}
         records: list[SequenceSourceSnapshot] = []
         for source in self._source_elements(network):
+            check()
             if not bool(getattr(source, "in_service", True)):
                 continue
             bus = self._single_bus(source)
