@@ -1342,3 +1342,12 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 **Task identity conflict:** the canonical WB-140 in the task register is A3.20 Instrumentation authoring. PR #2267 also labels TCC family routing WB-140. Preserve the existing Instrumentation identity; require the duplicate PR label to be corrected/renumbered. Keep the TCC→SLD synchronization delta unnumbered until canonical assignment.
 
 **Verification:** source fetch-back and register reconciliation only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance. No PR merge/close operation performed in this update.
+
+
+## 2027-01-02 — WB-139 TCC→SLD navigation source increment
+
+- Reviewed PR #2267 from the Madhuri fork and selectively integrated its unique TCC→SLD selection action into the canonical continuation branch. The family-aware TCC routing in that PR was already present from the earlier #2260 integration and was not copied a second time.
+- The TCC action resolves exactly one current Protection function configuration, verifies exact relay association, selects the explicit supported SLD trip-device identity where present, otherwise selects only exact shared relay/equipment identity, and uses the existing SelectionManager.
+- Active project/activation scope is checked around the read and selection; unavailable or ambiguous configuration fails closed.
+- Canonical WB-140 remains A3.20 Instrumentation authoring. PR #2267's WB-140 family-routing label is a duplicate/misassignment and is not adopted. This TCC→SLD source increment belongs to WB-139 Protection closeout.
+- PR #2267 remains OPEN / DRAFT / UNMERGED. Source-only; no runtime or GUI acceptance.
