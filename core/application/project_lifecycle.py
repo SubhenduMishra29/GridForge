@@ -157,6 +157,7 @@ class ProjectLifecycleService:
         self._protection_runtime_snapshot_provider = protection_runtime_snapshot_provider
         self._tcc_configuration_snapshot_provider = tcc_configuration_snapshot_provider
         self._control_snapshot_provider: Callable[[str, int], Any] | None = None
+        self._study_case_snapshot_provider: Callable[[str, int], tuple[Any, ...]] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
         self._post_network_activator_base: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._post_network_activator_owned: list[tuple[object, Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None], str]] = []
@@ -329,6 +330,7 @@ class ProjectLifecycleService:
             "_protection_runtime_snapshot_provider",
             "_tcc_configuration_snapshot_provider",
             "_control_snapshot_provider",
+            "_study_case_snapshot_provider",
             "_post_network_activator",
         ):
             setattr(self, attribute, None)
@@ -386,6 +388,16 @@ class ProjectLifecycleService:
         if not callable(provider):
             raise TypeError("control snapshot provider must be callable.")
         self._control_snapshot_provider = provider
+
+    def configure_study_case_snapshot_provider(
+        self,
+        provider: Callable[[str, int], tuple[Any, ...]],
+    ) -> None:
+        """Configure the immutable, project/generation-fenced Study Case save snapshot."""
+        self._ensure_not_disposed()
+        if not callable(provider):
+            raise TypeError("Study Case snapshot provider must be callable.")
+        self._study_case_snapshot_provider = provider
 
     def configure_protection_runtime_snapshot_provider(self, provider: ProtectionRuntimeSnapshotProvider) -> None:
         """Configure the typed ANSI 24/32 runtime-state save boundary."""
@@ -858,6 +870,14 @@ class ProjectLifecycleService:
         if self._control_snapshot_provider is not None:
             control_snapshot = self._control_snapshot_provider(context.project_id, starting_generation)
 
+        study_cases_snapshot: tuple[Any, ...] | None = None
+        if self._study_case_snapshot_provider is not None:
+            study_cases_snapshot = self._study_case_snapshot_provider(
+                context.project_id, starting_generation
+            )
+            if not isinstance(study_cases_snapshot, tuple):
+                raise TypeError("Study Case snapshot provider must return a tuple.")
+
         tcc_configuration_snapshot = None
         if self._tcc_configuration_snapshot_provider is not None:
             tcc_configuration_snapshot = self._tcc_configuration_snapshot_provider(
@@ -884,6 +904,8 @@ class ProjectLifecycleService:
             saver_snapshot_arguments["protection_snapshot"] = protection_snapshot
         if self._control_snapshot_provider is not None:
             saver_snapshot_arguments["control_snapshot"] = control_snapshot
+        if self._study_case_snapshot_provider is not None:
+            saver_snapshot_arguments["study_cases"] = study_cases_snapshot
         if self._tcc_configuration_snapshot_provider is not None:
             saver_snapshot_arguments["tcc_configuration_snapshot"] = tcc_configuration_snapshot
         if self._protection_runtime_snapshot_provider is not None:
@@ -908,6 +930,12 @@ class ProjectLifecycleService:
             )
         if self._drawing_register is not drawing_register_snapshot:
             raise RuntimeError("Drawing Register changed during save; persisted project baseline was not advanced.")
+        if self._study_case_snapshot_provider is not None:
+            current_study_cases = self._study_case_snapshot_provider(
+                context.project_id, starting_generation
+            )
+            if not isinstance(current_study_cases, tuple) or current_study_cases != study_cases_snapshot:
+                raise RuntimeError("Study Case definitions changed during save; persisted project baseline was not advanced.")
         if saved_history is not None:
             if not isinstance(saved_history, ProjectHistoryArchive):
                 raise TypeError("Project saver must return ProjectHistoryArchive or None.")
