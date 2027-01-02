@@ -85,6 +85,7 @@ from .report_document import (
     ReportSection,
     build_control_cycle_report,
     build_protection_cycle_report,
+    build_tcc_coordination_report,
     build_sld_document_report,
     build_study_result_report,
 )
@@ -286,6 +287,7 @@ __all__ = [
     "ReportSection",
     "build_control_cycle_report",
     "build_protection_cycle_report",
+    "build_tcc_coordination_report",
     "build_sld_document_report",
     "build_study_result_report",
     "EngineeringReportPackage",
