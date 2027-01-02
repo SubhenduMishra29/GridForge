@@ -63,6 +63,7 @@ from .report_document import (
     EngineeringReportDocument,
     build_control_cycle_report as _build_control_cycle_report,
     build_protection_cycle_report as _build_protection_cycle_report,
+    build_tcc_coordination_report as _build_tcc_coordination_report,
     build_sld_document_report as _build_sld_document_report,
     build_study_result_report as _build_study_result_report,
 )
@@ -1181,6 +1182,37 @@ class Application:
     def export_protection_cycle_report(self, execution_result: ProtectionExecutionResult) -> str:
         """Return canonical JSON for one active-generation Protection report."""
         return self.build_protection_cycle_report(execution_result).to_json()
+
+    def build_tcc_coordination_report(self, study: Any, snapshot: Any) -> EngineeringReportDocument:
+        """Publish one exact Study-bound TCC result as a durable Protection report."""
+        from .protection_study import ProtectionStudyResult
+        from .tcc_coordination import TCCCoordinationSnapshot
+
+        if not isinstance(study, ProtectionStudyResult):
+            raise TypeError("study must be a ProtectionStudyResult.")
+        if not isinstance(snapshot, TCCCoordinationSnapshot):
+            raise TypeError("snapshot must be a TCCCoordinationSnapshot.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("An active project is required to publish a TCC coordination report.")
+            if (
+                study.project_id != context.project_id
+                or study.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Protection Study belongs to a stale or different project activation.")
+            if study.source_revision != self.revision:
+                raise RuntimeError("TCC report refused: Protection Study source revision is no longer current.")
+            document = _build_tcc_coordination_report(study=study, snapshot=snapshot)
+            if (
+                self.project_lifecycle.context is not context
+                or self.project_lifecycle.activation_generation != lifecycle.activation_generation
+                or self.project_lifecycle.state != "ACTIVE"
+                or self.revision != study.source_revision
+            ):
+                raise RuntimeError("Project activation or source revision changed while the TCC report was being captured.")
+            return self.publish_engineering_report_document(document)
 
     def publish_engineering_report_document(
         self, document: EngineeringReportDocument
