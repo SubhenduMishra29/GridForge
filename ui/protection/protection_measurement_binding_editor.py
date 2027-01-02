@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import math
 from typing import Any, Mapping
 from uuid import uuid4
@@ -431,7 +433,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                     raise RuntimeError("Project activation changed while binding editor choices were being loaded.")
                 self._project_scope = project_scope
             except (RuntimeError, AttributeError) as exc:
-                self._status.setText(f"Binding editor unavailable: {exc}")
+                present_operation_failure(self._status, "The Protection measurement-binding editor is unavailable for the active project. Refresh the project context and retry.", exc)
                 self._create.setEnabled(False)
                 return
 
@@ -785,7 +787,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 self._status.setText("Binding command returned after the project activation changed; reload the editor before continuing.")
                 return
         except Exception as exc:
-            self._status.setText(f"Binding rejected: {exc}")
+            present_operation_failure(self._status, "The Protection measurement binding was rejected. Review source identity, terminal ownership and commissioning prerequisites.", exc)
             return
         if not getattr(result, "success", False):
             self._status.setText(
@@ -820,7 +822,9 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             bindings = self._application.read_protection_measurement_bindings()
         except (RuntimeError, AttributeError) as exc:
             if _active_project_scope(self._application) == self._project_scope:
-                self._existing_bindings.addItem(f"Binding inventory unavailable: {exc}")
+                item = QListWidgetItem("Binding inventory unavailable. Refresh the active project and retry.")
+                item.setToolTip(f"{type(exc).__name__}: {exc}")
+                self._existing_bindings.addItem(item)
             return
         if _active_project_scope(self._application) != self._project_scope:
             self._existing_bindings.clear()
@@ -1449,9 +1453,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                     getattr(result, "message", "Application rejected instrument commissioning.")
                 )
         except (KeyError, RuntimeError, TypeError, ValueError, OverflowError) as exc:
-            self._commission_status.setText(
-                f"Commissioning rejected: {type(exc).__name__}: {exc}"
-            )
+            present_operation_failure(self._commission_status, "The measurement-binding commissioning action was rejected. Review the qualification evidence and organisational authorization.", exc)
             return
         self.refresh()
         self._commission_status.setText(
