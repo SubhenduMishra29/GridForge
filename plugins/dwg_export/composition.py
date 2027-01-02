@@ -39,6 +39,16 @@ def inspect_dwg_host_readiness(
             blockers.append("dwg.symbol_registry.unreviewed_definitions")
     if not callable(plan_builder_factory):
         blockers.append("dwg.plan_builder_factory.missing")
+    else:
+        # The production factory exposes only explicit caller-supplied inputs.
+        # Report missing inputs without inventing defaults or activating ODA.
+        if getattr(plan_builder_factory, "sld_coordinate_transform", None) is None:
+            blockers.append("dwg.sld.coordinate_transform_missing")
+        if getattr(plan_builder_factory, "control_coordinate_transform", None) is None:
+            blockers.append("dwg.control.coordinate_transform_missing")
+        control_mapping = getattr(plan_builder_factory, "control_symbol_ids", None)
+        if not isinstance(control_mapping, dict) or not control_mapping:
+            blockers.append("dwg.control.symbol_mapping_missing")
     return DWGHostReadiness(not blockers, tuple(blockers))
 
 
