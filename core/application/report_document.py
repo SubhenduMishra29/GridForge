@@ -6,7 +6,7 @@ not calculate engineering values or retain mutable Core/UI objects.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 import json
 from types import MappingProxyType
@@ -54,6 +54,23 @@ def _plain_value(value: Any) -> Any:
     if isinstance(value, tuple):
         return [_plain_value(item) for item in value]
     return value
+
+
+def _report_data(value: Any) -> Any:
+    """Detach supported provider/study dataclasses into canonical report values."""
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return {key: _report_data(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_report_data(item) for item in value]
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: _report_data(getattr(value, item.name)) for item in fields(value)}
+    raise TypeError(
+        f"Unsupported TCC report value type: {type(value).__module__}.{type(value).__qualname__}."
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -684,6 +701,118 @@ def build_protection_cycle_report(
     )
 
 
+
+
+
+def build_tcc_coordination_report(*, study: Any, snapshot: Any) -> EngineeringReportDocument:
+    """Build a durable report from one exact Protection Study-bound TCC snapshot."""
+    from .protection_study import ProtectionStudyResult
+    from .tcc_coordination import TCCCoordinationSnapshot
+
+    if not isinstance(study, ProtectionStudyResult):
+        raise TypeError("study must be a ProtectionStudyResult.")
+    if not isinstance(snapshot, TCCCoordinationSnapshot):
+        raise TypeError("snapshot must be a TCCCoordinationSnapshot.")
+    binding = snapshot.binding
+    if (
+        binding.study_id != study.study_id
+        or binding.project_id != study.project_id
+        or binding.model_revision != study.source_revision.model_revision
+        or binding.topology_revision != study.topology_revision
+        or study.source_revision.topology_revision != study.topology_revision
+    ):
+        raise ValueError("TCC coordination snapshot does not match the exact Protection Study identity and revisions.")
+
+    curve_records = []
+    for curve in snapshot.curves:
+        characteristic = curve.characteristic
+        curve_records.append({
+            "device_id": curve.device_id,
+            "device_family": curve.device_family.value,
+            "function_id": curve.function_id,
+            "breaker_id": curve.breaker_id,
+            "equipment_id": curve.equipment_id,
+            "provider_id": characteristic.provider_id,
+            "provider_version": characteristic.provider_version,
+            "standard": characteristic.standard,
+            "characteristic_id": characteristic.characteristic_id,
+            "request_identity": _report_data(characteristic.request_identity),
+            "request_manufacturer": characteristic.request_manufacturer,
+            "request_equipment_model": characteristic.request_equipment_model,
+            "request_catalogue_revision": characteristic.request_catalogue_revision,
+            "points": _report_data(characteristic.points),
+            "operating_band": _report_data(characteristic.operating_band),
+            "tolerance_status": "available" if characteristic.operating_band else "not_provided",
+            "source_evidence_ids": characteristic.source_evidence_ids,
+            "source_evidence": _report_data(characteristic.source_evidence),
+        })
+
+    grade_records = tuple(_report_data(item) for item in snapshot.grades)
+    breaker_records = tuple(_report_data(item) for item in snapshot.breaker_timing_evidence)
+    diagnostic_records = tuple({"stage": "tcc_coordination", "message": item} for item in snapshot.diagnostics)
+    summary = {
+        "study_id": str(study.study_id),
+        "project_id": study.project_id,
+        "activation_generation": study.activation_generation,
+        "model_revision": study.source_revision.model_revision,
+        "topology_revision": study.source_revision.topology_revision,
+        "study_evaluation_status": study.status,
+        "study_evaluation_scope": study.evaluation_scope,
+        "curve_count": len(curve_records),
+        "coordination_grade_count": len(grade_records),
+        "breaker_timing_evidence_count": len(breaker_records),
+        "diagnostic_count": len(diagnostic_records),
+        "current_axis_min_a": snapshot.current_min_a,
+        "current_axis_max_a": snapshot.current_max_a,
+        "time_axis_min_s": snapshot.time_min_s,
+        "time_axis_max_s": snapshot.time_max_s,
+    }
+    return EngineeringReportDocument(
+        discipline="protection",
+        title="Protection TCC coordination report",
+        project_id=study.project_id,
+        activation_generation=study.activation_generation,
+        source_identity=(
+            f"tcc-coordination:{study.project_id}:{study.activation_generation}:"
+            f"{study.study_id}:{study.source_revision.model_revision}:"
+            f"{study.source_revision.topology_revision}"
+        ),
+        source_revision=study.source_revision,
+        sections=(
+            ReportSection(
+                section_id="tcc_summary",
+                title="TCC Study binding and summary",
+                status="available",
+                records=(summary,),
+            ),
+            ReportSection(
+                section_id="tcc_curves",
+                title="Provider characteristic samples and tolerance envelopes",
+                status="available" if curve_records else "empty",
+                records=tuple(curve_records),
+            ),
+            ReportSection(
+                section_id="tcc_coordination_grades",
+                title="Nominal and provider-tolerance coordination grades",
+                status="available" if grade_records else "empty",
+                records=grade_records,
+            ),
+            ReportSection(
+                section_id="tcc_breaker_timing_evidence",
+                title="Commissioned breaker trip-to-full-clearing evidence",
+                status="available" if breaker_records else "empty",
+                records=breaker_records,
+            ),
+            ReportSection(
+                section_id="tcc_diagnostics",
+                title="TCC coordination diagnostics",
+                status="available" if diagnostic_records else "empty",
+                records=diagnostic_records,
+            ),
+        ),
+    )
+
+
 def build_sld_document_report(
     *,
     project_id: str,
@@ -1023,6 +1152,7 @@ __all__ = [
     "EngineeringReportDocument",
     "build_control_cycle_report",
     "build_protection_cycle_report",
+    "build_tcc_coordination_report",
     "build_sld_document_report",
     "build_study_result_report",
 ]
