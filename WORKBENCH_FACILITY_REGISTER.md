@@ -1296,3 +1296,13 @@ This addendum supersedes the stale #1696-era baseline and the earlier #2022 ance
 - Studies: WB-129 GGOV1 exact factory, Power Flow equilibrium, unified DAE stage and accepted-step feedback are source-implemented. Numerical, rollback and OEM/plant acceptance remain open.
 
 **Verification boundary:** source fetch-back and static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/field acceptance was performed. No facility is newly marked accepted.
+
+
+## WB-139 — TCC↔SLD selection synchronization (2027-01-02)
+- The Protection TCC function selector now exposes an explicit cross-canvas navigation action for the exact selected Protection function.
+- Navigation resolves the current function's configured action-target type and target ID. Supported trip-device targets select the exact SLD equipment identity and its associated Protection relay in the shared SelectionManager.
+- If no supported explicit trip-device association is present, the action uses only an exact shared relay/equipment identity. It does not infer identity from names, topology adjacency or fuzzy matching.
+- Existing SLD→TCC selection resolution remains in place through the same shared SelectionManager and the TCC panel's selection-change refresh path. No second selection registry or UI-owned engineering identity is introduced.
+- This closes the source-level explicit TCC→SLD navigation gap only. Active-workspace rendering/selection behavior, multi-document edge cases, project-switch behavior and engineer GUI acceptance remain pending.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
