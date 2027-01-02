@@ -203,6 +203,68 @@ class EngineeringReportPackage:
         except (TypeError, ValueError) as exc:
             raise ValueError(f"Engineering report package is not canonical JSON: {exc}") from exc
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "EngineeringReportPackage":
+        """Restore a package only when its canonical contents and lineage recompute exactly."""
+        if not isinstance(data, Mapping):
+            raise TypeError("Engineering report package payload must be a mapping.")
+        expected_fields = {
+            "schema", "schema_version", "package_id", "title", "status",
+            "project_id", "activation_generation", "revision_basis",
+            "coverage", "compatibility", "document_count", "documents", "lineage",
+        }
+        if set(data) != expected_fields:
+            raise ValueError("Engineering report package fields are not canonical.")
+        if data.get("status") not in {"complete", "partial"}:
+            raise ValueError("Engineering report package status must be complete or partial.")
+        raw_documents = data.get("documents")
+        if not isinstance(raw_documents, (list, tuple)):
+            raise TypeError("Engineering report package documents must be an array.")
+        from .report_document import EngineeringReportDocument
+
+        documents = tuple(
+            EngineeringReportDocument.from_dict(item)
+            for item in raw_documents
+        )
+        rebuilt = EngineeringReportPackageBuilder.build(
+            documents,
+            title=data.get("title"),
+            allow_partial=data.get("status") == "partial",
+        )
+        if rebuilt.to_dict() != dict(data):
+            raise ValueError(
+                "Engineering report package integrity mismatch: coverage, compatibility, "
+                "document count, lineage, identity or canonical digest differs."
+            )
+        return rebuilt
+
+    @classmethod
+    def from_json(cls, payload: str) -> "EngineeringReportPackage":
+        """Parse canonical package JSON while rejecting duplicate members and non-finite numbers."""
+        if not isinstance(payload, str) or not payload.strip():
+            raise ValueError("Engineering report package JSON must be non-empty text.")
+
+        def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            result: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError(f"Duplicate engineering report package member {key!r}.")
+                result[key] = value
+            return result
+
+        def reject_constant(value: str) -> Any:
+            raise ValueError(f"Non-finite JSON numeric constant {value!r} is not permitted.")
+
+        try:
+            data = json.loads(
+                payload,
+                object_pairs_hook=reject_duplicates,
+                parse_constant=reject_constant,
+            )
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Engineering report package JSON is invalid: {exc}") from exc
+        return cls.from_dict(data)
+
 
 class EngineeringReportPackageBuilder:
     """Assemble a reproducible package from already-built discipline reports."""
