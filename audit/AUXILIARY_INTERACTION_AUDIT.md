@@ -463,3 +463,14 @@ Source findings recorded. No production source changed. No tests, imports, compi
 - Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
 - The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
 - **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+ 
+
+## Pass 11 — Status-message ownership and priority arbitration (2027-01-02)
+
+**Source correction applied:** `ui/plugins/status_plugin.py` now gives each status message an explicit owner and bounded priority (informational, success, warning, error). Lower-priority messages cannot replace an active higher-priority message; equal-priority messages use latest-wins replacement. Timed messages release arbitration ownership on expiry. Persistent messages remain until the matching owner clears them or an equal/higher-priority message replaces them. Owner-qualified clearing prevents one operation from clearing another operation's message. The no-owner clear remains as a documented legacy administrative operation.
+
+**Architecture boundary:** this remains presentation-only in the existing StatusPlugin and QStatusBar. It does not create a second event bus, notification store or application-state authority. Durable engineering diagnostics still belong in owning workspace surfaces and Messages.
+
+**Remaining:** migrate status publishers from the legacy default owner/priority to stable operation owners and explicit severity; audit direct QStatusBar.showMessage/clearMessage calls and local discipline status surfaces; ensure persistent warnings/errors have a visible recovery/navigation path. No caller is claimed to have migrated solely because the API now supports ownership.
+
+**Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
