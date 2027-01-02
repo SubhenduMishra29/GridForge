@@ -4465,3 +4465,8 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Protection status summary now has accessible metadata and separates actionable user feedback from technical exception detail.
 - Global transient status has a defined default duration rather than indefinite display.
 - Journey status remains PARTIAL; keyboard/screen-reader, GUI, diagnostic navigation, project-switch and end-to-end acceptance remain PENDING.
+
+### WB-144 follow-through — Instrumentation export and transient playback
+- Instrumentation schedule export now reports success/failure in its persistent accessible panel, avoids duplicate modal dialogs and preserves atomic all-or-none file publication.
+- Transient playback operation failures retain the selected result, stop the failed playback session and expose actionable status/technical details.
+- Journey acceptance remains PENDING for GUI, keyboard/screen-reader, cross-workspace diagnostic routing and complete Reports lifecycle.
