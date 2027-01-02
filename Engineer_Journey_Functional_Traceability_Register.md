@@ -4391,3 +4391,22 @@ JOURNEY STATUS REMAINS PARTIAL. Full provider coverage, SLD↔TCC synchronizatio
 
 
 **Live PR state correction:** #2260 is CLOSED/unmerged; #2264 and #2265 remain OPEN/Draft/unmerged. This corrects the earlier all-open statement. The three contributions' reviewed source changes remain integrated into #2022.
+
+
+## 2027-01-02 — Protection journey and new contribution state correction
+
+Live #2022 continuation comparison: 3,101 ahead / 0 behind `main`; merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains OPEN / DRAFT / UNMERGED.
+
+**Protection TCC / Zone journey source state**
+- Family-aware TCC routing (#2260), rooted feeder reachability and Study-backed ANSI 51/51N Zone grading (#2264), and provider timing-band tolerance grading (#2265) are selectively SOURCE-INTEGRATED in #2022. The journey remains PARTIAL, not accepted.
+- Current PR states: #2260 CLOSED / UNMERGED; #2264 OPEN / DRAFT / UNMERGED; #2265 OPEN / DRAFT / UNMERGED.
+- Remaining journey work includes complete manufacturer/provider coverage, TCC↔SLD synchronization, persistence/reporting, multi-document/project-switch behavior, numerical and GUI acceptance, and end-to-end commissioning.
+
+**New TCC→SLD synchronization candidate**
+- PR #2267 is OPEN / DRAFT / UNMERGED and proposes exact configured trip-device selection from the TCC panel through the shared SelectionManager. It has not changed canonical #2022; treat this journey increment as NOT INTEGRATED pending exact source comparison.
+- Its family-routing content overlaps source already integrated from #2260 and must not be copied a second time without a delta review.
+
+**Duplicate work-item identity**
+- Existing WB-140 remains A3.20 Instrumentation channel/acquisition-profile authoring. PR #2267's use of WB-140 for TCC family routing is a duplicate-ID conflict. Do not overwrite the Instrumentation task; require renumbering and keep the TCC→SLD delta unnumbered until canonical assignment.
+
+All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-journey acceptance remains PENDING. Source fetch-back/register reconciliation only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/accessibility checks performed.
