@@ -79,6 +79,7 @@ from .instrument_wiring import (
 
 from .endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
 from .temperature_instrument import (
+from .panel_design import PanelDimensions, PanelEquipmentReference, PanelPlacement, PanelDesign
     TemperatureService, TemperatureSensorTechnology, TemperatureInputMode,
     TemperatureConsumerKind, TemperatureInstrument, TemperatureInterfaceDevice,
     TemperatureTerminalMapping, TemperatureReceiverInputKind, TemperatureReceiverInput,
@@ -88,6 +89,7 @@ from .temperature_instrument import (
 )
 
 __all__ = (
+    "PanelDimensions", "PanelEquipmentReference", "PanelPlacement", "PanelDesign",
     "ElectricalObject", "Terminal", "Injection", "PhysicalConductorPath", "PhysicalConductorConstruction", "TransformerWindingConductorConstruction", "TransformerPhysicalConductorConstruction", "Bus", "Branch", "ConductorRole", "ConductorMaterial", "PhysicalConductor", "BranchConductorSystem", "ConductorThermalParameters", "ConductorThermalEnvironment", "ConductorThermalModel", "ConductorThermalSegment", "DistributedConductorThermalProfile", "DistributedConductorThermalModel", "Line", "Cable", "ImpedanceBasis", "TransformerCoreConstruction", "TransformerWindingConnection", "TransformerVectorGroupConnection", "TransformerWindingPolarity", "ZeroSequenceTestEnergizedWinding", "ZeroSequenceTestOtherWindingCondition", "TransformerVectorGroupConfiguration", "TransformerZeroSequenceTestConfiguration", "TransformerZeroSequenceTwoWindingTestData", "TransformerZeroSequenceMultiportEvidence", "TransformerDeltaLoopState", "transformer_multiport_fingerprint", "transformer_delta_loop_fingerprint", "validate_zero_sequence_test_applicability", "Transformer", "Switch",
     "Breaker", "Disconnector", "Fuse", "Load", "Generator", "SynchronousMachine", "SyncMachine", "Motor",
     "Shunt", "Capacitor", "Reactor", "Solar", "Battery", "Grid", "CTPolarity", "CurrentTransformer", "PT",
