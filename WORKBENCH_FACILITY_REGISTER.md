@@ -1323,3 +1323,6 @@ The #2022 continuation branch now contains selective source integration from #22
 - Provider timing-band tolerance projection at exact Study scenario currents, conservative CTI with breaker clearing bounds, evidence provenance and explicit non-evaluable state where exact provider samples are unavailable.
 
 These are SOURCE-INTEGRATED, NOT ACCEPTED. Provider-family completeness, SLD↔TCC synchronization, reporting/persistence, GUI, save/reopen, numerical and engineer acceptance remain open. PRs #2260/#2264/#2265 remain open Draft; their unique source has been selectively integrated but the PRs have not been merged or closed. Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/numerical/engineering acceptance.
+
+
+**Live PR state correction:** fetch-back now reports #2260 CLOSED/unmerged; #2264 and #2265 OPEN/Draft/unmerged. This supersedes the earlier all-open statement. Source from all three remains integrated in #2022; no merge/close action was performed as part of this integration.
