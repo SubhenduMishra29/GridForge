@@ -48,7 +48,7 @@ def _vector3(value: object, name: str, *, positive: bool = False) -> tuple[float
 
 def _safe_asset_path(value: str) -> str:
     path = PurePosixPath(_required_text(value, "relative_path"))
-    if "\\\\" in value or ":" in value or "\\x00" in value or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
+    if "\\" in value or ":" in value or "\x00" in value or path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
         raise ValueError("asset relative_path must be a safe package-relative path")
     if path.suffix.casefold() != ".glb":
         raise ValueError("only reviewed binary glTF (.glb) assets are supported in schema v1")
