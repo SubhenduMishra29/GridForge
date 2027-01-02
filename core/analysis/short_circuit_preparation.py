@@ -98,9 +98,12 @@ class ShortCircuitPreparation:
         canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
         check_cancelled()
         captured_topology_revision = network.topology_revision
-        captured_model_signature = self._capture_network_model_signature(network, check_cancelled=check_cancelled)
         self._topology_snapshot = canonical_snapshot
         try:
+            captured_model_signature = self._capture_network_model_signature(
+                network,
+                check_cancelled=check_cancelled,
+            )
             normalized_type = FaultType.from_value(fault_type)
             bus_ids = tuple(topology_snapshot.bus_ids)
             if not bus_ids:
