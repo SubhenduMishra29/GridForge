@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
-from ui.core.qt import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
+from ui.core.qt import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
+from core.application.commands.measurement_commands import CreateTemperatureMeasurementChannelCommand
+import math
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     NetworkCommitted, ProjectClosed, ProjectLoaded, ProjectTransitionFailed,
@@ -49,10 +51,32 @@ class InstrumentationWorkspace(QWidget):
         self._application = application
         self._disposed = False
         self._subscriptions: list[tuple[type, object]] = []
+        self._equipment_items: dict[str, Any] = {}
         self._scope_label = QLabel("Instrumentation inventory", self)
         self._scope_label.setObjectName("InstrumentationProjectScope")
         self._refresh_button = QPushButton("Refresh inventory and acquisition status", self)
         self._refresh_button.clicked.connect(self.refresh)
+        self._author_sensor_selector = QComboBox(self)
+        self._author_sensor_selector.setObjectName("TemperatureChannelSourceSensor")
+        self._author_sensor_selector.setAccessibleName("Core RTD or Thermocouple source")
+        self._author_sensor_selector.setAccessibleDescription(
+            "Choose an existing canonical Core RTD or Thermocouple. This action does not create sensor equipment."
+        )
+        self._author_terminal_selector = QComboBox(self)
+        self._author_terminal_selector.setObjectName("TemperatureChannelSourceTerminal")
+        self._author_terminal_selector.setAccessibleName("Temperature sensor terminal")
+        self._author_terminal_selector.setAccessibleDescription(
+            "Choose one existing terminal role from the selected Core sensor."
+        )
+        self._authoring_status = QLabel("Select a Core temperature sensor to author its MeasurementChannel and acquisition profile.", self)
+        self._authoring_status.setObjectName("TemperatureChannelAuthoringStatus")
+        self._authoring_status.setWordWrap(True)
+        self._create_temperature_channel = QPushButton("Create temperature channel + acquisition profile", self)
+        self._create_temperature_channel.setObjectName("CreateTemperatureMeasurementChannel")
+        self._create_temperature_channel.setEnabled(False)
+        self._author_sensor_selector.currentIndexChanged.connect(self._update_author_terminal_choices)
+        self._author_terminal_selector.currentIndexChanged.connect(self._update_authoring_controls)
+        self._create_temperature_channel.clicked.connect(self._author_temperature_channel)
         self._instrument_selector = QComboBox(self)
         self._instrument_selector.setObjectName("TemperatureCommissioningInstrumentSelector")
         self._instrument_selector.setAccessibleName("Temperature instrument for commissioning")
@@ -97,6 +121,14 @@ class InstrumentationWorkspace(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._scope_label)
         layout.addWidget(self._refresh_button)
+        authoring_selection = QHBoxLayout()
+        authoring_selection.addWidget(QLabel("Sensor", self))
+        authoring_selection.addWidget(self._author_sensor_selector, 2)
+        authoring_selection.addWidget(QLabel("Source terminal", self))
+        authoring_selection.addWidget(self._author_terminal_selector, 1)
+        authoring_selection.addWidget(self._create_temperature_channel)
+        layout.addLayout(authoring_selection)
+        layout.addWidget(self._authoring_status)
         commissioning_selection = QHBoxLayout()
         commissioning_selection.addWidget(QLabel("Temperature instrument", self))
         commissioning_selection.addWidget(self._instrument_selector, 1)
@@ -134,7 +166,10 @@ class InstrumentationWorkspace(QWidget):
             self._table.setRowCount(0)
             self._scope_label.setText("No active instrumentation project")
             self._populate_commissioning_instruments(())
+            self._populate_authoring_sensors(())
+            self._authoring_status.setText("Temperature channel authoring requires an active project.")
             return
+        self._populate_authoring_sensors(snapshot.equipment)
         try:
             acquisition_snapshot = self._application.read_instrumentation_acquisition_status()
             acquisition_by_equipment = {
@@ -298,6 +333,291 @@ class InstrumentationWorkspace(QWidget):
                 self._table.setItem(row, column, cell)
         self._table.resizeColumnsToContents()
 
+    def _populate_authoring_sensors(self, equipment_items: object) -> None:
+        """Populate only existing canonical RTD/Thermocouple equipment and terminal roles."""
+        records = tuple(equipment_items or ())
+        previous_id = self._author_sensor_selector.currentData()
+        self._equipment_items = {
+            str(item.equipment_id): item
+            for item in records
+            if str(getattr(item, "equipment_type", "")).upper() in {"RTD", "THERMOCOUPLE"}
+        }
+        self._author_sensor_selector.blockSignals(True)
+        self._author_sensor_selector.clear()
+        for item in records:
+            equipment_id = str(getattr(item, "equipment_id", "")).strip()
+            if not equipment_id or equipment_id not in self._equipment_items:
+                continue
+            family = str(getattr(item, "equipment_type", "")).upper()
+            state = "in service" if bool(getattr(item, "in_service", False)) else "out of service"
+            self._author_sensor_selector.addItem(
+                f"{family} · {getattr(item, 'name', equipment_id)} · {equipment_id} ({state})",
+                equipment_id,
+            )
+        selected_index = 0
+        if previous_id:
+            for index in range(self._author_sensor_selector.count()):
+                if self._author_sensor_selector.itemData(index) == previous_id:
+                    selected_index = index
+                    break
+        if self._author_sensor_selector.count():
+            self._author_sensor_selector.setCurrentIndex(selected_index)
+        self._author_sensor_selector.blockSignals(False)
+        self._update_author_terminal_choices()
+
+    def _update_author_terminal_choices(self, *_args: object) -> None:
+        equipment_id = self._author_sensor_selector.currentData()
+        equipment = self._equipment_items.get(str(equipment_id)) if equipment_id else None
+        previous_role = self._author_terminal_selector.currentData()
+        self._author_terminal_selector.blockSignals(True)
+        self._author_terminal_selector.clear()
+        if equipment is not None:
+            for terminal in tuple(getattr(equipment, "terminals", ())):
+                role = str(getattr(terminal, "terminal_role", "")).strip()
+                if role:
+                    connected = "connected" if bool(getattr(terminal, "connected", False)) else "unattached"
+                    self._author_terminal_selector.addItem(f"{role} · {connected}", role)
+        selected_index = self._author_terminal_selector.findData(previous_role)
+        if self._author_terminal_selector.count():
+            self._author_terminal_selector.setCurrentIndex(selected_index if selected_index >= 0 else 0)
+        self._author_terminal_selector.blockSignals(False)
+        self._update_authoring_controls()
+
+    def _update_authoring_controls(self, *_args: object) -> None:
+        equipment_id = self._author_sensor_selector.currentData()
+        equipment = self._equipment_items.get(str(equipment_id)) if equipment_id else None
+        enabled = bool(
+            not self._disposed
+            and equipment is not None
+            and getattr(equipment, "in_service", False)
+            and self._author_terminal_selector.currentData()
+            and getattr(self._application, "workbench_mode", None) is not None
+            and str(getattr(getattr(self._application, "workbench_mode", None), "value", getattr(self._application, "workbench_mode", None))).strip().lower() == "edit"
+        )
+        self._create_temperature_channel.setEnabled(bool(enabled))
+        if equipment is None:
+            self._authoring_status.setText("No existing RTD/Thermocouple source is available in the active project.")
+        elif not getattr(equipment, "in_service", False):
+            self._authoring_status.setText("The selected sensor is out of service; temperature channel authoring is blocked.")
+        else:
+            self._authoring_status.setText(
+                f"{equipment.equipment_type} {equipment.equipment_id} · {equipment.configuration}. "
+                "A channel and typed acquisition profile will be created atomically; no hardware driver is started."
+            )
+
+    @staticmethod
+    def _authoring_number(field: QLineEdit, label: str, *, optional: bool = False) -> float | None:
+        raw = field.text().strip()
+        if optional and not raw:
+            return None
+        try:
+            value = float(raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{label} must be a numeric value.") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be finite.")
+        return value
+
+    @staticmethod
+    def _authoring_coefficients(field: QLineEdit, label: str) -> tuple[float, ...]:
+        raw = field.text().strip()
+        if not raw:
+            raise ValueError(f"{label} are required from the declared sensor standard or calibrated profile.")
+        try:
+            values = tuple(float(part.strip()) for part in raw.split(","))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{label} must be comma-separated numeric coefficients in ascending-power order.") from exc
+        if not values or any(not math.isfinite(value) for value in values):
+            raise ValueError(f"{label} must contain finite numeric coefficients.")
+        return values
+
+    def _author_temperature_channel(self) -> None:
+        """Create a temperature MeasurementChannel and typed profile in one Application command."""
+        if self._disposed or not self._create_temperature_channel.isEnabled():
+            return
+        try:
+            snapshot = self._application.read_instrumentation_equipment()
+            project_scope = (snapshot.project_id, snapshot.activation_generation)
+            equipment_id = self._author_sensor_selector.currentData()
+            terminal_role = self._author_terminal_selector.currentData()
+            matches = tuple(item for item in snapshot.equipment if item.equipment_id == equipment_id)
+            if len(matches) != 1 or not isinstance(terminal_role, str) or not terminal_role.strip():
+                raise ValueError("Select exactly one current Core sensor and one of its existing terminal roles.")
+            equipment = matches[0]
+            if not equipment.in_service:
+                raise ValueError("The selected Core temperature sensor is out of service.")
+            terminal_matches = tuple(item for item in equipment.terminals if item.terminal_role == terminal_role)
+            if len(terminal_matches) != 1:
+                raise ValueError("The selected source terminal is missing or ambiguous in the current Core equipment.")
+
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Create temperature MeasurementChannel and acquisition profile")
+            dialog.setAccessibleName("Temperature channel and acquisition profile authoring")
+            form = QFormLayout(dialog)
+            fields: dict[str, QLineEdit] = {}
+            specifications = [
+                ("channel_id", "MeasurementChannel ID", ""),
+                ("profile_id", "Acquisition profile ID", ""),
+                ("adapter_id", "Acquisition adapter ID", ""),
+                ("timestamp_domain", "Trusted timestamp domain", ""),
+                ("stale_after", "Stale-after duration (s)", ""),
+                ("nominal_value", "Nominal temperature (°C)", "0.0"),
+                ("scale", "Channel scale", "1.0"),
+                ("polarity", "Channel polarity (+1 / -1)", "1.0"),
+            ]
+            for key, label, default in specifications:
+                field = QLineEdit(default, dialog)
+                field.setAccessibleName(label)
+                fields[key] = field
+                form.addRow(label, field)
+
+            profile_kind = str(equipment.equipment_type).upper()
+            configuration: dict[str, Any] = {}
+            if profile_kind == "RTD":
+                form.addRow(QLabel("RTD Callendar–Van Dusen profile", dialog))
+                rtd_specs = [
+                    ("nominal_resistance_ohm", "Nominal resistance (Ω)", ""),
+                    ("coefficient_a", "Coefficient A", ""),
+                    ("coefficient_b", "Coefficient B", ""),
+                    ("coefficient_c", "Coefficient C", "0.0"),
+                    ("lead_resistance_correction_ohm", "Lead correction (Ω; required for 2/3-wire)", ""),
+                    ("minimum_temperature_c", "Minimum temperature (°C)", "-200.0"),
+                    ("maximum_temperature_c", "Maximum temperature (°C)", "850.0"),
+                ]
+                for key, label, default in rtd_specs:
+                    field = QLineEdit(default, dialog)
+                    field.setAccessibleName(label)
+                    fields[key] = field
+                    form.addRow(label, field)
+                configuration["wiring"] = equipment.configuration
+            elif profile_kind == "THERMOCOUPLE":
+                form.addRow(QLabel("Thermocouple polynomial profile", dialog))
+                tc_specs = [
+                    ("emf_to_temperature_coefficients", "EMF → temperature coefficients (mV to °C)", ""),
+                    ("temperature_to_emf_coefficients", "Temperature → EMF coefficients (°C to mV)", ""),
+                    ("minimum_temperature_c", "Minimum temperature (°C)", "-200.0"),
+                    ("maximum_temperature_c", "Maximum temperature (°C)", "1800.0"),
+                ]
+                for key, label, default in tc_specs:
+                    field = QLineEdit(default, dialog)
+                    field.setAccessibleName(label)
+                    fields[key] = field
+                    form.addRow(label, field)
+                configuration["thermocouple_type"] = equipment.configuration
+            else:
+                raise ValueError("Only canonical RTD and Thermocouple equipment can author temperature profiles.")
+
+            form.addRow(QLabel("Optional calibration (leave ID blank only when no calibration record exists)", dialog))
+            calibration_specs = [
+                ("calibration_id", "Calibration ID", ""),
+                ("calibration_revision", "Calibration revision", ""),
+                ("calibration_gain", "Calibration gain", "1.0"),
+                ("calibration_offset", "Calibration offset (°C)", "0.0"),
+                ("calibration_valid_min", "Calibration valid minimum (°C)", "-273.15"),
+                ("calibration_valid_max", "Calibration valid maximum (°C)", "2000.0"),
+            ]
+            for key, label, default in calibration_specs:
+                field = QLineEdit(default, dialog)
+                field.setAccessibleName(label)
+                fields[key] = field
+                form.addRow(label, field)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                parent=dialog,
+            )
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+
+            def required_text(key: str, label: str) -> str:
+                value = fields[key].text().strip()
+                if not value:
+                    raise ValueError(f"{label} is required.")
+                return value
+
+            calibration_id = fields["calibration_id"].text().strip()
+            calibration = None
+            if calibration_id:
+                try:
+                    calibration_revision = int(required_text("calibration_revision", "Calibration revision"))
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("Calibration revision must be a positive integer.") from exc
+                calibration = {
+                    "calibration_id": calibration_id,
+                    "revision": calibration_revision,
+                    "gain": self._authoring_number(fields["calibration_gain"], "Calibration gain"),
+                    "offset_c": self._authoring_number(fields["calibration_offset"], "Calibration offset"),
+                    "valid_min_c": self._authoring_number(fields["calibration_valid_min"], "Calibration valid minimum"),
+                    "valid_max_c": self._authoring_number(fields["calibration_valid_max"], "Calibration valid maximum"),
+                }
+
+            if profile_kind == "RTD":
+                configuration.update({
+                    "nominal_resistance_ohm": self._authoring_number(fields["nominal_resistance_ohm"], "Nominal resistance"),
+                    "coefficient_a": self._authoring_number(fields["coefficient_a"], "Coefficient A"),
+                    "coefficient_b": self._authoring_number(fields["coefficient_b"], "Coefficient B"),
+                    "coefficient_c": self._authoring_number(fields["coefficient_c"], "Coefficient C"),
+                    "lead_resistance_correction_ohm": self._authoring_number(fields["lead_resistance_correction_ohm"], "Lead correction", optional=True),
+                    "minimum_temperature_c": self._authoring_number(fields["minimum_temperature_c"], "Minimum temperature"),
+                    "maximum_temperature_c": self._authoring_number(fields["maximum_temperature_c"], "Maximum temperature"),
+                })
+            else:
+                configuration.update({
+                    "emf_to_temperature_coefficients": self._authoring_coefficients(fields["emf_to_temperature_coefficients"], "EMF-to-temperature coefficients"),
+                    "temperature_to_emf_coefficients": self._authoring_coefficients(fields["temperature_to_emf_coefficients"], "Temperature-to-EMF coefficients"),
+                    "minimum_temperature_c": self._authoring_number(fields["minimum_temperature_c"], "Minimum temperature"),
+                    "maximum_temperature_c": self._authoring_number(fields["maximum_temperature_c"], "Maximum temperature"),
+                })
+            if calibration is not None:
+                configuration["calibration"] = calibration
+
+            channel_id = required_text("channel_id", "MeasurementChannel ID")
+            profile_id = required_text("profile_id", "Acquisition profile ID")
+            source_type = "rtd" if profile_kind == "RTD" else "thermocouple"
+            definition = {
+                "channel_id": channel_id,
+                "name": channel_id,
+                "source": equipment_id,
+                "source_terminal": {
+                    "kind": "terminal",
+                    "object_id": equipment_id,
+                    "equipment_type": source_type,
+                    "terminal_role": terminal_role,
+                },
+                "signal_type": "TEMPERATURE",
+                "phase": "NONE",
+                "unit": "degC",
+                "nominal_value": self._authoring_number(fields["nominal_value"], "Nominal temperature"),
+                "scale": self._authoring_number(fields["scale"], "Channel scale"),
+                "polarity": self._authoring_number(fields["polarity"], "Channel polarity"),
+                "timestamp_domain": required_text("timestamp_domain", "Trusted timestamp domain"),
+                "stale_after": self._authoring_number(fields["stale_after"], "Stale-after duration"),
+                "producer_id": equipment_id,
+            }
+            acquisition_profile = {
+                "profile_id": profile_id,
+                "profile_kind": profile_kind,
+                "source_id": equipment_id,
+                "channel_id": channel_id,
+                "adapter_id": required_text("adapter_id", "Acquisition adapter ID"),
+                "configuration": configuration,
+            }
+            result = self._application.execute(CreateTemperatureMeasurementChannelCommand(
+                definition=definition,
+                acquisition_profile=acquisition_profile,
+            ))
+            if not bool(getattr(result, "success", False)):
+                raise RuntimeError(str(getattr(result, "message", "Application rejected temperature channel/profile authoring.")))
+            self._authoring_status.setText(
+                f"Created {profile_kind} MeasurementChannel {channel_id} and acquisition profile {profile_id} atomically. "
+                "No acquisition driver was started; adapter registration and trusted commissioning remain separate."
+            )
+            self.refresh()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._authoring_status.setText(f"Temperature channel/profile authoring rejected: {exc}")
+
     def _populate_commissioning_instruments(self, instruments: object) -> None:
         """Refresh the selector from the active Application temperature read models."""
         records = tuple(instruments or ())
@@ -403,6 +723,9 @@ class InstrumentationWorkspace(QWidget):
         """Release only this projection's event subscriptions."""
         if self._disposed:
             return
+        self._create_temperature_channel.setEnabled(False)
+        self._author_sensor_selector.setEnabled(False)
+        self._author_terminal_selector.setEnabled(False)
         event_bus = getattr(self._application, "event_bus", None)
         unsubscribe = getattr(event_bus, "unsubscribe", None)
         failures: list[BaseException] = []
