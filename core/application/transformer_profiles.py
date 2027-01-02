@@ -210,6 +210,19 @@ class TransformerProfileCollection:
             transformer = network.get_by_identity(item.profile.transformer_id)
             validate_transformer_profile_windings(item.profile, transformer)
 
+    def validate_bindings(
+        self, network: Network, measurement_channels: Mapping[str, Any], instrumentation: Any
+    ) -> None:
+        """Revalidate persisted bindings against the candidate project's active authorities."""
+        self.validate_network(network)
+        for item in self.records:
+            transformer = network.get_by_identity(item.profile.transformer_id)
+            catalogue = build_transformer_channel_catalogue_for_core(transformer, item.profile)
+            resolve_transformer_measurement_bindings(
+                catalogue, item.measurement_bindings, measurement_channels,
+                instrumentation=instrumentation,
+            )
+
     def rebind(self, activation_generation: int):
         if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
             raise ValueError("activation_generation must be a positive integer.")
