@@ -2172,7 +2172,13 @@ class Application:
         lifecycle = self._project_lifecycle
         return bool(
             self._revision_service.is_dirty
-            or (lifecycle is not None and lifecycle.protection_configuration_dirty)
+            or (
+                lifecycle is not None
+                and (
+                    lifecycle.protection_configuration_dirty
+                    or lifecycle.study_cases_dirty
+                )
+            )
         )
     @property
     def revision_service(self) -> RevisionService: return self._revision_service
