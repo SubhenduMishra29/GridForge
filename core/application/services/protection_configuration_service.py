@@ -1753,6 +1753,32 @@ class ProtectionConfigurationService:
                                      "persisted_required_cti_s": relationship.required_cti_s},
                         )
 
+                time_grade_pairs = {
+                    (item.primary_element_id, item.backup_element_id)
+                    for item in zone.time_grading
+                }
+                if inverse_time_members:
+                    covered_time_members = {
+                        element_id
+                        for primary, backup in time_grade_pairs
+                        for element_id in (primary, backup)
+                    }
+                    expected_time_keys = {
+                        (primary, backup, scenario.scenario_id)
+                        for primary, backup in time_grade_pairs
+                        for scenario in study.fault_scenarios
+                    }
+                    if covered_time_members != inverse_time_members or time_grade_keys != expected_time_keys:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_COVERAGE_INVALID",
+                            message="Every ANSI 51/51N zone member must participate in an explicit primary/backup relationship, with one authoritative CTI grade for every current Protection Study fault scenario.",
+                            details={"zone_id": zone.zone_id,
+                                     "inverse_time_member_ids": tuple(sorted(inverse_time_members)),
+                                     "covered_member_ids": tuple(sorted(covered_time_members)),
+                                     "expected_pair_scenario_keys": tuple(sorted(expected_time_keys)),
+                                     "actual_pair_scenario_keys": tuple(sorted(time_grade_keys))},
+                        )
+
                 # ANSI 67 is an instantaneous directional element in this
                 # contract. Do not pretend the 51/51N inverse-time CTI grader
                 # produced a time margin for two ANSI 67 functions.
