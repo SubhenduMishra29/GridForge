@@ -277,7 +277,7 @@ def publish_transformer_sensor_snapshot(
     measurement_channels: Mapping[str, object],
     instrumentation: object,
     attestations: Mapping[str, object],
-    publish_sample: Callable[..., object],
+    publish_samples: Callable[..., object],
 ) -> tuple[object, ...]:
     """Publish attested physical sensor samples through canonical Application ingress.
 
@@ -292,8 +292,8 @@ def publish_transformer_sensor_snapshot(
         raise TypeError("attestations must map Core channel IDs to signed producer attestations.")
     if not isinstance(measurement_channels, Mapping):
         raise TypeError("measurement_channels must be the active Application channel mapping.")
-    if not callable(publish_sample):
-        raise TypeError("publish_sample must be the canonical Application sample-ingress callable.")
+    if not callable(publish_samples):
+        raise TypeError("publish_samples must be the canonical Application atomic-frame ingress callable.")
 
     points = tuple(catalogue)
     validate_transformer_snapshot(snapshot, points)
@@ -320,7 +320,13 @@ def publish_transformer_sensor_snapshot(
     if set(attestations) != core_ids:
         raise ValueError("Exactly one producer attestation keyed by Core channel ID is required per sample.")
 
-    results: list[object] = []
+    if not snapshot.samples:
+        return ()
+
+    from core.application.services.measurement_channel_service import MeasurementSamplePublication
+
+    publications: list[MeasurementSamplePublication] = []
+    frame_identities: set[tuple[object, ...]] = set()
     for sample in snapshot.samples:
         channel = core_by_point[sample.channel_id]
         core_channel_id = str(channel.id)
@@ -350,16 +356,32 @@ def publish_transformer_sensor_snapshot(
             )
         ):
             raise ValueError("Producer attestation timestamp must match the sample's UTC Unix timestamp.")
-        results.append(
-            publish_sample(
-                core_channel_id,
-                sample.value,
-                attestation=attestation,
-                quality=expected_quality,
-                available=expected_available,
-            )
+        frame_identities.add((
+            getattr(attestation, "project_id", None),
+            getattr(attestation, "activation_generation", None),
+            getattr(attestation, "timestamp", None),
+            getattr(attestation, "timestamp_domain", None),
+            getattr(attestation, "acquisition_frame_id", None),
+        ))
+        publications.append(MeasurementSamplePublication(
+            channel_id=core_channel_id,
+            value=sample.value,
+            attestation=attestation,
+            quality=expected_quality,
+            available=expected_available,
+        ))
+
+    if len(frame_identities) != 1:
+        raise ValueError(
+            "A transformer telemetry snapshot must use one authenticated project, activation, timestamp, clock domain and acquisition frame across all samples."
         )
-    return tuple(results)
+    frame_identity = next(iter(frame_identities))
+    acquisition_frame_id = frame_identity[-1]
+    if not isinstance(acquisition_frame_id, str) or not acquisition_frame_id.strip():
+        raise ValueError("Transformer telemetry publication requires an explicit authenticated acquisition_frame_id.")
+    return tuple(publish_samples(
+        tuple(publications), acquisition_frame_id=acquisition_frame_id
+    ))
 
 
 def publish_active_transformer_sensor_snapshot(
