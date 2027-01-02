@@ -208,12 +208,18 @@ def build_transformer_channel_catalogue_for_core(
     transformer: Transformer,
     profile: TransformerProfile,
     *,
-    include_dga: bool = True,
-    include_oltc: bool = True,
-    include_partial_discharge: bool = True,
-    include_bushing_monitoring: bool = True,
+    include_dga: bool | None = None,
+    include_oltc: bool | None = None,
+    include_partial_discharge: bool | None = None,
+    include_bushing_monitoring: bool = False,
 ) -> tuple[ChannelDefinition, ...]:
-    """Build telemetry points only from winding IDs declared by the Core Transformer."""
+    """Build only the profile-enabled catalogue points for canonical Core windings."""
+    if include_dga is None:
+        include_dga = profile.has_online_dga
+    if include_oltc is None:
+        include_oltc = profile.has_on_load_tap_changer or profile.has_off_circuit_tap_changer
+    if include_partial_discharge is None:
+        include_partial_discharge = profile.has_partial_discharge_monitoring
     winding_ids = validate_transformer_profile_windings(profile, transformer)
     return build_transformer_channel_catalogue(
         transformer.id,
