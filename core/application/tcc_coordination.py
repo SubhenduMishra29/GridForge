@@ -260,13 +260,13 @@ class TCCCoordinationEngine:
             function_id for grade in grades
             for function_id in (grade.downstream_function_id, grade.upstream_function_id)
         }
-        grades = _apply_provider_tolerance_evidence(grades, curve_items)
         missing = grade_functions - curve_functions
         if missing:
             raise ValueError(
                 "TCC projection is missing validated curves for graded Protection functions: "
                 + ", ".join(sorted(missing))
             )
+        grades = _apply_provider_tolerance_evidence(grades, curve_items)
         breaker_ids = {item.breaker_id for item in curve_items if item.breaker_id is not None}
         matching_evidence = tuple(
             item for item in evidence_items
