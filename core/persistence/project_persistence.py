@@ -187,7 +187,7 @@ class ProjectPersistenceService:
                     revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
                 )
             project = self._migration.migrate_project(raw_project)
-            if project.get("schema") == 14 and "tcc_configuration" not in project:
+            if project.get("schema", 0) >= 14 and "tcc_configuration" not in project:
                 raise ProjectPersistenceError(
                     "Schema-14 project is missing mandatory tcc_configuration data; refusing implicit defaults."
                 )
