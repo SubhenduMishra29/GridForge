@@ -26721,3 +26721,12 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - InterruptedError remains distinct through draft preparation wrappers and is translated to a cancelled Study only when the authoritative token is cancelled. Dense LAPACK calls cannot be interrupted mid-call; checks occur before and after, and no partial result is published after cancellation.
 - Audit: audit/WB-145_STUDY_CASE_AND_SHORT_CIRCUIT_CANCELLATION_2027-01-02.md. WB-145 remains PARTIAL for report-package compatibility projection, managed progress/cancel, stale-source warnings, print/PDF/pagination, archive/comparison and Breaker-current/Zone/TCC report integration.
 - Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/keyboard/screen-reader/engineering acceptance checks.
+
+
+[2027-01-02] WB-144 — scoped SLD diagnostic navigation and workspace activation preflight
+- Extended MessagesPanel targeted diagnostics to retain optional exact document/project/activation provenance. Complete scope produces a navigable SLD target; legacy/unscoped records remain visible but non-actionable.
+- Composition now captures the active SLD document and project activation when Controller publishes a targeted diagnostic, and routes that record through the existing shared DiagnosticNavigationRouter and exact document activator.
+- Hardened the shell workspace activation boundary: after the workspace transition, it verifies the requested workspace is actually active before proceeding with target selection. Failed/no-op activation is rejected by the router's recoverable failure path.
+- Corrected inconsistent indentation in the shared-diagnostic composition block while updating the route boundary.
+- WB-144 common workbench source is COMPLETE — ACCEPTANCE PENDING. GUI/keyboard/screen-reader/focus and integrated engineer-journey acceptance remain deferred until all source work is complete.
+- Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
