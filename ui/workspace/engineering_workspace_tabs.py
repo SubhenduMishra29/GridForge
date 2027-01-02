@@ -1526,6 +1526,14 @@ class ReportsWorkspaceView(QWidget):
     ) -> tuple[str, tuple[str, ...]]:
         """Compare immutable report engineering inputs with the active project revision."""
         source_revision = document.source_revision
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        if (
+            lifecycle is None
+            or getattr(lifecycle, "state", None) != "ACTIVE"
+            or getattr(context, "project_id", None) != document.project_id
+        ):
+            return "UNKNOWN — the originating project is not the active project.", ()
         current_revision = getattr(self._application, "revision", None)
         fields = (
             "model_revision",
