@@ -26750,3 +26750,12 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Preserved Application-owned live/archive resolution, exact execution identities, same-directory staging, atomic replacement and failed-stage cleanup. No comparison values are recalculated in UI.
 - WB-145 remains PARTIAL for comparison report-catalog lineage, genuinely managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation.
 - Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering acceptance checks.
+
+
+[2027-01-02] WB-145 — historical Study archive comparison scope correction
+- Corrected StudyReadService comparison resolution: same-project archive rows retain their persisted original activation generation and are re-resolved using that exact generation, rather than being rejected against the currently active project generation.
+- UUID-only archive selection now resolves by project + exact persisted record identity; live Study rows remain fenced to the current activation generation.
+- Preserved archive verification before numeric comparison. Invalid/unverified archive payloads remain non-comparable.
+- Comparison read models continue to expose same_activation_generation, comparison_scope and provenance diagnostics; historical evidence is not rebound or presented as same-generation.
+- Audit: audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md. WB-145 remains PARTIAL.
+- Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/archive mutation/save-reopen/keyboard/screen-reader/numerical/engineering acceptance checks.
