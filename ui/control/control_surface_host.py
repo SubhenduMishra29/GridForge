@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -16,6 +17,10 @@ from typing import Any
 from uuid import UUID
 
 from ui.core.qt import QFileDialog, QMessageBox, QWidget, QVBoxLayout, Signal
+from ui.reporting.engineering_report_renderer import (
+    export_engineering_report_pdf,
+    print_engineering_report,
+)
 from ui.core.action_router import UIActionRouter
 from ui.editors.common.editor_host import EngineeringEditorHost
 from ui.editors.common.tool_shelf import ToolShelf
@@ -200,6 +205,8 @@ class ControlSurfaceHost(QWidget):
             self._generate_current_sld_report,
             self._generate_selected_study_report,
             getattr(self._application, "inspect_engineering_report_package_readiness", None),
+            self._export_engineering_report_pdf,
+            self._print_engineering_report,
         )
         study_surface.set_study_comparison_report_handler(
             self._publish_study_comparison_report
@@ -457,6 +464,107 @@ class ControlSurfaceHost(QWidget):
                 except OSError:
                     pass
         self._set_engineering_report_status(f"Report saved successfully to {destination}")
+
+    def _engineering_report_render_payload(self, documents: tuple[object, ...]) -> dict[str, Any]:
+        """Resolve exact catalog documents through Application before presentation rendering."""
+        selected = tuple(documents)
+        if len(selected) == 1:
+            exporter = getattr(self._application, "export_engineering_report_document", None)
+            if not callable(exporter):
+                raise RuntimeError("Application engineering report export is not configured.")
+            payload = exporter(selected[0])
+        else:
+            readiness = getattr(self._application, "inspect_engineering_report_package_readiness", None)
+            if not callable(readiness):
+                raise RuntimeError("Application report package readiness is unavailable.")
+            decision = readiness(selected)
+            if not getattr(decision, "can_build", False):
+                reasons = tuple(getattr(issue, "message", str(issue)) for issue in getattr(decision, "issues", ()))
+                raise ValueError("Selected reports are not package-compatible: " + " ".join(reasons))
+            exporter = getattr(self._application, "export_engineering_report_package", None)
+            if not callable(exporter):
+                raise RuntimeError("Application engineering report package export is not configured.")
+            payload = exporter(selected)
+        if not isinstance(payload, str) or not payload:
+            raise RuntimeError("Application returned an empty report rendering payload.")
+        decoded = json.loads(payload, parse_constant=lambda value: (_ for _ in ()).throw(
+            ValueError(f"Non-finite JSON constant {value!r} is not permitted.")
+        ))
+        if not isinstance(decoded, dict):
+            raise TypeError("Application report rendering payload must be a JSON object.")
+        return decoded
+
+    def _export_engineering_report_pdf(self, documents: tuple[object, ...]) -> None:
+        """Render exact Application report snapshots to a staged, atomically published PDF."""
+        reports = self._study_reports_view
+
+        def report_status(message: str, *, detail: str = "") -> None:
+            if reports is not None:
+                reports.set_engineering_report_status(message, detail=detail)
+
+        selected = tuple(documents)
+        if not selected:
+            report_status("Select one report or a compatible four-discipline package before PDF export.")
+            return
+        payload = self._engineering_report_render_payload(selected)
+        filename, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Export Engineering Report PDF",
+            "engineering-report.pdf" if len(selected) == 1 else "engineering-report-package.pdf",
+            "PDF files (*.pdf)",
+        )
+        if not filename:
+            report_status("PDF export cancelled; no file was written.")
+            return
+        destination = Path(filename)
+        if destination.suffix.lower() != ".pdf":
+            destination = destination.with_suffix(".pdf")
+        temporary_path: Path | None = None
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                dir=destination.parent,
+                prefix=f".{destination.name}.",
+                suffix=".pdf",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+            export_engineering_report_pdf(payload, temporary_path)
+            if not temporary_path.is_file() or temporary_path.stat().st_size <= 0:
+                raise RuntimeError("PDF renderer did not produce a non-empty staged document.")
+            os.replace(temporary_path, destination)
+            temporary_path = None
+        except Exception as exc:
+            report_status(
+                "PDF could not be published. The selected report evidence remains unchanged; review the technical detail and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            raise
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
+        report_status(f"Engineering report PDF saved successfully to {destination}")
+
+    def _print_engineering_report(self, documents: tuple[object, ...]) -> None:
+        """Print exact Application report snapshots using the native print dialog."""
+        reports = self._study_reports_view
+        selected = tuple(documents)
+        if not selected:
+            if reports is not None:
+                reports.set_engineering_report_status("Select one report or a compatible package before printing.")
+            return
+        payload = self._engineering_report_render_payload(selected)
+        printed = print_engineering_report(payload, self)
+        if reports is not None:
+            reports.set_engineering_report_status(
+                "Engineering report sent to the selected printer."
+                if printed else
+                "Print cancelled; no print job was submitted."
+            )
 
     def _export_engineering_report_document(self, document: object) -> None:
         exporter = getattr(self._application, "export_engineering_report_document", None)
