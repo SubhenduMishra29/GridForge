@@ -172,7 +172,7 @@ class DrawingManagerDialog(QDialog):
         self._status.setText(message)
 
     def _report_action_error(self, prefix: str, error: Exception) -> None:
-        """Invalidate the view when an action discovers a stale project scope."""
+        """Show an actionable summary and retain technical details separately."""
         message = str(error)
         scope_failure = (
             self._current_project_scope() != self._project_scope
@@ -180,9 +180,10 @@ class DrawingManagerDialog(QDialog):
             or "project changed" in message.casefold()
         )
         if scope_failure:
-            self._invalidate_scope(message)
+            self._invalidate_scope("The active project changed. Refresh the Drawing Manager before retrying.")
         else:
-            self._status.setText(f"{prefix}: {message}")
+            self._status.setText(f"{prefix}. Review the technical details and retry after correcting the cause.")
+        self._status.setToolTip(f"{type(error).__name__}: {message}")
 
     def refresh(self) -> None:
         try:
@@ -327,12 +328,13 @@ class DrawingManagerDialog(QDialog):
             if dialog.exec():
                 results = dialog.export_results
                 destinations = ", ".join(str(result.destination) for result in results)
+                self.refresh()
                 self._status.setText(
                     f"DWG export published and Drawing Register refreshed: {destinations}"
                     if destinations else
                     "DWG export dialog closed without a confirmed publication result."
                 )
-                self.refresh()
+                self._status.setToolTip("")
         except Exception as exc:
             self._report_action_error("Could not start DWG export", exc)
 
