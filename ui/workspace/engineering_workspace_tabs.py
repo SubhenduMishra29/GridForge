@@ -13,6 +13,7 @@ topology, study, or SLD authority.
 from __future__ import annotations
 
 import math
+import weakref
 from typing import Any
 from uuid import UUID
 
@@ -149,7 +150,6 @@ class ReportsWorkspaceView(QWidget):
         self._report_event_bus = getattr(application, "event_bus", None)
         self._report_event_disposed = False
         self._report_event_subscribed = False
-        self._report_event_handler = self._queue_report_catalog_refresh
         self._report_catalog_refresh_callback = self._refresh_from_report_event
         self._report_catalog_refresh_requested.connect(
             self._report_catalog_refresh_callback,
@@ -158,9 +158,26 @@ class ReportsWorkspaceView(QWidget):
         if self._report_event_bus is not None:
             subscribe = getattr(self._report_event_bus, "subscribe", None)
             if callable(subscribe):
+                callback_ref = weakref.WeakMethod(self._queue_report_catalog_refresh)
+
+                def report_event_handler(
+                    event: EngineeringReportPublished,
+                    callback_ref: Any = callback_ref,
+                ) -> None:
+                    callback = callback_ref()
+                    if callback is not None:
+                        callback(event)
+
+                self._report_event_handler = report_event_handler
                 self._report_event_subscribed = True
                 try:
                     subscribe(EngineeringReportPublished, self._report_event_handler)
+                    event_bus = self._report_event_bus
+                    event_handler = self._report_event_handler
+                    self.destroyed.connect(
+                        lambda *_args, bus=event_bus, handler=event_handler:
+                            bus.unsubscribe(EngineeringReportPublished, handler)
+                    )
                 except BaseException:
                     self._report_event_subscribed = False
                     self._report_event_bus = None
