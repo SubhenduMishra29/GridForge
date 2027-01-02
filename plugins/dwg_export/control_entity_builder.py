@@ -338,4 +338,9 @@ class ControlDrawingEntityBuilder:
         return tuple(sorted(entities, key=lambda item: item.entity_id))
 
 
-__all__ = [\n    "ControlDrawingLayout",\n    "ControlSymbolMappingCoverage",\n    "inspect_control_symbol_mapping",\n    "ControlDrawingEntityBuilder",\n]
+__all__ = [
+    "ControlDrawingLayout",
+    "ControlSymbolMappingCoverage",
+    "inspect_control_symbol_mapping",
+    "ControlDrawingEntityBuilder",
+]
