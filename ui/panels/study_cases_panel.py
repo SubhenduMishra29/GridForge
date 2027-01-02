@@ -14,6 +14,7 @@ from uuid import UUID
 
 from ui.panels.transient_result_view import TransientResultViewWidget
 from ui.core.feedback import present_operation_failure
+from ui.core.feedback import present_operation_failure
 from core.application.read_models import TransientResultPresentationReadModel
 from ui.styling.presentation_style import resolve_style_tokens
 
@@ -2634,6 +2635,7 @@ class StudyCasesPanelWidget(QWidget):
                 self._run_draft_handler = None
                 self._cancel_handler = None
                 self._run_error_handler = None
+                self._delete_handler = None
                 self._selection_changed_handler = None
                 self._export_handler = None
                 self._result_selection_handler = None
