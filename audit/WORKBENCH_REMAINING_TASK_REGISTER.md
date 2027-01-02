@@ -5676,3 +5676,36 @@ This scope allocation does not mark any existing WB/A3 item complete or accepted
 - **Protection journey:** commissioned TCC snapshots → Protection Coordination save action → Application report builder → immutable report catalog → project package save → project load/activation restore → Reports catalog preview/export/package. Historical reports remain evidence snapshots and are never re-commissioned or rebound. Cross-discipline package requires one common historical activation/revision basis.
 - **Contribution scan:** WB-136 PR #2256 and typed Zone feeder-root PR #2258 remain separate open/unmerged contributions from Madhuri's fork; #2256 is relevant to future Protection Zone evidence completeness but is not silently merged in this report/persistence tranche. New WB-142 PRs #2273/#2274, A3.27 PR #2270 and Madhuri staging PR #2226 are also open/unmerged; WB-115 #2218 is test-only and no tests were run. Preserve their histories for the next contribution reconciliation pass.
 - **Status:** package serialization and historical report export source gaps CLOSED; project package save/load/activation restore source path already present and traced; end-to-end close/reopen and package round-trip acceptance PENDING because explicitly prohibited checks were not run. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — Physical engineering / Panel Design / BOQ scope allocation
+
+Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_BOQ_V2_V3_DISPOSITION.md`. IDs checked against the current register before creation.
+
+### CAD-04 — V2 2D Panel Design foundation
+- [ ] Define a versioned panel-layout aggregate with stable panel/cubicle identity and references to canonical Core equipment; keep layout geometry and Qt objects outside Core.
+- [ ] Implement 2D GA/front-elevation authoring, panel/cubicle configuration, compartment/entry metadata and DrawingPlan/Drawing Register integration.
+- [ ] Implement jurisdiction/standard-edition/configuration-driven clearance rules; separate physical-solid collisions from access/maintenance-envelope warnings. No universal hard-coded clearance values.
+- [ ] Add Application-owned commands, validation, transaction/undo, project persistence/migration, read projection and revision provenance.
+- [ ] Complete panel-layout save/reopen, clone/fork, revision comparison and export acceptance after authorization.
+- **Status:** NOT IMPLEMENTED as a complete workspace; V2 REQUIRED. Existing CAD-01/02/03 drawing infrastructure is a reuse foundation, not Panel Design implementation.
+
+### BOQ-01 — V2 schedule-derived engineering quantity take-off
+- [ ] Complete equipment, cable-core, termination and instrumentation schedules as explicit source records.
+- [ ] Implement deterministic QTO rules for equipment/panel counts, declared cable run lengths and typed termination/accessory quantities.
+- [ ] Keep electrical Cable length used by impedance calculations distinct from installed physical route length; V2 may use explicit declared installation lengths, not inferred SLD geometry.
+- [ ] Persist rule-set identity/version, units, source record IDs, project/drawing revision, formulas, allowances, rounding and exclusions in workbook/report outputs.
+- [ ] Label the V2 result engineering QTO, not tender-ready BOQ, unless commercial/catalogue/tender inputs are separately governed.
+- **Status:** NOT IMPLEMENTED as a complete workflow; V2 REQUIRED. Existing CSV/JSON study export and Drawing Register are reusable infrastructure only.
+
+### PHY-01 — V3 3D physical layout and cable installation routing
+- [ ] Design separate versioned physical-layout and installation-routing domain contracts; no 3D scene objects in Core and no second equipment identity.
+- [ ] Model 3D rooms/substations, parametric cubicles, tray/trench/gantry segments, physical cable endpoints and route revisions.
+- [ ] Implement constrained routing, per-segment fill, cable segregation, bend/pull/access constraints and route-derived installed lengths.
+- [ ] Validate thermal ampacity/derating using installation conditions and an applicable calculation method; tray fill percentage alone is not an IEC 60287 derating factor.
+- [ ] Add synchronized 2D/3D presentation, collision/access checks, revisioned route updates and route-derived advanced BOQ.
+- **Status:** V3 FOLLOW-ON; NOT IMPLEMENTED. Do not block V2 electrical studies or V2 schedule-based QTO on this work.
+
+**Prototype review:** The supplied A* code conflates accumulated path cost with queue priority; tray capacity is reset for repeated tray IDs and accumulated non-idempotently; voltage-class/segregation/bend/pull/obstacle constraints are absent; panel AABB clearance conflates physical collision and access envelope; DXF export omits SLD/ATTRIB and drops all but the first edge for a tray ID; BOQ formulas and cable/accessory descriptions are hard-coded/incomplete. Do not port the prototype into production.
+
+**Verification:** Static source and supplied-text review only. No code, tests, imports, compilation, CI, runtime, GUI, ODA, routing, numerical, standards or engineering checks performed.
