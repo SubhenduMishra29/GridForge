@@ -1516,3 +1516,6 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - **CAD/Panel/QTO:** preserve canonical IDs: WB-146 is already the Protection Zone/Breaker-duty report work item. The user's requested physical-engineering scope remains under CAD-01/02/03, CAD-010 and BOQ-001. CAD Drawing Register foundations and instrumentation wiring schedules are reusable but do not constitute a complete CAD workspace, 2D Panel Design or engineering QTO. CAD-010 and BOQ-001 remain NOT IMPLEMENTED as complete journeys; acceptance pending.
 
 No acceptance status promoted. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/hardware/accessibility/engineering checks.
+
+
+**WB-142 follow-up:** transformer bindings are revalidated at project activation and save against exact active Core/MeasurementChannel/physical-instrumentation authorities; project-wide binding identities are unique and incompatible profile replacement is blocked until bindings are removed/revalidated.
