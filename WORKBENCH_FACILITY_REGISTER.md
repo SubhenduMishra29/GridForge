@@ -1596,3 +1596,11 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - Dense NumPy/LAPACK calls remain non-preemptible mid-call; cancellation is checked before and after. No partial result is published after cancellation.
 - **WB-145 remains PARTIAL:** typed report-package compatibility readiness, managed progress/cancel for synchronous reports/archive work, stale-source warning, print/PDF/pagination and full Breaker-current/Zone/TCC report integration remain open. GUI/save-reopen/numerical/accessibility/engineering acceptance pending.
 - Audit: audit/WB-145_STUDY_CASE_AND_SHORT_CIRCUIT_CANCELLATION_2027-01-02.md. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/keyboard/screen-reader/engineering checks.
+
+
+## 2027-01-02 — WB-144 source closeout addendum: scoped SLD diagnostics
+
+- Controller-targeted SLD diagnostics now retain exact document ID, project ID and activation generation. MessagesPanel exposes navigation only for fully scoped records; legacy/unscoped records remain visible without an unsafe navigation action.
+- SLD, Control and Protection diagnostic activation now shares the project/activation-fenced route boundary. The shell verifies the requested workspace became active before target resolution.
+- This supersedes the earlier WB-144 PARTIAL facility notes above: common workbench interaction source is COMPLETE; GUI, keyboard-only, screen-reader, focus/announcement and engineer-journey acceptance remain pending. WB-145 Studies/transient/Reports source gaps and broader AUX-UI-01 file-picker lifecycle audit remain separate.
+- Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
