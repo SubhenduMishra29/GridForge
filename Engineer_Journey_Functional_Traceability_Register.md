@@ -4517,3 +4517,9 @@ The allocation does not replace the existing journey order or mark any journey a
 - The inspected Application, StudyCaseController and StudyCasesPanelWidget paths do not expose a Study Case deletion operation.
 - **Journey status: PARTIALLY IMPLEMENTED; SAVE/CLOSE/REOPEN AND DELETE NOT IMPLEMENTED IN THE INSPECTED PATH; ACCEPTANCE PENDING.** Complete versioned project persistence through the existing project lifecycle, preserve typed case identity/provenance, define clone/fork and dirty/revision behavior, add scoped deletion, then verify create/edit/delete/save/close/reopen/run and stale-revision journeys.
 - Source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or persistence round-trip checks were run.
+
+
+2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
+- Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
+- The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
+- TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
