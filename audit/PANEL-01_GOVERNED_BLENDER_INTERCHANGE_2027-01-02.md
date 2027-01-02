@@ -38,3 +38,9 @@ Added optional package `plugins/blender_panel`:
 ## Verification
 
 Source fetch-back only. No tests, imports, compilation, lint/type checks, CI/workflows, Blender execution, GUI, geometry validation, physical collision/clearance, project persistence, CAD interoperability or engineering acceptance checks were run. The importer is source-provided, not Blender-runtime verified.
+
+
+## Integration hardening
+
+- The package writer rejects a symbolic-link `assets` directory, resolves the assets directory and verifies it remains under the selected output directory, rejects symbolic-link asset targets, and rejects symbolic-link manifest/importer staging paths before writing.
+- This is a source-level path-containment hardening only. It is not a substitute for Blender runtime, filesystem adversarial, geometry, persistence or engineering acceptance; no such checks were run.
