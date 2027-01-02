@@ -3592,13 +3592,42 @@ def _build_application_impl(
         document_activator=_activate_diagnostic_document,
     )
 
-    def _focus_library_diagnostic_target(identity: object, domain: str) -> bool | tuple[str, str]:
-        """Navigate from Libraries to the canonical SLD target before selection."""
-        _activate_workspace(SLD_WORKSPACE_ID, "sld")
-        return _focus_draft_diagnostic_target(identity, domain)
+    def _append_scoped_targeted_diagnostic(message: str, identity: object, domain: str) -> None:
+        """Attach the current SLD document and project activation to a targeted diagnostic."""
+        lifecycle = project_workspace_adapter.project_lifecycle
+        context = lifecycle.context
+        document = project_workspace_adapter.documents.active_document
+        project_id = getattr(context, "project_id", None)
+        generation = lifecycle.activation_generation
+        if (
+            lifecycle.state == "ACTIVE"
+            and isinstance(document, SLDDocument)
+            and isinstance(project_id, str)
+            and project_id.strip()
+            and document.project_id == project_id
+            and isinstance(generation, int)
+            and not isinstance(generation, bool)
+            and generation >= 1
+        ):
+            messages_panel.append_targeted_diagnostic(
+                message,
+                identity,
+                domain,
+                document_id=document.document_id,
+                project_id=project_id,
+                activation_generation=generation,
+            )
+            return
+        # Keep the diagnostic visible when there is no trustworthy active SLD
+        # scope, but do not manufacture a navigation target.
+        messages_panel.append_targeted_diagnostic(message, identity, domain)
 
-     _connect_owned_ui_signal(resources, controller.targeted_diagnostic_reported, messages_panel.append_targeted_diagnostic)
-     workspace_controller.activate_default()
+    _connect_owned_ui_signal(
+        resources,
+        controller.targeted_diagnostic_reported,
+        _append_scoped_targeted_diagnostic,
+    )
+    workspace_controller.activate_default()
     _refresh_action_presentations(engineering_context.current)
     # Initial workspace activation may not publish a ProjectWorkspaceChanged
     # event; explicitly synchronize the annotation inspector after binding.
