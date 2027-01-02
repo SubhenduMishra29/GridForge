@@ -1323,3 +1323,14 @@ The authoritative #2022 continuation branch is `balance/engineering-workbench-co
 - This closes the source-level explicit TCC→SLD navigation gap only. Active-workspace rendering/selection behavior, multi-document edge cases, project-switch behavior and engineer GUI acceptance remain pending.
 
 **Verification:** source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
+
+
+## WB-140 — family-aware TCC integration (2027-01-02)
+- Reconciled the unique family-aware device configuration UI contribution previously isolated in PR #2260 with WB-139 TCC↔SLD selection synchronization on the refreshed #2022 head.
+- Exact associated overcurrent relay remains available. Breaker and Trip Unit are exposed only for an explicit Breaker action target with trip/open action; Fuse only for an explicit Fuse target with trip/open/blow; Motor Protection only for an explicit Motor target with stop/trip.
+- Device configuration discovery and draft creation are scoped to exact project, equipment identity, TCC family and Protection-element identity. Existing TCC provider registry, provider-declared input schemas, Application command lifecycle and commissioning association validator remain authoritative; no duplicate provider/configuration lifecycle is added.
+- Recloser and Transformer Protection remain fail-closed until exact canonical Core action-target contracts and supported provider/engineering behavior exist.
+- WB-139 TCC→SLD explicit navigation remains present in the combined panel; it resolves exact action-target identity and uses the shared SelectionManager. SLD→TCC selection remains unchanged.
+- The existing provider selector is specifically the relay-characteristic provider selector and remains filtered to registered, available providers declaring overcurrent-relay support. Device-family draft providers are discovered from provider-declared schemas in the same registry. This does not claim device-family characteristic plotting or expanded provider execution for Recloser/Transformer.
+
+**Verification:** source fetch-back and commit comparison only. No tests, imports, compilation, lint/type checks, CI, startup, runtime, GUI, save/reopen, numerical or engineering acceptance checks performed. The full active-workspace, commissioning and engineer journey remain pending.
