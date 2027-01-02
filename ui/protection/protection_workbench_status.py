@@ -518,6 +518,11 @@ class ProtectionStatusPanel(QGroupBox):
         self._selection_bound = False
         self._disposed = False
         self._summary = QLabel("Protection status has not been refreshed.", self)
+        self._summary.setAccessibleName("Protection workbench status")
+        self._summary.setAccessibleDescription(
+            "Persistent summary of the active project's Protection configuration, relay decisions, trip requests and selection. Technical failures are available in the tooltip."
+        )
+        self._summary.setProperty("statusRole", "protection")
         self._summary.setWordWrap(True)
         self._zoom = QLabel("Canvas zoom: 100%", self)
         self._zoom.setObjectName("ProtectionCanvasZoom")
@@ -602,7 +607,10 @@ class ProtectionStatusPanel(QGroupBox):
             self._summary.setText(summary)
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
-                self._summary.setText(f"Protection status unavailable: {type(exc).__name__}: {exc}")
+                self._summary.setText(
+                    "Protection status is temporarily unavailable. Review Messages/diagnostics for the technical cause."
+                )
+                self._summary.setToolTip(f"{type(exc).__name__}: {exc}")
 
 
 __all__ = ["ProtectionDiagnosticsPanel", "ProtectionStatusPanel"]
