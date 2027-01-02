@@ -429,10 +429,17 @@ Source findings recorded. No production source changed. No tests, imports, compi
 
 ## WB-147 — TCC tolerance report action (2027-01-02)
 - Application can publish a durable immutable TCC coordination report from an exact Protection Study-bound snapshot. Provider operating bands and source evidence are retained; absent bands remain explicitly not provided.
-- The TCC panel does not yet expose the explicit report-save action and the Application TCC calculation service is not composed on this branch; do not claim the engineer journey is complete. Keyboard/screen-reader and save/reopen acceptance remain pending.
+- Superseded: TCC calculation service composition was already present in `core/application/bootstrap.py`; the missing interaction was the explicit report-catalog publication action. WB-147 adds that action. Keyboard/screen-reader and save/reopen acceptance remain pending.
 
 
 2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
 - Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
 - The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
 - TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
+
+
+2027-01-02 | WB-147 TCC service-composition and engineer save-action correction
+- **Supersedes the earlier WB-147 source-fetch-back correction:** `core/application/bootstrap.py` already composes `TCCDeviceConfigurationService`, `TCCCalculationApplicationService`, `TCCCoordinationApplicationService`, the Application-owned TCC provider registry, Breaker timing evidence service, command handlers, project activation/deactivation, and project package save/restore. The earlier statement that TCC calculation service composition was absent was incorrect.
+- Added an accessible Protection Coordination action, **Save commissioned TCC report to Engineering Reports**. It publishes only the exact current, completed, evidence-eligible Protection Study-bound commissioned snapshots already calculated and displayed by the panel, through `Application.build_tcc_coordination_report`; it refuses stale project scopes and reports per-study publication failures.
+- Publication enters the existing immutable Application report catalog. Project save persists catalog documents through the existing project package lifecycle; the UI explicitly instructs the engineer to save the project after publication. No parallel TCC store was introduced.
+- **Remaining:** project save/close/reopen and report package/serialization acceptance; keyboard/screen-reader and full engineer journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
