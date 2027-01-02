@@ -1435,3 +1435,6 @@ Architecture/product scope reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_
 
 
 | PRO-014 | Protection report Zone and Breaker interrupting-duty evidence | Application Protection configuration snapshot + immutable report projection | Protection Engineering Reports | IMPLEMENTED IN SOURCE; REPORT/ENGINEERING ACCEPTANCE PENDING | Explicit project/activation-scoped zone membership, feeder-root endpoint, CT sequence, ANSI 67, CTI and Study-derived exact-terminal Breaker duty evidence | Verify current-vs-cycle provenance, report serialization/export and stale topology visibility. | Source fetch-back only; no tests/runtime/GUI/numerical/engineering acceptance. | WB-146 / #2022 |
+
+
+| PRO-015 | TCC provider tolerance evidence report persistence | Application TCC coordination snapshot + immutable EngineeringReportDocument | Protection Engineering Reports | PARTIAL — REPORT PERSISTENCE API IMPLEMENTED; PROVIDER SERVICE/EXPLICIT UI SAVE PENDING | Exact Study-bound provider curves, operating bands, source evidence, nominal/tolerance grades and commissioned Breaker timing evidence | Verify service composition, explicit save action, report package inclusion and project save/reopen. | Source fetch-back only; no tests/runtime/GUI/numerical/engineering acceptance. | WB-147 / #2022 |
