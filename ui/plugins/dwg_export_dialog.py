@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from plugins.dwg_export.drawing_plan import DrawingDocumentMetadata
+from plugins.dwg_export.service import ExportResult
 from ui.core.qt import (
     QComboBox,
     QDialog,
@@ -23,6 +24,7 @@ from ui.core.qt import (
     QPushButton,
     QVBoxLayout,
     QWidget,
+    Qt,
 )
 
 
@@ -74,7 +76,10 @@ class DWGExportDialog(QDialog):
             raise TypeError("on_export must be callable")
         self._application = application
         self._on_export = on_export
+        self._export_results: tuple[ExportResult, ...] = ()
         self.setWindowTitle("New CAD / DWG Export")
+        self.setAccessibleName("New CAD and DWG export")
+        self.setAccessibleDescription("Prepare one project-scoped SLD or Control DWG drawing. Publication is not an approval action; issue status is limited to Preliminary or For Review.")
         self.setMinimumWidth(620)
 
         lifecycle = getattr(application, "project_lifecycle", None)
@@ -137,9 +142,35 @@ class DWGExportDialog(QDialog):
             "Export publication is not an approval action. Only Preliminary and For Review are available.",
             self,
         )
+        self._status_label.setObjectName("DWGExportStatus")
+        self._status_label.setAccessibleName("DWG export status")
+        self._status_label.setAccessibleDescription("Reports validation, publication success or recoverable export failure. Technical details are available in the status details.")
+        self._status_label.setProperty("role", "status")
         self._status_label.setWordWrap(True)
         self._export = QPushButton("Prepare and Export DWG", self)
         self._cancel = QPushButton("Cancel", self)
+        controls = (
+            (self._project, "Active project name", "Read-only name of the project that owns this export."),
+            (self._project_id, "Active project identity", "Read-only canonical project identity; export is refused if the active project changes."),
+            (self._drawing_type, "Drawing type", "Choose exactly one SLD or Control drawing."),
+            (self._number, "Controlled drawing number", "Required drawing number for the Drawing Register."),
+            (self._title, "Drawing title", "Required title for the controlled drawing."),
+            (self._discipline, "Drawing discipline", "Discipline recorded in the drawing metadata."),
+            (self._revision, "Drawing revision", "Revision recorded in the drawing metadata."),
+            (self._status, "Drawing issue status", "Select Preliminary or For Review; this does not approve the drawing."),
+            (self._sheet, "Drawing sheet size", "Select the output sheet size."),
+            (self._scale, "Drawing scale", "Enter the drawing scale notation."),
+            (self._profile, "CAD symbol convention", "Select the reviewed ANSI/IEEE or IEC 60617 symbol convention."),
+            (self._directory, "DWG output folder", "Existing destination folder. No files are overwritten."),
+            (self._browse, "Browse for DWG output folder", "Choose an existing destination folder."),
+            (self._stem, "DWG file name prefix", "Prefix used for the generated DWG file."),
+            (self._cancel, "Cancel DWG export", "Close without starting an export."),
+            (self._export, "Prepare and export DWG", "Validate the project scope and metadata, then publish the requested DWG and Drawing Register record."),
+        )
+        for control, name, description in controls:
+            control.setAccessibleName(name)
+            control.setAccessibleDescription(description)
+            control.setFocusPolicy(Qt.StrongFocus)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         buttons.addWidget(self._cancel)
@@ -153,6 +184,19 @@ class DWGExportDialog(QDialog):
         self._export.clicked.connect(self._submit)
         self._cancel.clicked.connect(self.reject)
         self._export.setEnabled(bool(project_id))
+        focus_order = (
+            self._project, self._project_id, self._drawing_type, self._number,
+            self._title, self._discipline, self._revision, self._status,
+            self._sheet, self._scale, self._profile, self._directory,
+            self._browse, self._stem, self._cancel, self._export,
+        )
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
+
+    @property
+    def export_results(self) -> tuple[ExportResult, ...]:
+        """Return exact published results only after the handler confirms them."""
+        return self._export_results
 
     def _choose_directory(self) -> None:
         selected = QFileDialog.getExistingDirectory(
@@ -182,16 +226,43 @@ class DWGExportDialog(QDialog):
                 sheet_size=str(self._sheet.currentData()),
                 scale=self._scale.text(),
             )
+            directory_text = self._directory.text().strip()
+            if not directory_text:
+                raise ValueError("Choose an existing DWG output folder before exporting.")
+            output_directory = Path(directory_text)
+            if not output_directory.is_dir():
+                raise ValueError("The selected DWG output folder does not exist or is not a directory.")
             request = DWGExportRequest(
                 drawing_types=(str(self._drawing_type.currentData()),),
                 symbol_profile=str(self._profile.currentData()),
-                output_directory=Path(self._directory.text().strip()),
+                output_directory=output_directory,
                 file_stem=self._stem.text(),
                 document_metadata=metadata,
             )
-            self._on_export(request)
+            results = self._on_export(request)
+            if (
+                not isinstance(results, tuple)
+                or len(results) != len(request.drawing_types)
+                or not all(isinstance(result, ExportResult) for result in results)
+            ):
+                raise RuntimeError("The export handler did not return the exact published drawing result set.")
+            expected_directory = output_directory.resolve()
+            for result in results:
+                if (
+                    result.format.lower().lstrip(".") != "dwg"
+                    or result.destination.parent.resolve() != expected_directory
+                    or result.project_id != project_id
+                    or result.document_metadata != metadata
+                ):
+                    raise RuntimeError("The export handler returned a result outside the requested project, destination or drawing metadata.")
+            self._export_results = results
+            destinations = ", ".join(str(result.destination) for result in results)
+            self._status_label.setText(f"DWG published and registered: {destinations}")
+            self._status_label.setToolTip("")
         except Exception as exc:
-            QMessageBox.warning(self, "DWG export not started", str(exc))
+            self._status_label.setText("DWG export was not completed. Correct the input or configuration and retry.")
+            self._status_label.setToolTip(f"{type(exc).__name__}: {exc}")
+            self._export_results = ()
             return
         self.accept()
 
