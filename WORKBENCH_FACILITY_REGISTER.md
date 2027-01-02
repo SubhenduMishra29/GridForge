@@ -1408,3 +1408,8 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Global transient status messages now default to a 5-second lifetime; persistent display must be requested explicitly.
 - Shared workbench remains **PARTIAL**. Status ownership/priority arbitration, remaining auxiliary surfaces, diagnostic routing, keyboard-only/screen-reader and GUI acceptance are still open.
 - Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/accessibility acceptance.
+
+### WB-144 follow-through — Instrumentation and transient results
+- Instrumentation schedule export now exposes accessible status/action metadata and non-modal success/failure feedback while preserving atomic publication and no-overwrite semantics.
+- Transient playback operation/timer failures now stop safely and retain actionable status plus technical detail without discarding the selected result.
+- Shared workbench remains PARTIAL; report lifecycle, diagnostic routing, message arbitration and GUI/accessibility acceptance remain outstanding. Source fetch-back only.
