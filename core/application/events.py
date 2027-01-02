@@ -534,6 +534,11 @@ class StudyCaseUpdated(_OperationEvent):
     _EVENT_TYPE = "study.case_updated"
 
 
+class StudyCaseDeleted(_OperationEvent):
+    """A Study Case definition was deleted while execution history was retained."""
+    _EVENT_TYPE = "study.case_deleted"
+
+
 class StudyQueued(_OperationEvent):
     _EVENT_TYPE = "study.queued"
 
@@ -582,7 +587,7 @@ __all__ = [
     "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "AcquisitionProfileChanged", "TemperatureInstrumentInventoryChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
-    "StudyCaseCreated", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
+    "StudyCaseCreated", "StudyCaseUpdated", "StudyCaseDeleted", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
     "ControlComponentCreated", "ControlComponentUpdated", "ControlComponentRemoved",
     "ControlConnectionCreated", "ControlConnectionRemoved", "ControlDependencyCreated", "ControlDependencyRemoved",
     "ControlProgramChanged", "ControlStateChanged", "ControlExecutionStarted", "ControlExecutionCompleted",
