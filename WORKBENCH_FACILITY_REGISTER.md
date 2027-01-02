@@ -1633,3 +1633,13 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - Comparison results retain same-activation flags, explicit cross-generation scope and provenance diagnostics; original archive identity is never rebound.
 - **WB-145 remains PARTIAL.** Comparison report-catalog lineage, managed progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/archive mutation/save-reopen/numerical/accessibility checks.
 - Audit: `audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md`.
+
+## 2027-01-02 — WB-145 engineering report print and PDF source implementation
+
+- Added `ui/reporting/engineering_report_renderer.py` as the single UI presentation adapter for immutable report documents and compatible four-discipline packages.
+- Renderer escapes text, rejects non-finite values, preserves metadata/provenance/section states/diagnostics/records and uses Qt QTextDocument A4 multipage pagination.
+- Reports now exposes accessible Export Selected as PDF and Print Selected Report actions. One document is rendered directly; multi-document selections require Application typed package readiness and are exported/printed as the canonical package.
+- ControlSurfaceHost revalidates through Application, writes PDF to a same-directory staging file, requires non-empty output and atomically publishes. Native printing uses QPrintDialog and the same report projection. Cancellation is distinct from success.
+- No calculation, evidence rebinding, report schema change or parallel catalog was introduced.
+- **Status: WB-145 remains PARTIAL.** Remaining source scope: exact Breaker-current/Zone/TCC evidence presentation where absent, and a real managed progress/cancellation contract if operations are made asynchronous. PDF/print and engineering acceptance pending.
+- Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. No tests/imports/compilation/CI/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks were run.
