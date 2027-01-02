@@ -2860,11 +2860,11 @@ def create_application(
             raise RuntimeError("Study Case snapshot contains duplicate identities.")
         return ordered
 
-    lifecycle.configure_study_case_snapshot_provider(study_case_snapshot_for_project)
     application.attach_project_lifecycle(
         lifecycle,
         measurement_activation_managed_by_project_state=True,
     )
+    lifecycle.configure_study_case_snapshot_provider(study_case_snapshot_for_project)
     # Drawing Register commands are rebuilt with each candidate CommandManager;
     # ProjectLifecycleService remains the sole project-state and persistence owner.
     application.register_extension_handler_factory(
