@@ -98,6 +98,10 @@ class TransformerProfileCollection:
             raise TypeError("network must be the active Core Network.")
         transformer = network.get_by_identity(profile.transformer_id)
         validate_transformer_profile_windings(profile, transformer)
+        if expected_revision is not None and (
+            isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1
+        ):
+            raise ValueError("expected_revision must be a positive integer or None.")
         current = self.get(profile.transformer_id)
         if (current.revision if current is not None else None) != expected_revision:
             raise RuntimeError("Transformer profile changed since command preparation.")
@@ -164,6 +168,10 @@ class PutTransformerProfileCommand(Command):
                  project_id: str, activation_generation: int):
         if not isinstance(profile, TransformerProfile):
             raise TypeError("profile must be a TransformerProfile.")
+        if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
+            raise ValueError("project_id must be canonical non-empty text.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
         super().__init__(command_type=PUT_TRANSFORMER_PROFILE, payload={
             "profile": profile, "expected_revision": expected_revision,
             "project_id": project_id, "activation_generation": activation_generation,
@@ -175,6 +183,12 @@ class RemoveTransformerProfileCommand(Command):
                  project_id: str, activation_generation: int):
         if not isinstance(transformer_id, str) or not transformer_id or transformer_id != transformer_id.strip():
             raise ValueError("transformer_id must be canonical non-empty text.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 1:
+            raise ValueError("expected_revision must be a positive integer.")
+        if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
+            raise ValueError("project_id must be canonical non-empty text.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
         super().__init__(command_type=REMOVE_TRANSFORMER_PROFILE, payload={
             "transformer_id": transformer_id, "expected_revision": expected_revision,
             "project_id": project_id, "activation_generation": activation_generation,
@@ -223,6 +237,15 @@ class TransformerProfileCommandHandlers:
             payload["profile"], expected_revision=payload["expected_revision"],
             activation_generation=lifecycle.activation_generation, network=lifecycle.network)
         self._replace(replacement, transaction)
+        record = replacement.get(payload["profile"].transformer_id)
+        from .events import TransformerProfileChanged
+        app.event_bus.publish(TransformerProfileChanged(
+            operation="put", transformer_id=record.profile.transformer_id,
+            profile_revision=record.revision, project_id=record.project_id,
+            activation_generation=record.activation_generation,
+            correlation_id=getattr(command, "correlation_id", None),
+            causation_id=getattr(command, "causation_id", None),
+        ))
         from .results import ApplicationResult
         return ApplicationResult.success_result(message="Transformer profile revision committed.",
             metadata={"transformer_id": payload["profile"].transformer_id,
@@ -234,10 +257,19 @@ class TransformerProfileCommandHandlers:
         lifecycle = app.project_lifecycle
         if lifecycle.context is None or payload["project_id"] != lifecycle.context.project_id or payload["activation_generation"] != lifecycle.activation_generation:
             raise RuntimeError("Transformer profile command belongs to a stale project activation.")
+        current = app._transformer_profile_collection.get(payload["transformer_id"])
         replacement = app._transformer_profile_collection.remove(
             payload["transformer_id"], expected_revision=payload["expected_revision"],
             activation_generation=lifecycle.activation_generation)
         self._replace(replacement, transaction)
+        from .events import TransformerProfileChanged
+        app.event_bus.publish(TransformerProfileChanged(
+            operation="remove", transformer_id=payload["transformer_id"],
+            profile_revision=current.revision, project_id=current.project_id,
+            activation_generation=current.activation_generation,
+            correlation_id=getattr(command, "correlation_id", None),
+            causation_id=getattr(command, "causation_id", None),
+        ))
         from .results import ApplicationResult
         return ApplicationResult.success_result(message="Transformer profile removed.",
             metadata={"transformer_id": payload["transformer_id"]})
