@@ -1278,3 +1278,21 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 - This was a tree-preserving ancestry merge: the #2022 tree was retained unchanged. The richer A3.19 projection audit (equipment-local display index separate from physical terminal-block numbering, canonical endpoint identity) and the branch's TCC settings dialog remain present. The latter was deliberately retained because #2022 already includes its consuming Protection UI integration; main's final commit had removed the dialog.
 - Fetch-back compare now reports 3,056 ahead / **0 behind** `main`, with merge base equal to main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. The previous three-commits-behind note is superseded.
 - PR #2022 remains open/Draft and GitHub still reports `mergeable=false`; zero ancestry lag does not mean this 492-file, 3,056-commit continuation is ready to merge or accepted. Further scope/staleness review remains necessary.
+
+## 2027-01-02 — #2022 current implementation and acceptance correction
+
+This addendum supersedes the stale #1696-era baseline and the earlier #2022 ancestry snapshot recorded below. Current canonical branch: `balance/engineering-workbench-continuation-2026-12-25`; current #2022 head: `c1455e6ff9a46085ea70969fc74ac0bbb2f9fa74`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. Live compare: 3,069 ahead / 0 behind; PR: open, Draft, not merged, GitHub `mergeable=true`; changed files: 493. Mergeability is not source or engineering acceptance.
+
+**Source corrections in this checkpoint**
+- Protection Zone create/update/delete now advance `protection_configuration_revision`; duplicate Protection Zone entries were removed from Application runtime-recomposition command membership. The semantic event path already included all three commands.
+- RTD and Thermocouple now have typed Application delete intents, canonical service/handler routing, transactional exact-object undo, and a shared equipment-delete capability. Deletion is rejected when active temperature instrument, MeasurementChannel terminal, cable-core, panel-wire, physical-hop or signal-endpoint references remain.
+- These corrections close specific source gaps only. They do not establish full SLD/Instrumentation/Control journey acceptance.
+
+**Current status distinctions**
+- SLD: Core equipment/terminal identities, insertion, route/reconnection, typed deletion, earth/neutral contracts and presentation lifecycle are source-present. RTD/Thermocouple delete path is now source-present. Cross-workspace terminal projection, all-family lifecycle coverage and save/reopen/undo/redo engineer journeys remain open.
+- Control/FBD: Core command and FBD engineering document lifecycle are source-present; layout is a separate project-owned aggregate with transactional position updates. Save/reopen, clone/fork geometry, consumer-binding and GUI/accessibility acceptance remain open.
+- Instrumentation: physical wiring, MeasurementChannel binding, acquisition health and temperature commissioning record/provider/UI foundations are source-present. Transformer monitoring provider lifecycle/persisted profile and RTD commissioning integration remain incomplete.
+- Protection: TCC and Protection Zone source foundations are present. Zone mutations now participate in configuration revision invalidation. Remaining device-family providers, exact association/physical reachability, focused tests, persistence and engineer acceptance remain open.
+- Studies: WB-129 GGOV1 exact factory, Power Flow equilibrium, unified DAE stage and accepted-step feedback are source-implemented. Numerical, rollback and OEM/plant acceptance remain open.
+
+**Verification boundary:** source fetch-back and static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/field acceptance was performed. No facility is newly marked accepted.
