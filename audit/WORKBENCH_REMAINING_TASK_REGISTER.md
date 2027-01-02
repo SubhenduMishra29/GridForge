@@ -5509,3 +5509,14 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Still OPEN:** consumer dependency invalidation/refresh on channel/profile/commissioning/source-terminal lifecycle changes; full temperature signal endpoint and physical route coverage; project-switch/reopen, undo/redo and end-to-end Control/Protection journey acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks performed.
 
 **Next:** WB-142 transformer monitoring lifecycle, preserving separate canonical Core transformer identity, MeasurementChannel ownership and Application telemetry/commissioning orchestration.
+
+## 2027-01-02 — A3.27 temperature commissioning command contract repair
+
+- [x] Reconcile the #2022 Application/service imports with the canonical temperature command module.
+- [x] Add the missing typed APPEND_TEMPERATURE_COMMISSIONING_RECORD command and immutable payload contract (expected inventory identity, commissioning record, project ID and activation generation).
+- [x] Keep the append command non-reversible; committed approval/revocation history is never erased or replayed by generic undo/redo. Transaction rollback remains owned by TemperatureInstrumentService before commit.
+- [x] Export the command constant and type consumed by Application and TemperatureInstrumentService.
+- [x] Preserve the existing trusted-provider attestation, append-only inventory history, evidence fingerprint and A3.26 fail-closed qualification path; no parallel commissioning authority introduced.
+- [ ] Fetch-back review of all dependent Application/bootstrap/command/service paths and complete static source consistency review.
+- [ ] Execute authorized import, command lifecycle, persistence, undo/redo, project-switch and Control qualification tests; runtime/GUI/engineer acceptance remains separate.
+- **Verification:** source write completed; fetch-back and PR comparison pending. No tests, imports, compilation, CI, runtime or GUI checks run.
