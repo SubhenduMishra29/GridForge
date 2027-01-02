@@ -5523,3 +5523,5 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Still OPEN / not implemented:** transformer profile persistence/revision, catalogue authoring, sensor installation/binding UI, adapter registration/health lifecycle, channel provisioning/update/removal and dependent consumer invalidation, full monitoring UI/reporting. Core MeasurementChannel rejects Boolean raw values; digital Boolean transformer points require a deliberate Core measurement-domain contract change and are not coerced. Save/reopen, project-switch, rollback, GUI and engineering acceptance pending.
 
 **Next:** complete transformer profile/catalogue and source-installation lifecycle through Application-owned commands/read models, then adapter health and qualified MeasurementChannel provisioning.
+
+- WB-142 follow-up: Application publication rejects a snapshot unless its equipment ID resolves to exactly one active Core Transformer in the active Network.
