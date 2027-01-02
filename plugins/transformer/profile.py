@@ -1,10 +1,14 @@
 """Transformer family and construction capability profile."""
 from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
 
 from core.model.transformer import Transformer
+
+
+TRANSFORMER_PROFILE_SCHEMA_VERSION = 1
 
 class TransformerFamily(str, Enum):
     POWER="power"; DISTRIBUTION="distribution"; AUTOTRANSFORMER="autotransformer"
@@ -80,6 +84,95 @@ class TransformerProfile:
         if self.family is TransformerFamily.CONVERTER and not self.converter_interface:
             raise ValueError("Converter family requires a converter interface.")
 
+    def to_mapping(self) -> dict[str, object]:
+        """Return the strict plugin-owned profile persistence representation.
+
+        Project identity and revision lineage belong to the Application
+        aggregate; this mapping contains this equipment profile and its
+        exact Core winding references.
+        """
+        return {
+            "schema": TRANSFORMER_PROFILE_SCHEMA_VERSION,
+            "transformer_id": self.transformer_id,
+            "family": self.family.value,
+            "winding_ids": list(self.winding_ids),
+            "insulation": self.insulation.value,
+            "cooling": self.cooling.value,
+            "rated_frequency_hz": self.rated_frequency_hz,
+            "minimum_frequency_hz": self.minimum_frequency_hz,
+            "maximum_frequency_hz": self.maximum_frequency_hz,
+            "has_on_load_tap_changer": self.has_on_load_tap_changer,
+            "has_off_circuit_tap_changer": self.has_off_circuit_tap_changer,
+            "has_phase_shifting_capability": self.has_phase_shifting_capability,
+            "has_conservator": self.has_conservator,
+            "has_gas_relay": self.has_gas_relay,
+            "has_online_dga": self.has_online_dga,
+            "has_partial_discharge_monitoring": self.has_partial_discharge_monitoring,
+            "has_fiber_optic_hotspot_sensors": self.has_fiber_optic_hotspot_sensors,
+            "converter_interface": self.converter_interface,
+        }
+
+    @classmethod
+    def from_mapping(cls, data: Mapping[str, object]) -> "TransformerProfile":
+        """Restore one profile without coercing malformed or unknown fields."""
+        if not isinstance(data, Mapping):
+            raise TypeError("Transformer profile payload must be a mapping.")
+        expected = {
+            "schema", "transformer_id", "family", "winding_ids", "insulation",
+            "cooling", "rated_frequency_hz", "minimum_frequency_hz",
+            "maximum_frequency_hz", "has_on_load_tap_changer",
+            "has_off_circuit_tap_changer", "has_phase_shifting_capability",
+            "has_conservator", "has_gas_relay", "has_online_dga",
+            "has_partial_discharge_monitoring", "has_fiber_optic_hotspot_sensors",
+            "converter_interface",
+        }
+        if set(data) != expected:
+            raise ValueError("Transformer profile fields are not canonical.")
+        schema = data["schema"]
+        if isinstance(schema, bool) or not isinstance(schema, int):
+            raise TypeError("Transformer profile schema must be an integer.")
+        if schema != TRANSFORMER_PROFILE_SCHEMA_VERSION:
+            raise ValueError(f"Unsupported transformer profile schema: {schema!r}.")
+        winding_ids = data["winding_ids"]
+        if not isinstance(winding_ids, (list, tuple)):
+            raise TypeError("Transformer profile winding_ids must be an array.")
+        boolean_fields = (
+            "has_on_load_tap_changer", "has_off_circuit_tap_changer",
+            "has_phase_shifting_capability", "has_online_dga",
+            "has_partial_discharge_monitoring", "has_fiber_optic_hotspot_sensors",
+        )
+        for field in boolean_fields:
+            if not isinstance(data[field], bool):
+                raise TypeError(f"Transformer profile {field} must be boolean.")
+        for field in ("has_conservator", "has_gas_relay"):
+            if data[field] is not None and not isinstance(data[field], bool):
+                raise TypeError(f"Transformer profile {field} must be boolean or null.")
+        for field in ("rated_frequency_hz", "minimum_frequency_hz", "maximum_frequency_hz"):
+            value = data[field]
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                raise TypeError(f"Transformer profile {field} must be numeric or null.")
+        converter_interface = data["converter_interface"]
+        if converter_interface is not None and not isinstance(converter_interface, str):
+            raise TypeError("Transformer profile converter_interface must be text or null.")
+        return cls(
+            transformer_id=data["transformer_id"],
+            family=TransformerFamily(data["family"]),
+            winding_ids=tuple(winding_ids),
+            insulation=InsulationSystem(data["insulation"]),
+            cooling=CoolingMethod(data["cooling"]),
+            rated_frequency_hz=data["rated_frequency_hz"],
+            minimum_frequency_hz=data["minimum_frequency_hz"],
+            maximum_frequency_hz=data["maximum_frequency_hz"],
+            has_on_load_tap_changer=data["has_on_load_tap_changer"],
+            has_off_circuit_tap_changer=data["has_off_circuit_tap_changer"],
+            has_phase_shifting_capability=data["has_phase_shifting_capability"],
+            has_conservator=data["has_conservator"],
+            has_gas_relay=data["has_gas_relay"],
+            has_online_dga=data["has_online_dga"],
+            has_partial_discharge_monitoring=data["has_partial_discharge_monitoring"],
+            has_fiber_optic_hotspot_sensors=data["has_fiber_optic_hotspot_sensors"],
+            converter_interface=converter_interface,
+        )
     @property
     def winding_count(self) -> int:
         return len(self.winding_ids)
