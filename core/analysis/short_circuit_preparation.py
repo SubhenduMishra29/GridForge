@@ -83,22 +83,28 @@ class ShortCircuitPreparation:
             if should_cancel is not None and bool(should_cancel()):
                 raise InterruptedError("Short-Circuit preparation cancellation requested at a preparation boundary.")
 
-        check_cancelled()
         network = self._network
         if network is None:
             raise RuntimeError("Short Circuit preparation has already been consumed.")
-        if topology_snapshot is None:
+        try:
             check_cancelled()
-            network.rebuild_topology()
-            check_cancelled()
-            topology_snapshot = network.topology_snapshot
             if topology_snapshot is None:
-                raise ValueError("Short Circuit requires a canonical TopologySnapshot.")
-        check_cancelled()
-        canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
-        check_cancelled()
-        captured_topology_revision = network.topology_revision
-        self._topology_snapshot = canonical_snapshot
+                check_cancelled()
+                network.rebuild_topology()
+                check_cancelled()
+                topology_snapshot = network.topology_snapshot
+                if topology_snapshot is None:
+                    raise ValueError("Short Circuit requires a canonical TopologySnapshot.")
+            check_cancelled()
+            canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
+            check_cancelled()
+            captured_topology_revision = network.topology_revision
+            self._topology_snapshot = canonical_snapshot
+        except BaseException:
+            self._network = None
+            self._sequence_network = None
+            self._topology_snapshot = None
+            raise
         try:
             captured_model_signature = self._capture_network_model_signature(
                 network,
