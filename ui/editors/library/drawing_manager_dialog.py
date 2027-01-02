@@ -38,6 +38,7 @@ class DrawingManagerDialog(QDialog):
         *,
         source_document_navigation_handler: Any | None = None,
         export_handler: Any | None = None,
+        readiness_handler: Any | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -47,9 +48,12 @@ class DrawingManagerDialog(QDialog):
             raise TypeError("source_document_navigation_handler must be callable or None.")
         if export_handler is not None and not callable(export_handler):
             raise TypeError("export_handler must be callable or None.")
+        if readiness_handler is not None and not callable(readiness_handler):
+            raise TypeError("readiness_handler must be callable or None.")
         self._application = application
         self._source_document_navigation_handler = source_document_navigation_handler
         self._export_handler = export_handler
+        self._readiness_handler = readiness_handler
         self._project_scope = self._current_project_scope()
         self._entries: dict[str, Any] = {}
 
@@ -89,6 +93,10 @@ class DrawingManagerDialog(QDialog):
         self._export_button.setEnabled(callable(self._export_handler) and self._project_scope[0] is not None)
         self._recover_button = QPushButton("Recover DWG Export…", self)
         self._recover_button.setEnabled(self._project_scope[0] is not None)
+        self._readiness_button = QPushButton("DWG Readiness…", self)
+        self._readiness_button.setToolTip(
+            "Inspect configured ODA, symbol catalogue, coordinate transforms and Control mapping without running an export."
+        )
         self._recover_button.setToolTip(
             "Inspect interrupted DWG publication journals and explicitly complete or roll back a verified export."
         )
@@ -102,8 +110,8 @@ class DrawingManagerDialog(QDialog):
         self._remove_button = QPushButton("Remove Record…", self)
         self._close_button = QPushButton("Close", self)
         for button in (
-            self._export_button, self._recover_button, self._refresh_button,
-            self._open_source_button, self._remove_button,
+            self._export_button, self._recover_button, self._readiness_button,
+            self._refresh_button, self._open_source_button, self._remove_button,
         ):
             actions.addWidget(button)
         actions.addStretch(1)
@@ -118,6 +126,7 @@ class DrawingManagerDialog(QDialog):
         self._table.itemSelectionChanged.connect(self._show_selected_details)
         self._export_button.clicked.connect(self.start_export)
         self._recover_button.clicked.connect(self.recover_exports)
+        self._readiness_button.clicked.connect(self.show_dwg_readiness)
         self._refresh_button.clicked.connect(self.refresh)
         self._open_source_button.clicked.connect(self.open_selected_source)
         self._remove_button.clicked.connect(self.remove_selected)
@@ -157,6 +166,7 @@ class DrawingManagerDialog(QDialog):
         self._remove_button.setEnabled(False)
         self._export_button.setEnabled(False)
         self._recover_button.setEnabled(False)
+        self._readiness_button.setEnabled(False)
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
 
@@ -185,6 +195,7 @@ class DrawingManagerDialog(QDialog):
         )
         self._export_button.setEnabled(callable(self._export_handler))
         self._recover_button.setEnabled(True)
+        self._readiness_button.setEnabled(True)
         self._populate()
 
     def _populate(self, _query: str = "") -> None:
@@ -272,6 +283,29 @@ class DrawingManagerDialog(QDialog):
             and callable(self._source_document_navigation_handler)
         )
         self._remove_button.setEnabled(entry.status not in _GOVERNED_STATUSES)
+
+    def show_dwg_readiness(self) -> None:
+        """Show a non-mutating report of explicit production DWG host inputs."""
+        if not callable(self._readiness_handler):
+            self._status.setText("DWG readiness details are unavailable from this host composition.")
+            return
+        try:
+            readiness = self._readiness_handler()
+            blockers = tuple(getattr(readiness, "blockers", ()))
+            if any(not isinstance(item, str) or not item for item in blockers):
+                raise TypeError("DWG readiness provider returned invalid blocker identifiers.")
+            state = "Configured inputs present" if bool(getattr(readiness, "ready", False)) else "Configuration incomplete"
+            lines = [state]
+            if blockers:
+                lines.append("")
+                lines.append("Outstanding requirements:")
+                lines.extend(f"• {item}" for item in blockers)
+            else:
+                lines.extend(("", "This is a configuration-presence report only. It does not execute ODA or validate CAD interoperability."))
+            QMessageBox.information(self, "DWG Export Readiness", "\\n".join(lines))
+            self._status.setText(state + (f" — {len(blockers)} blocker(s)." if blockers else "."))
+        except Exception as exc:
+            self._report_action_error("Could not inspect DWG readiness", exc)
 
     def start_export(self) -> None:
         """Open the metadata form only when a configured export workflow is injected."""
