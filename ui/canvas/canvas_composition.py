@@ -875,7 +875,7 @@ class CanvasComposition:
     def _clear_project_state(self, *, clear_sld_graphics: bool) -> None:
         if self._dispose_requested or self._disposed:
             return
-        failures: list[tuple[str, BaseException]] =
+        failures: list[tuple[str, BaseException]] = []
         tool_manager = getattr(self.interaction_manager, "tool_manager", None)
         cancel = getattr(tool_manager, "cancel", None)
         if callable(cancel):
