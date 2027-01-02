@@ -1351,3 +1351,21 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Active project/activation scope is checked around the read and selection; unavailable or ambiguous configuration fails closed.
 - Canonical WB-140 remains A3.20 Instrumentation authoring. PR #2267's WB-140 family-routing label is a duplicate/misassignment and is not adopted. This TCC→SLD source increment belongs to WB-139 Protection closeout.
 - PR #2267 remains OPEN / DRAFT / UNMERGED. Source-only; no runtime or GUI acceptance.
+
+
+## 2027-01-02 — A3.20 / WB-140 temperature channel and acquisition-profile authoring
+
+- Added an Instrumentation-workspace authoring path over existing Core RTD/Thermocouple equipment and exact terminal roles. It does not instantiate sensors, terminals, physical wiring or SLD objects.
+- Authoring captures the logical temperature MeasurementChannel, exact producer/source/terminal, trusted timestamp domain, freshness, scale/polarity/nominal value and explicit adapter identity.
+- RTD profiles capture the Core wiring configuration, nominal resistance, Callendar–Van Dusen A/B/C coefficients, lead-resistance correction and operating range. Thermocouple profiles capture the exact Core type, forward/inverse polynomial coefficient sets and range. Optional versioned calibration is explicit.
+- The UI dispatches the existing atomic `CreateTemperatureMeasurementChannelCommand`; the Application transaction owns both MeasurementChannel creation and acquisition-profile registry update/rollback. Hardware adapter registration and trusted sample ingress remain separate.
+- Status: **SOURCE IMPLEMENTED — CREATE PATH; ACCEPTANCE PENDING.** Existing profile edit/removal, dependency invalidation and driver registration remain open. No tests/imports/compilation/CI/runtime/GUI/numerical checks were performed.
+
+## 2027-01-02 — contribution recheck and duplicate-source disposition
+
+- #2226 staging: transformer measurement-binding/profile/RTD/telemetry plugin files and Study Cases panel are byte-identical to canonical #2022. Older TCC/dynamics files differ from the newer canonical source and were not copied.
+- #2256 WB-136: canonical source already contains the reviewed feeder-root, exact Breaker-current/Study-duty, scenario-derived ANSI 67 evidence and native Protection Zone authoring foundations. Older overlapping branch was not copied wholesale; acceptance remains pending.
+- #2257 WB-129: canonical source already bounds accepted GGOV1 delay history while retaining the predecessor needed for exact interpolation at the next step's cutoff.
+- #2258/#2259: typed Protection Zone feeder-root and short-circuit topology snapshot source already exists in #2022.
+- #2218 remains a tests-only candidate and was not imported. #2247 documentation-only work was not included in this source-only implementation tranche.
+- No PR merge or closure performed; contribution branches and histories remain preserved.
