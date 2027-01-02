@@ -2298,7 +2298,11 @@ def _build_application_impl(
         if workspace_controller.active_workspace_id is None:
             return
         workspace_controller.reset()
-        window.statusBar().showMessage("Active workspace layout restored to defaults.", 5000)
+        status_plugin.set_message(
+            "Active workspace layout restored to defaults.",
+            owner="workspace.layout.reset",
+            priority=1,
+        )
 
     def _rotate_sld_selection(rotation_degrees: float) -> bool:
         """Rotate only a complete, preflighted active SLD selection."""
@@ -2930,14 +2934,16 @@ def _build_application_impl(
     workspace_sync_retry_delays_ms = (250, 1000, 3000)
 
     def _publish_workspace_sync_health() -> None:
-        status_bar = window.statusBar()
         if workspace_sync_failures:
             failed = ", ".join(sorted(workspace_sync_failures))
-            status_bar.showMessage(
-                "Workspace projection needs reconciliation: " + failed
+            status_plugin.set_message(
+                "Workspace projection needs reconciliation: " + failed,
+                duration_ms=0,
+                owner="workspace.projection-reconciliation",
+                priority=3,
             )
-        elif status_bar.currentMessage().startswith("Workspace projection needs reconciliation:"):
-            status_bar.clearMessage()
+        else:
+            status_plugin.clear_message(owner="workspace.projection-reconciliation")
 
     def _attempt_workspace_sync_step(
         step: str,
