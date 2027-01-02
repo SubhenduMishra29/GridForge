@@ -5326,8 +5326,8 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 ## 2027-01-02 — current #2022 head, register correction and critical-path source tranche
 
 **Authoritative snapshot**
-- PR #2022 head: `c1455e6ff9a46085ea70969fc74ac0bbb2f9fa74`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`.
-- Live compare: **3,069 ahead / 0 behind**; merge base equals current main. PR is **open / Draft / not merged**, GitHub reports **mergeable=true**, and PR changed-file count is **493**.
+- PR #2022 head: `c418fa96ad1edd043a20d637109861f9a2e52a45`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`.
+- Live compare: **3,074 ahead / 0 behind**; merge base equals current main. PR is **open / Draft / not merged**, GitHub reports **mergeable=true**, and PR changed-file count is **493**.
 - This supersedes the preceding 3,056-ahead / mergeable=false checkpoint. Mergeability does not imply review completion or acceptance.
 
 **Source corrections applied**
