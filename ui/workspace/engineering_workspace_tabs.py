@@ -19,6 +19,7 @@ from uuid import UUID
 from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
 from core.application.report_document import EngineeringReportDocument
+from core.application.report_package import EngineeringReportPackageReadiness
 from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
@@ -1315,8 +1316,9 @@ class ReportsWorkspaceView(QWidget):
         package_handler: Any | None,
         sld_builder: Any | None = None,
         study_builder: Any | None = None,
+        readiness_handler: Any | None = None,
     ) -> None:
-        """Bind host-owned JSON export actions for immutable report snapshots."""
+        """Bind Application-owned report generation, export and compatibility preflight."""
         if export_handler is not None and not callable(export_handler):
             raise TypeError("Engineering report export handler must be callable or None.")
         if package_handler is not None and not callable(package_handler):
@@ -1325,11 +1327,36 @@ class ReportsWorkspaceView(QWidget):
             raise TypeError("SLD report builder must be callable or None.")
         if study_builder is not None and not callable(study_builder):
             raise TypeError("Study report builder must be callable or None.")
+        if readiness_handler is not None and not callable(readiness_handler):
+            raise TypeError("Report package readiness handler must be callable or None.")
         self._engineering_report_export_handler = export_handler
         self._engineering_report_package_handler = package_handler
         self._engineering_report_sld_builder = sld_builder
         self._engineering_report_study_builder = study_builder
+        self._engineering_report_readiness_handler = readiness_handler
         self._update_engineering_report_actions()
+
+    def _inspect_selected_package_readiness(
+        self,
+        selected: tuple[EngineeringReportDocument, ...],
+    ) -> EngineeringReportPackageReadiness | None:
+        handler = self._engineering_report_readiness_handler
+        if not callable(handler):
+            return None
+        try:
+            readiness = handler(selected)
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Engineering report package compatibility could not be determined. The package action is disabled; review diagnostics.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            return None
+        if not isinstance(readiness, EngineeringReportPackageReadiness):
+            self.set_engineering_report_status(
+                "Application returned an invalid report package readiness contract. The package action is disabled."
+            )
+            return None
+        return readiness
 
     def focus_engineering_report_catalog(self) -> None:
         """Focus the immutable engineering report catalog page."""
@@ -1495,6 +1522,10 @@ class ReportsWorkspaceView(QWidget):
 
     def _update_engineering_report_actions(self) -> None:
         selected = self._selected_engineering_report_documents()
+        package_readiness = (
+            self._inspect_selected_package_readiness(selected)
+            if len(selected) >= 2 else None
+        )
         if len(selected) == 1:
             document = selected[0]
             lifecycle = getattr(self._application, "project_lifecycle", None)
@@ -1518,75 +1549,40 @@ class ReportsWorkspaceView(QWidget):
             self._engineering_report_preview.setText("\n".join(lines))
             self._engineering_report_preview.setToolTip("\n".join(lines))
         elif len(selected) > 1:
-            revision_fields = (
-                "model_revision", "topology_revision", "instrumentation_revision",
-                "protection_equipment_revision", "protection_configuration_revision",
-            )
-            package_compatibility = {
-                (
-                    item.project_id,
-                    item.activation_generation,
-                    None if item.source_revision is None else tuple(
-                        getattr(item.source_revision, name) for name in revision_fields
-                    ),
+            if package_readiness is None:
+                guidance = (
+                    "Package readiness is unavailable. The Application compatibility service "
+                    "must be configured before a package can be built."
                 )
-                for item in selected
-            }
-            all_disciplines_selected = {"sld", "control", "protection", "studies"}.issubset(
-                {item.discipline.strip().lower() for item in selected}
-            )
-            package_selection_compatible = (
-                all_disciplines_selected
-                and len(package_compatibility) == 1
-                and next(iter(package_compatibility))[2] is not None
-            )
-            if all_disciplines_selected and not package_selection_compatible:
-                selection_guidance = (
-                    "Package unavailable: selected reports span different project activations or "
-                    "engineering revisions. Generate the required discipline reports from one "
-                    "matching project activation and revision before packaging."
+            elif package_readiness.can_build:
+                guidance = (
+                    "COMPATIBLE — all four discipline reports share one project, activation "
+                    "and engineering revision basis. The package is ready to build."
                 )
             else:
-                selection_guidance = (
-                    "The package action requires SLD, Control, Protection and Studies reports "
-                    "with one matching project, activation and engineering revision."
+                reasons = tuple(issue.message for issue in package_readiness.issues)
+                guidance = (
+                    f"Package {package_readiness.status}: "
+                    + (" ".join(reasons) if reasons else "The selected reports are not package-ready.")
                 )
             self._engineering_report_preview.setText(
                 f"{len(selected)} reports selected. Select one report for a detailed preview. "
-                + selection_guidance
+                + guidance
             )
+            self._engineering_report_preview.setToolTip(guidance)
         else:
             self._engineering_report_preview.setText(
                 "Select a report to preview section availability, diagnostics and record counts."
             )
+            self._engineering_report_preview.setToolTip("")
         self._engineering_report_export_button.setEnabled(
             callable(getattr(self, "_engineering_report_export_handler", None))
             and len(selected) == 1
         )
-        selected_disciplines = {item.discipline.strip().lower() for item in selected}
-        required_disciplines = {"sld", "control", "protection", "studies"}
-        revision_fields = (
-            "model_revision", "topology_revision", "instrumentation_revision",
-            "protection_equipment_revision", "protection_configuration_revision",
-        )
-        package_compatibility = {
-            (
-                item.project_id,
-                item.activation_generation,
-                None if item.source_revision is None else tuple(
-                    getattr(item.source_revision, name) for name in revision_fields
-                ),
-            )
-            for item in selected
-        }
-        package_selection_compatible = (
-            required_disciplines.issubset(selected_disciplines)
-            and len(package_compatibility) == 1
-            and next(iter(package_compatibility))[2] is not None
-        )
         self._engineering_report_package_button.setEnabled(
             callable(getattr(self, "_engineering_report_package_handler", None))
-            and package_selection_compatible
+            and package_readiness is not None
+            and package_readiness.can_build
         )
         self._engineering_report_generate_sld_button.setEnabled(
             callable(getattr(self, "_engineering_report_sld_builder", None))
@@ -1653,10 +1649,24 @@ class ReportsWorkspaceView(QWidget):
     def _request_engineering_report_package(self) -> None:
         selected = self._selected_engineering_report_documents()
         handler = getattr(self, "_engineering_report_package_handler", None)
-        if len(selected) < 2 or not callable(handler):
-            self.set_engineering_report_status("Select compatible reports from all four disciplines before building a complete package.")
+        if not callable(handler):
+            self.set_engineering_report_status("Engineering report package export is not configured.")
             return
-        self.set_engineering_report_status(f"Building a package from {len(selected)} selected reports…")
+        readiness = self._inspect_selected_package_readiness(selected)
+        if readiness is None:
+            self.set_engineering_report_status(
+                "Package readiness is unavailable. The package was not built."
+            )
+            return
+        if not readiness.can_build:
+            reasons = tuple(issue.message for issue in readiness.issues)
+            self.set_engineering_report_status(
+                "Package not built: " + (" ".join(reasons) if reasons else "the selected reports are not compatible.")
+            )
+            return
+        self.set_engineering_report_status(
+            f"Building the compatible four-discipline package from {len(selected)} selected reports…"
+        )
         try:
             handler(selected)
         except Exception as exc:
