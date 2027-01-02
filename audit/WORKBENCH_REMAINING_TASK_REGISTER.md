@@ -5760,3 +5760,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 
 
 **WB-142 follow-up hardening:** persisted transformer bindings are now revalidated on candidate project activation and before project save against the exact active Core Network, MeasurementChannels and ProjectInstrumentationCollection. Invalid/stale binding references fail closed within lifecycle rollback; telemetry-point and Core-channel identities are unique project-wide.
+
+
+### A3.27 temperature commissioning append-command contract — source correction
+- **SOURCE IMPLEMENTED:** restored the typed, non-reversible `AppendTemperatureInstrumentCommissioningRecordCommand` and `APPEND_TEMPERATURE_COMMISSIONING_RECORD` export expected by the existing Application facade and `TemperatureInstrumentService`. The command carries expected inventory, typed commissioning record, project identity and activation generation; service-owned Edit Mode and organisational authorization remain authoritative.
+- The command itself does not grant approval, authenticate an actor, mutate inventory directly or make commissioning records undoable. The service retains transactional rollback for an uncommitted append and append-only approval/revocation semantics.
+- Integrated in #2022 commit `833e6577f29e739f625375efb3ca4c21374f0c5a`. End-to-end commissioning journey and authorized acceptance remain pending; no tests/imports/compilation/CI/startup/runtime/GUI/accessibility/engineering checks.
+
+### WB-142 contribution scan — Madhuri PRs #2273 and #2274
+- Reconciled the profile serializer/current-head preservation proposal (#2273) and end-to-end profile lifecycle/persistence proposal (#2274) against the current #2022 head. The canonical branch already contains the schema-v1 profile serializer, Application-owned profile aggregate and binding revisions, bootstrap/activation rollback and rebind, project schema 14→15 migration, canonical project save/load and Instrumentation authoring. The current implementation additionally carries exact persisted MeasurementChannel binding validation; do not overlay the older 270-line profile service or stale persistence diffs.
+- These PRs are duplicate/older source proposals for functionality already represented in #2022; preserve their attribution/history, but do not wholesale merge or replace the richer current implementation. WB-142 remains PARTIAL for transformer physical-source installation/commissioning authoring, adapter-health projection, alarms/trends/reports and acceptance.
