@@ -65,7 +65,7 @@ class TransformerProfileChanged(ApplicationEvent):
         correlation_id: UUID | None = None, causation_id: UUID | None = None,
     ) -> None:
         if operation not in {"put", "remove", "bindings"}:
-            raise ValueError("Transformer profile operation must be put or remove.")
+            raise ValueError("Transformer profile operation must be put, remove or bindings.")
         if not isinstance(transformer_id, str) or not transformer_id or transformer_id != transformer_id.strip():
             raise ValueError("transformer_id must be canonical non-empty text.")
         if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
