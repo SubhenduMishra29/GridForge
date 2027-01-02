@@ -144,6 +144,8 @@ class StudyPreparationService:
                 phase_domain_faults=configuration.phase_domain_faults or None,
                 should_cancel=should_cancel,
             )
+        except InterruptedError:
+            raise
         except Exception as exc:
             if self._execution_context.draft_snapshot_id is None:
                 raise
