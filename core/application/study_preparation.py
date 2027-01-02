@@ -8,14 +8,20 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, Callable
 
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
+    resolve_dynamic_component_conductor_bindings,
+)
 from core.analysis.power_flow_preparation import PreparedPowerFlow, PowerFlowPreparation
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_network import PreparedTransientStability
+from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+from core.solver.dynamics.dynamic_component_factory import DynamicComponentModelFactoryRegistry
 from core.network.electrical_boundary import conduction_state
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
 from core.solver.power_flow.result import PowerFlowResult
@@ -111,7 +117,14 @@ class StudyPreparationService:
             ),
         )
 
-    def prepare_short_circuit(self, configuration: ShortCircuitStudyConfiguration) -> ShortCircuitInput:
+    def prepare_short_circuit(
+        self,
+        configuration: ShortCircuitStudyConfiguration,
+        *,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> ShortCircuitInput:
+        if should_cancel is not None and not callable(should_cancel):
+            raise TypeError("should_cancel must be callable or None.")
         if not isinstance(configuration, ShortCircuitStudyConfiguration):
             raise TypeError("configuration must be ShortCircuitStudyConfiguration.")
         try:
@@ -129,7 +142,10 @@ class StudyPreparationService:
                 phase_domain_case=configuration.phase_domain_case,
                 phase_domain_sources=configuration.phase_domain_sources or None,
                 phase_domain_faults=configuration.phase_domain_faults or None,
+                should_cancel=should_cancel,
             )
+        except InterruptedError:
+            raise
         except Exception as exc:
             if self._execution_context.draft_snapshot_id is None:
                 raise
@@ -141,6 +157,8 @@ class StudyPreparationService:
         prepared_power_flow: PreparedPowerFlow,
         power_flow_result: PowerFlowResult,
         dynamic_models: DynamicMachineModelRegistry,
+        dynamic_component_models: DynamicComponentModelRegistry | None = None,
+        model_factories: DynamicComponentModelFactoryRegistry | None = None,
     ) -> PreparedTransientStability:
         """Prepare a detached transient study from an already-solved PF operating point."""
         if not isinstance(configuration, TransientStabilityStudyConfiguration):
@@ -151,6 +169,46 @@ class StudyPreparationService:
             raise TypeError("power_flow_result must be PowerFlowResult.")
         if not isinstance(dynamic_models, DynamicMachineModelRegistry):
             raise TypeError("dynamic_models must be DynamicMachineModelRegistry.")
+        if dynamic_component_models is not None and not isinstance(
+            dynamic_component_models, DynamicComponentModelRegistry
+        ):
+            raise TypeError("dynamic_component_models must be DynamicComponentModelRegistry.")
+        if model_factories is not None and not isinstance(
+            model_factories, DynamicComponentModelFactoryRegistry
+        ):
+            raise TypeError("model_factories must be DynamicComponentModelFactoryRegistry.")
+
+        component_associations = (
+            () if dynamic_component_models is None else dynamic_component_models.all()
+        )
+        if component_associations and model_factories is None:
+            raise ValueError(
+                "Transient Stability has persisted dynamic-component associations but no "
+                "Application-owned model factory registry; execution is refused."
+            )
+        for association in component_associations:
+            if association.project_id != self._execution_context.project_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} belongs to another project."
+                )
+            if association.activation_generation != self._execution_context.activation_generation:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} belongs to another activation generation."
+                )
+            try:
+                equipment = self._execution_context.project_snapshot.network.get_by_identity(
+                    association.equipment_id
+                )
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} references missing Core equipment "
+                    f"{association.equipment_id!r}."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != association.equipment_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} did not resolve to its exact Core equipment identity."
+                )
+            model_factories.validate_association(association)
 
         revision = self._execution_context.source_revision
         expected_revision = (
@@ -202,13 +260,36 @@ class StudyPreparationService:
         # contain engineering configuration only; they cannot introduce an
         # alternate electrical attachment.
         canonical_buses = set(self.topology.bus_ids)
-        attachments = {
-            (record.equipment_id, record.terminal_role): record.bus_id
-            for record in self.topology.equipment_bus_attachments
-        }
+        attachment_records: dict[tuple[str, str], list[Any]] = {}
         attachments_by_equipment: dict[str, list[Any]] = {}
         for record in self.topology.equipment_bus_attachments:
+            attachment_records.setdefault(
+                (record.equipment_id, record.terminal_role), []
+            ).append(record)
             attachments_by_equipment.setdefault(record.equipment_id, []).append(record)
+        attachments = {
+            key: records[0].bus_id
+            for key, records in attachment_records.items()
+            if len(records) == 1
+        }
+        component_terminal_bindings: list[DynamicComponentTerminalBinding] = []
+        component_equipment: dict[str, tuple[str, str, str]] = {}
+        conductor_roles_by_equipment: dict[tuple[str, str], tuple[str, ...]] = {}
+        associations = dynamic_models.all()
+        machine_equipment_ids = {str(item.machine_id) for item in associations}
+        machine_component_ids = set(machine_equipment_ids)
+        generic_equipment_ids = {item.equipment_id for item in component_associations}
+        generic_component_ids = {item.component_id for item in component_associations}
+        if machine_equipment_ids & generic_equipment_ids:
+            raise ValueError(
+                "One canonical Core equipment identity cannot be registered simultaneously "
+                "as a synchronous-machine model and a generic dynamic component."
+            )
+        if machine_component_ids & generic_component_ids:
+            raise ValueError(
+                "Synchronous-machine and generic dynamic component IDs must be globally unique "
+                "within one transient study."
+            )
         machine_connection_paths: dict[str, tuple[str, ...]] = {}
         machine_rotor_policies: dict[str, str] = {}
         machine_base_mva: dict[str, float] = {}
@@ -251,7 +332,68 @@ class StudyPreparationService:
                 and not bool(getattr(switch, "blown", False))
             )
 
-        for association in dynamic_models.all():
+        for association in component_associations:
+            equipment_id = association.equipment_id
+            try:
+                equipment = registry.get_by_identity(equipment_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} references missing "
+                    f"Core equipment {equipment_id!r}."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != equipment_id:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} did not resolve to "
+                    "its exact canonical Core equipment identity."
+                )
+            terminals = tuple(getattr(equipment, "terminals", ()) or ())
+            if not terminals:
+                terminal = getattr(equipment, "terminal", None)
+                terminals = () if terminal is None else (terminal,)
+            owned_terminals = tuple(
+                terminal for terminal in terminals
+                if getattr(terminal, "owner", None) is equipment
+                and isinstance(getattr(terminal, "role", None), str)
+                and terminal.role.strip()
+            )
+            if len(owned_terminals) != 1:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} requires exactly "
+                    f"one canonical owned Core terminal; found {len(owned_terminals)}."
+                )
+            terminal_role = owned_terminals[0].role
+            matching = attachment_records.get((equipment_id, terminal_role), ())
+            if len(matching) != 1 or matching[0].bus_id is None:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} requires exactly "
+                    "one canonical Bus attachment for its Core terminal."
+                )
+            attachment = matching[0]
+            if attachment.bus_id not in canonical_buses:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} resolves to a Bus "
+                    "outside the captured canonical topology."
+                )
+            equipment_type = str(getattr(equipment, "TYPE", "")).strip().lower()
+            if not equipment_type or attachment.equipment_type != equipment_type:
+                raise ValueError(
+                    f"Dynamic component {association.component_id!r} equipment type "
+                    "does not match its canonical topology attachment."
+                )
+            component_terminal_bindings.append(
+                DynamicComponentTerminalBinding(
+                    component_id=association.component_id,
+                    equipment_id=equipment_id,
+                    equipment_type=equipment_type,
+                    terminal_role=terminal_role,
+                    bus_id=attachment.bus_id,
+                    project_id=self._execution_context.project_id,
+                    activation_generation=self._execution_context.activation_generation,
+                    topology_revision=self.topology.topology_revision,
+                )
+            )
+
+        for association in associations:
             machine_id = str(association.machine_id)
             bus_id = str(association.bus_id)
             if association.project_id != self._execution_context.project_id:
@@ -270,7 +412,13 @@ class StudyPreparationService:
                     f"Dynamic machine '{machine_id}' references unknown Bus '{bus_id}' "
                     "in the canonical TopologySnapshot."
                 )
-            attached_bus_id = attachments.get((machine_id, "terminal"))
+            matching_attachments = attachment_records.get((machine_id, "terminal"), ())
+            if len(matching_attachments) != 1:
+                raise ValueError(
+                    f"Dynamic machine '{machine_id}' must have exactly one canonical "
+                    f"terminal Bus attachment; found {len(matching_attachments)}."
+                )
+            attached_bus_id = matching_attachments[0].bus_id
             if attached_bus_id is None:
                 raise ValueError(
                     f"Dynamic machine '{machine_id}' has no canonical terminal attachment "
@@ -280,6 +428,49 @@ class StudyPreparationService:
                 raise ValueError(
                     f"Dynamic machine '{machine_id}' bus '{bus_id}' does not match "
                     f"canonical topology attachment '{attached_bus_id}'."
+                )
+            try:
+                equipment = registry.get_by_identity(machine_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' is missing from the detached Network registry."
+                ) from exc
+            if str(getattr(equipment, "id", "")) != machine_id:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' did not resolve to its exact canonical equipment identity."
+                )
+            terminals = tuple(getattr(equipment, "terminals", ()))
+            resolved_terminals = tuple(
+                terminal for terminal in terminals
+                if getattr(terminal, "role", None) == "terminal"
+                and getattr(terminal, "owner", None) is equipment
+            )
+            if len(resolved_terminals) != 1:
+                raise ValueError(
+                    f"Dynamic component '{machine_id}' must expose exactly one canonical "
+                    f"owned 'terminal' Terminal; found {len(resolved_terminals)}."
+                )
+            attachment = matching_attachments[0]
+            component_terminal_bindings.append(
+                DynamicComponentTerminalBinding(
+                    component_id=machine_id,
+                    equipment_id=machine_id,
+                    equipment_type=attachment.equipment_type,
+                    terminal_role=resolved_terminals[0].role,
+                    bus_id=attached_bus_id,
+                    project_id=self._execution_context.project_id,
+                    activation_generation=self._execution_context.activation_generation,
+                    topology_revision=self.topology.topology_revision,
+                )
+            )
+            component_equipment[machine_id] = (
+                attachment.equipment_type,
+                machine_id,
+                attached_bus_id,
+            )
+            if association.conductor_roles:
+                conductor_roles_by_equipment[(attachment.equipment_type, machine_id)] = (
+                    association.conductor_roles
                 )
             if not association.connection_path:
                 raise ValueError(
@@ -350,10 +541,44 @@ class StudyPreparationService:
                 "TopologySnapshot used by this StudyExecutionContext."
             )
 
+        component_conductor_bindings = ()
+        if associations and any(item.conductor_roles for item in associations):
+            missing_inventories = tuple(
+                item.machine_id for item in associations if not item.conductor_roles
+            )
+            if missing_inventories:
+                raise ValueError(
+                    "Transient component conductor binding requires an explicit physical "
+                    "conductor inventory for every dynamic machine; missing="
+                    f"{missing_inventories!r}."
+                )
+            if set(conductor_roles_by_equipment) != {
+                (target[0], target[1]) for target in component_equipment.values()
+            }:
+                raise ValueError(
+                    "Transient physical conductor inventories do not cover the exact "
+                    "dynamic equipment identities."
+                )
+            phase_domain_network = (
+                self._execution_context.project_snapshot.network
+                .build_phase_domain_conductor_snapshot(
+                    single_terminal_conductor_roles_by_equipment=conductor_roles_by_equipment
+                )
+            )
+            component_conductor_bindings = resolve_dynamic_component_conductor_bindings(
+                self._execution_context.project_snapshot.network,
+                self.topology,
+                phase_domain_network,
+                component_equipment=component_equipment,
+                conductor_roles_by_equipment=conductor_roles_by_equipment,
+            )
+
         return PreparedTransientStability.from_power_flow(
             prepared_power_flow,
             power_flow_result,
             dynamic_models,
+            dynamic_component_models=dynamic_component_models,
+            model_factories=model_factories,
             project_id=self._execution_context.project_id,
             activation_generation=self._execution_context.activation_generation,
             source_revision=(
@@ -365,6 +590,8 @@ class StudyPreparationService:
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
             machine_base_mva=machine_base_mva,
+            component_terminal_bindings=tuple(component_terminal_bindings),
+            component_conductor_bindings=component_conductor_bindings,
             switch_states=switch_states,
             switch_available_states=switch_available_states,
             switch_connections=switch_connections,

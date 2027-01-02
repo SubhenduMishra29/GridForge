@@ -10,7 +10,12 @@ import logging
 from ui.core.qt import QBrush, QIcon, QPainter, QPixmap, QRectF, Qt
 from ui.equipment.symbol.palette_symbol_adapter import PaletteSymbolAdapter
 from ui.equipment.symbol.symbol_registry import SymbolRegistry
-from ui.tools.tool_definition import GENERIC_TOOL_GLYPHS, ToolDefinition, normalize_tool_id
+from ui.tools.tool_definition import (
+    GENERIC_ACTION_GLYPHS,
+    GENERIC_TOOL_GLYPHS,
+    ToolDefinition,
+    normalize_tool_id,
+)
 from ui.styling.presentation_style import VisualState, palette_visual_pen
 
 
@@ -42,13 +47,13 @@ class ToolIconAdapter:
         # Generic interaction tools own their icon resolution and must not
         # accidentally depend on an equipment symbol with the same ID.
         explicit = definition.icon_id
-        generic = self._generic_icon(definition.tool_id)
+        generic = self._generic_tool_icon(definition.tool_id)
         if generic is None and explicit is not None:
             # Control capability tool IDs can differ from their declared icon
             # IDs (for example normally_open_contact -> contact.no). Resolve
             # generic glyph metadata by either canonical identifier before
             # consulting the equipment SymbolRegistry.
-            generic = self._generic_icon(explicit)
+            generic = self._generic_tool_icon(explicit)
         if generic is not None:
             return generic
 
@@ -74,6 +79,27 @@ class ToolIconAdapter:
         )
         return self._fallback_icon(definition.tool_id)
 
+    def icon_for_icon_id(self, icon_id: str) -> QIcon | None:
+        """Resolve an explicit action icon ID through the canonical icon policy.
+
+        Generic interaction glyphs are considered first; otherwise the exact
+        SymbolRegistry identity is used. Unknown IDs return None rather than
+        displaying unrelated equipment artwork.
+        """
+        if not isinstance(icon_id, str) or not icon_id.strip():
+            raise ValueError("icon_id must be a non-empty string.")
+        normalized = icon_id.strip()
+        generic = self._generic_icon(normalized)
+        if generic is not None:
+            return generic
+        return self._symbol_icon(normalized)
+
+    def icon_for_symbol(self, symbol_id: str) -> QIcon | None:
+        """Render one exact canonical engineering symbol as a QIcon."""
+        if not isinstance(symbol_id, str) or not symbol_id.strip():
+            raise ValueError("symbol_id must be a non-empty string.")
+        return self._symbol_icon(symbol_id.strip())
+
     def _symbol_icon(self, symbol_id: str) -> QIcon | None:
         try:
             if not self._symbol_registry.contains(symbol_id):
@@ -82,8 +108,18 @@ class ToolIconAdapter:
         except (KeyError, TypeError, ValueError):
             return None
 
-    def _generic_icon(self, tool_id: str) -> QIcon | None:
+    def _generic_tool_icon(self, tool_id: str) -> QIcon | None:
         glyph = GENERIC_TOOL_GLYPHS.get(normalize_tool_id(tool_id))
+        if glyph is None:
+            return None
+        return self._text_icon(glyph)
+
+    def _generic_icon(self, icon_id: str) -> QIcon | None:
+        normalized_id = normalize_tool_id(icon_id)
+        glyph = (
+            GENERIC_TOOL_GLYPHS.get(normalized_id)
+            or GENERIC_ACTION_GLYPHS.get(normalized_id)
+        )
         if glyph is None:
             return None
         return self._text_icon(glyph)

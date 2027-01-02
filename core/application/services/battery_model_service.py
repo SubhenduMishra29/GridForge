@@ -30,12 +30,12 @@ class BatteryModelService(ModelServiceSupport):
     def network(self) -> Network:
         return self._network
 
-    def create_battery(self, *, battery_id: str, name: str = "", endpoint: Bus | Terminal | None = None, p_mw: float = 0.0, q_mvar: float = 0.0, max_charge_mw: float = 0.0, max_discharge_mw: float = 0.0, energy_capacity_mwh: float = 0.0, soc: float = 1.0, soc_min: float = 0.0, soc_max: float = 1.0, in_service: bool = True, transaction: Transaction) -> ApplicationResult[Battery]:
+    def create_battery(self, *, battery_id: str, name: str = "", endpoint: Bus | Terminal | None = None, p_mw: float = 0.0, q_mvar: float = 0.0, max_charge_mw: float = 0.0, max_discharge_mw: float = 0.0, energy_capacity_mwh: float = 0.0, soc: float = 1.0, soc_min: float = 0.0, soc_max: float = 1.0, in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Battery]:
         self._require_transaction(transaction)
         self._require_id(battery_id, "battery_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("battery", battery_id, "Battery")
-        battery = Battery(id=battery_id, name=name, endpoint=endpoint, p_mw=p_mw, q_mvar=q_mvar, max_charge_mw=max_charge_mw, max_discharge_mw=max_discharge_mw, energy_capacity_mwh=energy_capacity_mwh, soc=soc, soc_min=soc_min, soc_max=soc_max, in_service=in_service)
+        battery = Battery(id=battery_id, equipment_incarnation_id=equipment_incarnation_id, name=name, endpoint=endpoint, p_mw=p_mw, q_mvar=q_mvar, max_charge_mw=max_charge_mw, max_discharge_mw=max_discharge_mw, energy_capacity_mwh=energy_capacity_mwh, soc=soc, soc_min=soc_min, soc_max=soc_max, in_service=in_service)
         self._network.add_battery(battery)
         transaction.record_undo(lambda battery=battery: self._network.remove_battery(battery))
         return self._success(battery, "battery", battery_id, f"Battery created: {battery_id}")

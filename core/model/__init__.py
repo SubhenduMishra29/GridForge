@@ -8,6 +8,7 @@ from .injection import Injection
 from .bus import Bus
 from .branch import Branch
 from .conductor import ConductorRole, ConductorMaterial, PhysicalConductor, BranchConductorSystem, ConductorThermalParameters, ConductorThermalEnvironment, ConductorThermalModel
+from .distributed_conductor_thermal import ConductorThermalSegment, DistributedConductorThermalProfile, DistributedConductorThermalModel
 from .physical_conductor_construction import PhysicalConductorPath, PhysicalConductorConstruction
 from .transformer_physical_conductor_construction import TransformerWindingConductorConstruction, TransformerPhysicalConductorConstruction
 from .line import Line
@@ -77,19 +78,21 @@ from .instrument_wiring import (
 )
 
 from .endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
+from .panel_design import PanelDimensions, PanelEquipmentReference, PanelPlacement, PanelDesign
 from .temperature_instrument import (
     TemperatureService, TemperatureSensorTechnology, TemperatureInputMode,
     TemperatureConsumerKind, TemperatureInstrument, TemperatureInterfaceDevice,
     TemperatureTerminalMapping, TemperatureReceiverInputKind, TemperatureReceiverInput,
     TemperatureAlarmTripBinding, TemperatureThermocoupleCableClass,
-    TemperatureThermocoupleCableSpec, TemperatureInstrumentInventory,
+    TemperatureThermocoupleCableSpec, TemperatureInstrumentCommissioningRecord, TemperatureInstrumentInventory,
     TemperatureCalibrationPoint, TemperatureCalibrationRecord,
 )
 
 __all__ = (
-    "ElectricalObject", "Terminal", "Injection", "PhysicalConductorPath", "PhysicalConductorConstruction", "TransformerWindingConductorConstruction", "TransformerPhysicalConductorConstruction", "Bus", "Branch", "ConductorRole", "ConductorMaterial", "PhysicalConductor", "BranchConductorSystem", "ConductorThermalParameters", "ConductorThermalEnvironment", "ConductorThermalModel", "Line", "Cable", "ImpedanceBasis", "TransformerCoreConstruction", "TransformerWindingConnection", "TransformerVectorGroupConnection", "TransformerWindingPolarity", "ZeroSequenceTestEnergizedWinding", "ZeroSequenceTestOtherWindingCondition", "TransformerVectorGroupConfiguration", "TransformerZeroSequenceTestConfiguration", "TransformerZeroSequenceTwoWindingTestData", "TransformerZeroSequenceMultiportEvidence", "TransformerDeltaLoopState", "transformer_multiport_fingerprint", "transformer_delta_loop_fingerprint", "validate_zero_sequence_test_applicability", "Transformer", "Switch",
+    "PanelDimensions", "PanelEquipmentReference", "PanelPlacement", "PanelDesign",
+    "ElectricalObject", "Terminal", "Injection", "PhysicalConductorPath", "PhysicalConductorConstruction", "TransformerWindingConductorConstruction", "TransformerPhysicalConductorConstruction", "Bus", "Branch", "ConductorRole", "ConductorMaterial", "PhysicalConductor", "BranchConductorSystem", "ConductorThermalParameters", "ConductorThermalEnvironment", "ConductorThermalModel", "ConductorThermalSegment", "DistributedConductorThermalProfile", "DistributedConductorThermalModel", "Line", "Cable", "ImpedanceBasis", "TransformerCoreConstruction", "TransformerWindingConnection", "TransformerVectorGroupConnection", "TransformerWindingPolarity", "ZeroSequenceTestEnergizedWinding", "ZeroSequenceTestOtherWindingCondition", "TransformerVectorGroupConfiguration", "TransformerZeroSequenceTestConfiguration", "TransformerZeroSequenceTwoWindingTestData", "TransformerZeroSequenceMultiportEvidence", "TransformerDeltaLoopState", "transformer_multiport_fingerprint", "transformer_delta_loop_fingerprint", "validate_zero_sequence_test_applicability", "Transformer", "Switch",
     "Breaker", "Disconnector", "Fuse", "Load", "Generator", "SynchronousMachine", "SyncMachine", "Motor",
     "Shunt", "Capacitor", "Reactor", "Solar", "Battery", "Grid", "CTPolarity", "CurrentTransformer", "PT",
-    "PotentialTransformer", "CVT", "Relay", "RTDWiringConfiguration", "ThermocoupleType", "RTD", "Thermocouple", "WiringTerminalReference", "WiringConductorRole", "SignalKind", "CarrierKind", "CableAssembly", "CableCore", "PanelWire", "SignalDefinition", "SignalCarrierBinding", "SignalEndpointKind", "SignalEndpointReference", "SignalEndpointBinding", "PhysicalConnectionHop", "TerminalAccessoryKind", "TerminalAccessoryState", "TerminalBlock", "TerminalPoint", "TerminalAccessory", "CTSecondaryCircuitState", "CTSecondaryCircuit", "VoltageTransformerKind", "VoltageTransformerSecondaryState", "VoltageTransformerSecondaryCircuit", "WiringTagSeries", "WiringTagPolicy", "InstrumentationWiringInventory", "EndpointReference", "EndpointReferenceKind", "EquipmentType", "TemperatureService", "TemperatureSensorTechnology", "TemperatureInputMode", "TemperatureConsumerKind", "TemperatureInstrument", "TemperatureInterfaceDevice", "TemperatureTerminalMapping", "TemperatureReceiverInputKind", "TemperatureReceiverInput", "TemperatureThermocoupleCableClass", "TemperatureThermocoupleCableSpec",
+    "PotentialTransformer", "CVT", "Relay", "RTDWiringConfiguration", "ThermocoupleType", "RTD", "Thermocouple", "WiringTerminalReference", "WiringConductorRole", "SignalKind", "CarrierKind", "CableAssembly", "CableCore", "PanelWire", "SignalDefinition", "SignalCarrierBinding", "SignalEndpointKind", "SignalEndpointReference", "SignalEndpointBinding", "PhysicalConnectionHop", "TerminalAccessoryKind", "TerminalAccessoryState", "TerminalBlock", "TerminalPoint", "TerminalAccessory", "CTSecondaryCircuitState", "CTSecondaryCircuit", "VoltageTransformerKind", "VoltageTransformerSecondaryState", "VoltageTransformerSecondaryCircuit", "WiringTagSeries", "WiringTagPolicy", "InstrumentationWiringInventory", "EndpointReference", "EndpointReferenceKind", "EquipmentType", "TemperatureService", "TemperatureSensorTechnology", "TemperatureInputMode", "TemperatureConsumerKind", "TemperatureInstrument", "TemperatureInterfaceDevice", "TemperatureTerminalMapping", "TemperatureReceiverInputKind", "TemperatureReceiverInput", "TemperatureThermocoupleCableClass", "TemperatureThermocoupleCableSpec", "TemperatureInstrumentCommissioningRecord",
     "TemperatureAlarmTripBinding", "TemperatureInstrumentInventory", "TemperatureCalibrationPoint", "TemperatureCalibrationRecord",
 )

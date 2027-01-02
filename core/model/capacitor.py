@@ -133,6 +133,7 @@ class Capacitor(ElectricalObject, Injection):
         reactive_power_injection_mvar: float = 0.0,
         bus: Any = None,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a shunt capacitor.
@@ -165,6 +166,7 @@ class Capacitor(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

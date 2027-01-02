@@ -45,6 +45,7 @@ SLD_EDITOR = "sld"
 CONTROL_EDITOR = "control"
 PROTECTION_EDITOR = "protection"
 STUDY_EDITOR = "study"
+PANEL_DESIGN_EDITOR = "panel_design"
 EXPLORER_EDITOR = "explorer"
 PROPERTIES_EDITOR = "properties"
 DIAGNOSTICS_EDITOR = "diagnostics"
@@ -61,6 +62,7 @@ __all__ = [
     "CONTROL_EDITOR",
     "PROTECTION_EDITOR",
     "STUDY_EDITOR",
+    "PANEL_DESIGN_EDITOR",
     "EXPLORER_EDITOR",
     "PROPERTIES_EDITOR",
     "DIAGNOSTICS_EDITOR",

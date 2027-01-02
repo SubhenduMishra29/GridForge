@@ -1,6 +1,6 @@
 # SH-11 — 57-image reference-to-screen family matrix
 
-**Status:** preliminary visual-family inventory; not a screen-by-screen product comparison.
+**Status:** corrected six-family reference inventory; exact per-screen GridForge comparison and rendered acceptance remain incomplete.
 
 ## Archive identity and handling
 
@@ -8,19 +8,29 @@
 - Archive entries: 57.
 - Unique image payloads: 54 (SHA-256 deduplication).
 - Duplicate pairs by archive ordinal: 29/30, 35/36, 51/52.
+- Canonical unique ordinals use the first occurrence in each exact-duplicate pair: 29, 35 and 51. Alias ordinals 30, 36 and 52 are retained only as archive traceability references and are not counted as additional screens.
+
+### Exact-duplicate alias disposition
+
+| Canonical image | Duplicate archive ordinal | Unique family assignment | Treatment |
+|---:|---:|---|---|
+| 29 | 30 | Project / reports (short-circuit report) | 30 is an alias of 29; do not classify it independently as a library/catalogue screen. |
+| 35 | 36 | Protection coordination / TCC | Full-resolution inspection confirms a protection-study authoring screen with breaker short-circuit/overload settings, a feeder context and a time-current coordination plot. 36 is the exact duplicate alias; count one Protection reference. |
+| 51 | 52 | Short-circuit study / device-duty output | Full-resolution inspection confirms a faulted one-line with calculated duties and an automatic device-duty report. 52 is the exact duplicate alias; count one short-circuit result reference. |
 - Review method: five contact sheets, with all 54 unique images visually inspected at contact-sheet scale.
 - Archive filenames are opaque generated names; ordinal numbers below refer to the archive's stable sorted extraction order for this review, not original `chart-N` names.
 - Contact-sheet scale is sufficient to classify broad screen families, but not to verify small labels, detailed control states, typography, or exact interaction behavior.
 
-## Preliminary reference families
+## Corrected reference families (54 unique payloads)
 
 | Family | Unique image ordinals | Visual evidence represented | GridForge source surface to compare | Current source inventory | Status |
 |---|---|---|---|---|---|
-| Electrical SLD / network modelling | 4, 6, 8, 13, 26, 46 | Single-line/network diagrams, electrical topology canvases, equipment/property sidebars, project tree and symbol/library areas | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
-| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 28, 35, 36, 38, 41, 42, 47, 50, 54 | Relay setting tables, grading matrices, time-current curves, coordination plots and protection reports | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
-| Control / ladder / function-block logic | 1, 11, 14, 44, 49, 57 | Ladder rungs, function-block diagrams, logic networks, control authoring and execution/monitoring surfaces | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace source surface exists; token work covers toolbar and inspector/canvas bounds | NOT COMPARED SCREEN-BY-SCREEN |
-| Studies / transient / analytical plots | 7, 20, 23, 27, 31, 43, 45, 51, 52 | Study result windows, transient waveform plots, simulation playback/result views | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, study result panels | Results/transient layouts inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
-| Project, library, result tables and reports | 10, 21, 25, 30, 33, 36, 37, 48, 53 | Equipment/library catalogues, project lists, tabular study/protection results, reports, administration/configuration and dense editor panels | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/study_cases_panel.py`, `ui/panels/default_panels.py`, report/catalogue and library panels | Relevant workspace/panel sources exist; some table and report surfaces already use shared tokens | NOT COMPARED SCREEN-BY-SCREEN |
+| Electrical SLD / network modelling | 4, 6, 8, 13, 18, 19, 26, 34, 37, 46, 53, 55 | SLD application screens, substation one-lines, equipment hierarchy, mobile/compact feeder views and Inspector properties | `ui/editors/sld/sld_editor.py`, `ui/canvas/graphics_view.py`, `ui/editors/common/tool_shelf.py`, `ui/panels/default_panels.py`, `ui/main_window.py` | Four-region SLD editor, canonical ToolShelf, Project/Equipment Explorer tabs, Properties Inspector and Messages/diagnostics are present in source; detailed GUI comparison not performed | INDIVIDUAL REFERENCE MAPPING STARTED; GUI COMPARISON OPEN |
+| Protection settings / logic / TCC / coordination | 3, 5, 12, 15, 16, 17, 25, 28, 35, 38, 42, 43, 47, 50, 54 | Relay settings, protection logic, breaker settings, time-current curves, selectivity and coordination workflows; some include contextual SLDs | `ui/protection/protection_workspace.py`, `ui/protection/protection_engineering_panels.py` | Protection workspace, Function Catalogue, TCC and Coordination panels inventoried and spacing-tokenized | NOT COMPARED SCREEN-BY-SCREEN |
+| Control / ladder / function-block logic | 1, 11, 14, 33, 44, 49, 57 | Ladder rungs, function-block diagrams, variables, grouped logic and automation authoring | `ui/control/control_workspace.py`, `ui/control/control_toolbar.py` and Control canvas/panel composition | Control workspace and FBD source surface exist; exact parity of reference-specific variables/code panes and grouped logic remains open | NOT COMPARED SCREEN-BY-SCREEN |
+| Studies / transient / short-circuit / reports | 7, 20, 22, 23, 27, 29, 31, 45, 48, 51, 56 | Transient stability, fault location, short-circuit duty/sequence reports, result dashboards and analytical plots; some are hybrid with SLD or Protection | `ui/workspace/engineering_workspace_tabs.py`, `ui/panels/transient_result_view.py`, `ui/panels/study_cases_panel.py`, report document/export projections | Results/transient layouts and report sources inventoried; shared spacing and chart-height tokens present | NOT COMPARED SCREEN-BY-SCREEN |
+| Project / library / administration | 10, 21, 39 | Equipment catalogue selection, project lifecycle administration and user/role management | `ui/editors/library/library_editor.py`, `ui/editors/library/library_workspace_view.py`, project lifecycle surfaces and administration | Library catalogue exists; dedicated project registry and user/role administration parity remain unestablished | SOURCE GAP / NOT COMPARED SCREEN-BY-SCREEN |
+| Electrical CAD / panel / wiring | 2, 24, 32, 40 | Electrical wiring schematics, symbol libraries, 3D cabinet/panel design and embedded drawings | Electrical CAD and Panel Design workbench source surfaces; current SLD remains a separate drawing projection | No complete dedicated Electrical CAD or 3D cabinet/panel workbench is established by the reviewed source inventory | SOURCE GAP / NOT COMPARED SCREEN-BY-SCREEN |
 
 
 ## SLD family — individual reference-to-surface mapping (source inventory, 2026-12-24)
@@ -42,9 +52,9 @@ The earlier family assignment was too broad. The following 10 archive ordinals w
 
 ### Explicit exclusions and reassignment from the former SLD family row
 
-- 2 and 18 are ladder/logic authoring screens; 32 is a function-block/logic screen; 35 is a control/logic canvas; 44 and 49 are PLC/function-block logic editors. These belong to Control, not SLD. Ordinal 52 duplicates ordinal 51 by the archive SHA-256 inventory and is counted only once.
-- 22 is user/role administration; 31 is a merge-elements/catalogue administration dialog; 29 is a short-circuit report; 40 is an analytical dashboard; 50 is a protection coordination/TCC comparison. These are not SLD editor references. Ordinal 38 is a Protection Logic editor, not a multi-window SLD; ordinal 24 is a 3D cabinet/panel design with embedded drawings, not a compact/mobile SLD screen.
-- 24 and 39 are 3D electrical cabinet/panel-wiring environments. They are related electrical design, but are not treated as direct SLD editor references.
+- Ordinals 2 and 41 are electrical wiring/CAD environments with symbol/device libraries; they are not PLC ladder or FBD editors. Ordinal 18 is a full SLD/network editor. Ordinals 44 and 49 are Control function-block editors; 35/36 are Protection coordination/TCC, not Control. Ordinal 52 is an exact duplicate of the short-circuit device-duty reference 51.
+- Ordinal 22 is a hybrid transmission-network SLD with transient-stability/governor and plot panes, not user administration. Ordinal 31 is a transient-stability result view, not a merge-elements catalogue dialog. Ordinal 29/30 is a short-circuit report. Ordinal 39 is user/role administration. Ordinal 40 is a 3D cabinet/panel design workspace, not an analytical dashboard. Ordinal 50 is Protection coordination/TCC.
+- Ordinals 24, 32 and 40 are 3D electrical cabinet/panel environments; ordinal 2 and 41 are electrical wiring/CAD screens. They are related electrical design, but are not treated as direct SLD editor references. Ordinal 20 is a short-circuit fault-location view; ordinal 42 is a standalone protection coordination diagram; ordinal 47 is a Protection TCC workspace; ordinal 51/52 is a short-circuit device-duty report.
 - 19 is a mixed 3D/electrical drawing and protection-plot workspace; retain as a hybrid electrical/protection reference, not a direct SLD screen.
 
 ### Source-level surface findings (not yet GUI discrepancies)
@@ -157,9 +167,10 @@ This pass compares each reference family with the current source composition. It
 
 | Reference family / ordinals | Source surface and composition reviewed | Source finding | Disposition |
 |---|---|---|---|
-| Protection settings / relay tables / coordination curves — 3, 5, 9, 12, 16, 17, 27, 28, 34, 41, 45, 51 (51/52 are an exact duplicate pair) | `ui/protection/protection_workspace.py`; `ui/protection/protection_engineering_panels.py`; Protection Function Authoring, ANSI catalogue and coordination/TCC composition within the current Protection UI source | Protection workspace minimum canvas height uses `protection_canvas_min_height_px`; Inspector/form spacing uses canonical `space_sm_px`; TCC chart and coordination plot use named 260 px / 280 px tokens. No remaining non-zero layout spacing or chart-height literal was found in the two principal Protection composition modules inspected. | SOURCE INVENTORY RECONCILED; no speculative geometry changes. Individual visual comparison remains open. |
-| Study result / transient analytical plots — 7, 23, 43 | `ui/workspace/engineering_workspace_tabs.py`; `ui/panels/transient_result_view.py`; `ui/panels/study_cases_panel.py` | Results, archive, comparison, execution catalog and report layouts already use shared spacing. Power-flow/transient charts and transient boundary table already use named height tokens. Four remaining Study Case authoring list/event dimensions were found and migrated to semantic tokens with their original values (three 100 px maximum heights; one 92 px minimum height). | SOURCE DIMENSION CORRECTION INTEGRATED; no result data, study semantics, playback or interaction changes. |
-| Project/library/result/report views — 10, 21, 25, 30, 33, 36, 37, 48, 53 | `ReportsWorkspaceView` and supporting result/catalogue composition in `ui/workspace/engineering_workspace_tabs.py`; Study Case authoring in `ui/panels/study_cases_panel.py`; shared Project/Equipment/Properties panels in `ui/panels/default_panels.py` | Engineering Reports is a ReportsWorkspaceView within the shared workspace-tabs module, not a separate `ui/reports/reports_workspace_view.py` file. Its layout and report action rows already use canonical StyleTokens. Project/Equipment/Properties and commit-diagnostic surfaces also use shared tokens. | SOURCE INVENTORY RECONCILED; no further source discrepancy justified a code change in report composition. Report lineage/retention and functional lifecycle are separate workstreams, not visual-token findings. |
+| Protection settings / relay tables / coordination curves — 3, 5, 12, 15, 16, 17, 25, 28, 35, 38, 42, 43, 47, 50, 54 (35/36 are an exact duplicate pair) | `ui/protection/protection_workspace.py`; `ui/protection/protection_engineering_panels.py`; Protection Function Authoring, ANSI catalogue and coordination/TCC composition within the current Protection UI source | Protection workspace minimum canvas height uses `protection_canvas_min_height_px`; Inspector/form spacing uses canonical `space_sm_px`; TCC chart and coordination plot use named 260 px / 280 px tokens. No remaining non-zero layout spacing or chart-height literal was found in the two principal Protection composition modules inspected. | SOURCE INVENTORY RECONCILED; no speculative geometry changes. Individual visual comparison remains open. |
+| Study / transient analysis — 7, 22, 23, 27, 31, 45 | `ui/workspace/engineering_workspace_tabs.py`; `ui/panels/transient_result_view.py`; `ui/panels/study_cases_panel.py`; SLD projection for hybrid reference 22 | Results, archive, comparison and transient layouts use shared spacing; transient plots and boundary tables use named height tokens. Four remaining Study Case authoring list/event dimensions were migrated to semantic tokens with original values (three 100 px maximum heights; one 92 px minimum height). Ordinal 22 is hybrid SLD/transient-stability content; its network remains SLD-owned. | SOURCE DIMENSION CORRECTION INTEGRATED; no result data, study semantics, playback or interaction changes. |
+| Short-circuit study / duty / reports — 20, 29, 48, 51, 56 (29/30 and 51/52 are exact duplicate pairs) | `ui/workspace/engineering_workspace_tabs.py`; Study Case short-circuit surfaces; Application-published Short-Circuit report document/export projection | Includes fault-location authoring, device-duty and sequence-of-operation output, and the IEC 909 report artifact. Ordinals 48 and 51 are hybrid with an SLD and/or Protection TCC context; report/result ownership remains distinct from the SLD drawing. | SOURCE INVENTORY MAPPED; rendered report and fault-study parity remains open. |
+| Project / library / administration — 9, 10, 21, 39 | Project lifecycle, Equipment Library/catalogue, user/role administration and ReportsWorkspaceView surfaces in the current UI composition | Ordinal 9 is an electrical installation design workspace with schedules/graphs, not a Study report; 21 is project lifecycle administration; 39 is user/role administration. | SOURCE INVENTORY MAPPED; individual control and lifecycle parity remains open. |
 
 ### Study Case source correction details
 
@@ -202,7 +213,7 @@ The following classifications were checked against the individual full-resolutio
 
 | 23 | Transient Stability Study View with network one-line, generator operating annotations, and separate generator electrical-power and impedance plots | `ui/workspace/engineering_workspace_tabs.py` and `ui/panels/transient_result_view.py`, with SLD projection for the network | Hybrid Studies + SLD reference; distinct plots are Study-owned and the network one-line remains SLD-owned. |
 | 43 | Protection coordination workspace showing a feeder one-line, multi-device TCC plot, fault-type results matrix and Protection Coordination Assistant | Protection coordination/TCC panels and SLD canvas for the feeder | Protection reference, not a general Studies/Reports dashboard. |
-| 56 | IEC 909 Short Circuit Report with faulted-bus duty tables, branch contributions and breaker interrupting-current columns | `ReportsWorkspaceView` and Application-published Short-Circuit report document/export projection | Direct report artifact reference. The report is a rendered/exported document, not an interactive Study workspace; exact PDF/page-layout parity remains unproven. |
+| 56 | IEC 909 Short Circuit Report with faulted-bus duty tables, branch contributions and breaker interrupting-current columns | `ReportsWorkspaceView`, Application-published Short-Circuit Study report document/export projection and `ui/reporting/engineering_report_renderer.py` | Direct report artifact reference. GridForge now has source-level A4 multipage PDF export and native print for immutable report/package snapshots; exact IEC 909 title-block, table-width, page-break and printed-layout parity remains unproven. |
 
 ### Other explicit classification exclusions
 
@@ -271,6 +282,35 @@ The current GridForge Reports source is `ReportsWorkspaceView` in `ui/workspace/
 **SH-11 remains PARTIAL:** reference ownership and source mapping corrected; individual UI control parity and authorized GUI acceptance remain open.
 
 
+## Control family — source-level symbol presentation correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control/Ladder canvas symbols | `ui/items/control_items.py::ControlLogicItem.paint` rendered every component as the same generic rectangle with the raw component type and object ID as text. This obscured the distinction between ladder contacts, coils and function blocks even though dedicated item subclasses and canonical component capabilities already existed. | Replaced the generic text-box rendering with a type-specific graphical grammar: normally-open/closed contacts with conductor and blade geometry; NC diagonal; coil arcs with set/reset markers; distinct NOT outline; rounded Boolean/function blocks with compact mnemonics for AND/OR/XOR, timers, latches, interlocks and undervoltage comparison. Port markers remain tied to the existing read-model-derived port positions. Energized state uses the existing semantic `VisualState.CONNECTED` treatment when no stronger interaction state is active. | Presentation-only. No Core logic, component identity, read-model projection, port geometry, command routing or persistence changed. Source fetch-back is required. Tests and Qt/GUI acceptance have not been run. Detailed per-image comparison remains open. |
+
+### SH11-CONTROL-SRC-01 — generic Control symbol rendering
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK PENDING; VISUAL ACCEPTANCE OPEN.
+
+The existing Control canvas already had dedicated presentation item subclasses for contacts, coils, gates, timers, latches and interlocks, but their shared paint implementation erased those distinctions by drawing a generic rectangle and raw type/identity text. The correction makes the item paint path honor the existing component-type distinction without creating a second symbol registry or moving engineering state into the UI.
+
+The reference pack's Control family (ordinals 1, 11, 14, 44, 49 and 57) still requires individual full-resolution comparison. This source correction does not establish parity for the entire Control editor, function-block authoring, variables panes, toolbar grouping or live interaction.
+
+## Control Inspector — information architecture correction (2026-12-25)
+
+| Surface | Source finding | Correction | Boundary / remaining acceptance |
+|---|---|---|---|
+| Control Inspector | `ControlInspector.__init__` placed component identity/configuration, logic outputs, action targets, action bindings, interlocks, engineering signal mappings and wiring provenance in one uninterrupted vertical layout. This produced a long, difficult-to-scan panel and made diagnostics compete with configuration for space. | Reorganized the existing controls into five scrollable engineering sections: **Component**, **Logic**, **Actions**, **Signals**, and **Diagnostics**. Existing widgets, callbacks, validation, read-model refresh and immutable Application command paths are retained. | Presentation/layout only. No new state authority, command behavior, signal contract or persistence path. Static source fetch-back only; Qt/GUI sizing, keyboard navigation and reference-image parity remain unverified. |
+
+### SH11-CONTROL-SRC-02 — Inspector sectioning
+
+**Status:** SOURCE CORRECTED; STATIC FETCH-BACK CONFIRMED; VISUAL ACCEPTANCE OPEN.
+
+The Inspector now groups component identity/configuration separately from logic outputs, equipment action bindings/interlocks, engineering signal mapping, and physical wiring provenance/navigation. Each section is independently scrollable to keep the panel usable at constrained workbench widths. The sectioning reuses existing controls and does not alter their event handlers or Application-facing operations.
+
+Reference ordinals 1, 11, 14, 44, 49 and 57 still require direct comparison against the original images. This correction does not claim full Control workspace parity.
+
+
 ## SH-11 SRC-22 selective reconciliation on canonical-main continuation — 2026-12-25
 
 - Continuation branch is based exactly on canonical Subhendu main commit `e0c8456168ec28600606a7d069251be73bd42b10`; no old #1696 branch history was merged.
@@ -310,3 +350,453 @@ Selectively reconciled the unique presentation improvements from Draft PRs #2012
 - **SRC-06 — Function navigation context:** function navigator shows configured input-channel and typed-setting summaries, enabled/blocked state and accessible tooltip text; Relay overview selection restores canonical relay identity. Existing function-to-binding navigation is preserved.
 
 These are UI presentation/read-only improvements only. No Core/Application authority was duplicated, no measurement basis or qualification was inferred, and no CT/PT/CVT engineering-unit policy was changed. SH-11 remains PARTIAL pending rendered reference comparison and authorized GUI acceptance. Static source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## SH-11 — FBD implementation landed; Core/layout separation remains open (2026-12-25)
+**Baseline refresh:** PR #2022 is the authoritative continuation. Current head reviewed: `7703e062c4f65ae93a74cd852f299ba81ffb63f5`. Subhendu PR #2019 is now **closed without merge**, but its FBD implementation is present in current #2022. Blob identity comparison confirms these four representative paths are byte-identical to the closed PR #2019 head: `core/control/fbd.py` (468385a), `ui/control/fbd/fbd_canvas.py` (18a493c), `ui/control/fbd/fbd_workspace_view.py` (8877e39), and `core/application/services/control_service.py` (87fb369). This means the code is already in the authoritative continuation; do not reimplement or re-import it. The closed PR status does not mean the implementation is absent.
+**Remaining architecture defect confirmed on current #2022:** `FBDNode` in `core/control/fbd.py` still stores and serializes `x/y`; `FBDNodeReadModel` projects those values; `FBDCanvas` renders them; and `FBDWorkspaceView` edits them through node coordinate fields and UpsertFBDNode. The Core module itself calls these values UI layout data. This couples presentation geometry to the engineering aggregate and its Control configuration persistence.
+**Correct next implementation boundary:** introduce a separate project-persisted Control/FBD presentation payload, independent of `ControlConfiguration.fbd_document`. The existing canonical project package already separates project presentation documents from engineering state, and SLDDocument persists presentation-only layout metadata separately from Network/Core. Reuse that ownership pattern for FBD layout: stable keys `document_id/page_id/node_id`, finite coordinate validation, immutable detached read projection, Application-owned transactional layout update/read path, and UI-only canvas consumption. Keep FBD document identity, typed ports, connections, variables, scopes, schema and runtime compilation in Core/Application engineering contracts. Do not put FBD coordinates into Core metadata, ControlConfiguration, or global QSettings workspace preferences.
+**Compatibility requirement:** existing project packages contain `x/y` inside FBD node records. Migration must extract those coordinates into the new presentation payload before constructing the coordinate-free Core FBDNode; absent coordinates receive deterministic defaults. Preserve project identity and all node/port/variable data. Save/reopen and old-package migration acceptance remain pending and are not claimed.
+**Scope for next tranche:** project-persisted FBD layout data contract + migration/serialization + Application-owned layout projection/update command + FBD canvas/workspace adapter. No new FBD model/editor/runtime implementation. SH-11 remains PARTIAL until reference-to-rendered-screen review and authorized acceptance.
+Verification: refreshed #2022 and compared exact blob SHAs for four representative FBD implementation files against closed #2019 head; inspected Core node, Application read model, FBD canvas and workspace coordinate flows, plus canonical project presentation persistence and SLDDocument layout metadata. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+## SH-11 — FBD layout persistence foundation (2026-12-25)
+Implemented the first persistence tranche on the #2022 continuation:
+- Added `core/application/control_fbd_layout.py` with immutable `ControlFBDLayout`, stable (page_id, node_id) keys, finite coordinate validation, detached serialization, and explicit position add/remove value operations.
+- Added optional top-level project package field `control_fbd_layout` with schema v1, strict shape/duplicate/unknown-field validation, and a typed `LoadedProject.control_fbd_layout` snapshot.
+- Existing project packages without the new field are upgraded additively by extracting FBD node coordinates from the legacy `control.fbd_document` payload. Missing legacy coordinates preserve the old Core model's 0.0 default. Engineering FBD node/port/variable data is not rewritten by this extraction.
+- Save writes a canonical separate layout payload. When callers have not yet supplied an explicit layout snapshot, it derives the transitional payload from the current Control configuration so the layout is not lost during save.
+**Important boundary:** this is the persistence/value-object foundation only. Current FBDNode, ControlApplicationService read projection, and FBDWorkspaceView still consume/edit legacy x/y fields. The new layout payload is not yet the active UI/Application authority; there is temporarily a compatibility duplicate until the next integration tranche wires activation, snapshot/save, Application transactional layout commands and canvas consumption, then removes x/y from Core. Do not mark the architecture separation complete.
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-11 remains PARTIAL; visual comparison of the 57 reference entries remains open.
+FBD layout persistence was further hardened: `ControlFBDLayout.validate_for_control_data()` now checks the layout's document identity and rejects page/node position keys that do not belong to the persisted FBD document. Both load and save enforce this ownership check, preventing orphaned/stale coordinates from being silently retained.
+## SH-11 — FBD project activation and read-projection wiring (2026-12-25)
+The separate layout payload is now connected to the active project lifecycle and Control read projection:
+- Bootstrap initializes an Application-owned `ControlFBDLayout`, installs the loaded layout inside the project-state activation transaction, validates document/page/node identity against the candidate Control configuration, and restores the previous layout on activation rollback. Closing/deactivating a project clears the active layout.
+- Control save snapshots now capture the detached layout alongside the Control configuration and signal mapping, validate its identity ownership, revalidate the same snapshot after persistence, and pass it to project package save. This makes FBD layout part of the same activation-generation/save consistency boundary as Control configuration.
+- `Application.read_control()` passes the active layout into `ControlApplicationService.read()`. The FBD read projection obtains displayed coordinates from the separate layout value; legacy Core coordinates are used only as a compatibility fallback for nodes without a layout entry. The FBD canvas therefore receives the Application-projected placement rather than independently reading Core coordinates.
+- On project close, the layout authority is reset; failed activation restores the exact previous layout snapshot.
+**Remaining architecture work:** FBDNode still retains x/y for legacy package/consumer compatibility. The workspace add/update path now writes neutral Core coordinates and uses the Application-owned layout-position command; node/page removal reconciles layout in the same transaction. Direct canvas drag editing and eventual Core x/y removal remain open until all package, clone, recovery and external consumers are reconciled. Do not claim the final separation complete. SH-11 remains PARTIAL; 57-image rendered comparison/GUI acceptance is still outstanding.
+No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## SH-11 — current FBD ownership and layout disposition (2026-12-25)
+
+The earlier PR #2044 ownership checkpoint is superseded by the source integrations now present on the #2022 continuation. PR #2019 was closed without merge, but its FBD source contribution is present on the continuation; the FBD-specific Core contract, command/handler, Control service, LogicEngine bridge and dedicated UI files were not re-imported as duplicates. PR #2048 completed the missing Application port-contract read boundary. PR #2049 added the separate project-persisted `ControlFBDLayout`, legacy-coordinate extraction, project activation/rollback, detached save snapshot and layout-based read projection.
+
+| SH-11 surface | Current disposition |
+|---|---|
+| Core FBD document, page, node, connection and typed-variable contracts | Present; typed-value validation corrections integrated |
+| Application FBD lifecycle commands and canonical Control/LogicEngine bridge | Present; no second execution engine introduced |
+| FBD canvas/workspace surface | Present in source; rendered reference/GUI acceptance not performed |
+| Function-block port discovery through Application | Integrated by #2048 |
+| Separate project-persisted layout and read projection | Integrated by #2049; legacy `FBDNode.x/y` compatibility remains |
+| Layout edit authority | IMPLEMENTED — Application-owned undoable position command; FBD add/move use project layout coordinates; node/page removal reconciles layout in the same transaction. Core x/y remains legacy compatibility only. |
+| RETAIN lifecycle and expression-level variable resolution | PARTIAL — in-memory scan-to-scan value retention, type validation, restore API and activation rollback are source-implemented; durable project persistence and expression resolution remain open |
+| Schema/definition migration, concurrent-editor conflict semantics, save/reopen and full engineer journeys | OPEN — acceptance deferred |
+| 57-image rendered comparison | OPEN — family/ordinal inventory is not visual acceptance |
+
+This corrected disposition supersedes any earlier same-day statement that the #2019 FBD source was absent from the continuation. The separate layout is an intermediate persistence/read-projection boundary, not completed Core/UI separation. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD layout editing authority (2026-12-25; #2022 head 9b67b703)
+
+- Added `control.set_fbd_node_position` / `SetFBDNodePosition` to the existing immutable Application command contract. The handler validates active document, page and node identity against the authoritative Control aggregate, applies finite coordinates to the project-owned `ControlFBDLayout`, and registers the exact previous layout in the same Transaction undo journal before replacement.
+- Extended the existing `ControlCommandHandlers` composition with optional paired FBD-layout getter/setter callbacks. The canonical bootstrap binds those callbacks to Application-owned active-project state; alternate handler compositions without layout callbacks retain their existing FBD document/page/node command behavior, while position commands fail closed if layout ownership is absent.
+- FBD document replacement resets or reconciles the layout against the replacement document. FBD page/node removal removes corresponding layout positions in the same command transaction, so undo restores both the engineering object and its presentation state.
+- FBD workspace add/update now sends neutral Core coordinates (0,0) and carries the actual canvas position as `layout_position` on `UpsertFBDNode`; the existing handler applies the Core upsert and layout update in one Transaction. The separate `SetFBDNodePosition` command remains available for position-only edits. The UI no longer writes displayed x/y values into Core FBDNode. Existing read projection continues to supply displayed coordinates from `ControlFBDLayout`.
+- The existing Control signal-mapping validator parameter supplied by canonical bootstrap was missing from `ControlCommandHandlers`; the constructor now accepts and invokes that configured validator before applying a mapping. This restores the already-composed validation boundary required by the same handler.
+
+**Remaining:** Core `FBDNode.x/y` fields and serialization remain for legacy package migration/compatibility and must only be removed after all project-package, clone, recovery and external consumers are reconciled. The UI add/update sequence uses an engineering upsert followed by a separate layout command; a failed position command leaves the node at its neutral fallback position and reports the failure. Direct canvas drag now emits a position intent and routes it through `SetFBDNodePosition`; the canvas is reprojected from the Application read model after command completion. This is source-only and remains unverified in GUI. RETAIN persistence, expression-level variable resolution, concurrent-editor conflict semantics, save/reopen acceptance and 57-image visual acceptance remain open. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## SH-11 — FBD canvas drag source follow-through (2026-12-25)
+
+- FBD node body graphics are movable as one parent item; heading, port labels and port markers are children, so they follow the node rather than remaining behind.
+- Drag release reports the stable node ID and scene coordinates to `FBDWorkspaceView`. The workspace creates the existing immutable `SetFBDNodePosition` command using active document/page identity; the canvas does not mutate Core or layout state directly.
+- On successful Application execution, the workspace re-reads and reprojects the Control read model, which also redraws connections from the committed node positions. On command rejection, the existing command error path reports the failure; GUI rollback behavior remains unverified.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run. SH-11 remains PARTIAL; RETAIN, expression resolution, concurrency semantics, save/reopen acceptance and 57-image rendered comparison remain open.
+
+
+## SH-11 — FBD RETAIN scan-state implementation (2026-12-25; source-only)
+
+- The FBD compiler no longer rejects every graph containing a RETAIN-bound variable; existing graph, function-block definition/version, port-contract and LogicEngine validation remain in force.
+- Un-driven FBD input variables resolve in this order: explicit scan input → current runtime RETAIN value → authored initial value. The selected value is validated against its IEC type before projection to bound component inputs.
+- ControlEngine owns the in-memory RETAIN map and captures effective retained inputs and driven retained outputs. Authored initial values and the FBD engineering document are not rewritten. The detached read view and restore API validate the active retained/bound-variable contract and IEC value type.
+- Constant variables are excluded. Runtime configure/deactivate and incompatible document/variable contract changes clear or prune values. Project activation compensation restores the prior project's in-memory map if candidate activation fails.
+- Retained state is committed only after the complete evaluation and interlock decision path returns successfully; a rejected scan does not advance retained state.
+
+**Still open:** durable project-package persistence, project/document/configuration provenance, load-time validation and post-activation restore, save/reopen, clone/fork invalidation, concurrent scan/save consistency, full IEC RETAIN semantics, expression-level variable resolution and 57-image acceptance. This is not full SH-11 completion. Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD lexical resolution and bounded typed expression authoring (2026-12-25; root continuation)
+
+- Scoped identifier resolution is integrated using stable page/node identity and instance-local → page → program → global precedence.
+- The bounded immutable numeric/BOOL expression AST/compiler/evaluator is integrated as a Core authoring primitive. Source length, token count, nesting depth and evaluation-node count are explicitly bounded; integer values are checked against IEC ranges.
+- **Not yet integrated:** persisted expression bindings, driven-variable dependency ordering/cycle diagnostics, expression evaluation in the canonical LogicEngine scan, full IEC promotion/overflow, instance-memory RETAIN and save/reopen acceptance.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression binding persistence (2026-12-25; source-only)
+
+- FBD document schema v2 stores expression bindings by stable expression ID, target variable ID, page/node context and source text. Deserialization recompiles and type-checks each expression using the bounded compiler and stable lexical variable resolution.
+- Schema-v1 documents are migrated in memory to schema v2 with no expression bindings.
+- Project persistence already carries the FBD document inside `ControlConfiguration.fbd_document` through the canonical Control `to_dict/from_dict` path. No duplicate project-root key is introduced.
+- Application lifecycle wiring, undo/redo, dependency scheduling/cycle diagnostics, LogicEngine scan execution and rendered acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — expression binding command lifecycle and dependency plan (2026-12-25)
+
+- Dedicated expression-binding upsert/remove commands now route through the single canonical Control command registry and existing FBD transaction/undo mechanism.
+- Removing an owning page/node cascades its expression bindings; variable removal rejects bindings that target or reference the variable.
+- A deterministic topological plan orders expression-driven variables; cycles are rejected during FBD document validation with a stable variable-ID path.
+- The plan remains authoring/validation only. It is not yet part of the LogicEngine scan transaction or runtime value publication.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD expression execution (2026-12-25; source-only)
+
+- Expression binding targets are constrained to function-block input-bound variables; output-driven variables cannot be read in pre-scan expressions.
+- A deterministic dependency plan topologically orders expression assignments and rejects cycles with stable variable-ID paths.
+- Expression source values resolve from external inputs, retained runtime values or authored initial values. Each result is checked against its target IEC data type and injected into the canonical LogicEngine input map.
+- Explicit external values cannot override expression-driven targets. Computed expression values are exposed in cycle metadata; retained values continue to commit only after successful Control evaluation.
+- Same-scan expression reads from function-block outputs and full LogicEngine rollback remain explicit gaps. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+- Numeric-to-numeric expression assignment is range-checked against the target variable before the canonical scan; non-numeric coercion is not permitted.
+
+
+### SH-11 — FBD expression pre-scan execution (2026-12-25)
+
+- ControlEngine consumes the deterministic plan before the single canonical LogicEngine scan and injects computed values through the existing FBD input map. Computed RETAIN values are included in the existing post-success commit.
+- Expressions targeting non-input variables or reading function-block output variables are rejected; same-scan FB-output-dependent expressions remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### SH-11 — FBD RETAIN project-package persistence (current #2022 selective integration; 2026-12-25)
+
+- Added an optional typed `control_runtime_state` package member tied to project identity, FBD document identity and the canonical Control configuration digest.
+- Runtime capture is serialized with the authored Control configuration, signal mapping and separate FBD layout under one Application execution-lock interval. Load validates provenance and IEC values; activation restores only after the candidate ControlEngine is configured.
+- Clone/fork invalidates source runtime values. The existing activation compensation path preserves and restores the previous project's exact RETAIN map. The ControlEngine read accessor now reconciles the active variable contract before exposing retained values.
+- Actual save/close/reopen, interrupted-save recovery, function-block internal-memory RETAIN, concurrent-editor semantics and rendered 57-image acceptance remain open.
+- Source-only integration; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-27 — reference-family correction from original archive reinspection
+
+The 57-images.zip archive was rematerialized and independently rechecked: 57 entries, 54 unique image payloads, with exact duplicate pairs 29/30, 35/36 and 51/52. The top-level family matrix and duplicate dispositions above supersede earlier preliminary assignments. Full-resolution inspection specifically confirms 35/36 are Protection coordination/TCC; 51/52 are short-circuit device-duty output; 22 is a hybrid SLD/transient-stability view; 2 and 41 are electrical wiring/CAD; 18 is SLD; 39 is user administration; 40 is 3D cabinet/panel design; 20 is short-circuit fault-location; 42 is a standalone protection-coordination diagram; and 47 is a Protection TCC workspace. The earlier classifications of 35/36 as Control, 51/52 as transient Studies, 22 as user administration, 31 as a merge-elements catalogue dialog, and 2/18 as Control logic are superseded. This is a reference-classification correction, not a GridForge visual-equivalence claim. Screen-by-screen comparison against current rendered GridForge screens remains open.
+
+## 2026-12-27 — SH-11 Control/Protection composition-path recheck
+
+A full composition-order trace was performed after the initial panel-mounting hypothesis. It confirms that the composition root already injects the existing widgets before the window is shown:
+
+- Control: `main.py` calls `workspace_surface_host.set_region_widgets("control", inspector=control_workspace.editor_inspector, status=control_workspace.editor_status)` and validates Explorer, Inspector and Status.
+- Protection: `main.py` injects `editor_explorer`, `editor_inspector`, `editor_diagnostics` and `editor_status` and validates all four regions.
+- Study: `main.py` injects the detached Study Cases panel as Explorer and a `StudyInspectorWidget` as Inspector, then validates both.
+- These calls occur before workspace activation and display. The constructor-level injection path added during the first pass was redundant and has been removed; the existing `set_region_widgets` path remains the single canonical injection authority.
+
+| ID | Surface | Confirmed source finding | Correction / disposition | Status |
+|---|---|---|---|---|
+| SH11-CTRL-SRC-02 | Control Diagnostics | ControlEditor initially hides Diagnostics when no diagnostics widget is supplied. However, generic `EDITOR_REGIONS` marks Diagnostics visible, and `apply_editor_definition()` could reveal the empty placeholder during workspace activation; saved visibility preferences could also re-show it. | ControlEditor now keeps the region hidden when no Control diagnostics widget exists, both during definition application and stored-preference application. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
+| SH11-PROT-SRC-02 | Protection Explorer/Inspector/Diagnostics/Status | Initial constructor arguments are placeholders, but the composition root injects the canonical existing widgets into all required regions and validates them before activation. No missing-panel defect is established. | Reclassified as existing source-correct composition; no duplicate constructor injection or second panel instance added. | SOURCE PATH CONFIRMED; GUI ACCEPTANCE DEFERRED |
+| SH11-STUDY-SRC-01 | Study Cases/Inspector | The composition root injects the detached Study Cases panel and StudyInspectorWidget into the canonical Study Editor and validates both regions. | Existing source path confirmed; rendered layout and reference fidelity still require GUI comparison. | SOURCE PATH CONFIRMED; GUI ACCEPTANCE DEFERRED |
+
+This pass corrects the earlier tentative claim that Control and Protection panels were not mounted. The only production correction in this tranche is the empty Control Diagnostics placeholder guard. Per-image visual comparison, proportions, density, chart/table fidelity, toolbar hierarchy and interaction acceptance remain open across all reference families. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SH-11 Libraries duplicate navigation correction
+
+Full source tracing of the Libraries editor identified two simultaneously visible navigation systems for the same four destinations:
+
+- `LibraryEditor` exposes a left Explorer list: Equipment Library, Model Library, Simulation Providers and Project Equipment.
+- `LibraryWorkspaceView` independently exposed a visible `QTabWidget` tab bar with the same four destinations; the outer list merely called `activate_tab()` on the inner tab widget.
+- This duplicated navigation hierarchy consumes horizontal/vertical screen area and creates two competing-looking navigation affordances without adding a distinct workspace capability.
+
+**Correction:** the LibraryEditor Explorer remains the single visible navigation authority. LibraryWorkspaceView now exposes `set_navigation_bar_visible(bool)`; LibraryEditor hides the embedded QTabWidget tab bar while retaining its stacked page content and existing `activate_tab()` routing. No second catalogue, page stack, or state owner is introduced.
+
+| ID | Surface | Reference family | Finding | Correction | Status |
+|---|---|---|---|---|---|
+| SH11-LIB-SRC-01 | Libraries navigation | Equipment Library; archive ordinal 10 | Duplicate visible navigation controls represented the same four library destinations in both the outer Editor Explorer and inner LibraryWorkspaceView tab bar. | Keep the outer Explorer list visible and hide only the inner page-stack tab bar. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
+
+This is a source-confirmed duplicate, not a claim of exact visual parity with the reference images. Remaining library content, table density, filter affordances and project equipment workflow require per-image comparison and GUI acceptance. Project lifecycle administration (ordinal 21), user/role administration (ordinal 39), and Electrical CAD / 3D panel design (ordinals 2, 24, 32, 40) remain separate source-gap investigations. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SH-11 Reports navigation alias destination correction
+
+The product shell exposes Studies and Reports as separate navigation destinations, while ControlSurfaceHost intentionally maps both to the same canonical Study editor to avoid a second owner for Study Cases and immutable result projections. Source tracing found that the alias previously activated and refreshed the Study editor but did not change the active ReportsWorkspaceView page; Reports could therefore reopen whichever Study page had previously been selected.
+
+**Correction:** when the incoming surface ID is `reports`, ControlSurfaceHost now refreshes the canonical Study result view and calls its existing `focus_reports_catalog()` path. That selects the unified live/archive execution catalog and focuses its search control. The Study workspace remains the Study Results view; Reports gets its own destination within the shared editor without duplicating the data owner or editor.
+
+| ID | Surface | Reference family | Finding | Correction | Status |
+|---|---|---|---|---|---|
+| SH11-REPORTS-SRC-01 | Reports navigation | Studies / Transient / Reports; ordinals 7, 20, 22, 23, 27, 29, 31, 45, 48, 51, 56 | Reports and Studies are distinct shell destinations but share one Study editor. The Reports alias did not focus the execution catalog, so navigation could display the previous Study Results/Transient page instead of Reports. | Preserve one canonical Study editor; route the Reports alias to the existing execution catalog page after refresh. | SOURCE CORRECTED; GUI ACCEPTANCE DEFERRED |
+
+This corrects navigation destination semantics, not the full analytical screen layouts. Per-image chart/table/plot fidelity and GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Control/FBD authoring layout source correction
+
+The FBD reference family (including the dedicated function-block editor references) exposed a concrete source-level composition problem: the authoring surface placed page, block creation, selected-node editing and connection controls in several permanently visible rows, including one over-wide row containing most block fields. This competed with the canvas for vertical space and made the authoring controls difficult to scan.
+
+- `FBDWorkspaceView` now groups block creation/editing in a **Blocks** tab and connection/disconnection in a **Connections** tab.
+- The canvas and Variables inspector remain in the primary horizontal splitter; the authoring tabs occupy a separate resizable lower region, so engineers can allocate more space to the diagram.
+- Variable name/type/initial value and scope/owner controls are separated into clearer rows.
+- Layout margins and spacing use the existing canonical `StyleTokens` resolver; no second visual-style authority was introduced.
+- Existing widget instances, signal connections, Application command dispatch, read-model projection and engineering behavior are retained.
+
+**Disposition:** source composition correction integrated on the #2022 continuation branch. It is not a claim of visual equivalence; actual window proportions, narrow-window behavior, clipping, focus order and interaction remain unverified until authorized GUI comparison. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD header control hierarchy correction
+
+The SLD editor header previously placed identity, three acquisition/terminal selectors, three canvas toggles, four panel toggles and Restore in one horizontal layout. This creates an unnecessarily dense control strip and leaves no semantic distinction between canvas behavior and workspace composition.
+
+- Split the header into an identity/acquisition-settings row and a canvas/panel-actions row.
+- Added explicit Canvas and Panels group labels, styled through the canonical stylesheet tokens.
+- Preserved the existing combo boxes, toggle buttons, object names, keyboard shortcuts/actions, signal handlers, accessibility descriptions and explicit focus/tab-order sequence.
+- No duplicate control state, alternate action route or new settings owner was introduced.
+
+**Disposition:** source composition correction integrated on the #2022 continuation branch. This is not rendered acceptance: compare at supported window widths, verify no clipping, and confirm keyboard/focus behavior in the authorized GUI session. SH-11 remains PARTIAL; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD responsive region allocation correction
+
+The SLD editor already uses independently resizable Tool Shelf, Explorer, drawing canvas and Inspector regions. Its default splitter allocation, however, used fixed widths for all three side regions regardless of the actual window width. On smaller windows this unnecessarily compressed the canvas; on larger windows it failed to use the available space proportionally.
+
+- Added one deterministic width resolver based on the live body splitter width.
+- Tool Shelf, Explorer and Inspector defaults scale with available width while respecting their minimum usable widths.
+- The drawing canvas retains the remaining width and the resolver reserves at least 420 px for it.
+- Explicit workspace-definition sizes and remembered user-adjusted dimensions continue to take precedence over responsive defaults.
+- No project, Core, Application or electrical model state is affected.
+
+**Disposition:** source-level responsive allocation correction integrated on the #2022 continuation branch. GUI acceptance remains open: compare the actual 57-image reference pack at supported window sizes and verify splitter drag, collapse/restore and saved preference behavior. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Tool Shelf adaptive density
+
+The shared ToolShelf previously stayed in compact icon-only mode regardless of how much horizontal dock space an engineer allocated. Added width-responsive presentation: below 176 px the shelf remains symbol-first; at or above 176 px it shows the full tool name beside its canonical icon. Search remains visible in both modes.
+
+The change does not create a second tool catalogue or alter tool identity, routing, active-tool authority, search matching, accessibility descriptions or keyboard focus. The shelf continues to consume canonical ToolDefinition metadata and dispatch through the existing action router.
+
+**Disposition:** source-level implementation integrated. Compare narrow and expanded Tool Shelf states with the SLD reference images and verify that long tool names remain readable at supported dock widths. GUI acceptance remains open; SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — SLD Project Explorer hierarchy readability
+
+Improved the ProjectPanelWidget tree presentation without changing its Application-projected hierarchy or selection authority:
+
+- Known equipment type groups now follow a stable engineering-oriented order rather than alphabetical ordering of raw type strings; unknown types remain deterministically ordered after known groups.
+- Group labels show their equipment counts.
+- Equipment rows are deterministically sorted by display name and then Core equipment ID.
+- Equipment row tooltips expose the display name, equipment type and exact Core equipment ID, while accessible descriptions and canonical NODE-domain selection remain intact.
+
+No duplicate equipment registry, search surface, or UI-owned engineering identity was introduced. Project/document navigation remains on its existing adapter path.
+
+**Disposition:** source-level Explorer hierarchy correction integrated. Actual row density, expansion behavior, selection highlighting and tooltip legibility still require comparison with the SH-11 reference images in the GUI. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Inspector responsive engineering form layout
+
+The SLD Properties Inspector's dynamic selected-target form now uses a responsive QFormLayout policy: content is top-aligned; labels are consistently left/vertically aligned; non-fixed editor fields expand into available width; long label/control rows wrap instead of forcing horizontal overflow; and horizontal/vertical gaps use the shared style tokens.
+
+This is a layout-only improvement. It does not change the Application-projected parameter catalogue, coupling-group ordering, parameter IDs, units, derived/read-only state, validation authority, or Apply/Commit command boundary. Discipline-specific editors and diagnostic navigation retain their existing ownership.
+
+**Disposition:** source-level Inspector form correction integrated. GUI comparison remains required for narrow/wide Inspector widths, long labels, multi-line validation and editor usability against the SH-11 references. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Inspector integrity and association hierarchy
+
+The SLD Inspector now renders terminal-connection, measurement-channel, protection-function, protection-binding and integrity sections with full-width semantic headings. Connection-integrity and association-integrity summaries are full-width, wrapped validation-error rows, so the issue count is not squeezed into the two-column property-label area. Individual diagnostic details remain selectable and preserve their existing severity role and navigation behavior.
+
+No diagnostic source, equipment association, selection authority, command path or Core/Application validation semantics changed. **Disposition:** source-level hierarchy/readability correction integrated; visual comparison at narrow and wide Inspector widths remains pending. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Messages diagnostic row readability
+
+The Messages / Events list now wraps long diagnostic text, uses alternating row backgrounds, avoids uniform-height assumptions for variable-length rows and applies shared token spacing between rows. Each row's accessible description explicitly presents severity and affected-object identity alongside stream, source, diagnostic code and existing project-activation navigation provenance.
+
+This is a presentation/accessibility correction only. It preserves event/diagnostic source ownership, bounded history, source/severity/stream filtering, target metadata, routing and stale-target rejection. **Disposition:** source-level row readability improvement integrated; actual wrapping, contrast and density remain pending GUI comparison against SH-11 references. SH-11 remains PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+## 2026-12-27 — Messages selection context and navigation outcomes
+
+Added a selected-diagnostic context line that follows current list selection and presents severity, source, affected-object identity and diagnostic code without changing the canonical message row or data source. The navigation action now explains why it is disabled when a complete current target is unavailable. Successful routed Control/Protection and direct/routed SLD navigation report a positive outcome in the existing feedback surface; rejection behavior is preserved. The shared diagnostic router remains the authority for project/activation provenance.
+
+**Disposition:** source-level context and feedback affordances implemented. Responsive behavior, focus order, feedback visibility and visual hierarchy still require GUI comparison against the SH-11 reference pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Messages filter hierarchy
+
+Reorganized the filter controls into a two-level hierarchy: severity and stream share the primary row with a 1:2 stretch allocation; source occupies a dedicated full-width row. This avoids compressing three selectors into one horizontal strip and provides more room for subsystem/source names. Existing filter data, callbacks, matching behavior and keyboard tab order are preserved.
+
+**Disposition:** source-level layout correction integrated. Narrow/wide panel behavior, text elision and actual rendered proportions remain pending SH-11 GUI comparison. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Messages diagnostic scan hierarchy
+
+Each list row now renders a structured first line with normalized severity, originating source and affected-object identity, followed by the original message text. Severity foreground is mapped to canonical presentation tokens for muted/debug, informational, warning, error and critical states. The original message remains the accessible text; the accessible description continues to expose stream, severity, source, object, diagnostic code and project-activation navigation provenance. Search/filter metadata and router ownership remain unchanged.
+
+**Disposition:** source-level scan hierarchy implemented. Actual color contrast, line wrapping, dense-list readability and selection rendering require GUI comparison against SH-11 references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Messages severity summary
+
+Extended the existing result-count surface to show visible/total rows plus Critical, Error and Warning totals. Counts are calculated over rows matching the complete active search/severity/stream/source filter set; this makes the summary consistent with the list rather than reporting unrelated hidden diagnostics. Existing filter behavior and navigation ownership are unchanged.
+
+**Disposition:** source-level summary implemented. Typography, width/wrapping and usability require GUI comparison against the SH-11 Messages references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD canvas visual hierarchy
+
+Improved the FBD projection itself: function-block cards now have a semantic header band separating instance identity from block type/definition status; nodes are graphically selectable; connections render as orthogonal routes rather than diagonal chords, with endpoint identity available in segment tooltips. The header uses canonical panel-surface and text tokens; connection strokes retain the Control connected-state style. Drag movement remains an intent committed through the existing Application callback. No Core/Application ownership or topology semantics were changed.
+
+**Disposition:** source-level rendering correction integrated. Node selection affordance, port/label collision, routing density, contrast and viewport behavior require authorized GUI comparison against the Control/FBD SH-11 references. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD parallel connection routing
+
+Added a per-block-pair visual lane allocator to the orthogonal connection renderer. Multiple connections between the same source and target blocks are assigned alternating horizontal midpoint offsets, reducing complete overlap of their route segments. The change is projection-only: canonical endpoint IDs, port IDs, connection records, topology and Application ownership are unchanged.
+
+**Disposition:** source-level parallel-route separation implemented. Crossings with unrelated nets, dense fan-in/fan-out, feedback routes, close node spacing and viewport legibility remain GUI acceptance items. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — Control/FBD net routing correction
+
+The previous FBD canvas used a fixed three-segment midpoint route. That geometry ignored intervening blocks and previously rendered nets, so connections could pass through blocks or accumulate into a visual mesh. Replaced it with the existing `ConnectionRouter` visibility-grid algorithm. Connections are processed in stable endpoint order; other block bounds are obstacles; earlier routes are supplied as `ExistingRoute` constraints with explicit source/target port identities. When no collision-free route can be found, the signal remains visible with a tooltip identifying the blocked automatic route, rather than being presented as a clean route.
+
+This is not visual acceptance or a claim that all dense diagrams are now clean. Remaining SH-11 review includes fan-out readability, bus/junction conventions, route crossings, node placement, labels, zoom behavior and comparison against the actual 57 reference screens. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+## 2026-12-27 — SLD drawing clarity and route projection consistency
+
+Two drawing-system corrections were applied. First, the minor grid is now rendered as low-emphasis points rather than a full line lattice; major grid lines remain visible as the primary alignment reference. GridSystem spacing, visibility controls and all snap coordinates are unchanged. Second, committed automatic SLD connections now use deterministic connection-ID ordering and pass previously rendered paths to ConnectionRouter as `ExistingRoute` values carrying the canonical source/target endpoint identities. The renderer now supplies the same viewport-scaled 5-unit obstacle clearance and 8-unit route clearance used by Simple Wire authoring, avoiding a mismatch between preview and committed projection. This does not prove every layout is collision-free: GUI review is still required for crowded feeder groups, insertion cases, rotated equipment, shared bus attachment points, labels and dense multi-terminal arrangements. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+**Deterministic reflow refinement:** committed SLD route projection now considers only earlier connections already processed in the current stable connection-ID pass. Reused earlier connections remain constraints; stale geometry from later connections in the prior frame is excluded. This makes the route pass deterministic rather than allowing previous-frame order/geometry to constrain the current projection.
+
+
+### 2026-12-27 — SLD placement alignment assistance (PARTIAL)
+- Added presentation-only alignment against visible committed Bus/equipment symbol centre-lines and edges during grid/free placement.
+- Electrical object/terminal snaps retain precedence; alignment never manufactures endpoint identity or changes Core/Application state.
+- Deterministic candidate ordering is based on registered-item order and anchor rank.
+- Open: viewport-independent tolerance, visible alignment-guide feedback, collision/spacing assistance, 57-reference comparison and GUI acceptance.
+- Verification: source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+
+
+## ETAP-style SLD main-window arrangement — reference ordinal 8 (2026-12-28)
+
+The newly supplied ETAP Load Flow Analysis screenshot is a direct main-window arrangement reference for the SLD-first desktop shell. Its visible hierarchy is: native title bar; compact menu row; two compact horizontal command/tool rows; narrow left engineering tool rail; dominant white SLD canvas; narrow right utility rail; and a minimal bottom status/scroll region. It does not show permanent Project Explorer, Inspector or Messages panes consuming the drawing width.
+
+### GridForge source comparison and bounded correction
+- Canonical shell ownership remains `MainWindow` + `ShellPlugin` + `WorkspaceRealizer` + `EngineeringEditorHost`; no second QMainWindow, dock policy, workspace manager or UI state authority is introduced.
+- The SLD editor already has the menu/toolbar host, contextual toolbar, compact Tool Shelf, white canvas, and explicit Explorer/Inspector/Messages visibility controls. The existing Project/Equipment Explorer, Properties Inspector and Messages surfaces remain available and are not deleted.
+- The prior first-use SLD definition exposed Explorer, Inspector and Messages simultaneously, and `SLDEditor` re-opened all three during initialization. This reduced the central drawing area compared with reference ordinal 8.
+- Source correction on the dedicated continuation branch changes the SLD first-use defaults to hide Explorer, Inspector and Messages; the existing panel controls still reveal them. Selecting an engineering object may surface the Inspector contextually, and an explicit user visibility choice remains authoritative. Tool Settings and Overlay remain contextual. Other discipline workspaces are unchanged.
+
+### Remaining visual parity work
+- Implement/confirm a narrow right-side utility/action rail using existing canonical routed actions; do not duplicate ActionRouter or toolbar-plugin ownership.
+- Reconcile exact top-row ordering and icon density across native menus, application toolbar, workspace navigation and contextual actions.
+- Compare the reference's left/right rail widths, canvas margins, white drawing surface, document tabs, status/scroll behavior and responsive proportions against the actual GridForge GUI when authorized.
+- Do not claim pixel-perfect equivalence from source inspection. SH-11 remains PARTIAL pending the remaining shell work and authorized GUI acceptance.
+
+
+### SH-11 right-side utility rail — source implementation (2026-12-28)
+- Added `MainWindow.configure_utility_rail()` and a narrow, fixed-width right-edge toolbar using the existing canonical `UIActionRouter`.
+- SLD rail exposes zoom in/out, fit and shared view controls; Control, Protection and Studies expose the shared view controls only. Visibility is scoped to the active workspace and enabled/checked state is re-projected from the existing router.
+- The composition root configures the rail; no duplicate command handlers, workspace manager, shell, or action authority is introduced.
+- Source-level only. Toolbar glyph appearance, exact spacing/proportions and interactive GUI parity remain unverified. SH-11 remains PARTIAL.
+
+
+### SH-11 two-row top command arrangement — source implementation (2026-12-28)
+- The application/tool and workspace-navigation chrome remain on the first top row.
+- Added a native toolbar break before the contextual toolbar so discipline-specific commands occupy the second top row.
+- Navigation and contextual toolbars use compact 16px icon metrics and 34–38px height bounds; contextual action labels are concise, while full descriptions and shortcuts remain available through tooltips/status tips.
+- All actions still dispatch through the canonical UIActionRouter. No duplicate action or toolbar authority is introduced.
+- Icon artwork, actual text overflow, rendered density and proportions remain unverified pending authorized GUI comparison.
+
+
+### SH-11 real engineering toolbar artwork — 2026-12-28
+- Connected the MainWindow contextual toolbar and right utility rail to the composition root's existing ToolIconAdapter provider.
+- Existing SLD tool actions are projected into the second toolbar row (excluding duplicate Select/Move/Wire); no new ToolDefinition or runtime tool is created.
+- Equipment icons resolve through ToolDefinition.icon_id -> ToolIconAdapter -> SymbolRegistry -> PaletteSymbolAdapter -> QIcon; generic interaction glyphs remain only for explicitly generic tools. Non-tool action icon IDs use exact registry/generic resolution and unknown IDs remain iconless rather than guessing.
+- Icon-bearing buttons use compact icon-first/icon-only presentation with accessible names/descriptions and existing router tooltips. Text remains for actions without artwork.
+- No duplicate symbol catalogue, icon registry, ToolManager or command handler is introduced. Source-level only; rendered completeness/legibility and GUI parity remain unverified.
+
+
+### SH-11 electrical tool grouping — 2026-12-28
+- Equipment quick actions now follow the canonical `_TOOL_CATEGORY_ORDER` already applied by `contextual_tool_definitions()`; the composition root projects that ordered SLD definition sequence to existing `tool.sld.<tool_id>` action IDs.
+- Native toolbar separators distinguish category groups. Categories present in the runtime tool set appear in this order: Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement.
+- Each icon action retains its canonical title/accessibility description and router tooltip; category is exposed as presentation metadata and tooltip context.
+- No duplicate taxonomy, tool catalogue or runtime authority is added. Source-only; visual density/overflow still requires GUI acceptance.
+
+
+### SH-11 canonical icon coverage audit — 2026-12-28
+- Audited the canonical built-in SLD symbol catalogue against concrete placement-tool identities and contextual_tool_definitions() icon policy.
+- Exact tool-ID / symbol-ID identity is available for the catalogue-backed SLD equipment set: bus, line, cable, transformer, switch, breaker, disconnector, fuse, load, generator, synchronous_machine, motor, shunt, capacitor, reactor, solar, battery, grid, current_transformer, potential_transformer, cvt and relay.
+- The catalogue registers renderer-neutral symbol definitions for these identities. ToolIconAdapter resolves only the declared icon ID; no fuzzy name matching or cross-equipment fallback is allowed.
+- Standards boundary: availability in the built-in catalogue does not mean standards approval. IEC candidate records are in-review and geometry/terminal anchors unreviewed. Toolbar artwork is reusable engineering artwork, not a claim of verified IEC 60617 conformity.
+- Battery tool implementation has no explicit SYMBOL_ID class constant, but the generic ToolDefinition policy declares the tool ID as icon ID; the matching battery catalogue entry exists. Keep this distinction documented rather than adding a second symbol mapping.
+- Remaining gap is rendered GUI review for line weight, small-size legibility, optical balance, and standards-source validation. Do not create replacement drawings until a concrete visual defect and source reference are established.
+
+[2026-12-28] SH-11 / duplicate pane-control reconciliation — consolidated Explorer, Inspector, Messages and Tool Shelf visibility controls into the canonical MainWindow right utility rail. Removed the duplicate SLD editor-header panel toggle set and removed pane/maximize toggles from the contextual toolbar's shared action list; contextual toolbar retains project undo/redo while the utility rail remains the single presentation surface for pane visibility/maximize. SLD region widgets, WorkspaceSurfaceHost visibility state, user preferences and UIActionRouter command dispatch remain authoritative and unchanged. No second dock manager or pane state was introduced. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual verification remains pending.
+
+[2026-12-28] SH-11 / duplicate diagnostics pane reconciliation — removed the second Library MessagesPanelWidget and its mirrored ApplicationEventMessagesProjection and ValidationProjection. Engineering feedback, routed Control/Protection diagnostics, action failures, targeted diagnostics and validation now have one Messages presentation/projection rather than being broadcast into duplicate SLD and Library message panes. Library workspace diagnostics region remains structural but is hidden by default and points users to the shared MainWindow Messages pane; no duplicate content widget is mounted. Removed obsolete Library diagnostics binding from ControlSurfaceHost. The single SLD Messages panel remains the authoritative diagnostics view. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+[2026-12-28] SH-11 / legacy dock-wrapper reconciliation — confirmed Control Explorer is mounted once inside ControlEditor; Protection Explorer/Inspector are mounted once inside ProtectionEditor; Study Cases navigation is the Study Explorer while specialized results and authoring/commands are intentionally split into Study workspace results and Inspector functions. These are discipline/function-specific regions, not duplicate dock copies. All six built-in PanelsPlugin widgets (project, equipment, properties, element_list, messages, study_cases) are detached from legacy QDockWidget wrappers before Region hosting. Added a composition-time invariant that fails closed if any legacy panel dock remains after detachment, preventing hidden/restored duplicate dock surfaces. No engineering widget or capability removed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / compact engineering chrome — reduced workspace-navigation and contextual-toolbar heights/icon sizes; constrained the project status label and shortened visible status to project name plus save state while retaining full project identity/revision in tooltip and accessibility metadata. Added a first-row Project Commands strip using existing UIActionRouter routes for Save, project Undo and project Redo; removed project-level history actions from the discipline contextual toolbar. Project command enabled state refreshes from the canonical router. SLD, Control, Protection and Studies remain the primary engineering destinations; secondary Project/Libraries/Reports navigation remains available. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / complete SLD pane visibility coverage — added canonical routed `view.toggle_tool_shelf` action and wired it through the action catalog, MainWindow utility rail, active-workspace enabled/checked projections and the existing `ControlSurfaceHost` region visibility API. Tool Shelf can now be independently hidden/restored instead of remaining a permanent left-side width tax; maximize/restore continues to preserve the pane visibility snapshot. Existing Explorer, Inspector, Messages and Tool Settings routes remain unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / reference-aligned SLD pane composition — reviewed the 57-image reference archive and GridForge UI architecture/power-system diagram drawings. Recomposed the SLD body as a compact stacked left workstation column (Project Explorer above Tool Shelf), dominant central drawing canvas and independently collapsible right Inspector. Added a dedicated bottom splitter with independently hideable Elements and Messages panes; moved the existing Element List widget out of Explorer tabs into the bottom Elements pane. Added canonical UIActionRouter actions `view.toggle_tool_shelf` and `view.toggle_elements`, with active-workspace enabled/checked state and utility-rail presentation. Explorer and Inspector are visible by default, bottom Elements/Messages are hidden until requested, and editor maximize collapses all surrounding panes while preserving each pane's restore visibility and splitter proportions. Workspace preference persistence now recognizes SLD `left` and `bottom` splitters and migrates legacy four-column `body` sizes to the new three-column body. Utility rail uses short readable labels rather than platform-dependent glyphs. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual acceptance remains pending an actual application screenshot.
+
+
+### SH-11 Modes menu consolidation — 2026-12-28
+- Added a single native **Modes** menu containing **Edit Mode** and a **Study Mode** submenu with SLD, Control, Protection and Studies.
+- Edit Mode invokes the existing SLD workspace activation route; Study Mode submenu entries reuse the same existing workspace-navigation callback.
+- Removed SLD, Control, Protection and Studies from the persistent top navigation toolbar to avoid duplicate selectors. Project, Libraries and Reports remain separate focused destinations.
+- Study Mode check state follows the active canonical workspace. No new workspace/action authority was added.
+- Source-level implementation only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual menu spacing and interaction acceptance remain pending.
+
+
+### SH-11 VIS-WIRE-01 — committed-wire stale realization correction (2026-12-28)
+
+- [x] On committed connection route/graphics realization failure, retire the previous visible route through the renderer's ownership-aware cleanup path.
+- [x] Clear the obsolete render signature so a later synchronization retries realization instead of reusing a stale graphic.
+- [x] Preserve the canonical Core connection, source/target endpoint identities and topology; report CONNECTION_REALIZATION_FAILED after retirement.
+- [ ] Verify failed route calculation, failed graphics construction, snap/selection unregistration retry and subsequent successful synchronization in the authorized GUI/test tranche.
+- **Disposition:** source correction integrated on the #2022 working branch; runtime/GUI acceptance remains open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 SLD — VIS-WIRE-02 viewport-stable Simple Wire selection (2026-12-28)
+- The visible wire pen remains independent from the interaction envelope. MouseEventAdapter now uses a fixed 6-DIP wire selection tolerance, broadens candidate discovery with an inverse-transform-derived scene rectangle, and applies the final nearest-route distance in viewport coordinates.
+- Terminal acquisition and node stacking priority are unchanged. Distinct equally-near wire routes continue to fail closed rather than resolving by z-order or connection identity. The interaction result retains the original Core/draft connection and segment identities.
+- **Disposition:** source implementation only. Validate low/high zoom, rotated/non-uniform viewport transforms, dense crossings, overlapping wires and high-DPI displays against the 57-reference SH-11 pack in an authorized GUI session. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-03 preview/committed transform parity (2026-12-28)
+- Found a rendering mismatch: committed EquipmentItem counter-reflects text primitives for readability, but transient SymbolPreviewItem previously drew text under the parent mirror transform, making preview labels/numbers appear mirrored.
+- Updated SymbolPreviewItem to use the same mirror-state interpretation and local text-rectangle counter-reflection as EquipmentItem. X-only and combined X+Y states are handled consistently; symbol line/shape geometry remains mirrored.
+- **Disposition:** source implementation only. Compare preview, persistent draft and committed symbol against the 57-reference SH-11 pack for no mirror, X, Y, X+Y, rotation combinations, label placement and terminal-anchor alignment. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-05 Bus attachment transform parity (2026-12-28)
+- Draft Bus presentation stores orientation in creation state; DraftSLDProjection exposes it as DraftSLDCanvasNode.rotation and SymbolPreviewItem applies it as the parent graphics transform. The Bus attachment definition previously consumed the same orientation, rotating local attachment anchors a second time before mapToScene applied the parent transform.
+- Added one `_bus_attachment_definition()` path that retains local Bus span/cardinality but neutralizes definition orientation. Both endpoint marker creation and snap_points() use it; the parent transform applies orientation once to visible symbol and attachments.
+- Committed BusItem / PresentationBootstrap paths remain unchanged.
+- **Disposition:** source implementation only. Compare preview, placed authoring Bus and committed Bus at cardinal orientations and across attachment indices; confirm wire endpoint alignment against the 57-reference SH-11 pack. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-04 symbol primitive bounds and clipping (2026-12-28)
+- The built-in catalogue declares a 56×40 logical frame while several line primitives terminate at x=±28; their visible pen and committed line-selection stroker extend outside that frame. Preview, committed scene indexing and palette fitting previously used different outer bounds.
+- Added SymbolDefinition.local_bounds: union of the declared frame, supported primitive geometry, paint-pen expansion and committed line-hit/antialias envelope. Committed and preview graphics now consume this same rectangle; PaletteSymbolAdapter fits and centers its pixmap using it as well.
+- EquipmentItem.shape() remains the existing precise semantic hit path; symbol primitives, terminal anchors, catalogue IDs and Core/endpoint identity are unchanged.
+- **Disposition:** source implementation only. Compare all built-in and selected variants at palette, placement preview and committed canvas sizes, including high-DPI, text glyphs, line caps, selection and obstacle spacing. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run; SH-11 remains PARTIAL.
+
+
+### SH-11 mode-aware SLD authoring surface — 2026-12-28
+
+- The SLD Tool Shelf and Tool Settings are now projected from the Application-owned Edit/Study mode.
+- Study Mode disables these authoring-only controls while preserving the drawing canvas, equipment selection/navigation, Project Explorer and Inspector for read-only inspection.
+- This is an interaction-policy requirement complementary to the reference layout; it does not claim pixel-level visual parity.
+- Source fetch-back only. Confirm disabled-state legibility, available inspection/navigation actions and all responsive layouts in an authorized GUI session. SH-11 remains PARTIAL.
+
+
+### SH-11 SLD — VIS-DRAW-06 palette/canvas stroke-weight parity (2026-12-29)
+- The palette adapter now honors explicit line `stroke_width` from the canonical symbol definition, so a weighted Busbar retains its visual hierarchy in the equipment shelf as well as preview/committed rendering.
+- Other line primitives without explicit width and rectangle/circle/text rendering remain unchanged. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview direction (2026-12-29)
+- Source replacement now previews from the new source toward the unchanged target; target replacement previews from the unchanged source toward the new target. Orthogonal elbow selection follows the endpoint being replaced.
+- This affects transient preview geometry only. Reconnect interaction, commit, undo/redo and visual acceptance remain pending authorized verification.
+
+
+### SH-11 SLD — live zoom status strip (2026-12-29)
+- SLD status feedback now includes the current zoom percentage alongside grid/object snap and scene-tolerance information. It is read from the canonical canvas `NavigationController` and refreshed on its change notifications.
+- Listener cleanup is wired before canvas disposal. Visual reference comparison and GUI acceptance remain pending.
+
+
+### SH-11 SLD — VIS-DRAW-01 annotation collision and viewport clearance (2026-12-29)
+- Annotation reflow includes visible committed/draft equipment, committed/draft wires and phase-domain overlay segments as obstacles, excluding only the owning equipment symbol. Non-selectable labels are transiently repositioned to remain inside the visible viewport; selectable terminal-block labels keep their authored position to preserve drag-to-commit behavior.
+- Viewport changes from scrollbars, zoom and resize trigger reflow. Confirm dense diagrams, viewport edges, panning, zooming and resizing in an authorized GUI reference review.
+
+
+## 2026-12-29 — SH-11 Phase 1F spatial-canvas zoom and Control selection
+- Control Ladder, Protection and FBD spatial canvases display current zoom percentage from their own canonical NavigationController. Readouts initialize from actual scale and follow zoom notifications; listener cleanup is owned by each workspace.
+- Control Inspector/canvas authoring enforces single-target selection. Additive multi-object or mixed component/connection selections fail closed and clear both Control-owned domains rather than leaving a stale Inspector target.
+- Study result charts/tables remain outside the spatial zoom contract. Verify visual placement, zoom operations, selection/deselection and workspace transitions in an authorized GUI session.

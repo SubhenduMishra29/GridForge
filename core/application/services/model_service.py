@@ -21,6 +21,7 @@ from core.application.services.pt_model_service import PTModelService
 from core.application.services.reactor_model_service import ReactorModelService
 from core.application.services.shunt_model_service import ShuntModelService
 from core.application.services.solar_model_service import SolarModelService
+from core.application.services.temperature_sensor_model_service import TemperatureSensorModelService
 from core.application.services.synchronous_machine_model_service import SynchronousMachineModelService
 from core.application.services.switching_model_service import SwitchingModelService
 from core.application.services.transformer_model_service import TransformerModelService
@@ -40,6 +41,7 @@ class ModelService(ModelServiceSupport):
         network: Network,
         *,
         breaker_close_authorizer: Callable[[Breaker, str], bool] | None = None,
+        temperature_sensor_reference_checker: Callable[[str], bool] | None = None,
     ) -> None:
         if not isinstance(network, Network): raise TypeError("network must be a Network.")
         self._network = network
@@ -63,6 +65,9 @@ class ModelService(ModelServiceSupport):
         self._measurement_service = MeasurementModelService(network)
         self._pt_service = PTModelService(network)
         self._battery_service = BatteryModelService(network)
+        self._temperature_sensor_service = TemperatureSensorModelService(
+            network, reference_checker=temperature_sensor_reference_checker
+        )
 
     @property
     def bus_service(self): return self._bus_service
@@ -153,8 +158,8 @@ class ModelService(ModelServiceSupport):
     def put_switch_in_service(self, **kwargs): return self._switching_service.put_switch_in_service(**kwargs)
     def take_switch_out_of_service(self, **kwargs): return self._switching_service.take_switch_out_of_service(**kwargs)
 
-    def create_breaker(self, *, breaker_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", in_service: bool = True, closed: bool = True, failed: bool = False, voltage_kv: float | None = None, current_a: float | None = None, interrupting_ka: float | None = None, phase_domain_pole_states: Mapping[str, bool] | None = None, transaction: Transaction) -> ApplicationResult[Breaker]:
-        return self._switching_service.create_breaker(breaker_id=breaker_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, in_service=in_service, closed=closed, failed=failed, voltage_kv=voltage_kv, current_a=current_a, interrupting_ka=interrupting_ka, phase_domain_pole_states=phase_domain_pole_states, transaction=transaction)
+    def create_breaker(self, *, breaker_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", in_service: bool = True, closed: bool = True, failed: bool = False, voltage_kv: float | None = None, current_a: float | None = None, interrupting_ka: float | None = None, phase_domain_pole_states: Mapping[str, bool] | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Breaker]:
+        return self._switching_service.create_breaker(breaker_id=breaker_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, in_service=in_service, closed=closed, failed=failed, voltage_kv=voltage_kv, current_a=current_a, interrupting_ka=interrupting_ka, phase_domain_pole_states=phase_domain_pole_states, equipment_incarnation_id=equipment_incarnation_id, transaction=transaction)
     def update_breaker(self, *, breaker_id: str, name: str | None = None, in_service: bool | None = None, closed: bool | None = None, failed: bool | None = None, voltage_kv: float | None = None, current_a: float | None = None, interrupting_ka: float | None = None, transaction: Transaction) -> ApplicationResult[Breaker]:
         return self._switching_service.update_breaker(breaker_id=breaker_id, name=name, in_service=in_service, closed=closed, failed=failed, voltage_kv=voltage_kv, current_a=current_a, interrupting_ka=interrupting_ka, transaction=transaction)
     def delete_breaker(self, *, breaker_id: str, transaction: Transaction) -> ApplicationResult[Breaker]: return self._switching_service.delete_breaker(breaker_id=breaker_id, transaction=transaction)
@@ -183,6 +188,12 @@ class ModelService(ModelServiceSupport):
     def delete_battery(self, **kwargs): return self._battery_service.delete_battery(**kwargs)
     def put_battery_in_service(self, **kwargs): return self._battery_service.put_battery_in_service(**kwargs)
     def take_battery_out_of_service(self, **kwargs): return self._battery_service.take_battery_out_of_service(**kwargs)
+    def create_rtd(self, **kwargs): return self._temperature_sensor_service.create_rtd(**kwargs)
+    def update_rtd(self, **kwargs): return self._temperature_sensor_service.update_rtd(**kwargs)
+    def delete_rtd(self, **kwargs): return self._temperature_sensor_service.delete_rtd(**kwargs)
+    def create_thermocouple(self, **kwargs): return self._temperature_sensor_service.create_thermocouple(**kwargs)
+    def update_thermocouple(self, **kwargs): return self._temperature_sensor_service.update_thermocouple(**kwargs)
+    def delete_thermocouple(self, **kwargs): return self._temperature_sensor_service.delete_thermocouple(**kwargs)
 
 
 __all__ = ["ModelService"]

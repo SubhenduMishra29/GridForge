@@ -19,10 +19,26 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 from uuid import uuid4
 
-from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelAssociation,
+    DynamicComponentModelAssociation,
+    DynamicComponentModelRegistry,
+)
 from core.application.project import ProjectContext
+from core.application.transformer_profiles import TransformerProfileCollection
+from core.model.panel_design import PanelDesign
+from .panel_design_serializer import (
+    serialize_panel_designs, deserialize_panel_designs,
+    validate_panel_design_equipment_references,
+)
 from core.application.configuration_review import ConfigurationReviewRecord
+from core.cad.drawing_register import DrawingRegister
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
+from core.application.control_fbd_layout import ControlFBDLayout
+from core.application.control_runtime_state import ControlRuntimeStateSnapshot
 from core.application.ct_commissioning import CTCommissioningEvidence
+from core.application.breaker_timing_commissioning import BreakerTimingEvidence
+from core.application.report_document import EngineeringReportDocument
 from core.application.revision import ProjectRevision
 from core.application.study import StudyCaseDefinition
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
@@ -35,6 +51,7 @@ from core.application.draft import DraftNetwork, DraftNetworkCollection
 from core.control.configuration import ControlConfiguration
 from core.network import Network
 from core.protection.project_configuration import ProtectionProjectConfiguration, ProtectionProjectConfigurationSnapshot
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
 from core.application.protection_runtime_state import ProtectionRuntimeStateSnapshot
 from core.application.services.validation_service import ValidationService, ValidationSeverity
 
@@ -51,10 +68,15 @@ from .acquisition_profile_serializer import (
     deserialize_acquisition_profiles,
     serialize_acquisition_profiles,
 )
+from .sampling_filter_profile_serializer import (
+    deserialize_sampling_filter_profiles,
+    serialize_sampling_filter_profiles,
+)
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
 from core.measurement.ct_saturation import CTExcitationPoint, CTTransientModel
 from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
+from .project_history import ProjectHistoryArchive, ProjectHistoryRecord, ProjectHistorySnapshot
 from .project_package import (
     MANIFEST_NAME,
     PACKAGE_VERSION,
@@ -80,6 +102,7 @@ class LoadedProject:
     protection_configuration: ProtectionProjectConfiguration | None = None
     measurement_definitions: tuple[Mapping[str, Any], ...] = ()
     control_configuration: ControlConfiguration | None = None
+    control_fbd_layout: Mapping[str, Any] | None = None
     draft_network: DraftNetwork | None = None
     draft_network_collection: DraftNetworkCollection | None = None
     protection_presentation: Mapping[str, Any] | None = None
@@ -87,11 +110,23 @@ class LoadedProject:
     study_cases: tuple[StudyCaseDefinition, ...] = ()
     instrumentation_wiring: InstrumentationWiringInventory = InstrumentationWiringInventory()
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
+    instrumentation: ProjectInstrumentationCollection | None = None
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    sampling_filter_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_models: tuple[CTTransientModel, ...] = ()
     ct_commissioning_evidence: tuple[CTCommissioningEvidence, ...] = ()
+    breaker_timing_evidence: tuple[BreakerTimingEvidence, ...] = ()
     protection_runtime_state: tuple[Mapping[str, Any], ...] = ()
+    engineering_report_documents: tuple[EngineeringReportDocument, ...] = ()
+    project_history: ProjectHistoryRecord | None = None
+    project_history_archive: ProjectHistoryArchive | None = None
+    control_runtime_state: Mapping[str, Any] | None = None
+    drawing_register: DrawingRegister | None = None
+    dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
+    tcc_configuration: TCCProjectConfiguration | None = None
+    transformer_profiles: TransformerProfileCollection | None = None
+    panel_designs: tuple[PanelDesign, ...] = ()
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -137,14 +172,54 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("Invalid GridForge project manifest.")
 
         raw_project = self._read_json(project_path(package))
+        raw_project_schema = raw_project.get("schema", 1)
         try:
+            raw_history_data = raw_project.get("history")
+            project_history = ProjectHistoryRecord.from_dict(raw_history_data) if raw_history_data is not None else None
+            if project_history is not None:
+                project_history.verify_snapshot(raw_project)
+            raw_archive_data = raw_project.get("history_archive")
+            project_history_archive = ProjectHistoryArchive.from_dict(raw_archive_data) if raw_archive_data is not None else None
+            if project_history_archive is not None:
+                if project_history is None or project_history_archive.head != project_history:
+                    raise ValueError("Project history archive head does not match the current history record.")
+                project_history_archive.head.verify_snapshot(raw_project)
+            elif project_history is not None:
+                if project_history.parent_revision_ids:
+                    raise ValueError("Project history references parent revisions but the package does not contain their snapshots.")
+                legacy_snapshot = {key: value for key, value in raw_project.items() if key not in {"history", "history_archive"}}
+                project_history_archive = ProjectHistoryArchive(
+                    head_revision_id=project_history.revision_id,
+                    revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
+                )
             project = self._migration.migrate_project(raw_project)
-            self._validate_canonical_project_data(project)
+            if project.get("schema", 0) >= 14 and "tcc_configuration" not in project:
+                raise ProjectPersistenceError(
+                    "Schema-14 project is missing mandatory tcc_configuration data; refusing implicit defaults."
+                )
+            migrated_history = raw_project_schema != project.get("schema")
+            self._validate_canonical_project_data(project, verify_history=not migrated_history)
+            # The history record and archive were verified against the original
+            # on-disk snapshot above. A schema migration is a transformed view,
+            # not a new authored revision; the next save appends the migrated
+            # representation as a new child revision.
+            if not migrated_history and project_history is not None:
+                project_history.verify_snapshot(project)
+            if not migrated_history and project_history_archive is not None:
+                project_history_archive.head.verify_snapshot(project)
         except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
             raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
 
         context_data = project["project"]
         project_id, name = context_data["project_id"], context_data["name"]
+        try:
+            drawing_register = DrawingRegister.from_dict(
+                project.get("drawing_register", DrawingRegister.empty(project_id).to_dict())
+            )
+            if drawing_register.project_id != project_id:
+                raise ValueError("Drawing Register project_id does not match project metadata.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Drawing Register: {exc}") from exc
         try:
             network = deserialize_network(project["network"])
         except (TypeError, ValueError, KeyError) as exc:
@@ -166,6 +241,26 @@ class ProjectPersistenceService:
             )
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid dynamic machine model association: {exc}") from exc
+        try:
+            raw_dynamic_component_models = project.get("dynamic_component_models", [])
+            if not isinstance(raw_dynamic_component_models, list):
+                raise ValueError("dynamic_component_models must be an array.")
+            for index, item in enumerate(raw_dynamic_component_models):
+                if not isinstance(item, Mapping):
+                    raise ValueError(f"dynamic_component_models[{index}] must be an object.")
+                if item.get("project_id") != project_id:
+                    raise ValueError(
+                        f"dynamic_component_models[{index}] project_id does not match project metadata."
+                    )
+            dynamic_component_models = tuple(
+                DynamicComponentModelAssociation.from_dict(
+                    item, project_id=project_id, activation_generation=1
+                )
+                for item in raw_dynamic_component_models
+            )
+            DynamicComponentModelRegistry(dynamic_component_models)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid dynamic component model association: {exc}") from exc
 
         measurement_definitions = project["measurement"]["channels"]
         document_ids = tuple(
@@ -196,6 +291,16 @@ class ProjectPersistenceService:
 
         control_data = project.get("control")
         try:
+            raw_fbd_layout = project.get("control_fbd_layout")
+            control_fbd_layout = (
+                ControlFBDLayout.from_dict(raw_fbd_layout)
+                if raw_fbd_layout is not None
+                else ControlFBDLayout.from_legacy_control_data(control_data)
+            )
+            control_fbd_layout.validate_for_control_data(control_data)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Control FBD layout: {exc}") from exc
+        try:
             control_configuration = (
                 ControlConfiguration.from_dict(control_data)
                 if control_data is not None else ControlConfiguration.empty(project_id)
@@ -205,6 +310,18 @@ class ProjectPersistenceService:
         if control_configuration.project_id != project_id:
             raise ProjectPersistenceError("Control configuration project_id does not match project metadata.")
         control_configuration.validate()
+        raw_control_runtime_state = project.get("control_runtime_state")
+        try:
+            control_runtime_state = (
+                ControlRuntimeStateSnapshot.from_dict(raw_control_runtime_state)
+                if raw_control_runtime_state is not None else None
+            )
+            if control_runtime_state is not None:
+                control_runtime_state.validate_for_configuration(
+                    control_configuration, project_id=project_id
+                )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Control runtime state: {exc}") from exc
 
         mapping_data = project.get("control_signal_mapping")
         try:
@@ -275,12 +392,30 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid persisted temperature instrument inventory: {exc}") from exc
 
         try:
+            instrumentation = ProjectInstrumentationCollection.from_mapping(
+                project["instrumentation"], project_id=project_id
+            )
+            validate_instrumentation_targets(instrumentation, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted physical instrumentation inventory: {exc}") from exc
+
+        try:
             acquisition_profile_data = deserialize_acquisition_profiles(project["acquisition_profiles"])
             self._validate_acquisition_profile_channels(
                 acquisition_profile_data["profiles"], measurement_definitions
             )
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted acquisition profiles: {exc}") from exc
+
+        try:
+            sampling_filter_data = deserialize_sampling_filter_profiles(
+                project.get("sampling_filter_profiles", {"schema": 1, "bindings": []})
+            )
+            self._validate_sampling_filter_profile_channels(
+                sampling_filter_data["bindings"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted sampling-filter profiles: {exc}") from exc
 
         try:
             configuration_reviews = tuple(
@@ -296,10 +431,32 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted configuration review register: {exc}") from exc
 
+        raw_engineering_reports = project.get("engineering_reports", [])
+        if not isinstance(raw_engineering_reports, list):
+            raise ProjectPersistenceError("Persisted engineering_reports must be an array.")
+        try:
+            engineering_report_documents = tuple(
+                EngineeringReportDocument.from_dict(item)
+                for item in raw_engineering_reports
+            )
+            if any(item.project_id != project_id for item in engineering_report_documents):
+                raise ValueError("Engineering report belongs to a different project.")
+            report_identities = [item.to_json() for item in engineering_report_documents]
+            if len(report_identities) != len(set(report_identities)):
+                raise ValueError("Persisted engineering reports contain duplicate identities.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted engineering report catalog: {exc}") from exc
+
+        try:
+            panel_designs = deserialize_panel_designs(project.get("panel_designs", []), project_id)
+            validate_panel_design_equipment_references(panel_designs, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Panel Designs: {exc}") from exc
+
         context = ProjectContext(project_id=project_id, name=name, path=package)
         self._validate_project_state(
             context, network, presentation, presentation_collection,
-            dynamic_models, protection_configuration, control_configuration,
+            dynamic_models, dynamic_component_models, protection_configuration, control_configuration,
             measurement_definitions,
         )
         return LoadedProject(
@@ -308,9 +465,12 @@ class ProjectPersistenceService:
             presentation=presentation,
             presentation_collection=presentation_collection,
             dynamic_models=dynamic_models,
+            dynamic_component_models=dynamic_component_models,
             protection_configuration=protection_configuration,
             measurement_definitions=tuple(dict(item) for item in measurement_definitions),
             control_configuration=control_configuration,
+            control_fbd_layout=control_fbd_layout.to_dict(),
+            control_runtime_state=(control_runtime_state.to_dict() if control_runtime_state is not None else None),
             control_signal_mapping=control_signal_mapping,
             draft_network=draft_network,
             draft_network_collection=draft_network_collection,
@@ -318,15 +478,29 @@ class ProjectPersistenceService:
             study_cases=study_cases,
             instrumentation_wiring=instrumentation_wiring,
             temperature_instruments=temperature_instruments,
+            instrumentation=instrumentation,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            sampling_filter_profiles=tuple(dict(item) for item in sampling_filter_data["bindings"]),
             ct_transient_models=self._deserialize_ct_transient_models(
                 project.get("ct_transient_models", [])
             ),
             ct_commissioning_evidence=self._deserialize_ct_commissioning_evidence(
                 project.get("ct_commissioning_evidence", []), project_id
             ),
+            breaker_timing_evidence=self._deserialize_breaker_timing_evidence(
+                project.get("breaker_timing_evidence", []), project_id
+            ),
             protection_runtime_state=protection_runtime_state,
+            engineering_report_documents=engineering_report_documents,
+            drawing_register=drawing_register,
+            project_history=project_history,
+            project_history_archive=project_history_archive,
+            tcc_configuration=TCCProjectConfiguration.from_dict(project["tcc_configuration"]),
+            transformer_profiles=TransformerProfileCollection.from_mapping(
+                project["transformer_profiles"], project_id=project_id, activation_generation=1
+            ),
+            panel_designs=panel_designs,
         )
 
     def duplicate_project(
@@ -364,8 +538,22 @@ class ProjectPersistenceService:
             raise ValueError("Duplicated project name must be non-empty.")
 
         canonical = self._migration.migrate_project(self._read_json(project_path(source)))
-        self._validate_canonical_project_data(canonical)
+        self._validate_canonical_project_data(
+            canonical, verify_history=False
+        )
         control_data = canonical.get("control")
+        try:
+            source_layout_data = canonical.get("control_fbd_layout")
+            source_fbd_layout = (
+                ControlFBDLayout.from_dict(source_layout_data)
+                if source_layout_data is not None
+                else ControlFBDLayout.from_legacy_control_data(control_data)
+            )
+            source_fbd_layout.validate_for_control_data(control_data)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(
+                f"Source project FBD layout is invalid for duplication: {exc}"
+            ) from exc
         control_copy = None
         if control_data is not None:
             try:
@@ -401,6 +589,13 @@ class ProjectPersistenceService:
         # state, not reusable engineering configuration, so a clone/fork must
         # reinitialize them rather than carry source-project execution identity.
         duplicated.pop("protection_runtime_state", None)
+        # FBD RETAIN values are project-scoped runtime state, not cloneable configuration.
+        duplicated.pop("control_runtime_state", None)
+        # Historical report evidence belongs to the source project, not its clone/fork.
+        duplicated.pop("engineering_reports", None)
+        # Revision ancestry is project-identity scoped and must not cross clone/fork boundaries.
+        duplicated.pop("history", None)
+        duplicated.pop("history_archive", None)
         # Dynamic model associations are authored model bindings, but their
         # activation_generation is a lifecycle fencing token. A duplicated
         # package starts a new project-local activation epoch; never inherit
@@ -409,6 +604,12 @@ class ProjectPersistenceService:
             if not isinstance(association, dict):
                 raise ProjectPersistenceError(
                     "Duplicated dynamic model associations must be canonical objects."
+                )
+            association["activation_generation"] = 1
+        for association in duplicated.get("dynamic_component_models", ()):
+            if not isinstance(association, dict):
+                raise ProjectPersistenceError(
+                    "Duplicated dynamic component model associations must be canonical objects."
                 )
             association["activation_generation"] = 1
         # Study Cases retain authored inputs, but their source revision belongs
@@ -451,6 +652,24 @@ class ProjectPersistenceService:
                 revision[revision_name] = 0
         if control_copy is not None:
             duplicated["control"] = control_copy.to_dict()
+        # FBD canvas geometry is independent project presentation state. Preserve
+        # its stable page/node keys for both clone and fork, then validate them
+        # against the duplicated engineering document before writing the package.
+        try:
+            duplicated_control = duplicated.get("control")
+            source_fbd_layout.validate_for_control_data(duplicated_control)
+            duplicated["control_fbd_layout"] = source_fbd_layout.to_dict()
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(
+                f"Unable to preserve FBD layout during project {mode}: {exc}"
+            ) from exc
+        try:
+            duplicated_panel_designs = deserialize_panel_designs(
+                duplicated.get("panel_designs", []), new_project_id
+            )
+            validate_panel_design_equipment_references(duplicated_panel_designs, loaded.network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Unable to rebind Panel Designs during project {mode}: {exc}") from exc
         self._validate_canonical_project_data(duplicated)
 
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -475,9 +694,11 @@ class ProjectPersistenceService:
              presentation: Mapping[str, Any] | str | Path | None = None,
              path: str | Path | None = None,
              *, dynamic_models: Sequence[DynamicMachineModelAssociation] = (),
+             dynamic_component_models: Sequence[DynamicComponentModelAssociation] = (),
              protection_configuration: ProtectionProjectConfigurationSnapshot | None = None,
              measurement_definitions: Sequence[Mapping[str, Any]] = (),
              control_configuration: ControlConfiguration | None = None,
+             control_runtime_state: ControlRuntimeStateSnapshot | Mapping[str, Any] | None = None,
              control_signal_mapping: ControlSignalMapping | None = None,
              draft_network: DraftNetwork | None = None,
              draft_network_collection: DraftNetworkCollection | None = None,
@@ -486,11 +707,23 @@ class ProjectPersistenceService:
              study_cases: Sequence[StudyCaseDefinition] = (),
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
+             instrumentation: ProjectInstrumentationCollection | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             sampling_filter_profiles: Sequence[Mapping[str, Any]] = (),
              ct_transient_models: Sequence[CTTransientModel] = (),
              ct_commissioning_evidence: Sequence[CTCommissioningEvidence] = (),
-             protection_runtime_state: Sequence[Mapping[str, Any]] = ()) -> None:
+             breaker_timing_evidence: Sequence[BreakerTimingEvidence] = (),
+             tcc_configuration: TCCProjectConfiguration | None = None,
+             protection_runtime_state: Sequence[Mapping[str, Any]] = (),
+             engineering_report_documents: Sequence[EngineeringReportDocument] = (),
+             drawing_register: DrawingRegister | Mapping[str, Any] | None = None,
+             control_fbd_layout: Mapping[str, Any] | None = None,
+             project_history: ProjectHistoryRecord | None = None,
+             project_history_archive: ProjectHistoryArchive | None = None,
+             history_parent_revision_ids: tuple[str, ...] | None = None,
+             transformer_profiles: TransformerProfileCollection | None = None,
+             panel_designs: Sequence[PanelDesign] = ()) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -498,8 +731,59 @@ class ProjectPersistenceService:
             raise TypeError("path is required.")
         if not isinstance(context, ProjectContext):
             raise TypeError("context must be a ProjectContext.")
+        if transformer_profiles is None:
+            transformer_profiles = TransformerProfileCollection.empty(context.project_id, 1)
+        try:
+            canonical_panel_designs = serialize_panel_designs(panel_designs, context.project_id)
+            validate_panel_design_equipment_references(tuple(panel_designs), network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Panel Designs for persistence: {exc}") from exc
+        if not isinstance(transformer_profiles, TransformerProfileCollection):
+            raise TypeError("transformer_profiles must be a TransformerProfileCollection.")
+        if transformer_profiles.project_id != context.project_id:
+            raise ProjectPersistenceError("Transformer profile collection project_id does not match the project being saved.")
+        try:
+            transformer_profiles.validate_network(network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid transformer profile/Core identity association: {exc}") from exc
+        if drawing_register is None:
+            drawing_register = DrawingRegister.empty(context.project_id)
+        elif isinstance(drawing_register, Mapping):
+            drawing_register = DrawingRegister.from_dict(drawing_register)
+        if not isinstance(drawing_register, DrawingRegister):
+            raise TypeError("drawing_register must be a DrawingRegister or canonical mapping.")
+        if drawing_register.project_id != context.project_id:
+            raise ProjectPersistenceError("Drawing Register project_id does not match the project being saved.")
+        if not isinstance(engineering_report_documents, Sequence) or isinstance(engineering_report_documents, (str, bytes)):
+            raise TypeError("engineering_report_documents must be a sequence of EngineeringReportDocument values.")
+        if any(not isinstance(item, EngineeringReportDocument) for item in engineering_report_documents):
+            raise TypeError("engineering_report_documents contains an invalid report document.")
+        if any(item.project_id != context.project_id for item in engineering_report_documents):
+            raise ProjectPersistenceError("engineering_report_documents contains a report for a different project.")
+        report_identities = [item.to_json() for item in engineering_report_documents]
+        if len(report_identities) != len(set(report_identities)):
+            raise ProjectPersistenceError("engineering_report_documents contains duplicate report identities.")
+        if not isinstance(breaker_timing_evidence, Sequence) or isinstance(breaker_timing_evidence, (str, bytes)):
+            raise TypeError("breaker_timing_evidence must be a sequence of BreakerTimingEvidence values.")
+        if any(not isinstance(item, BreakerTimingEvidence) for item in breaker_timing_evidence):
+            raise TypeError("breaker_timing_evidence contains an invalid record.")
+        if any(item.project_id != context.project_id for item in breaker_timing_evidence):
+            raise ProjectPersistenceError("breaker_timing_evidence contains a record for a different project.")
+        breaker_evidence_ids = [item.evidence_id for item in breaker_timing_evidence]
+        if len(breaker_evidence_ids) != len(set(breaker_evidence_ids)):
+            raise ProjectPersistenceError("breaker_timing_evidence contains duplicate evidence identities.")
         if not isinstance(network, Network):
             raise TypeError("network must be a Network.")
+        if instrumentation is None:
+            instrumentation = ProjectInstrumentationCollection(context.project_id)
+        if not isinstance(instrumentation, ProjectInstrumentationCollection):
+            raise TypeError("instrumentation must be a ProjectInstrumentationCollection.")
+        if instrumentation.project_id != context.project_id:
+            raise ProjectPersistenceError("Physical instrumentation project_id does not match the project.")
+        try:
+            validate_instrumentation_targets(instrumentation, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid physical instrumentation targets: {exc}") from exc
         if draft_network is not None and draft_network_collection is not None:
             raise TypeError("Pass draft_network_collection or legacy draft_network, not both.")
         if draft_network is not None:
@@ -528,6 +812,12 @@ class ProjectPersistenceService:
             raise TypeError("ct_commissioning_evidence must be a sequence of CTCommissioningEvidence values.")
         if any(item.project_id != context.project_id for item in ct_commissioning_evidence):
             raise ProjectPersistenceError("ct_commissioning_evidence contains evidence for a different project.")
+        if tcc_configuration is None:
+            tcc_configuration = TCCProjectConfiguration(context.project_id)
+        if not isinstance(tcc_configuration, TCCProjectConfiguration):
+            raise TypeError("tcc_configuration must be a TCCProjectConfiguration or None.")
+        if tcc_configuration.project_id != context.project_id:
+            raise ProjectPersistenceError("TCC configuration project_id does not match the project being saved.")
         evidence_ids = [item.evidence_id for item in ct_commissioning_evidence]
         if len(evidence_ids) != len(set(evidence_ids)):
             raise ProjectPersistenceError("ct_commissioning_evidence contains duplicate evidence identities.")
@@ -545,6 +835,18 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("dynamic_models contains an association for a different project.")
         if len({(item.project_id, item.activation_generation) for item in dynamic_models}) > 1:
             raise ProjectPersistenceError("dynamic_models contains mixed project-generation provenance.")
+        if not isinstance(dynamic_component_models, Sequence) or isinstance(dynamic_component_models, (str, bytes)):
+            raise TypeError("dynamic_component_models must be a sequence.")
+        if any(not isinstance(item, DynamicComponentModelAssociation) for item in dynamic_component_models):
+            raise TypeError("dynamic_component_models contains an invalid association.")
+        if any(item.project_id != context.project_id for item in dynamic_component_models):
+            raise ProjectPersistenceError("dynamic_component_models contains an association for a different project.")
+        if len({(item.project_id, item.activation_generation) for item in dynamic_component_models}) > 1:
+            raise ProjectPersistenceError("dynamic_component_models contains mixed project-generation provenance.")
+        try:
+            DynamicComponentModelRegistry(tuple(dynamic_component_models))
+        except (TypeError, ValueError) as exc:
+            raise ProjectPersistenceError(f"Invalid dynamic component model registry: {exc}") from exc
         protection_snapshot = protection_configuration
         if protection_snapshot is not None:
             if not isinstance(protection_snapshot, ProtectionProjectConfigurationSnapshot):
@@ -592,6 +894,38 @@ class ProjectPersistenceService:
             if control_configuration.project_id != context.project_id:
                 raise ProjectPersistenceError("Control configuration project_id does not match the project.")
             control_configuration.validate()
+        canonical_control_runtime_state = None
+        if control_runtime_state is not None:
+            try:
+                canonical_control_runtime_state = (
+                    control_runtime_state
+                    if isinstance(control_runtime_state, ControlRuntimeStateSnapshot)
+                    else ControlRuntimeStateSnapshot.from_dict(control_runtime_state)
+                )
+                canonical_control_runtime_state.validate_for_configuration(
+                    control_configuration, project_id=context.project_id
+                )
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid Control runtime state for persistence: {exc}") from exc
+        try:
+            control_payload_for_layout = (
+                control_configuration.to_dict() if control_configuration is not None else None
+            )
+            if control_payload_for_layout is not None and control_configuration.fbd_document is not None:
+                # The engineering serializer intentionally omits x/y. When a
+                # caller uses the legacy save signature without an explicit
+                # layout, migrate coordinates from the in-memory document first.
+                control_payload_for_layout["fbd_document"] = control_configuration.fbd_document.to_dict()
+            canonical_fbd_layout = (
+                ControlFBDLayout.from_dict(control_fbd_layout)
+                if control_fbd_layout is not None
+                else ControlFBDLayout.from_legacy_control_data(control_payload_for_layout)
+            )
+            canonical_fbd_layout.validate_for_control_data(
+                control_configuration.to_dict() if control_configuration is not None else None
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Control FBD layout for persistence: {exc}") from exc
         if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping):
             raise TypeError("control_signal_mapping must be ControlSignalMapping or None.")
         if instrumentation_wiring is not None and not isinstance(instrumentation_wiring, InstrumentationWiringInventory):
@@ -619,6 +953,14 @@ class ProjectPersistenceService:
             )
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
+
+        try:
+            sampling_filter_data = serialize_sampling_filter_profiles(sampling_filter_profiles)
+            self._validate_sampling_filter_profile_channels(
+                sampling_filter_data["bindings"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid sampling-filter profiles: {exc}") from exc
 
         target = normalize_package_path(path)
         parent = target.parent
@@ -660,7 +1002,7 @@ class ProjectPersistenceService:
         )
         self._validate_project_state(
             context, network, active_presentation, canonical_collection,
-            tuple(dynamic_models), protection_configuration, control_configuration,
+            tuple(dynamic_models), tuple(dynamic_component_models), protection_configuration, control_configuration,
             measurement_definitions,
         )
         document_ids = tuple(item["document_id"] for item in documents)
@@ -692,16 +1034,29 @@ class ProjectPersistenceService:
             "network": serialize_network(network),
             "presentations": canonical_collection,
             "dynamic_models": [item.to_dict() for item in dynamic_models],
+            "dynamic_component_models": [item.to_dict() for item in sorted(dynamic_component_models, key=lambda item: item.component_id)],
             "measurement": {"channels": [dict(item) for item in measurement_definitions]},
             "study_cases": [self._serialize_study_case(item) for item in study_cases],
             "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
             "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
+            "instrumentation": instrumentation.to_mapping(),
             "acquisition_profiles": acquisition_profile_data,
+            "sampling_filter_profiles": sampling_filter_data,
             "configuration_reviews": [item.to_dict() for item in configuration_reviews],
             "ct_transient_models": self._serialize_ct_transient_models(ct_transient_models),
             "ct_commissioning_evidence": [
                 item.to_dict() for item in sorted(ct_commissioning_evidence, key=lambda item: item.evidence_id)
             ],
+            "breaker_timing_evidence": [
+                item.to_dict() for item in sorted(breaker_timing_evidence, key=lambda item: item.evidence_id)
+            ],
+            "tcc_configuration": tcc_configuration.to_dict(),
+            "transformer_profiles": transformer_profiles.to_mapping(),
+            "panel_designs": canonical_panel_designs,
+            "engineering_reports": [
+                item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
+            ],
+            "drawing_register": drawing_register.to_dict(),
         }
         if protection_snapshot is not None:
             project["protection"] = protection_snapshot.to_dict()
@@ -710,10 +1065,109 @@ class ProjectPersistenceService:
         if protection_presentation is not None:
             project["protection_presentation"] = dict(protection_presentation)
         if control_configuration is not None:
-            project["control"] = control_configuration.to_dict()
+            control_data = control_configuration.to_dict()
+            fbd_document = control_data.get("fbd_document")
+            if isinstance(fbd_document, Mapping):
+                fbd_document = dict(fbd_document)
+                pages = []
+                for raw_page in fbd_document.get("pages", ()):
+                    page_data = dict(raw_page)
+                    page_data["nodes"] = [
+                        {key: value for key, value in dict(raw_node).items() if key not in {"x", "y"}}
+                        for raw_node in page_data.get("nodes", ())
+                    ]
+                    pages.append(page_data)
+                fbd_document["pages"] = pages
+                control_data["fbd_document"] = fbd_document
+            project["control"] = control_data
+        if canonical_control_runtime_state is not None:
+            project["control_runtime_state"] = canonical_control_runtime_state.to_dict()
+        project["control_fbd_layout"] = canonical_fbd_layout.to_dict()
         if control_signal_mapping is not None:
             project["control_signal_mapping"] = control_signal_mapping.to_dict()
         project["draft_networks"] = canonical_draft_collection.to_dict()
+
+        if project_history is not None:
+            if not isinstance(project_history, ProjectHistoryRecord) or project_history.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history identity does not match the project being saved.")
+        if project_history_archive is not None:
+            if not isinstance(project_history_archive, ProjectHistoryArchive):
+                raise TypeError("project_history_archive must be ProjectHistoryArchive or None.")
+            if project_history_archive.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history archive identity does not match the project being saved.")
+            if project_history is not None and project_history_archive.head != project_history:
+                raise ProjectPersistenceError("Project history archive head does not match the loaded history record.")
+        if history_parent_revision_ids is not None:
+            if not isinstance(history_parent_revision_ids, tuple) or not history_parent_revision_ids:
+                raise TypeError("history_parent_revision_ids must be a non-empty tuple or None.")
+            if len(set(history_parent_revision_ids)) != len(history_parent_revision_ids) or any(not isinstance(item, str) or not item.strip() for item in history_parent_revision_ids):
+                raise ValueError("history_parent_revision_ids must contain unique non-empty revision IDs.")
+            if project_history_archive is None:
+                raise ProjectPersistenceError("A merge revision requires a complete project history archive.")
+        # Compare the caller's immutable history token with the package currently
+        # installed at the target. This is an optimistic concurrency guard against
+        # another process advancing the archive after this project was loaded.
+        if target.is_dir() and project_path(target).is_file():
+            try:
+                previous_raw = self._read_json(project_path(target))
+                previous_record_data = previous_raw.get("history")
+                previous_record = ProjectHistoryRecord.from_dict(previous_record_data) if previous_record_data is not None else None
+                previous_archive_data = previous_raw.get("history_archive")
+                previous_archive = ProjectHistoryArchive.from_dict(previous_archive_data) if previous_archive_data is not None else None
+                if previous_record is not None:
+                    previous_record.verify_snapshot(previous_raw)
+                if previous_archive is None and previous_record is not None:
+                    if previous_record.parent_revision_ids:
+                        raise ValueError("Existing project history references unavailable ancestor snapshots.")
+                    legacy_snapshot = {key: value for key, value in previous_raw.items() if key not in {"history", "history_archive"}}
+                    previous_archive = ProjectHistoryArchive(
+                        head_revision_id=previous_record.revision_id,
+                        revisions=(ProjectHistorySnapshot(previous_record, legacy_snapshot),),
+                    )
+                if previous_archive is not None:
+                    if previous_record is None or previous_archive.head != previous_record:
+                        raise ValueError("Existing project history archive head is inconsistent.")
+                    previous_archive.head.verify_snapshot(previous_raw)
+                archive_extension = False
+                if previous_archive is not None and project_history_archive is not None:
+                    current_by_id = {item.record.revision_id: item for item in project_history_archive.revisions}
+                    archive_extension = all(
+                        current_by_id.get(item.record.revision_id) == item
+                        for item in previous_archive.revisions
+                    )
+                    if archive_extension:
+                        ancestors: set[str] = set()
+                        pending = [project_history_archive.head_revision_id]
+                        current_records = {item.record.revision_id: item.record for item in project_history_archive.revisions}
+                        while pending:
+                            revision_id = pending.pop()
+                            if revision_id in ancestors:
+                                continue
+                            ancestors.add(revision_id)
+                            record = current_records.get(revision_id)
+                            if record is not None:
+                                pending.extend(record.parent_revision_ids)
+                        archive_extension = previous_archive.head_revision_id in ancestors
+                same_archive = previous_record == project_history and previous_archive == project_history_archive
+                if not same_archive and not archive_extension:
+                    raise ProjectPersistenceError("Project history changed since it was loaded; refusing a stale save.")
+                existing_metadata = previous_raw.get("project")
+                if not isinstance(existing_metadata, Mapping) or existing_metadata.get("project_id") != context.project_id:
+                    raise ProjectPersistenceError("Refusing to replace a package belonging to a different project identity.")
+            except (TypeError, ValueError, KeyError) as exc:
+                if isinstance(exc, ProjectPersistenceError):
+                    raise
+                raise ProjectPersistenceError(f"Existing project history cannot be verified before save: {exc}") from exc
+        if project_history_archive is None:
+            if project_history is not None:
+                raise ProjectPersistenceError("A loaded project history record requires its complete archive.")
+            history_archive = ProjectHistoryArchive.create_root(project)
+        else:
+            parent_ids = history_parent_revision_ids or (project_history_archive.head_revision_id,)
+            history_archive = project_history_archive.append(project, parent_ids)
+        history_record = history_archive.head
+        project["history"] = history_record.to_dict()
+        project["history_archive"] = history_archive.to_dict()
 
         manifest = {"format": "GridForgeProject", "package_version": PACKAGE_VERSION}
         temp_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=parent))
@@ -743,6 +1197,7 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"Unable to save GridForge project to {target}: {exc}"
             ) from exc
+        return history_archive
 
     @staticmethod
     def _normalize_presentation_collection(data: Mapping[str, Any], project_id: str) -> dict[str, Any]:
@@ -797,6 +1252,12 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"active_document_id {active_id!r} does not reference a persisted SLD document."
             )
+        # The workspace collection contract requires an active member whenever
+        # documents exist. Match the load-time fallback rather than returning a
+        # collection that selects documents[0] for Application.presentation but
+        # still carries active_document_id=None into ProjectPresentationCollection.
+        if active_id is None and normalized:
+            active_id = normalized[0]["document_id"]
         return {
             "schema": PRESENTATION_SCHEMA_VERSION,
             "documents": normalized,
@@ -1326,6 +1787,22 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid CT commissioning evidence: {exc}") from exc
 
     @staticmethod
+    def _deserialize_breaker_timing_evidence(data: Any, project_id: str) -> tuple[BreakerTimingEvidence, ...]:
+        """Restore validated breaker timing observations for this exact project."""
+        if not isinstance(data, list) or any(not isinstance(item, Mapping) for item in data):
+            raise ProjectPersistenceError("breaker_timing_evidence must be an array of objects.")
+        try:
+            records = tuple(BreakerTimingEvidence.from_dict(item) for item in data)
+            if any(item.project_id != project_id for item in records):
+                raise ValueError("Breaker timing evidence belongs to a different project.")
+            identities = [item.evidence_id for item in records]
+            if len(identities) != len(set(identities)):
+                raise ValueError("Breaker timing evidence contains duplicate identities.")
+            return tuple(sorted(records, key=lambda item: item.evidence_id))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid breaker timing evidence: {exc}") from exc
+
+    @staticmethod
     def _serialize_ct_transient_models(models: Sequence[CTTransientModel]) -> list[dict[str, Any]]:
         """Serialize engineer-authored CT transient configurations deterministically."""
         if not isinstance(models, Sequence) or isinstance(models, (str, bytes)):
@@ -1399,16 +1876,20 @@ class ProjectPersistenceService:
         return tuple(sorted(models, key=lambda model: model.ct_id))
 
     @staticmethod
-    def _validate_canonical_project_data(project: Mapping[str, Any]) -> None:
+    def _validate_canonical_project_data(
+        project: Mapping[str, Any], *, verify_history: bool = True
+    ) -> None:
         """Validate the current persistence representation before deserialization."""
         if not isinstance(project, Mapping):
             raise ProjectPersistenceError("Canonical project representation must be an object.")
         allowed = {
-            "schema", "project", "network", "presentations", "dynamic_models",
+            "schema", "project", "network", "presentations", "dynamic_models", "dynamic_component_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles", "ct_transient_models",
-            "ct_commissioning_evidence", "protection_runtime_state",
+            "instrumentation", "transformer_profiles", "panel_designs",
+            "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
+            "ct_transient_models", "ct_commissioning_evidence", "breaker_timing_evidence", "tcc_configuration", "protection_runtime_state",
+            "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -1416,6 +1897,34 @@ class ProjectPersistenceService:
                 "Unknown canonical project fields are rejected to prevent silent data loss: "
                 + ", ".join(str(item) for item in unknown)
             )
+        history_data = project.get("history")
+        archive_data = project.get("history_archive")
+        if history_data is not None:
+            try:
+                history_record = ProjectHistoryRecord.from_dict(history_data)
+                if verify_history:
+                    history_record.verify_snapshot(project)
+                if archive_data is not None:
+                    archive = ProjectHistoryArchive.from_dict(archive_data)
+                    if archive.head != history_record:
+                        raise ValueError("History archive head does not match current history record.")
+                    if verify_history:
+                        archive.head.verify_snapshot(project)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid canonical project history: {exc}") from exc
+        elif archive_data is not None:
+            raise ProjectPersistenceError("Canonical history_archive requires a current history record.")
+
+        transformer_profiles_data = project.get("transformer_profiles")
+        if not isinstance(transformer_profiles_data, Mapping):
+            raise ProjectPersistenceError("Canonical transformer_profiles must be an object.")
+        try:
+            TransformerProfileCollection.from_mapping(
+                transformer_profiles_data, project_id=evidence_project_id, activation_generation=1
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical transformer profile collection: {exc}") from exc
+
         ProjectPersistenceService._deserialize_ct_transient_models(
             project.get("ct_transient_models", [])
         )
@@ -1424,6 +1933,14 @@ class ProjectPersistenceService:
         ProjectPersistenceService._deserialize_ct_commissioning_evidence(
             project.get("ct_commissioning_evidence", []), evidence_project_id
         )
+        try:
+            tcc_configuration = TCCProjectConfiguration.from_dict(
+                project.get("tcc_configuration", {"project_id": evidence_project_id, "devices": []})
+            )
+            if tcc_configuration.project_id != evidence_project_id:
+                raise ValueError("TCC configuration project_id does not match project metadata.")
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical TCC configuration: {exc}") from exc
         configuration_reviews = project.get("configuration_reviews")
         if not isinstance(configuration_reviews, list) or any(not isinstance(item, Mapping) for item in configuration_reviews):
             raise ProjectPersistenceError("Canonical configuration_reviews must be an array of objects.")
@@ -1447,6 +1964,30 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("project_id must be a non-empty string.")
         if not isinstance(name, str) or not name.strip():
             raise ProjectPersistenceError("project name must be a non-empty string.")
+        try:
+            deserialize_panel_designs(project.get("panel_designs", []), project_id)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical Panel Designs: {exc}") from exc
+        try:
+            ProjectInstrumentationCollection.from_mapping(
+                project["instrumentation"], project_id=project_id
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
+
+        engineering_reports = project.get("engineering_reports")
+        if not isinstance(engineering_reports, list):
+            raise ProjectPersistenceError("Canonical engineering_reports must be an array.")
+        for index, item in enumerate(engineering_reports):
+            try:
+                report = EngineeringReportDocument.from_dict(item)
+                if report.project_id != project_id:
+                    raise ValueError("report project_id does not match the canonical project.")
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Invalid canonical engineering report at index {index}: {exc}"
+                ) from exc
+
 
         network = project.get("network")
         if not isinstance(network, Mapping) or network.get("schema") != CORE_SERIALIZATION_VERSION:
@@ -1473,6 +2014,23 @@ class ProjectPersistenceService:
         dynamic_models = project.get("dynamic_models")
         if not isinstance(dynamic_models, list):
             raise ProjectPersistenceError("Canonical dynamic_models must be an array.")
+        dynamic_component_models = project.get("dynamic_component_models", [])
+        if not isinstance(dynamic_component_models, list) or any(not isinstance(item, Mapping) for item in dynamic_component_models):
+            raise ProjectPersistenceError("Canonical dynamic_component_models must be an array of objects.")
+        if any(item.get("project_id") != project_id for item in dynamic_component_models):
+            raise ProjectPersistenceError("Canonical dynamic_component_models contains a different project identity.")
+        try:
+            component_associations = tuple(
+                DynamicComponentModelAssociation.from_dict(
+                    item,
+                    project_id=str(project.get("project", {}).get("project_id", "")),
+                    activation_generation=1,
+                )
+                for item in dynamic_component_models
+            )
+            DynamicComponentModelRegistry(component_associations)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical dynamic component model association: {exc}") from exc
         measurement = project.get("measurement")
         if not isinstance(measurement, Mapping):
             raise ProjectPersistenceError("Canonical measurement must be an object.")
@@ -1497,10 +2055,36 @@ class ProjectPersistenceService:
             deserialize_acquisition_profiles(acquisition_profiles)
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
+        sampling_filter_profiles = project.get(
+            "sampling_filter_profiles", {"schema": 1, "bindings": []}
+        )
+        try:
+            deserialize_sampling_filter_profiles(sampling_filter_profiles)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical sampling_filter_profiles: {exc}") from exc
         study_cases = project.get("study_cases", [])
         if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")
 
+
+    @staticmethod
+    def _validate_sampling_filter_profile_channels(
+        bindings: Sequence[Mapping[str, Any]],
+        measurement_definitions: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Reject sampling-filter bindings to channels outside this project."""
+        channel_ids = {
+            str(item.get("channel_id", item.get("id", ""))).strip()
+            for item in measurement_definitions
+        }
+        channel_ids.discard("")
+        for binding in bindings:
+            channel_id = binding["channel_id"]
+            if channel_id not in channel_ids:
+                raise ProjectPersistenceError(
+                    f"Sampling-filter profile '{binding['profile']['profile_id']}' references "
+                    f"missing MeasurementChannel '{channel_id}'."
+                )
 
     @staticmethod
     def _validate_acquisition_profile_channels(
@@ -1546,7 +2130,7 @@ class ProjectPersistenceService:
                 )
 
     @staticmethod
-    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
+    def _validate_project_state(context: ProjectContext, network: Network, presentation: Mapping[str, Any] | None, presentation_collection: Mapping[str, Any] | None, dynamic_models: Sequence[DynamicMachineModelAssociation], dynamic_component_models: Sequence[DynamicComponentModelAssociation], protection_configuration: ProtectionProjectConfiguration | None, control_configuration: ControlConfiguration | None = None, measurement_definitions: Sequence[Mapping[str, Any]] = ()) -> None:
         """Validate cross-domain project invariants at load/save boundaries."""
         channel_ids: set[str] = set()
         for definition in measurement_definitions:
@@ -1629,6 +2213,24 @@ class ProjectPersistenceService:
                 raise ProjectPersistenceError(f"Dynamic model association '{association.machine_id}' does not reference a SynchronousMachine.")
             if bus.element_type != "BUS":
                 raise ProjectPersistenceError(f"Dynamic model association '{association.bus_id}' does not reference a Bus.")
+        component_ids: set[str] = set()
+        for association in dynamic_component_models:
+            if association.project_id != context.project_id:
+                raise ProjectPersistenceError(
+                    f"Dynamic component association '{association.component_id}' belongs to another project."
+                )
+            if association.component_id in component_ids:
+                raise ProjectPersistenceError(
+                    f"Duplicate dynamic component association identity: {association.component_id}."
+                )
+            component_ids.add(association.component_id)
+            try:
+                network.get_by_identity(association.equipment_id)
+            except KeyError as exc:
+                raise ProjectPersistenceError(
+                    f"Dynamic component association '{association.component_id}' references missing Core equipment "
+                    f"'{association.equipment_id}'."
+                ) from exc
         if control_configuration is not None:
             if control_configuration.project_id != context.project_id: raise ProjectPersistenceError("Control configuration project_id does not match active project.")
             try: control_configuration.validate()

@@ -3,9 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from types import MappingProxyType
+from typing import Iterable, Mapping
 
 from core.analysis.transient_network import DetachedTransientNetworkState
+
+
+@dataclass(frozen=True, slots=True)
+class _TransientEventStateSnapshot:
+    """Private immutable rollback image for one study-owned event batch."""
+
+    breaker_states: Mapping[str, bool]
+    equipment_states: Mapping[str, bool]
+    active_fault: object | None
+    topology_revision: int | None
 
 
 @dataclass
@@ -146,6 +157,52 @@ class TransientEventState:
             record["target_bus_ids"] = self.snapshot.switch_connections[key]
         return record
 
+    def snapshot_event_state(self) -> _TransientEventStateSnapshot:
+        """Capture every mutable study-owned value changed by scheduled events."""
+        return _TransientEventStateSnapshot(
+            breaker_states=MappingProxyType(dict(self.breaker_states)),
+            equipment_states=MappingProxyType(dict(self.equipment_states)),
+            active_fault=self.active_fault,
+            topology_revision=self.topology_revision,
+        )
+
+    def restore_event_state(self, snapshot: object) -> None:
+        """Restore a snapshot produced by this exact transient event-state owner."""
+        if not isinstance(snapshot, _TransientEventStateSnapshot):
+            raise TypeError("Transient event rollback requires its own captured state snapshot.")
+        if set(snapshot.breaker_states) != set(self.breaker_states):
+            raise ValueError("Transient breaker-state identity set changed during an event transaction.")
+        if set(snapshot.equipment_states) != set(self.equipment_states):
+            raise ValueError("Transient equipment-state identity set changed during an event transaction.")
+        if any(not isinstance(value, bool) for value in snapshot.breaker_states.values()):
+            raise ValueError("Transient breaker rollback snapshot contains a non-boolean state.")
+        if any(not isinstance(value, bool) for value in snapshot.equipment_states.values()):
+            raise ValueError("Transient equipment rollback snapshot contains a non-boolean state.")
+        revision = snapshot.topology_revision
+        if revision is not None and (
+            isinstance(revision, bool) or not isinstance(revision, int) or revision < 0
+        ):
+            raise ValueError("Transient event rollback snapshot contains an invalid topology revision.")
+        restored_breaker_states = dict(snapshot.breaker_states)
+        restored_equipment_states = dict(snapshot.equipment_states)
+        self.breaker_states.clear()
+        self.breaker_states.update(restored_breaker_states)
+        self.equipment_states.clear()
+        self.equipment_states.update(restored_equipment_states)
+        self.active_fault = snapshot.active_fault
+        self.topology_revision = revision
+
+    def reset_to_initial_state(self) -> None:
+        """Restore the detached runtime to the immutable study-capture baseline."""
+        self.restore_event_state(
+            _TransientEventStateSnapshot(
+                breaker_states=self.snapshot.breaker_states,
+                equipment_states=self.snapshot.equipment_states,
+                active_fault=self.snapshot.active_fault,
+                topology_revision=self.snapshot.topology_revision,
+            )
+        )
+
     def is_machine_connected(self, machine_id: str) -> bool:
         key = str(machine_id)
         try:
@@ -263,6 +320,8 @@ class TransientEventState:
             source_revision=self.snapshot.source_revision,
             active_fault=self.active_fault,
             topology_revision=self.topology_revision,
+            component_terminal_bindings=self.snapshot.component_terminal_bindings,
+            component_conductor_bindings=self.snapshot.component_conductor_bindings,
         )
 
     def _advance_revision(self) -> None:

@@ -291,6 +291,79 @@ class TopologyProvenance:
             raise ValueError("topology_revision must be non-negative.")
 
 
+
+@dataclass(frozen=True, slots=True)
+class CTFeederStep:
+    """One CT traversed from its feeder-root side to its opposite primary terminal."""
+
+    equipment_id: str
+    entry_terminal_role: str
+    exit_terminal_role: str
+    entry_component: tuple[TopologyEndpointReference, ...]
+    exit_component: tuple[TopologyEndpointReference, ...]
+
+    def __post_init__(self) -> None:
+        _require_non_empty_string(self.equipment_id, "equipment_id")
+        if (self.entry_terminal_role, self.exit_terminal_role) not in {
+            ("P1", "P2"), ("P2", "P1")
+        }:
+            raise ValueError("A CT feeder step must traverse distinct canonical P1/P2 terminals.")
+        for name in ("entry_component", "exit_component"):
+            component = tuple(getattr(self, name))
+            if not component or any(not isinstance(item, TopologyEndpointReference) for item in component):
+                raise ValueError(f"{name} must contain canonical topology endpoint references.")
+            identities = tuple(_topology_endpoint_identity(item) for item in component)
+            if identities != tuple(sorted(set(identities))):
+                raise ValueError(f"{name} must use unique deterministic endpoint ordering.")
+            expected_role = self.entry_terminal_role if name == "entry_component" else self.exit_terminal_role
+            anchors = tuple(
+                item for item in component
+                if item.is_terminal
+                and item.terminal_reference.equipment_type.value == "ct"
+                and item.terminal_reference.object_id == self.equipment_id
+                and item.terminal_reference.terminal_role == expected_role
+            )
+            if len(anchors) != 1:
+                raise ValueError(
+                    f"{name} must contain exactly the canonical CT terminal "
+                    f"{self.equipment_id!r}:{expected_role}."
+                )
+            object.__setattr__(self, name, component)
+        if self.entry_component == self.exit_component:
+            raise ValueError("A CT feeder step cannot collapse both primary terminals onto one component.")
+
+
+@dataclass(frozen=True, slots=True)
+class CTFeederSequence:
+    """Root-anchored, topology-derived ordered CT sequence with snapshot provenance."""
+
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    root_endpoint: TopologyEndpointReference
+    steps: tuple[CTFeederStep, ...]
+
+    def __post_init__(self) -> None:
+        _require_non_empty_string(self.project_id, "project_id")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        if not isinstance(self.root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference.")
+        steps = tuple(self.steps)
+        if not steps or any(not isinstance(item, CTFeederStep) for item in steps):
+            raise ValueError("A CT feeder sequence requires one or more canonical CT feeder steps.")
+        if self.root_endpoint not in steps[0].entry_component:
+            raise ValueError("The first CT feeder step must retain the explicit feeder-root endpoint.")
+        equipment_ids = tuple(item.equipment_id for item in steps)
+        if len(equipment_ids) != len(set(equipment_ids)):
+            raise ValueError("A CT feeder sequence cannot revisit a CT; a cycle or repeated path exists.")
+        for previous, current in zip(steps, steps[1:]):
+            if previous.exit_component != current.entry_component:
+                raise ValueError("Adjacent CT feeder steps must share the exact canonical conductor component.")
+        object.__setattr__(self, "steps", steps)
+
 @dataclass(frozen=True, slots=True)
 class TopologySnapshot:
     project_id: str
@@ -444,6 +517,194 @@ class TopologySnapshot:
             raise ValueError("islands must use deterministic ordering.")
         object.__setattr__(self, "islands", raw_islands)
 
+
+    def resolve_ct_feeder_sequence(
+        self,
+        root_endpoint: TopologyEndpointReference,
+    ) -> CTFeederSequence:
+        """Resolve CT order from an explicit feeder-root endpoint.
+
+        The canonical primary-path records provide conductor-component
+        membership but intentionally do not infer upstream direction. The
+        caller must anchor the feeder at one exact topology endpoint. Branches,
+        cycles, missing roots and ambiguous root attachments fail closed.
+        """
+        if not isinstance(root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference.")
+
+        ct_paths = tuple(
+            item for item in self.instrument_primary_paths
+            if item.equipment_type == "ct" and item.in_service
+        )
+        terminal_components = []
+        for path in ct_paths:
+            terminal_components.extend((
+                (path, "P1", path.first_attachment_component),
+                (path, "P2", path.second_attachment_component),
+            ))
+
+        roots = tuple(
+            (path, role, component)
+            for path, role, component in terminal_components
+            if root_endpoint in component
+        )
+        if len(roots) != 1:
+            raise ValueError(
+                "The explicit feeder-root endpoint must resolve to exactly one CT primary-side "
+                f"component; found {len(roots)}."
+            )
+
+        current_path, entry_role, entry_component = roots[0]
+        steps = []
+        visited = set()
+        while True:
+            equipment_id = current_path.equipment_id
+            if equipment_id in visited:
+                raise ValueError(
+                    f"CT feeder topology contains a cycle or repeated CT at {equipment_id!r}."
+                )
+            visited.add(equipment_id)
+            if entry_role == "P1":
+                exit_role = "P2"
+                exit_component = current_path.second_attachment_component
+            else:
+                exit_role = "P1"
+                exit_component = current_path.first_attachment_component
+            steps.append(CTFeederStep(
+                equipment_id=equipment_id,
+                entry_terminal_role=entry_role,
+                exit_terminal_role=exit_role,
+                entry_component=entry_component,
+                exit_component=exit_component,
+            ))
+
+            next_candidates = tuple(
+                (path, role, component)
+                for path, role, component in terminal_components
+                if path.equipment_id != equipment_id and component == exit_component
+            )
+            if len(next_candidates) > 1:
+                raise ValueError(
+                    "CT feeder topology branches at conductor component "
+                    f"{tuple(_topology_endpoint_identity(item) for item in exit_component)!r}; "
+                    f"candidate CT terminals={tuple((item[0].equipment_id, item[1]) for item in next_candidates)!r}."
+                )
+            if not next_candidates:
+                break
+            current_path, entry_role, entry_component = next_candidates[0]
+            if current_path.equipment_id in visited:
+                raise ValueError(
+                    f"CT feeder topology closes a cycle through {current_path.equipment_id!r}."
+                )
+
+        return CTFeederSequence(
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.topology_revision,
+            root_endpoint=root_endpoint,
+            steps=tuple(steps),
+        )
+
+    def resolve_unique_bus_path(
+        self,
+        start_bus_id: str,
+        target_bus_ids: tuple[str, ...] | list[str] | set[str] | frozenset[str],
+    ) -> tuple[str, ...]:
+        """Resolve one unambiguous radial Bus path from a feeder-rooted Bus.
+
+        The search is rooted at the downstream side of the last ordered CT.
+        It does not infer current direction or use display order. Multiple
+        reachable target endpoints at the same minimum distance, or any
+        alternate route around the selected path, are rejected as ambiguous.
+        """
+        if not isinstance(start_bus_id, str) or not start_bus_id.strip():
+            raise ValueError("start_bus_id must be a canonical non-empty Bus identity.")
+        start = start_bus_id.strip()
+        if start not in self.bus_adjacency:
+            raise ValueError(f"Feeder path start Bus {start!r} is absent from this topology snapshot.")
+        if isinstance(target_bus_ids, (str, bytes)):
+            raise TypeError("target_bus_ids must be a collection of canonical Bus identities.")
+        targets = tuple(target_bus_ids)
+        if not targets or any(
+            not isinstance(value, str) or not value.strip() or value != value.strip()
+            for value in targets
+        ):
+            raise ValueError("target_bus_ids must contain canonical non-empty Bus identities.")
+        if len(targets) != len(set(targets)):
+            raise ValueError("target_bus_ids cannot contain duplicate identities.")
+        unknown = tuple(sorted(set(targets) - set(self.bus_adjacency)))
+        if unknown:
+            raise ValueError(f"Feeder path target Buses are absent from this topology snapshot: {unknown!r}.")
+        target_set = frozenset(targets)
+        if start in target_set:
+            return (start,)
+
+        from collections import deque
+
+        queue = deque([start])
+        parent: dict[str, str | None] = {start: None}
+        distance = {start: 0}
+        best_distance: int | None = None
+        reached: list[str] = []
+        while queue:
+            current = queue.popleft()
+            current_distance = distance[current]
+            if best_distance is not None and current_distance > best_distance:
+                break
+            if current in target_set:
+                best_distance = current_distance
+                reached.append(current)
+                continue
+            for neighbour in self.bus_adjacency[current]:
+                if neighbour in parent:
+                    continue
+                parent[neighbour] = current
+                distance[neighbour] = current_distance + 1
+                queue.append(neighbour)
+        if not reached:
+            raise ValueError(
+                f"No conducting Bus path exists from feeder-root downstream Bus {start!r} "
+                f"to protected-object Buses {tuple(sorted(target_set))!r}."
+            )
+        if len(reached) != 1:
+            raise ValueError(
+                "The protected object has multiple equally near feeder-root Bus endpoints; "
+                f"directional reachability is ambiguous: {tuple(sorted(reached))!r}."
+            )
+
+        target = reached[0]
+        reverse_path = []
+        current: str | None = target
+        while current is not None:
+            reverse_path.append(current)
+            current = parent[current]
+        path = tuple(reversed(reverse_path))
+
+        # A radial feeder proof must not silently choose one route through a
+        # meshed/looped network. Remove each selected edge in turn and reject
+        # if the target remains reachable by an alternative conducting route.
+        path_edges = tuple(zip(path, path[1:]))
+        for blocked_a, blocked_b in path_edges:
+            pending = deque([start])
+            visited = {start}
+            while pending and target not in visited:
+                current_bus = pending.popleft()
+                for neighbour in self.bus_adjacency[current_bus]:
+                    if (
+                        (current_bus == blocked_a and neighbour == blocked_b)
+                        or (current_bus == blocked_b and neighbour == blocked_a)
+                    ):
+                        continue
+                    if neighbour not in visited:
+                        visited.add(neighbour)
+                        pending.append(neighbour)
+            if target in visited:
+                raise ValueError(
+                    "The feeder-root to protected-object route is not unique; "
+                    f"an alternate conducting path bypasses Bus edge {(blocked_a, blocked_b)!r}."
+                )
+        return path
+
     @property
     def structural_fingerprint(self) -> str:
         """Return a revision-independent digest of canonical topology structure."""
@@ -484,6 +745,8 @@ class TopologySnapshot:
 
 
 __all__ = [
+    "CTFeederSequence",
+    "CTFeederStep",
     "ConductiveEdge",
     "EquipmentBusAttachment",
     "InstrumentPrimaryPath",

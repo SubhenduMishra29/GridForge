@@ -82,7 +82,14 @@ class RevisionService:
         "model.delete_potential_transformer",
         "model.put_potential_transformer_in_service",
         "model.take_potential_transformer_out_of_service",
+        "model.create_rtd",
+        "model.update_rtd",
+        "model.delete_rtd",
+        "model.create_thermocouple",
+        "model.update_thermocouple",
+        "model.delete_thermocouple",
         "measurement.create_channel",
+        "measurement.create_temperature_channel",
         "measurement.update_channel",
         "measurement.delete_channel",
     })
@@ -105,6 +112,11 @@ class RevisionService:
         "protection.create_differential_scheme",
         "protection.update_differential_scheme",
         "protection.delete_differential_scheme",
+        # Zone mutations alter the canonical Protection configuration and must
+        # invalidate commissioning/read-model evidence just like other config.
+        "protection.create_zone",
+        "protection.update_zone",
+        "protection.delete_zone",
     })
     _TOPOLOGY_UPDATE_COMMANDS = frozenset({
         "model.update_bus", "model.update_grid", "model.update_generator", "model.update_synchronous_machine", "model.update_load", "model.update_motor", "model.update_shunt", "model.update_capacitor", "model.update_reactor", "model.update_solar", "model.update_battery", "model.update_current_transformer", "model.update_capacitive_voltage_transformer", "model.update_pt", "model.update_relay", "model.update_breaker",
@@ -523,6 +535,17 @@ class RevisionService:
         """
         self._undo.clear()
         self._redo.clear()
+
+    def initialize_after_project_merge(self, *, topology_revision: int) -> ProjectRevision:
+        """Mark a newly activated merge dirty until the two-parent revision is saved."""
+        if not isinstance(topology_revision, int) or isinstance(topology_revision, bool) or topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        self._persisted_state = ProjectRevision()
+        self._current = ProjectRevision(model_revision=1, topology_revision=topology_revision, presentation_revision=1)
+        self._undo.clear()
+        self._redo.clear()
+        self._persisted_generation = 0
+        return self._current
 
     def reset_for_project(self) -> ProjectRevision:
         """Reset revision/history state only after successful project activation."""

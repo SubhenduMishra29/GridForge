@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QGraphicsPathItem, QPainterPath, QPen, QBrush, QColor, Qt
-from ui.connections.connection_router import ConnectionRouter
+from ui.connections.connection_router import ConnectionRouter, ExistingRoute
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
 from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
 from ui.sld.sld_equipment_identity import equipment_type_for_semantic
@@ -196,15 +196,22 @@ class SLDCanvasRenderSystem:
         self._annotation_min_zoom = annotation_min_zoom
         self._annotation_density = "standard"
         self._annotation_density_max_priority = 30
+        self._annotation_profile = "engineering"
+        self._annotation_category_visibility = {"authored": True, "study": True, "live_measurement": True, "nameplate": True, "terminal": True}
+        self._annotation_legend_visible = True
+        self._annotation_legend_item: QGraphicsTextItem | None = None
         self._zoom_level = 1.0
         self._annotations_zoom_visible = self._zoom_level >= self._annotation_min_zoom
         self._navigation_controller: Any = None
         self._annotation_base_visibility: dict[str, bool] = {}
+        self._annotation_base_positions: dict[str, tuple[float, float]] = {}
+        self._annotation_layout_context: tuple[dict[str, Any], set[str], dict[str, str], set[str]] | None = None
         self._annotation_priorities: dict[str, int] = {}
         self._items: dict[str, tuple[Any, ...]] = {}
         self._instrumentation_connection_metadata: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {}
         self._connection_label_signal_ids: dict[str, tuple[str, ...]] = {}
         self._highlighted_instrumentation_ids: set[str] = set()
+        self._highlighted_merge_conflict_ids: set[str] = set()
         self._instrumentation_highlight_overlays: dict[int, Any] = {}
         self._selection_outline_overlays: dict[int, Any] = {}
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
@@ -264,9 +271,14 @@ class SLDCanvasRenderSystem:
             raise ValueError("navigation_controller must not be None")
         add_listener = getattr(navigation_controller, "add_zoom_changed_listener", None)
         remove_listener = getattr(navigation_controller, "remove_zoom_changed_listener", None)
+        add_viewport_listener = getattr(navigation_controller, "add_viewport_changed_listener", None)
+        remove_viewport_listener = getattr(navigation_controller, "remove_viewport_changed_listener", None)
         get_zoom_level = getattr(navigation_controller, "get_zoom_level", None)
-        if not callable(add_listener) or not callable(remove_listener) or not callable(get_zoom_level):
-            raise TypeError("navigation_controller must expose zoom listener and state APIs")
+        if not all(callable(value) for value in (
+            add_listener, remove_listener, add_viewport_listener,
+            remove_viewport_listener, get_zoom_level,
+        )):
+            raise TypeError("navigation_controller must expose zoom/viewport listener and state APIs")
         if self._navigation_controller is navigation_controller:
             self.set_zoom_level(get_zoom_level())
             return
@@ -274,13 +286,17 @@ class SLDCanvasRenderSystem:
         self._navigation_controller = navigation_controller
         self.set_zoom_level(get_zoom_level())
         add_listener(self.set_zoom_level)
+        add_viewport_listener(self._reflow_annotation_layout)
 
     def _unbind_navigation_controller(self) -> None:
         controller = self._navigation_controller
         self._navigation_controller = None
         remove_listener = getattr(controller, "remove_zoom_changed_listener", None)
+        remove_viewport_listener = getattr(controller, "remove_viewport_changed_listener", None)
         if callable(remove_listener):
             remove_listener(self.set_zoom_level)
+        if callable(remove_viewport_listener):
+            remove_viewport_listener(self._reflow_annotation_layout)
 
     def set_zoom_level(self, level: float) -> None:
         """Update transient annotation visibility without changing saved SLD settings."""
@@ -291,9 +307,9 @@ class SLDCanvasRenderSystem:
             raise ValueError("zoom level must be finite and greater than zero")
         self._zoom_level = level
         annotations_visible_at_zoom = level >= self._annotation_min_zoom
-        if annotations_visible_at_zoom == self._annotations_zoom_visible:
-            return
         self._annotations_zoom_visible = annotations_visible_at_zoom
+        # Every zoom changes the visible scene rectangle, even when the
+        # annotation visibility threshold itself has not been crossed.
         self._reflow_annotation_layout()
 
     @property
@@ -301,6 +317,78 @@ class SLDCanvasRenderSystem:
         """Current transient label-density preset."""
         return self._annotation_density
 
+    @property
+    def annotation_profile(self) -> str:
+        return self._annotation_profile
+
+    @property
+    def annotation_category_visibility(self) -> dict[str, bool]:
+        return dict(self._annotation_category_visibility)
+
+    @staticmethod
+    def _annotation_category(render_id: str) -> str:
+        identity = render_id.removeprefix("annotation:")
+        if identity.startswith("__study_result__:"): return "study"
+        if identity.startswith("__live_measurement__:"): return "live_measurement"
+        if identity.startswith("__nameplate__:"): return "nameplate"
+        if identity.startswith(("__gf_terminal_point__:", "__gf_terminal_block__:")): return "terminal"
+        return "authored"
+
+    def set_annotation_category_visibility(self, category: str, visible: bool) -> None:
+        if category not in self._annotation_category_visibility: raise ValueError("Unknown SLD annotation category.")
+        if not isinstance(visible, bool): raise TypeError("annotation category visibility must be boolean.")
+        self._annotation_category_visibility[category] = visible
+        self._reflow_annotation_layout()
+
+    def set_annotation_profile(self, profile: str) -> None:
+        profiles = {
+            "engineering": {"authored": True, "study": True, "live_measurement": True, "nameplate": True, "terminal": True},
+            "operational": {"authored": True, "study": False, "live_measurement": True, "nameplate": False, "terminal": True},
+            "study": {"authored": True, "study": True, "live_measurement": False, "nameplate": True, "terminal": True},
+            "nameplate": {"authored": True, "study": False, "live_measurement": False, "nameplate": True, "terminal": True},
+        }
+        if not isinstance(profile, str) or profile not in profiles: raise ValueError("Unknown SLD annotation profile.")
+        self._annotation_profile = profile
+        self._annotation_category_visibility = dict(profiles[profile])
+        self._reflow_annotation_layout()
+    @property
+    def annotation_legend_visible(self) -> bool:
+        return self._annotation_legend_visible
+
+    def set_annotation_legend_visible(self, visible: bool) -> None:
+        if not isinstance(visible, bool):
+            raise TypeError("annotation legend visibility must be boolean.")
+        self._annotation_legend_visible = visible
+        self._sync_annotation_legend()
+
+    def _sync_annotation_legend(self) -> None:
+        """Keep a compact, non-interactive annotation key anchored to the viewport."""
+        if self._annotation_legend_item is None:
+            item = QGraphicsTextItem()
+            item.setAcceptedMouseButtons(Qt.NoButton)
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+            item.setZValue(1000000.0)
+            self._scene.addItem(item)
+            self._annotation_legend_item = item
+        item = self._annotation_legend_item
+        item.setHtml(
+            '<div style="background-color:#F7F8FA;border:1px solid #AAB2BD;'
+            'padding:4px 7px;font-size:9pt;color:#26313B;">'
+            '<b>ANNOTATION KEY</b><br>'
+            '<span style="color:#21845B">● Live</span> &nbsp;'
+            '<span style="color:#3977B8">● Study</span> &nbsp;'
+            '<span style="color:#A66A16">● Nameplate</span> &nbsp;'
+            '<span style="color:#26313B">● Authored</span> &nbsp;'
+            '<span style="color:#65717E">● Terminal</span></div>'
+        )
+        bounds = self._viewport_scene_bounds()
+        if bounds is not None:
+            item.setPos(bounds.left() + 12.0, bounds.top() + 12.0)
+        else:
+            item.setPos(12.0, 12.0)
+        item.setVisible(self._annotation_legend_visible)
     def set_annotation_density(self, density: str) -> None:
         """Apply a presentation-only annotation density without changing document data."""
         limits = {"minimal": 25, "standard": 30, "all": 100}
@@ -581,6 +669,53 @@ class SLDCanvasRenderSystem:
         overlay.setZValue(1.0)
         return overlay
 
+    def clear_merge_conflict_highlight(self) -> None:
+        """Remove transient merge-conflict styling from the comparison scene."""
+        for entity_id in tuple(self._highlighted_merge_conflict_ids):
+            for item in self._items.get(entity_id, ()):
+                setter = getattr(item, "set_visual_state", None)
+                if not callable(setter):
+                    continue
+                try:
+                    setter(VisualState.NORMAL)
+                except (RuntimeError, TypeError, ValueError):
+                    _LOGGER.debug("Unable to clear merge-conflict highlight for %s", entity_id)
+        self._highlighted_merge_conflict_ids.clear()
+
+    def highlight_merge_conflicts(self, entity_ids: Any) -> tuple[str, ...]:
+        """Apply conflict state to exact realized SLD node/connection identities."""
+        if isinstance(entity_ids, str):
+            raise TypeError("entity_ids must be an iterable of IDs, not a string.")
+        try:
+            supplied = tuple(entity_ids)
+        except TypeError as exc:
+            raise TypeError("entity_ids must be an iterable of non-empty strings.") from exc
+        if any(not isinstance(value, str) or not value.strip() for value in supplied):
+            raise ValueError("entity_ids must contain only non-empty strings.")
+        requested = tuple(sorted({value.strip() for value in supplied}))
+        self.clear_merge_conflict_highlight()
+        matched: list[str] = []
+        for entity_id in requested:
+            visible = False
+            for item in self._items.get(entity_id, ()):
+                if item is None:
+                    continue
+                is_visible = getattr(item, "isVisible", None)
+                if callable(is_visible) and not is_visible():
+                    continue
+                setter = getattr(item, "set_visual_state", None)
+                if not callable(setter):
+                    continue
+                try:
+                    setter(VisualState.CONFLICT)
+                except (RuntimeError, TypeError, ValueError):
+                    continue
+                visible = True
+            if visible:
+                self._highlighted_merge_conflict_ids.add(entity_id)
+                matched.append(entity_id)
+        return tuple(matched)
+
     def clear_instrumentation_highlight(self) -> None:
         """Remove only the transient highlight applied to projected physical routes."""
         for overlay in tuple(self._instrumentation_highlight_overlays.values()):
@@ -640,6 +775,7 @@ class SLDCanvasRenderSystem:
             except TypeError:
                 pairs = frozenset()
         terminals = normalized(terminal_point_ids)
+        self.clear_merge_conflict_highlight()
         self.clear_instrumentation_highlight()
         if not pairs:
             return (), None
@@ -1041,7 +1177,14 @@ class SLDCanvasRenderSystem:
                 message = f"{type(exc).__name__}: {exc}"
                 code = self._node_failure_code(node, exc)
                 self._unsupported_presentations[node.node_id] = message
-                semantic_value = node.properties.get("element_type")
+                # Match the authoritative semantic identity used by realization.
+                # Persisted SLD properties are only a compatibility fallback when
+                # the Application read model is unavailable.
+                semantic_value = (
+                    node.read_model.element_type
+                    if node.read_model is not None
+                    else node.properties.get("element_type")
+                )
                 semantic_value_text = None if semantic_value is None else str(semantic_value)
                 try:
                     canonical_semantic = semantic_type(semantic_value_text) if semantic_value_text else None
@@ -1261,7 +1404,17 @@ class SLDCanvasRenderSystem:
                 sync_metrics["draft_node_realizations"] = int(sync_metrics["draft_node_realizations"]) + 1
 
         node_by_id = {node.node_id: node for node in committed.nodes}
-        for connection in committed.connections:
+        # Use stable connection identity ordering so automatic route layout is
+        # reproducible across read-model collection ordering and reopen cycles.
+        ordered_connections = sorted(
+            committed.connections,
+            key=lambda item: str(item.connection_id),
+        )
+        connection_by_id = {
+            str(item.connection_id): item for item in ordered_connections
+        }
+        processed_connection_ids: set[str] = set()
+        for connection in ordered_connections:
             previous_items = self._items.get(connection.connection_id, ())
             previous_item = previous_items[0] if previous_items else None
             if connection.source_node_id not in realized:
@@ -1309,6 +1462,7 @@ class SLDCanvasRenderSystem:
                 self._restore_connection_selection(
                     connection, self._items[connection.connection_id][0]
                 )
+                processed_connection_ids.add(str(connection.connection_id))
                 sync_metrics["committed_connection_reuses"] = int(sync_metrics["committed_connection_reuses"]) + 1
                 continue
 
@@ -1344,7 +1498,10 @@ class SLDCanvasRenderSystem:
                     existing_routes_started = perf_counter()
                     existing_routes = []
                     for existing_id, existing_items in tuple(self._items.items()):
-                        if existing_id == connection.connection_id:
+                        if (
+                            existing_id == connection.connection_id
+                            or str(existing_id) not in processed_connection_ids
+                        ):
                             continue
                         for existing_item in existing_items:
                             endpoints_getter = getattr(existing_item, "visual_endpoints", None)
@@ -1364,10 +1521,21 @@ class SLDCanvasRenderSystem:
                                     route_points_existing = tuple(
                                         scene_point(point) for point in route_points_existing
                                     )
-                                existing_routes.append((
-                                    tuple(visual_source),
-                                    *route_points_existing,
-                                    tuple(visual_target),
+                                existing_connection = connection_by_id.get(str(existing_id))
+                                existing_routes.append(ExistingRoute(
+                                    points=(
+                                        tuple(visual_source),
+                                        *route_points_existing,
+                                        tuple(visual_target),
+                                    ),
+                                    source_endpoint_identity=(
+                                        getattr(existing_connection, "source_endpoint", None)
+                                        if existing_connection is not None else None
+                                    ),
+                                    target_endpoint_identity=(
+                                        getattr(existing_connection, "target_endpoint", None)
+                                        if existing_connection is not None else None
+                                    ),
                                 ))
                             except (TypeError, ValueError, RuntimeError):
                                 # Stale or unsupported presentation geometry is
@@ -1378,12 +1546,29 @@ class SLDCanvasRenderSystem:
                         + perf_counter() - existing_routes_started
                     )
                     sync_metrics["automatic_route_count"] = int(sync_metrics["automatic_route_count"]) + 1
+                    route_clearance = 8.0
+                    clearance = 5.0
+                    views_getter = getattr(self._scene, "views", None)
+                    if callable(views_getter):
+                        views = tuple(views_getter())
+                        if views:
+                            try:
+                                scale = abs(float(views[0].transform().m11()))
+                            except (AttributeError, TypeError, ValueError, RuntimeError):
+                                scale = 1.0
+                            if math.isfinite(scale) and scale > 1e-9:
+                                route_clearance /= scale
+                                clearance /= scale
                     route_started = perf_counter()
                     route = self._connection_router.route(
                         (source.x(), source.y()),
                         (target.x(), target.y()),
                         obstacles=obstacle_bounds,
                         existing_routes=existing_routes,
+                        source_endpoint_identity=connection.source_endpoint,
+                        target_endpoint_identity=connection.target_endpoint,
+                        clearance=clearance,
+                        route_clearance=route_clearance,
                     )
                     sync_metrics["route_search_seconds"] = (
                         float(sync_metrics["route_search_seconds"]) + perf_counter() - route_started
@@ -1415,11 +1600,23 @@ class SLDCanvasRenderSystem:
                     self._remove_realized(connection.connection_id)
                 self._items[connection.connection_id] = (item,)
                 self._render_signatures[connection.connection_id] = signature
+                processed_connection_ids.add(str(connection.connection_id))
                 self._clear_reported_diagnostic(connection.connection_id)
                 sync_metrics["committed_connection_realizations"] = int(sync_metrics["committed_connection_realizations"]) + 1
             except Exception as exc:
                 if item is not None:
                     self._unbind_route_edit_item(item)
+                if previous_item is not None:
+                    # The prior route belongs to an older projection signature.
+                    # A failed replacement must never leave that geometry visible
+                    # as though it represented the current committed connection.
+                    # Retire it through the normal ownership-aware cleanup path;
+                    # if cleanup is temporarily incomplete, _remove_realized
+                    # keeps the hidden item tracked so a later sync can retry.
+                    self._remove_realized(connection.connection_id)
+                    # Do not let the failed projection reuse the retired item
+                    # merely because its old signature still matches.
+                    self._render_signatures.pop(connection.connection_id, None)
                 self._record_connection_failure(
                     connection, "CONNECTION_REALIZATION_FAILED",
                     f"{type(exc).__name__}: {exc}"
@@ -1645,6 +1842,10 @@ class SLDCanvasRenderSystem:
                 )
             else:
                 item = QGraphicsTextItem(annotation.text)
+                category = self._annotation_category(render_id)
+                category_colors = {"study": "#3977B8", "live_measurement": "#21845B", "nameplate": "#A66A16", "terminal": "#65717E"}
+                if category in category_colors:
+                    item.setDefaultTextColor(QColor(category_colors[category]))
             if annotation.selection_kind is not None:
                 # Terminal block/point labels represent stable Application
                 # identities and participate in the canonical SelectTool hit path.
@@ -1656,6 +1857,9 @@ class SLDCanvasRenderSystem:
                 # Ordinary data labels remain click-through.
                 item.setAcceptedMouseButtons(Qt.NoButton)
             item.setPos(float(annotation.x), float(annotation.y))
+            self._annotation_base_positions[render_id] = (
+                float(annotation.x), float(annotation.y)
+            )
             item.setOpacity(float(annotation.layer_opacity))
             item.setVisible(bool(annotation.visible) and bool(annotation.layer_visible) and self._zoom_level >= self._annotation_min_zoom)
             item.setZValue(self._layer_z(annotation.layer_order, self.ANNOTATION_Z_VALUE))
@@ -1672,6 +1876,24 @@ class SLDCanvasRenderSystem:
             sync_metrics["annotation_realizations"] = int(sync_metrics["annotation_realizations"]) + 1
 
         annotation_reflow_started = perf_counter()
+        annotation_node_ids = {node.node_id for node in committed.nodes}
+        annotation_node_ids.update(self._draft_render_id(node.draft_id) for node in draft.nodes)
+        annotation_owners = {
+            self._annotation_render_id(annotation.block_id): annotation.node_id
+            for annotation in committed.annotations
+        }
+        annotation_wire_ids = {connection.connection_id for connection in committed.connections}
+        annotation_wire_ids.update(
+            self._draft_render_id(connection.connection_id) for connection in draft.connections
+        )
+        if phase_domain_overlay is not None:
+            annotation_wire_ids.update(
+                f"phase-domain:connection:{segment.connection_id}"
+                for segment in phase_domain_overlay.segments
+            )
+        self._annotation_layout_context = (
+            realized, annotation_node_ids, annotation_owners, annotation_wire_ids
+        )
         self._reflow_annotation_layout()
         sync_metrics["annotation_reflow_seconds"] = max(0.0, perf_counter() - annotation_reflow_started)
         if self._selection_manager is not None:
@@ -1684,9 +1906,58 @@ class SLDCanvasRenderSystem:
         sync_metrics["synchronize_seconds"] = max(0.0, perf_counter() - sync_started)
         self._last_sync_metrics = sync_metrics
 
+    def _viewport_scene_bounds(self) -> Any | None:
+        """Return the current visible scene rectangle without changing navigation."""
+        controller = self._navigation_controller
+        get_view = getattr(controller, "get_view", None)
+        view = get_view() if callable(get_view) else None
+        viewport_method = getattr(view, "viewport", None)
+        map_to_scene = getattr(view, "mapToScene", None)
+        if not callable(viewport_method) or not callable(map_to_scene):
+            return None
+        viewport = viewport_method()
+        rect_method = getattr(viewport, "rect", None)
+        if not callable(rect_method):
+            return None
+        try:
+            mapped = map_to_scene(rect_method())
+            bounds_method = getattr(mapped, "boundingRect", None)
+            return bounds_method() if callable(bounds_method) else None
+        except (RuntimeError, TypeError, ValueError):
+            return None
+
     def _reflow_annotation_layout(self) -> None:
-        """Resolve label collisions using rendered scene bounds and transient scaling."""
-        occupied = []
+        """Keep visible labels clear of scene obstacles and fully inside the viewport.
+
+        Any edge adjustment is transient graphics positioning only. The authored
+        annotation coordinates remain the reset point and are never persisted by
+        this layout pass.
+        """
+        context = self._annotation_layout_context
+        if context is None:
+            self._sync_annotation_legend()
+            return
+        realized_nodes, node_render_ids, annotation_owners, wire_render_ids = context
+        node_bounds = {}
+        for node_id in sorted(node_render_ids):
+            node = realized_nodes.get(node_id)
+            if node is None or not node.isVisible():
+                continue
+            node_bounds[node_id] = node.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+        wire_bounds = []
+        for wire_id in sorted(wire_render_ids):
+            items = self._items.get(wire_id, ())
+            wire = items[0] if items else None
+            if wire is None or not wire.isVisible():
+                continue
+            wire_bounds.append(wire.sceneBoundingRect().adjusted(-4.0, -4.0, 4.0, 4.0))
+        placed_annotation_bounds = []
+        viewport_bounds = self._viewport_scene_bounds()
+        viewport_margin = 6.0 / max(self._zoom_level, 0.01)
+        if viewport_bounds is not None:
+            viewport_bounds = viewport_bounds.adjusted(
+                viewport_margin, viewport_margin, -viewport_margin, -viewport_margin
+            )
         candidates = sorted(
             self._annotation_priorities,
             key=lambda render_id: (self._annotation_priorities[render_id], render_id),
@@ -1699,8 +1970,10 @@ class SLDCanvasRenderSystem:
             if item is None:
                 continue
             base_visible = self._annotation_base_visibility.get(render_id, False)
+            category_visible = self._annotation_category_visibility.get(self._annotation_category(render_id), True)
             if (
                 not base_visible
+                or not category_visible
                 or self._zoom_level < self._annotation_min_zoom
                 or self._annotation_priorities[render_id] > self._annotation_density_max_priority
             ):
@@ -1708,17 +1981,80 @@ class SLDCanvasRenderSystem:
                 item.setVisible(False)
                 continue
             item.setVisible(True)
+            owner_id = annotation_owners.get(render_id)
+            occupied = [bounds for node_id, bounds in node_bounds.items() if node_id != owner_id]
+            occupied.extend(wire_bounds)
+            occupied.extend(placed_annotation_bounds)
+            base_position = self._annotation_base_positions.get(render_id)
+            if base_position is None:
+                current = item.pos()
+                base_position = (float(current.x()), float(current.y()))
+                self._annotation_base_positions[render_id] = base_position
             placed = False
+            # Keep authored coordinates as the first choice, then try a small,
+            # deterministic set of renderer-only positions around the label.
+            # This is especially important when several independent data
+            # channels and nameplate/study overlays belong to one SLD node.
+            can_translate = getattr(item, "terminal_selection_kind", None) is None
             for scale in (1.0, 0.9, 0.8, 0.7, 0.6):
                 item.setScale(scale)
-                bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
-                if not any(bounds.intersects(other) for other in occupied):
-                    occupied.append(bounds)
-                    placed = True
+                item.setPos(*base_position)
+                base_bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                width = max(1.0, base_bounds.width())
+                height = max(1.0, base_bounds.height())
+                if can_translate:
+                    offsets = (
+                        (0.0, 0.0),
+                        (0.0, height + 8.0),
+                        (0.0, -(height + 8.0)),
+                        (width + 10.0, 0.0),
+                        (-(width + 10.0), 0.0),
+                        (width + 10.0, height + 8.0),
+                        (-(width + 10.0), height + 8.0),
+                        (width + 10.0, -(height + 8.0)),
+                        (-(width + 10.0), -(height + 8.0)),
+                        (0.0, 2.0 * (height + 8.0)),
+                        (0.0, -2.0 * (height + 8.0)),
+                        (2.0 * (width + 10.0), 0.0),
+                        (-2.0 * (width + 10.0), 0.0),
+                        (2.0 * (width + 10.0), 2.0 * (height + 8.0)),
+                        (-2.0 * (width + 10.0), 2.0 * (height + 8.0)),
+                        (2.0 * (width + 10.0), -2.0 * (height + 8.0)),
+                        (-2.0 * (width + 10.0), -2.0 * (height + 8.0)),
+                    )
+                else:
+                    # Selectable terminal-block labels have a drag-to-commit
+                    # contract. They must remain at the authored position.
+                    offsets = ((0.0, 0.0),)
+                for offset_x, offset_y in offsets:
+                    item.setPos(base_position[0] + offset_x, base_position[1] + offset_y)
+                    bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                    if viewport_bounds is not None and can_translate:
+                        dx = 0.0
+                        dy = 0.0
+                        if bounds.left() < viewport_bounds.left():
+                            dx = viewport_bounds.left() - bounds.left()
+                        elif bounds.right() > viewport_bounds.right():
+                            dx = viewport_bounds.right() - bounds.right()
+                        if bounds.top() < viewport_bounds.top():
+                            dy = viewport_bounds.top() - bounds.top()
+                        elif bounds.bottom() > viewport_bounds.bottom():
+                            dy = viewport_bounds.bottom() - bounds.bottom()
+                        if dx or dy:
+                            item.moveBy(dx, dy)
+                            bounds = item.sceneBoundingRect().adjusted(-4.0, -3.0, 4.0, 3.0)
+                    inside_viewport = viewport_bounds is None or viewport_bounds.contains(bounds)
+                    if inside_viewport and not any(bounds.intersects(other) for other in occupied):
+                        placed_annotation_bounds.append(bounds)
+                        placed = True
+                        break
+                if placed:
                     break
             if not placed:
                 item.setScale(1.0)
+                item.setPos(*base_position)
                 item.setVisible(False)
+        self._sync_annotation_legend()
 
     @staticmethod
     def _annotation_render_id(block_id: str) -> str:
@@ -2229,6 +2565,7 @@ class SLDCanvasRenderSystem:
         self._items.pop(item_id, None)
         self._render_signatures.pop(item_id, None)
         self._annotation_base_visibility.pop(item_id, None)
+        self._annotation_base_positions.pop(item_id, None)
         self._annotation_priorities.pop(item_id, None)
         self._degraded_diagnostics.pop(item_id, None)
         self._clear_reported_diagnostic(item_id)
@@ -2242,6 +2579,10 @@ class SLDCanvasRenderSystem:
         self._refresh_transient_playback_items()
         self._instrumentation_connection_metadata.clear()
         self._connection_label_signal_ids.clear()
+        if self._annotation_legend_item is not None:
+            if self._annotation_legend_item.scene() is self._scene:
+                self._scene.removeItem(self._annotation_legend_item)
+            self._annotation_legend_item = None
         for item_id in tuple(self._items):
             self._remove_realized(item_id)
         if self._snap_system is not None and callable(getattr(self._snap_system, "clear_candidates", None)):
@@ -2251,6 +2592,8 @@ class SLDCanvasRenderSystem:
                 _LOGGER.exception("Failed to clear SLD snap candidates")
         self._render_signatures.clear()
         self._annotation_base_visibility.clear()
+        self._annotation_base_positions.clear()
+        self._annotation_layout_context = None
         self._annotation_priorities.clear()
         self._degraded_node_ids.clear()
         self._degraded_diagnostics.clear()

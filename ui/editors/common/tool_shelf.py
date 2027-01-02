@@ -86,6 +86,16 @@ class ToolShelf(QWidget):
         self.set_action_router(action_router)
         self.set_definitions(definitions)
 
+    def resizeEvent(self, event) -> None:
+        """Adapt shelf labels to the width actually available to the dock."""
+        super().resizeEvent(event)
+        # A narrow rail prioritizes symbol recognition; a wider dock exposes
+        # full tool names beside their canonical icons without a user toggle.
+        compact = self.width() < 176
+        if compact != self._compact_mode:
+            self._compact_mode = compact
+            self._rebuild()
+
     @property
     def definitions(self) -> tuple[ToolDefinition, ...]:
         return tuple(self._definitions.values())
@@ -186,7 +196,7 @@ class ToolShelf(QWidget):
             button.setAccessibleDescription(accessible_description)
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setToolTip(
-                f"{definition.display_name}"
+                f"{definition.display_name} · {definition.category}"
                 + (f"  [{definition.shortcuts[0]}]" if definition.shortcuts else "")
                 + (f" — {definition.description}" if definition.description else "")
             )
@@ -194,7 +204,9 @@ class ToolShelf(QWidget):
             button.setText("" if self._compact_mode else definition.display_name)
             button.setCheckable(True)
             button.setAutoRaise(True)
-            button.setIconSize(QSize(22, 22))
+            # Preserve the canonical 72:52 electrical-symbol artwork ratio.
+            # Generic interaction icons remain resolved by the same provider.
+            button.setIconSize(QSize(28, 20))
             button.setToolButtonStyle(
                 Qt.ToolButtonStyle.ToolButtonIconOnly
                 if self._compact_mode

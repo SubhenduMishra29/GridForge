@@ -36,7 +36,16 @@ from typing import Any, ClassVar, Dict, Mapping, Optional, Tuple
 
 from ui.equipment.symbol.symbol_base import SymbolBase
 
-from core.application.sld_presentation_types import SLDEndpoint, SLDEndpointKind, SLDPresentationLayer
+from core.application.sld_presentation_types import (
+    SLDConnectionIntent,
+    SLDCoreConnectionBinding,
+    SLDCoreEquipmentBinding,
+    SLDEndpoint,
+    SLDEndpointKind,
+    SLDEndpointReference,
+    SLDEquipmentAuthoring,
+    SLDPresentationLayer,
+)
 
 
 # ============================================================
@@ -159,6 +168,8 @@ class SLDNode:
     presentation: SymbolBase | Mapping[str, Any] | None = None
     properties: Dict[str, Any] = field(default_factory=dict)
     layer_id: str = "default"
+    authoring: SLDEquipmentAuthoring | None = None
+    core_binding: SLDCoreEquipmentBinding | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.node_id, str) or not self.node_id:
@@ -189,6 +200,21 @@ class SLDNode:
                 raise TypeError("presentation must be a SymbolBase, mapping, or None")
 
         self.properties = dict(self.properties)
+        if isinstance(self.authoring, Mapping):
+            self.authoring = SLDEquipmentAuthoring.from_dict(self.authoring)
+        elif self.authoring is not None and not isinstance(self.authoring, SLDEquipmentAuthoring):
+            raise TypeError("authoring must be SLDEquipmentAuthoring, mapping, or None")
+        if isinstance(self.core_binding, Mapping):
+            self.core_binding = SLDCoreEquipmentBinding.from_dict(self.core_binding)
+        elif self.core_binding is not None and not isinstance(self.core_binding, SLDCoreEquipmentBinding):
+            raise TypeError("core_binding must be SLDCoreEquipmentBinding, mapping, or None")
+        if self.core_binding is None and self.equipment_id is not None:
+            self.core_binding = SLDCoreEquipmentBinding(
+                equipment_id=self.equipment_id, incarnation_id=None,
+                binding_revision=None, qualification="legacy_unqualified",
+            )
+        if self.core_binding is not None and self.equipment_id not in (None, self.core_binding.equipment_id):
+            raise ValueError("legacy equipment_id conflicts with typed Core binding")
 
     @property
     def position(self) -> Tuple[float, float]:
@@ -233,32 +259,79 @@ class SLDNode:
             ),
             "properties": dict(self.properties),
             "layer_id": self.layer_id,
+            **({"core_binding": self.core_binding.to_dict()} if self.core_binding is not None else {}),
         }
+
+    def to_v5_dict(self) -> Dict[str, Any]:
+        """Serialize the v5 node contract without the legacy equipment_id field."""
+        binding = self.core_binding
+        if binding is None and self.equipment_id is not None:
+            binding = SLDCoreEquipmentBinding(
+                equipment_id=self.equipment_id,
+                incarnation_id=None,
+                binding_revision=None,
+                qualification="legacy_unqualified",
+            )
+        return {
+            "node_id": self.node_id,
+            "x": self.x,
+            "y": self.y,
+            "presentation": None if self.presentation is None else self.presentation.to_dict(),
+            "properties": dict(self.properties),
+            "layer_id": self.layer_id,
+            "authoring": None if self.authoring is None else self.authoring.to_dict(),
+            "core_binding": None if binding is None else binding.to_dict(),
+        }
+
+    @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDNode":
+        """Deserialize a typed v5 node without accepting the legacy equipment_id alias."""
+        if not isinstance(data, Mapping):
+            raise TypeError("SLD v5 node payload must be a mapping")
+        allowed = {"node_id", "x", "y", "presentation", "properties", "layer_id", "authoring", "core_binding"}
+        if set(data) != allowed:
+            raise ValueError("Invalid SLD v5 node fields")
+        return cls(
+            node_id=data["node_id"],
+            equipment_id=(
+                data["core_binding"]["equipment_id"]
+                if isinstance(data["core_binding"], Mapping) else None
+            ),
+            x=data["x"],
+            y=data["y"],
+            presentation=data["presentation"],
+            properties=dict(data["properties"]),
+            layer_id=data["layer_id"],
+            authoring=data["authoring"],
+            core_binding=data["core_binding"],
+        )
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDNode":
         """Deserialize a canonical SLD node without silently dropping fields."""
         if not isinstance(data, Mapping):
             raise TypeError("SLD node payload must be a mapping.")
-        allowed = {"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"}
+        required = {"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"}
+        allowed = required | {"core_binding"}
         unknown = sorted(set(data) - allowed)
         if unknown:
             raise ValueError("Unknown canonical SLD node fields: " + ", ".join(unknown))
-        missing = sorted(allowed - set(data))
+        missing = sorted(required - set(data))
         if missing:
             raise ValueError("Missing canonical SLD node fields: " + ", ".join(missing))
+        equipment_id = None if data.get("equipment_id") is None else str(data["equipment_id"])
+        core_binding = data.get("core_binding")
+        if core_binding is None and equipment_id is not None:
+            core_binding = SLDCoreEquipmentBinding(
+                equipment_id=equipment_id, incarnation_id=None,
+                binding_revision=None, qualification="legacy_unqualified",
+            )
         return cls(
-            node_id=str(data["node_id"]),
-            equipment_id=(
-                None
-                if data.get("equipment_id") is None
-                else str(data["equipment_id"])
-            ),
-            x=data.get("x", 0.0),
-            y=data.get("y", 0.0),
+            node_id=str(data["node_id"]), equipment_id=equipment_id,
+            x=data.get("x", 0.0), y=data.get("y", 0.0),
             presentation=data.get("presentation"),
-            properties=dict(data.get("properties", {})),
-            layer_id=data["layer_id"],
+            properties=dict(data.get("properties", {})), layer_id=data["layer_id"],
+            core_binding=core_binding,
         )
 
 
@@ -340,6 +413,10 @@ class SLDConnection:
     target_endpoint: SLDEndpoint | None = None
     route: SLDRoute = field(default_factory=SLDRoute)
     layer_id: str = "default"
+    source_reference: SLDEndpointReference | None = None
+    target_reference: SLDEndpointReference | None = None
+    intent: SLDConnectionIntent | None = None
+    core_binding: SLDCoreConnectionBinding | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.connection_id, str) or not self.connection_id:
@@ -366,14 +443,48 @@ class SLDConnection:
             object.__setattr__(self, "route", SLDRoute.from_dict(self.route))
         elif not isinstance(self.route, SLDRoute):
             raise TypeError("route must be an SLDRoute or mapping")
+        for name, contract, parser in (
+            ("source_reference", SLDEndpointReference, SLDEndpointReference.from_dict),
+            ("target_reference", SLDEndpointReference, SLDEndpointReference.from_dict),
+            ("intent", SLDConnectionIntent, SLDConnectionIntent.from_dict),
+            ("core_binding", SLDCoreConnectionBinding, SLDCoreConnectionBinding.from_dict),
+        ):
+            value = getattr(self, name)
+            if isinstance(value, Mapping):
+                setattr(self, name, parser(value))
+            elif value is not None and not isinstance(value, contract):
+                raise TypeError(f"{name} has an invalid contract type")
+        for name in ("source_reference", "target_reference"):
+            reference = getattr(self, name)
+            node_field = name.replace("_reference", "_node_id")
+            if reference is not None and reference.node_id != getattr(self, node_field):
+                raise ValueError(f"{name}.node_id must match {node_field}")
+        if self.core_binding is None:
+            if self.intent is not None and self.intent.state == "bound":
+                raise ValueError("bound SLD connection intent requires an explicit Core connection binding")
+        else:
+            if self.intent is None or self.intent.state != "bound":
+                raise ValueError("Core-bound SLD connections require an explicit bound intent")
+            if self.source_reference is None or self.target_reference is None:
+                raise ValueError("Core-bound SLD connections require both typed endpoint references")
+            if self.source_reference != self.core_binding.source_endpoint:
+                raise ValueError("source_reference must match the Core connection binding source endpoint")
+            if self.target_reference != self.core_binding.target_endpoint:
+                raise ValueError("target_reference must match the Core connection binding target endpoint")
         self.validate()
 
     def validate(self) -> None:
-        """Validate endpoint identity against the connection's node identity."""
+        """Validate endpoint identity against the connection's node identity and binding."""
         if self.source_endpoint is not None and self.source_endpoint.node_id != self.source_node_id:
             raise ValueError("source_endpoint.node_id must match source_node_id")
         if self.target_endpoint is not None and self.target_endpoint.node_id != self.target_node_id:
             raise ValueError("target_endpoint.node_id must match target_node_id")
+        for name, reference, node_id in (
+            ("source_reference", self.source_reference, self.source_node_id),
+            ("target_reference", self.target_reference, self.target_node_id),
+        ):
+            if reference is not None and reference.node_id != node_id:
+                raise ValueError(f"{name}.node_id must match its connection endpoint node identity")
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -386,6 +497,87 @@ class SLDConnection:
             "properties": dict(self.properties),
             "layer_id": self.layer_id,
         }
+
+    def to_v5_dict(self) -> Dict[str, Any]:
+        """Serialize typed intent/binding while preserving the sole route owner."""
+        intent = self.intent
+        if intent is None:
+            if self.core_binding is not None:
+                raise ValueError("Core-bound v5 SLD connections require an explicit bound intent")
+            intent = SLDConnectionIntent(
+                kind="legacy_or_unclassified_connection",
+                state="incomplete",
+                provenance={
+                    "source": "in_memory_v4_connection",
+                    "legacy_source_endpoint": None if self.source_endpoint is None else self.source_endpoint.to_dict(),
+                    "legacy_target_endpoint": None if self.target_endpoint is None else self.target_endpoint.to_dict(),
+                },
+                validation={
+                    "status": "unresolved",
+                    "reason": "Explicit engineering reconciliation is required before Core promotion.",
+                },
+            )
+        else:
+            # v5 has one typed endpoint-reference representation. Preserve any
+            # still-populated v4 endpoint payload as provenance even when an
+            # explicit intent already exists; otherwise serialization would
+            # silently discard endpoint evidence merely because intent was set.
+            provenance = dict(intent.provenance)
+            if self.source_endpoint is not None:
+                provenance.setdefault("legacy_source_endpoint", self.source_endpoint.to_dict())
+            if self.target_endpoint is not None:
+                provenance.setdefault("legacy_target_endpoint", self.target_endpoint.to_dict())
+            if provenance != dict(intent.provenance):
+                intent = SLDConnectionIntent(
+                    kind=intent.kind,
+                    state=intent.state,
+                    provenance=provenance,
+                    validation=intent.validation,
+                )
+        if intent.state == "bound" and self.core_binding is None:
+            raise ValueError("bound v5 SLD connections require an explicit Core connection binding")
+        return {
+            "connection_id": self.connection_id,
+            "source_node_id": self.source_node_id,
+            "target_node_id": self.target_node_id,
+            "source_reference": None if self.source_reference is None else self.source_reference.to_dict(),
+            "target_reference": None if self.target_reference is None else self.target_reference.to_dict(),
+            "intent": intent.to_dict(),
+            "core_binding": None if self.core_binding is None else self.core_binding.to_dict(),
+            "route": self.route.to_dict(),
+            "properties": dict(self.properties),
+            "layer_id": self.layer_id,
+        }
+
+    @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDConnection":
+        """Deserialize a typed v5 connection; route geometry has one owner."""
+        if not isinstance(data, Mapping):
+            raise TypeError("SLD v5 connection payload must be a mapping")
+        allowed = {
+            "connection_id", "source_node_id", "target_node_id", "source_reference",
+            "target_reference", "intent", "core_binding", "route", "properties", "layer_id",
+        }
+        if set(data) != allowed:
+            raise ValueError("Invalid SLD v5 connection fields")
+        if not isinstance(data["intent"], Mapping):
+            raise ValueError("v5 SLD connections require an explicit connection intent mapping")
+        if data["intent"].get("state") == "bound" and data["core_binding"] is None:
+            raise ValueError("bound v5 SLD connections require a Core binding")
+        return cls(
+            connection_id=data["connection_id"],
+            source_node_id=data["source_node_id"],
+            target_node_id=data["target_node_id"],
+            source_endpoint=None,
+            target_endpoint=None,
+            route=SLDRoute.from_dict(data["route"]),
+            properties=dict(data["properties"]),
+            layer_id=data["layer_id"],
+            source_reference=data["source_reference"],
+            target_reference=data["target_reference"],
+            intent=data["intent"],
+            core_binding=data["core_binding"],
+        )
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "SLDConnection":
@@ -471,8 +663,10 @@ class SLDModel:
         properties: Optional[Mapping[str, Any]] = None,
         presentation: SymbolBase | Mapping[str, Any] | None = None,
         layer_id: str = "default",
+        authoring: SLDEquipmentAuthoring | Mapping[str, Any] | None = None,
+        core_binding: SLDCoreEquipmentBinding | Mapping[str, Any] | None = None,
     ) -> SLDNode:
-        """Create and add an SLD node."""
+        """Create and add an SLD node, preserving typed authoring and Core identity."""
         node = SLDNode(
             node_id=node_id,
             equipment_id=equipment_id,
@@ -481,6 +675,8 @@ class SLDModel:
             presentation=presentation,
             properties=dict(properties or {}),
             layer_id=layer_id,
+            authoring=authoring,
+            core_binding=core_binding,
         )
         return self.add_node(node)
 
@@ -617,8 +813,12 @@ class SLDModel:
         route: SLDRoute | Mapping[str, Any] | None = None,
         properties: Optional[Mapping[str, Any]] = None,
         layer_id: str = "default",
+        source_reference: SLDEndpointReference | Mapping[str, Any] | None = None,
+        target_reference: SLDEndpointReference | Mapping[str, Any] | None = None,
+        intent: SLDConnectionIntent | Mapping[str, Any] | None = None,
+        core_binding: SLDCoreConnectionBinding | Mapping[str, Any] | None = None,
     ) -> SLDConnection:
-        """Create and add one complete canonical SLD connection state."""
+        """Create and add a connection while preserving typed endpoint and intent contracts."""
         connection = SLDConnection(
             connection_id=connection_id,
             source_node_id=source_node_id,
@@ -628,6 +828,10 @@ class SLDModel:
             route=SLDRoute.from_dict(route) if isinstance(route, Mapping) else (route or SLDRoute()),
             properties=dict(properties or {}),
             layer_id=layer_id,
+            source_reference=source_reference,
+            target_reference=target_reference,
+            intent=intent,
+            core_binding=core_binding,
         )
         return self.add_connection(connection)
 
@@ -688,6 +892,27 @@ class SLDModel:
                 for connection in self._connections.values()
             ],
         }
+
+    def to_v5_dict(self) -> Dict[str, Any]:
+        """Serialize the single canonical v5 node and connection collections."""
+        return {
+            "nodes": [node.to_v5_dict() for node in self._nodes.values()],
+            "connections": [connection.to_v5_dict() for connection in self._connections.values()],
+        }
+
+    @classmethod
+    def from_v5_dict(cls, data: Mapping[str, Any]) -> "SLDModel":
+        """Load typed v5 records into the same canonical node/connection collections."""
+        if not isinstance(data, Mapping) or set(data) != {"nodes", "connections"}:
+            raise ValueError("SLD v5 model requires exactly nodes and connections")
+        if not isinstance(data["nodes"], list) or not isinstance(data["connections"], list):
+            raise TypeError("SLD v5 model nodes and connections must be arrays")
+        model = cls()
+        for node_data in data["nodes"]:
+            model.add_node(SLDNode.from_v5_dict(node_data))
+        for connection_data in data["connections"]:
+            model.add_connection(SLDConnection.from_v5_dict(connection_data))
+        return model
 
     @classmethod
     def from_dict(

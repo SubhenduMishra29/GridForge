@@ -5,7 +5,7 @@ from __future__ import annotations
 import cmath
 import math
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from core.solver.short_circuit.fault_types import FaultType
 from core.solver.short_circuit.input import ShortCircuitInput
@@ -75,20 +75,41 @@ class ShortCircuitPreparation:
                 f"missing configuration: {missing}."
             )
 
-    def prepare(self, fault_type: FaultType, fault_bus: Any, Zf: complex = 0.0, *, elements: Any | None = None, topology_snapshot: TopologySnapshot | None = None, phase_domain_case: Any | None = None, phase_domain_sources: Any | None = None, phase_domain_faults: Any | None = None) -> ShortCircuitInput:
+    def prepare(self, fault_type: FaultType, fault_bus: Any, Zf: complex = 0.0, *, elements: Any | None = None, topology_snapshot: TopologySnapshot | None = None, phase_domain_case: Any | None = None, phase_domain_sources: Any | None = None, phase_domain_faults: Any | None = None, should_cancel: Callable[[], bool] | None = None) -> ShortCircuitInput:
+        if should_cancel is not None and not callable(should_cancel):
+            raise TypeError("should_cancel must be callable or None.")
+
+        def check_cancelled() -> None:
+            if should_cancel is not None and bool(should_cancel()):
+                raise InterruptedError("Short-Circuit preparation cancellation requested at a preparation boundary.")
+
         network = self._network
         if network is None:
             raise RuntimeError("Short Circuit preparation has already been consumed.")
-        if topology_snapshot is None:
-            network.rebuild_topology()
-            topology_snapshot = network.topology_snapshot
-            if topology_snapshot is None:
-                raise ValueError("Short Circuit requires a canonical TopologySnapshot.")
-        canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
-        captured_topology_revision = network.topology_revision
-        captured_model_signature = self._capture_network_model_signature(network)
-        self._topology_snapshot = canonical_snapshot
         try:
+            check_cancelled()
+            if topology_snapshot is None:
+                check_cancelled()
+                network.rebuild_topology()
+                check_cancelled()
+                topology_snapshot = network.topology_snapshot
+                if topology_snapshot is None:
+                    raise ValueError("Short Circuit requires a canonical TopologySnapshot.")
+            check_cancelled()
+            canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
+            check_cancelled()
+            captured_topology_revision = network.topology_revision
+            self._topology_snapshot = canonical_snapshot
+        except BaseException:
+            self._network = None
+            self._sequence_network = None
+            self._topology_snapshot = None
+            raise
+        try:
+            captured_model_signature = self._capture_network_model_signature(
+                network,
+                check_cancelled=check_cancelled,
+            )
             normalized_type = FaultType.from_value(fault_type)
             bus_ids = tuple(topology_snapshot.bus_ids)
             if not bus_ids:
@@ -105,6 +126,7 @@ class ShortCircuitPreparation:
                     require_supported_inverter_source_inventory,
                 )
                 require_supported_inverter_source_inventory(network)
+            check_cancelled()
             if phase_domain_sources is not None or phase_domain_faults is not None:
                 if phase_domain_case is not None:
                     raise ValueError("Supply either phase_domain_case or explicit phase_domain_sources/faults.")
@@ -119,26 +141,36 @@ class ShortCircuitPreparation:
                 from core.analysis.physical_conductor_preparation import prepare_physical_conductor_impedance_snapshot
                 from core.analysis.phase_domain_network_preparation import assemble_phase_domain_admittance
                 from core.solver.short_circuit.phase_domain_solver import PhaseDomainShortCircuitCase
+                check_cancelled()
                 graph = network.build_phase_domain_conductor_snapshot()
+                check_cancelled()
                 if phase_domain_sources is None:
                     from core.analysis.phase_domain_source_preparation import prepare_phase_domain_source_equivalents
                     sources = prepare_phase_domain_source_equivalents(network, graph)
                 if not sources:
                     raise ValueError("Phase-domain preparation requires at least one explicit or automatically prepared source equivalent.")
+                check_cancelled()
                 physical_topology = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+                check_cancelled()
                 self._require_complete_physical_conductor_coverage(network, physical_topology)
                 if not physical_topology.branches:
                     raise ValueError("Phase-domain preparation requires at least one active Line/Cable conductor branch.")
+                check_cancelled()
                 physical_impedances = prepare_physical_conductor_impedance_snapshot(
                     network, physical_topology, base_mva=self.base_mva
                 )
+                check_cancelled()
                 admittance = assemble_phase_domain_admittance(graph, physical_impedances)
+                check_cancelled()
                 from core.analysis.transformer_multiport_preparation import prepare_transformer_phase_domain_multiport
-                transformer_primitives = tuple(
-                    prepare_transformer_phase_domain_multiport(transformer, graph)
-                    for transformer in getattr(network, "transformers", ())
-                    if getattr(transformer, "in_service", True)
-                )
+                transformer_primitives_list = []
+                for transformer in getattr(network, "transformers", ()):
+                    check_cancelled()
+                    if getattr(transformer, "in_service", True):
+                        transformer_primitives_list.append(
+                            prepare_transformer_phase_domain_multiport(transformer, graph)
+                        )
+                transformer_primitives = tuple(transformer_primitives_list)
                 phase_domain_case = PhaseDomainShortCircuitCase(
                     graph=graph, admittance=admittance, impedances=physical_impedances,
                     sources=sources, faults=faults, base_mva=self.base_mva,
@@ -159,23 +191,31 @@ class ShortCircuitPreparation:
                 from core.network.physical_conductor_topology import build_physical_conductor_topology_snapshot
                 from core.analysis.physical_conductor_preparation import prepare_physical_conductor_impedance_snapshot
                 from core.analysis.phase_domain_network_preparation import assemble_phase_domain_admittance
+                check_cancelled()
                 authoritative_graph = network.build_phase_domain_conductor_snapshot()
+                check_cancelled()
                 authoritative_topology = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+                check_cancelled()
                 self._require_complete_physical_conductor_coverage(network, authoritative_topology)
                 if not authoritative_topology.branches:
                     raise ValueError("Phase-domain preparation requires at least one active Line/Cable conductor branch.")
+                check_cancelled()
                 authoritative_impedances = prepare_physical_conductor_impedance_snapshot(
                     network, authoritative_topology, base_mva=float(self.base_mva)
                 )
+                check_cancelled()
                 authoritative_admittance = assemble_phase_domain_admittance(
                     authoritative_graph, authoritative_impedances
                 )
                 from core.analysis.transformer_multiport_preparation import prepare_transformer_phase_domain_multiport
-                authoritative_transformer_primitives = tuple(
-                    prepare_transformer_phase_domain_multiport(transformer, authoritative_graph)
-                    for transformer in getattr(network, "transformers", ())
-                    if getattr(transformer, "in_service", True)
-                )
+                authoritative_transformer_primitives_list = []
+                for transformer in getattr(network, "transformers", ()):
+                    check_cancelled()
+                    if getattr(transformer, "in_service", True):
+                        authoritative_transformer_primitives_list.append(
+                            prepare_transformer_phase_domain_multiport(transformer, authoritative_graph)
+                        )
+                authoritative_transformer_primitives = tuple(authoritative_transformer_primitives_list)
                 if phase_domain_case.graph != authoritative_graph:
                     raise ValueError("Supplied phase-domain case graph does not match the captured authoritative Network graph.")
                 if phase_domain_case.impedances != authoritative_impedances:
@@ -206,6 +246,7 @@ class ShortCircuitPreparation:
                     PhaseDomainSourceEquivalent,
                 )
                 for source in phase_domain_case.sources:
+                    check_cancelled()
                     source_node_ids = (
                         (source.node_id,)
                         if isinstance(source, PhaseDomainSourceEquivalent)
@@ -278,13 +319,14 @@ class ShortCircuitPreparation:
                         )
                 voltage_bases: dict[str, float] = {}
                 for bus_id in bus_ids:
+                    check_cancelled()
                     bus = network.get_by_identity(bus_id)
                     nominal_kv = getattr(bus, "nominal_voltage_kv", None)
                     if nominal_kv is not None:
                         value = float(nominal_kv)
                         if math.isfinite(value) and value > 0.0:
                             voltage_bases[bus_id] = value
-                self._assert_network_unchanged(network, canonical_snapshot, captured_topology_revision, captured_model_signature)
+                self._assert_network_unchanged(network, canonical_snapshot, captured_topology_revision, captured_model_signature, check_cancelled=check_cancelled)
                 return ShortCircuitInput(
                     fault_type=normalized_type,
                     fault_bus_index=bus_index,
@@ -301,12 +343,18 @@ class ShortCircuitPreparation:
                     bus_voltage_bases_kv=voltage_bases,
                     phase_domain_case=phase_domain_case,
                 )
-            prefault_voltages = tuple(
-                self._prepare_prefault_voltage(network, bus_id)
-                for bus_id in bus_ids
-            )
+            prefault_voltage_list = []
+            for bus_id in bus_ids:
+                check_cancelled()
+                prefault_voltage_list.append(self._prepare_prefault_voltage(network, bus_id))
+            prefault_voltages = tuple(prefault_voltage_list)
             prefault_voltage = prefault_voltages[bus_index]
-            snapshot = self._prepare_sequence_snapshot(network, normalized_type, bus_ids, topology_snapshot)
+            check_cancelled()
+            snapshot = self._prepare_sequence_snapshot(
+                network, normalized_type, bus_ids, topology_snapshot,
+                check_cancelled=check_cancelled,
+            )
+            check_cancelled()
             required_sequences = (
                 ("positive", "negative")
                 if normalized_type is FaultType.LINE_LINE
@@ -343,6 +391,7 @@ class ShortCircuitPreparation:
 
             voltage_bases: dict[str, float] = {}
             for bus_id in bus_ids:
+                check_cancelled()
                 bus = network.get_by_identity(bus_id)
                 nominal_kv = getattr(bus, "nominal_voltage_kv", None)
                 if nominal_kv is None:
@@ -354,7 +403,9 @@ class ShortCircuitPreparation:
                 if math.isfinite(nominal_kv) and nominal_kv > 0.0:
                     voltage_bases[bus_id] = nominal_kv
 
+            check_cancelled()
             self._assert_network_unchanged(network, canonical_snapshot, captured_topology_revision, captured_model_signature)
+            check_cancelled()
             return ShortCircuitInput(
                 fault_type=normalized_type,
                 fault_bus_index=bus_index,
@@ -478,7 +529,14 @@ class ShortCircuitPreparation:
         return (type(value).__module__, type(value).__qualname__, repr(value))
 
     @classmethod
-    def _capture_network_model_signature(cls, network: Any) -> tuple[Any, ...]:
+    def _capture_network_model_signature(
+        cls,
+        network: Any,
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[Any, ...]:
+        check = check_cancelled or (lambda: None)
+        check()
         registry = getattr(network, "registry", None)
         objects = getattr(registry, "_objects", None)
         if not isinstance(objects, dict):
@@ -488,6 +546,7 @@ class ShortCircuitPreparation:
         excluded = {"owner", "_owner", "_network", "network", "registry", "_gridforge_network_token"}
         signatures = []
         for object_id, element in sorted(objects.items(), key=lambda item: str(item[0])):
+            check()
             attributes = getattr(element, "__dict__", None)
             if not isinstance(attributes, dict):
                 raise ValueError(
@@ -512,9 +571,15 @@ class ShortCircuitPreparation:
         captured: TopologySnapshot,
         captured_revision: int,
         captured_model_signature: tuple[Any, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
     ) -> None:
+        check = check_cancelled or (lambda: None)
+        check()
         cls._assert_topology_unchanged(network, captured, captured_revision)
-        if cls._capture_network_model_signature(network) != captured_model_signature:
+        check()
+        if cls._capture_network_model_signature(network, check_cancelled=check) != captured_model_signature:
+            check()
             raise RuntimeError(
                 "Network electrical model data changed during Short Circuit preparation; "
                 "discard the partial preparation and retry against a stable model revision."
@@ -539,11 +604,22 @@ class ShortCircuitPreparation:
                 "discard the partial preparation and retry against a stable Network."
             )
 
-    def _prepare_sequence_snapshot(self, network: Any, fault_type: FaultType, bus_ids: tuple[str, ...], topology_snapshot: TopologySnapshot | None = None) -> SequenceNetworkSnapshot:
+    def _prepare_sequence_snapshot(
+        self,
+        network: Any,
+        fault_type: FaultType,
+        bus_ids: tuple[str, ...],
+        topology_snapshot: TopologySnapshot | None = None,
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> SequenceNetworkSnapshot:
+        check = check_cancelled or (lambda: None)
+        check()
         if self._sequence_network is not None:
             sequence_network = self._sequence_network
             if fault_type.requires_zero_sequence:
                 for transformer in (item for item in self._branch_elements(network) if isinstance(item, Transformer) and bool(getattr(item, "in_service", True))):
+                    check()
                     if (
                         getattr(transformer, "hv_winding_connection", None) is not None
                         and getattr(transformer, "lv_winding_connection", None) is not None
@@ -580,7 +656,14 @@ class ShortCircuitPreparation:
                 if fault_type.is_unbalanced
                 else ("positive",)
             )
-            sequence_network = SequenceNetworkPreparation(network, base_mva=self.base_mva, topology_snapshot=topology_snapshot).prepare(required)
+            check()
+            sequence_network = SequenceNetworkPreparation(
+                network,
+                base_mva=self.base_mva,
+                topology_snapshot=topology_snapshot,
+                check_cancelled=check,
+            ).prepare(required)
+            check()
         if self._sequence_network is not None:
             # External sequence matrices do not own physical-conductor inputs.
             # Re-prepare this separate product from the authoritative Network
@@ -590,7 +673,9 @@ class ShortCircuitPreparation:
                 PhysicalConductorImpedanceSnapshot,
                 prepare_physical_conductor_impedance_snapshot,
             )
+            check()
             physical_topology = build_physical_conductor_topology_snapshot(network, topology_snapshot)
+            check()
             if not physical_topology.branches:
                 physical_impedances = PhysicalConductorImpedanceSnapshot(
                     project_id=physical_topology.project_id,
@@ -603,9 +688,11 @@ class ShortCircuitPreparation:
                 physical_impedances = None
                 physical_diagnostics = ("UNAVAILABLE: explicit study base_mva is required for physical-conductor per-unit preparation.",)
             else:
+                check()
                 physical_impedances = prepare_physical_conductor_impedance_snapshot(
                     network, physical_topology, base_mva=self.base_mva
                 )
+                check()
                 physical_diagnostics = ()
             try:
                 sequence_network.physical_conductor_topology = physical_topology
@@ -614,18 +701,31 @@ class ShortCircuitPreparation:
             except (AttributeError, TypeError) as exc:
                 if physical_topology.branches:
                     raise ValueError("Externally supplied immutable sequence data cannot carry the required D15E physical-conductor snapshot.") from exc
-        return SequenceNetworkSnapshot.from_sequence_network(
+        check()
+        result = SequenceNetworkSnapshot.from_sequence_network(
             sequence_network,
             bus_ids=bus_ids,
-            branches=self._prepare_branch_snapshots(network, sequence_network, bus_ids),
-            sources=self._prepare_source_snapshots(network, sequence_network, bus_ids),
+            branches=self._prepare_branch_snapshots(network, sequence_network, bus_ids, check_cancelled=check),
+            sources=self._prepare_source_snapshots(network, sequence_network, bus_ids, check_cancelled=check),
+            topology_snapshot=topology_snapshot,
         )
+        check()
+        return result
 
-    def _prepare_branch_snapshots(self, network: Any, sequence_network: Any, bus_ids: tuple[str, ...]) -> tuple[SequenceBranchSnapshot, ...]:
+    def _prepare_branch_snapshots(
+        self,
+        network: Any,
+        sequence_network: Any,
+        bus_ids: tuple[str, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[SequenceBranchSnapshot, ...]:
+        check = check_cancelled or (lambda: None)
         index = {bus_id: position for position, bus_id in enumerate(bus_ids)}
         records: list[SequenceBranchSnapshot] = []
         seen: set[str] = set()
         for element in self._branch_elements(network):
+            check()
             if not bool(getattr(element, "in_service", True)):
                 continue
             bus_a, bus_b = self._end_buses(element)
@@ -661,10 +761,19 @@ class ShortCircuitPreparation:
             seen.add(branch_id)
         return tuple(records)
 
-    def _prepare_source_snapshots(self, network: Any, sequence_network: Any, bus_ids: tuple[str, ...]) -> tuple[SequenceSourceSnapshot, ...]:
+    def _prepare_source_snapshots(
+        self,
+        network: Any,
+        sequence_network: Any,
+        bus_ids: tuple[str, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[SequenceSourceSnapshot, ...]:
+        check = check_cancelled or (lambda: None)
         index = {bus_id: position for position, bus_id in enumerate(bus_ids)}
         records: list[SequenceSourceSnapshot] = []
         for source in self._source_elements(network):
+            check()
             if not bool(getattr(source, "in_service", True)):
                 continue
             bus = self._single_bus(source)

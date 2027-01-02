@@ -31,7 +31,7 @@ class CableModelService(ModelServiceSupport):
     def network(self) -> Network:
         return self._network
 
-    def create_cable(self, *, cable_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", length_km: float = 0.0, rated_voltage_kv: float | None = None, rated_current_a: float | None = None, r1_ohm_per_km: float = 0.0, x1_ohm_per_km: float = 0.0, b1_us_per_km: float = 0.0, r0_ohm_per_km: float | None = None, x0_ohm_per_km: float | None = None, b0_us_per_km: float | None = None, thermal_limit_mva: float | None = None, conductor_count: int = 1, in_service: bool = True, conductor_system: BranchConductorSystem | None = None, transaction: Transaction) -> ApplicationResult[Cable]:
+    def create_cable(self, *, cable_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", length_km: float = 0.0, rated_voltage_kv: float | None = None, rated_current_a: float | None = None, r1_ohm_per_km: float = 0.0, x1_ohm_per_km: float = 0.0, b1_us_per_km: float = 0.0, r0_ohm_per_km: float | None = None, x0_ohm_per_km: float | None = None, b0_us_per_km: float | None = None, thermal_limit_mva: float | None = None, conductor_count: int = 1, in_service: bool = True, conductor_system: BranchConductorSystem | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Cable]:
         self._require_transaction(transaction)
         self._require_id(cable_id, "cable_id")
         if endpoint_from is not None: self._validate_endpoint(endpoint_from, "endpoint_from")
@@ -39,7 +39,7 @@ class CableModelService(ModelServiceSupport):
         if endpoint_from is not None and endpoint_to is not None:
             self._require_distinct_endpoints(endpoint_from, endpoint_to, "INVALID_CABLE_ENDPOINTS", "Cable", cable_id)
         self._ensure_not_exists("cable", cable_id, "Cable")
-        cable = Cable(id=cable_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, length_km=length_km, rated_voltage_kv=rated_voltage_kv, rated_current_a=rated_current_a, r1_ohm_per_km=r1_ohm_per_km, x1_ohm_per_km=x1_ohm_per_km, b1_us_per_km=b1_us_per_km, r0_ohm_per_km=r0_ohm_per_km, x0_ohm_per_km=x0_ohm_per_km, b0_us_per_km=b0_us_per_km, thermal_limit_mva=thermal_limit_mva, conductor_count=conductor_count, in_service=in_service, conductor_system=conductor_system)
+        cable = Cable(id=cable_id, equipment_incarnation_id=equipment_incarnation_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, length_km=length_km, rated_voltage_kv=rated_voltage_kv, rated_current_a=rated_current_a, r1_ohm_per_km=r1_ohm_per_km, x1_ohm_per_km=x1_ohm_per_km, b1_us_per_km=b1_us_per_km, r0_ohm_per_km=r0_ohm_per_km, x0_ohm_per_km=x0_ohm_per_km, b0_us_per_km=b0_us_per_km, thermal_limit_mva=thermal_limit_mva, conductor_count=conductor_count, in_service=in_service, conductor_system=conductor_system)
         self._network.add_cable(cable)
         transaction.record_undo(lambda cable=cable: self._network.remove_cable(cable))
         return self._success(cable, "cable", cable_id, f"Cable created: {cable_id}")

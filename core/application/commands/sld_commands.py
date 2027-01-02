@@ -28,6 +28,7 @@ CREATE_SLD_LAYER = "sld.create_layer"
 UPDATE_SLD_LAYER = "sld.update_layer"
 DELETE_SLD_LAYER = "sld.delete_layer"
 REORDER_SLD_LAYERS = "sld.reorder_layers"
+RECOMMISSION_SLD_EQUIPMENT_BINDING = "sld.recommission_equipment_binding"
 
 
 class CreateSLDLayerCommand(Command):
@@ -186,6 +187,8 @@ class AddSLDNodeCommand(Command):
                  presentation_properties: dict | None = None,
                  presentation_rotation: float | None = None,
                  layer_id: str = "default",
+                 authoring: dict | None = None,
+                 core_binding: dict | None = None,
                  command_id: UUID | None = None, correlation_id: UUID | None = None,
                  causation_id: UUID | None = None) -> None:
         super().__init__(
@@ -202,6 +205,46 @@ class AddSLDNodeCommand(Command):
                 "presentation_properties": {} if presentation_properties is None else dict(presentation_properties),
                 "presentation_rotation": presentation_rotation,
                 "layer_id": layer_id,
+                "authoring": None if authoring is None else dict(authoring),
+                "core_binding": None if core_binding is None else dict(core_binding),
+            },
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
+class RecommissionSLDEquipmentBindingCommand(Command):
+    """Explicitly qualify a legacy SLD node against a confirmed live Core incarnation."""
+
+    def __init__(
+        self, *, node_id: str, equipment_id: str, expected_binding: dict,
+        expected_incarnation_id: str, engineer_confirmed: bool,
+        confirmation_note: str, command_id: UUID | None = None,
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+    ) -> None:
+        if not isinstance(expected_binding, dict):
+            raise TypeError("expected_binding must be a dictionary snapshot.")
+        if not isinstance(expected_incarnation_id, str):
+            raise TypeError("expected_incarnation_id must be the UUID shown during engineer confirmation.")
+        try:
+            canonical_incarnation_id = str(UUID(expected_incarnation_id))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("expected_incarnation_id must be a canonical UUID.") from exc
+        if canonical_incarnation_id != expected_incarnation_id:
+            raise ValueError("expected_incarnation_id must use canonical lowercase UUID form.")
+        if engineer_confirmed is not True:
+            raise ValueError("Engineer confirmation is required to recommission an SLD equipment binding.")
+        if not isinstance(confirmation_note, str) or not confirmation_note.strip():
+            raise ValueError("confirmation_note must record the engineer's recommission basis.")
+        super().__init__(
+            command_type=RECOMMISSION_SLD_EQUIPMENT_BINDING,
+            payload={
+                "node_id": node_id, "equipment_id": equipment_id,
+                "expected_binding": dict(expected_binding),
+                "expected_incarnation_id": expected_incarnation_id,
+                "engineer_confirmed": True,
+                "confirmation_note": confirmation_note.strip(),
             },
             command_id=command_id or uuid4(),
             correlation_id=correlation_id,
@@ -290,6 +333,10 @@ class AddSLDConnectionCommand(Command):
         presentation_owner: str = "engineer",
         projection_source: str | None = None,
         layer_id: str = "default",
+        source_reference: dict | None = None,
+        target_reference: dict | None = None,
+        intent: dict | None = None,
+        core_binding: dict | None = None,
         command_id: UUID | None = None,
         correlation_id: UUID | None = None,
         causation_id: UUID | None = None,
@@ -312,11 +359,47 @@ class AddSLDConnectionCommand(Command):
                 "presentation_owner": presentation_owner,
                 "projection_source": projection_source,
                 "layer_id": layer_id,
+                "source_reference": None if source_reference is None else dict(source_reference),
+                "target_reference": None if target_reference is None else dict(target_reference),
+                "intent": None if intent is None else dict(intent),
+                "core_binding": None if core_binding is None else dict(core_binding),
             },
             command_id=command_id or uuid4(),
             correlation_id=correlation_id,
             causation_id=causation_id,
         )
+
+SET_SLD_CT_FEEDER_ROOT = "sld.set_ct_feeder_root"
+
+
+class SetSLDCTFeederRootCommand(Command):
+    """Persist or clear one explicitly authored CT feeder-root endpoint."""
+
+    def __init__(
+        self,
+        *,
+        feeder_id: str,
+        root_endpoint: dict | None,
+        command_id: UUID | None = None,
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        if not isinstance(feeder_id, str) or not feeder_id.strip():
+            raise ValueError("feeder_id must be a non-empty string.")
+        normalized = None
+        if root_endpoint is not None:
+            if not isinstance(root_endpoint, dict):
+                raise TypeError("root_endpoint must be a topology endpoint mapping or None.")
+            from core.network import TopologyEndpointReference
+            normalized = dict(TopologyEndpointReference.from_mapping(root_endpoint).to_mapping())
+        super().__init__(
+            command_type=SET_SLD_CT_FEEDER_ROOT,
+            payload={"feeder_id": feeder_id.strip(), "root_endpoint": normalized},
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
 
 class SetSLDNodePropertiesCommand(Command):
     def __init__(self, *, node_id: str, properties: dict,
@@ -365,7 +448,7 @@ class RemoveSLDConnectionCommand(Command):
 
 
 __all__ = [
-    "SET_SLD_NODE_POSITION", "SET_SLD_NODE_POSITIONS", "SET_SLD_NODE_TRANSFORMS", "ADD_SLD_NODE", "REMOVE_SLD_NODE", "SET_SLD_NODE_PRESENTATION",
+    "SET_SLD_CT_FEEDER_ROOT", "SetSLDCTFeederRootCommand", "RECOMMISSION_SLD_EQUIPMENT_BINDING", "RecommissionSLDEquipmentBindingCommand", "SET_SLD_NODE_POSITION", "SET_SLD_NODE_POSITIONS", "SET_SLD_NODE_TRANSFORMS", "ADD_SLD_NODE", "REMOVE_SLD_NODE", "SET_SLD_NODE_PRESENTATION",
     "ADD_SLD_CONNECTION", "REMOVE_SLD_CONNECTION", "SET_SLD_CONNECTION_ROUTE", "SET_SLD_NODE_PROPERTIES", "SET_SLD_ANNOTATION_BLOCKS", "DELETE_SLD_SELECTION", "CREATE_SLD_LAYER", "UPDATE_SLD_LAYER", "DELETE_SLD_LAYER", "REORDER_SLD_LAYERS",
     "SetSLDNodePositionCommand", "SetSLDNodePositionsCommand", "SetSLDNodeTransformsCommand", "AddSLDNodeCommand", "SetSLDNodePresentationCommand", "RemoveSLDNodeCommand",
     "AddSLDConnectionCommand", "SetSLDConnectionRouteCommand", "SetSLDNodePropertiesCommand", "RemoveSLDConnectionCommand", "SetSLDAnnotationBlocksCommand", "DeleteSLDSelectionCommand", "CreateSLDLayerCommand", "UpdateSLDLayerCommand", "DeleteSLDLayerCommand", "ReorderSLDLayersCommand",

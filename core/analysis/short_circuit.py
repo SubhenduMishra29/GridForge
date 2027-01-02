@@ -52,9 +52,12 @@ class ShortCircuitAnalysis:
         )
         return cls.from_prepared(input_data)
 
-    def run(self) -> ShortCircuitResult:
-        """Execute the detached Short-Circuit study."""
-        self.result = ShortCircuitSolver(self.input).solve()
+    def run(self, *, cancellation_token=None) -> ShortCircuitResult:
+        """Execute the detached Short-Circuit study with optional cooperative cancellation."""
+        self.result = ShortCircuitSolver(
+            self.input,
+            cancellation_token=cancellation_token,
+        ).solve()
         return self.result
 
     def summary(self):

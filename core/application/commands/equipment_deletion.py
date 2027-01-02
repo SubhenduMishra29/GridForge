@@ -27,6 +27,7 @@ from .motor_commands import DeleteMotorCommand
 from .synchronous_machine_commands import DeleteSynchronousMachineCommand
 from .reactor_commands import DeleteReactorCommand
 from .solar_commands import DeleteSolarCommand
+from .temperature_sensor_commands import DeleteRTDCommand, DeleteThermocoupleCommand
 
 
 # element_type -> (typed command constructor, payload identity keyword)
@@ -58,6 +59,8 @@ _DELETE_CAPABILITIES: dict[str, tuple[Callable[..., object], str]] = {
     "REACTOR": (DeleteReactorCommand, "reactor_id"),
     "SOLAR": (DeleteSolarCommand, "solar_id"),
     "RELAY": (DeleteRelayCommand, "relay_id"),
+    "RTD": (DeleteRTDCommand, "rtd_id"),
+    "THERMOCOUPLE": (DeleteThermocoupleCommand, "thermocouple_id"),
 }
 
 

@@ -45,6 +45,7 @@ class StyleTokens:
 
     state_valid: str = "#55B889"
     state_warning: str = "#D6A84B"
+    state_conflict: str = "#E65100"
     state_invalid: str = "#E06B6B"
     state_info: str = "#61A9D9"
     state_placement: str = "#A87BFF"

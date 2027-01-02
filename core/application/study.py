@@ -962,6 +962,23 @@ class StudyService:
         with self._lock:
             return bool(self._tokens)
 
+    def is_active(
+        self,
+        study_id: UUID,
+        *,
+        project_id: str,
+        activation_generation: int,
+    ) -> bool:
+        """Return whether the exact Study Case execution scope is still active."""
+        if not isinstance(study_id, UUID):
+            raise TypeError("study_id must be a UUID.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        with self._lock:
+            return (project_id.strip(), activation_generation, study_id) in self._tokens
+
     def ensure_no_active_studies(self) -> None:
         with self._lock:
             if self._tokens:

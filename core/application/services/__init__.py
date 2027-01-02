@@ -23,6 +23,14 @@ from .acquisition_adapter import (
     MeasurementChannelHealth, AcquisitionHealthService,
     AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest,
 )
+from .sampled_signal_conditioning_service import (
+    ConditionedSignalResult, SampledSignalConditioningService,
+)
+from .waveform_producer_adapters import (
+    SampledWaveformBatch, WaveformSourceKind, WaveformAcquisitionAdapter,
+    WaveformConditioningResult, SolverWaveformProducerAdapter,
+    HardwareWaveformProducerAdapter, waveform_payload_digest,
+)
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
@@ -32,10 +40,12 @@ from .voltage_instrument_measurement_association_service import VoltageInstrumen
 from .simple_wire_service import SimpleWireConnectionCommandHandlers, SimpleWireConnectionService
 from .phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHandlers, PhaseDomainConductorNetworkService
 from .junction_service import JunctionCommandHandlers, JunctionService
+from .panel_design_service import PanelDesignService, PanelDesignServiceState
 from .electrical_insertion_service import ElectricalInsertionCommandHandlers, ElectricalInsertionService
 from .insertion_contract import INSERTION_CONTRACTS, InsertionContract
 
 __all__ = [
+    "PanelDesignService", "PanelDesignServiceState",
     "InstrumentationWiringService",
     "InstrumentationWiringServiceState",
     "InstrumentationWiringCommandHandlers",
@@ -66,6 +76,15 @@ __all__ = [
     "AcquisitionCycleResult",
     "AcquisitionRuntimeService",
     "acquisition_payload_digest",
+    "ConditionedSignalResult",
+    "SampledSignalConditioningService",
+    "SampledWaveformBatch",
+    "WaveformSourceKind",
+    "WaveformAcquisitionAdapter",
+    "WaveformConditioningResult",
+    "SolverWaveformProducerAdapter",
+    "HardwareWaveformProducerAdapter",
+    "waveform_payload_digest",
     "AcquisitionProfileRegistry",
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",

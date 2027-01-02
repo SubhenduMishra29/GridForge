@@ -12,6 +12,7 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Mapping
+from uuid import UUID
 
 from .project_package import PROJECT_SCHEMA_VERSION, PRESENTATION_SCHEMA_VERSION, SLD_SCHEMA_VERSION, CONNECTIVITY_SERIALIZATION_VERSION
 
@@ -155,6 +156,7 @@ class _ProjectSchema2To3(ProjectMigration):
             raise ProjectMigrationError("Project schema 2-to-3 received a non-schema-2 payload.")
         result.setdefault("measurement", {"channels": []})
         result.setdefault("dynamic_models", [])
+        result.setdefault("dynamic_component_models", [])
         result["schema"] = self.target_schema
         return result
 
@@ -436,6 +438,109 @@ class _ProjectSchema10To11(ProjectMigration):
         return result
 
 
+class _ProjectSchema11To12(ProjectMigration):
+    source_schema = 11
+    target_schema = 12
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 11-to-12 received a non-schema-11 payload.")
+        # Historical packages have no report snapshots; do not infer or fabricate any.
+        result.setdefault("engineering_reports", [])
+        result["schema"] = self.target_schema
+        return result
+
+class _ProjectSchema12To13(ProjectMigration):
+    source_schema = 12
+    target_schema = 13
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 12-to-13 received a non-schema-12 payload.")
+        project = result.get("project")
+        if not isinstance(project, Mapping):
+            raise ProjectMigrationError("Project schema 12-to-13 requires canonical project metadata.")
+        project_id = project.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Project schema 12-to-13 requires a canonical project_id.")
+        if "instrumentation" in result:
+            raise ProjectMigrationError(
+                "Project schema 12 cannot already contain the schema-13 physical instrumentation collection."
+            )
+        result["instrumentation"] = {
+            "schema": 1,
+            "project_id": project_id,
+            "sources": [],
+            "installations": [],
+        }
+        result["schema"] = self.target_schema
+        return result
+
+
+class _ProjectSchema13To14(ProjectMigration):
+    source_schema = 13
+    target_schema = 14
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 13-to-14 received a non-schema-13 payload.")
+        metadata = result.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Project schema 13-to-14 requires canonical project metadata.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Project schema 13-to-14 requires a canonical project_id.")
+        if "tcc_configuration" in result:
+            raise ProjectMigrationError(
+                "Project schema 13 cannot already contain the schema-14 TCC configuration field."
+            )
+        result["tcc_configuration"] = {"project_id": project_id, "devices": []}
+        result["schema"] = self.target_schema
+        return result
+
+
+class _ProjectSchema14To15(ProjectMigration):
+    source_schema = 14
+    target_schema = 15
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 14-to-15 received a non-schema-14 payload.")
+        metadata = result.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Project schema 14-to-15 requires canonical project metadata.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Project schema 14-to-15 requires a canonical project_id.")
+        if "transformer_profiles" in result:
+            raise ProjectMigrationError("Project schema 14 cannot already contain transformer_profiles.")
+        result["transformer_profiles"] = {
+            "schema": 1, "project_id": project_id, "records": [], "revision_history": []
+        }
+        result["schema"] = self.target_schema
+        return result
+
+
+class _ProjectSchema15To16(ProjectMigration):
+    source_schema = 15
+    target_schema = 16
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 15-to-16 received a non-schema-15 payload.")
+        if "panel_designs" in result:
+            raise ProjectMigrationError("Project schema 15 cannot already contain panel_designs.")
+        # Historical drawing geometry is not a source of physical panel placement.
+        result["panel_designs"] = []
+        result["schema"] = self.target_schema
+        return result
+
+
 class SLDMigrationError(ProjectMigrationError):
     """Raised when an historical SLD representation cannot be migrated."""
 
@@ -602,10 +707,348 @@ class _SLDSchema3To4(SLDMigration):
         return result
 
 
+class _SLDSchema4To5(SLDMigration):
+    """Conservatively convert v4 SLD records to the typed v5 contract."""
+    source_schema = 4
+    target_schema = 5
+
+    @staticmethod
+    def _endpoint_reference(
+        endpoint: Any,
+        node_id: str,
+        expected_equipment_id: str | None,
+    ) -> dict[str, Any] | None:
+        if not isinstance(endpoint, Mapping):
+            return None
+        if endpoint.get("node_id") != node_id:
+            return None
+        if endpoint.get("kind") == "equipment":
+            role = endpoint.get("terminal_role")
+            equipment_id = endpoint.get("equipment_id")
+            if (
+                not isinstance(role, str) or not role.strip()
+                or not isinstance(equipment_id, str) or not equipment_id.strip()
+                or equipment_id != expected_equipment_id
+            ):
+                return None
+            reference = {
+                "kind": "core_terminal",
+                "node_id": node_id,
+                "equipment_id": equipment_id,
+                "semantic_role": role,
+            }
+            for field in ("phase", "conductor", "terminal_block"):
+                if endpoint.get(field) is not None:
+                    reference[field] = endpoint[field]
+            return reference
+        if endpoint.get("kind") == "bus":
+            required = ("bus_id", "attachment_id", "terminal_point_id")
+            if any(not isinstance(endpoint.get(key), str) or not endpoint[key].strip() for key in required):
+                return None
+            return {"kind": "bus_attachment", "node_id": node_id, **{key: endpoint[key] for key in required}}
+        return None
+
+    def migrate(self, data: Mapping[str, Any], *, project_id: str, document_index: int, existing_document_ids: set[str]) -> dict[str, Any]:
+        del document_index, existing_document_ids
+        if not isinstance(data, Mapping) or data.get("schema") != 4:
+            raise SLDMigrationError("SLD schema 4-to-5 received a non-schema-4 payload.")
+        result = deepcopy(dict(data))
+        if result.get("project_id") != project_id:
+            raise SLDMigrationError("SLD schema 4-to-5 project_id does not match the owning project.")
+        model = result.get("model")
+        if not isinstance(model, Mapping):
+            raise SLDMigrationError("SLD schema 4-to-5 requires a model object.")
+        model = deepcopy(dict(model))
+        nodes, connections = model.get("nodes"), model.get("connections")
+        if not isinstance(nodes, list) or not isinstance(connections, list):
+            raise SLDMigrationError("SLD schema 4-to-5 requires node and connection arrays.")
+        migrated_nodes = []
+        node_equipment_ids: dict[str, str | None] = {}
+        for index, node in enumerate(nodes):
+            if not isinstance(node, Mapping):
+                raise SLDMigrationError(f"SLD schema 4 node[{index}] must be an object.")
+            item = deepcopy(dict(node))
+            equipment_id = item.pop("equipment_id", None)
+            existing_binding = item.pop("core_binding", None)
+            node_id = item.get("node_id")
+            if existing_binding is not None:
+                if not isinstance(existing_binding, Mapping):
+                    raise SLDMigrationError(f"SLD schema 4 node[{index}] has an invalid Core binding.")
+                binding_equipment_id = existing_binding.get("equipment_id")
+                if equipment_id is not None and equipment_id != binding_equipment_id:
+                    raise SLDMigrationError(f"SLD schema 4 node[{index}] equipment_id conflicts with Core binding.")
+                if equipment_id is None:
+                    equipment_id = binding_equipment_id
+            if isinstance(node_id, str):
+                node_equipment_ids[node_id] = equipment_id if isinstance(equipment_id, str) else None
+            item["authoring"] = None
+            item["core_binding"] = None
+            if existing_binding is not None:
+                if set(existing_binding) == {"kind", "qualification", "equipment_id", "incarnation_id", "binding_revision"}:
+                    item["core_binding"] = dict(existing_binding)
+                elif set(existing_binding) == {"kind", "equipment_id", "binding_revision"}:
+                    item["core_binding"] = {
+                        "kind": "equipment", "qualification": "legacy_unqualified",
+                        "equipment_id": existing_binding["equipment_id"],
+                        "incarnation_id": None, "binding_revision": None,
+                    }
+                else:
+                    raise SLDMigrationError(f"SLD schema 4 node[{index}] has unsupported Core binding fields.")
+            elif equipment_id is not None:
+                if not isinstance(equipment_id, str) or not equipment_id.strip():
+                    raise SLDMigrationError(f"SLD schema 4 node[{index}] has an invalid equipment_id.")
+                item["core_binding"] = {
+                    "kind": "equipment", "qualification": "legacy_unqualified",
+                    "equipment_id": equipment_id, "incarnation_id": None, "binding_revision": None,
+                }
+            migrated_nodes.append(item)
+        migrated_connections = []
+        for index, connection in enumerate(connections):
+            if not isinstance(connection, Mapping):
+                raise SLDMigrationError(f"SLD schema 4 connection[{index}] must be an object.")
+            item = deepcopy(dict(connection))
+            source_id, target_id = item.get("source_node_id"), item.get("target_node_id")
+            old_source = deepcopy(item.pop("source_endpoint", None))
+            old_target = deepcopy(item.pop("target_endpoint", None))
+            item["source_reference"] = (
+                self._endpoint_reference(old_source, source_id, node_equipment_ids.get(source_id))
+                if isinstance(source_id, str) else None
+            )
+            item["target_reference"] = (
+                self._endpoint_reference(old_target, target_id, node_equipment_ids.get(target_id))
+                if isinstance(target_id, str) else None
+            )
+            item["intent"] = {
+                "kind": "legacy_v4_connection", "state": "incomplete",
+                "provenance": {"migration": "sld_v4_to_v5", "legacy_source_endpoint": old_source, "legacy_target_endpoint": old_target},
+                "validation": {"status": "unresolved", "reason": "Explicit engineering reconciliation is required before Core promotion."},
+            }
+            item["core_binding"] = None
+            migrated_connections.append(item)
+        model["nodes"], model["connections"] = migrated_nodes, migrated_connections
+        result["model"], result["schema"] = model, 5
+        validate_canonical_sld_v5(result)
+        return result
+
+
+def migrate_sld_v4_to_v5(data: Mapping[str, Any]) -> dict[str, Any]:
+    """Migrate a detached v4 SLD payload using its owning project identity."""
+    if not isinstance(data, Mapping):
+        raise SLDMigrationError("SLD v4 payload must be a mapping.")
+    project_id = data.get("project_id")
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise SLDMigrationError("SLD v4-to-v5 migration requires a stable project_id.")
+    return _SLDSchema4To5().migrate(
+        data,
+        project_id=project_id,
+        document_index=0,
+        existing_document_ids=set(),
+    )
+
+
+def validate_canonical_sld_v5(data: Mapping[str, Any], *, project_id: str | None = None) -> None:
+    """Validate the v5 document envelope and typed node/connection structure."""
+    if not isinstance(data, Mapping):
+        raise SLDMigrationError("SLD v5 document must be an object.")
+    document_fields = {"schema", "document_id", "project_id", "document_type", "name", "metadata", "model", "annotation_blocks", "layers"}
+    if set(data) != document_fields:
+        raise SLDMigrationError("SLD v5 document has missing or unknown envelope fields.")
+    if isinstance(data.get("schema"), bool) or data.get("schema") != 5:
+        raise SLDMigrationError("SLD v5 document schema must be integer 5.")
+    for field in ("document_id", "project_id", "name"):
+        _sld_string(data.get(field), field, "v5 document")
+    if project_id is not None and data["project_id"] != project_id:
+        raise SLDMigrationError("SLD v5 project_id does not match project metadata.")
+    if data.get("document_type") != "sld" or not isinstance(data.get("metadata"), Mapping):
+        raise SLDMigrationError("SLD v5 document type or metadata is invalid.")
+    model = data.get("model")
+    if not isinstance(model, Mapping) or set(model) != {"nodes", "connections"}:
+        raise SLDMigrationError("SLD v5 model requires exactly nodes and connections.")
+    if not isinstance(model["nodes"], list) or not isinstance(model["connections"], list):
+        raise SLDMigrationError("SLD v5 node and connection collections must be arrays.")
+    from core.application.sld_presentation_types import (
+        SLDConnectionIntent,
+        SLDCoreConnectionBinding,
+        SLDCoreEquipmentBinding,
+        SLDEndpointReference,
+        SLDEquipmentAuthoring,
+    )
+
+    layers = data["layers"]
+    if not isinstance(layers, list) or not layers:
+        raise SLDMigrationError("SLD v5 layers must be a non-empty array.")
+    layer_ids: set[str] = set()
+    layer_orders: set[int] = set()
+    for index, layer in enumerate(layers):
+        context = f"v5 layer[{index}]"
+        expected = {"layer_id", "name", "visible", "locked", "opacity", "order"}
+        if not isinstance(layer, Mapping) or set(layer) != expected:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        _sld_string(layer["layer_id"], "layer_id", context)
+        _sld_string(layer["name"], "name", context)
+        if layer["layer_id"] in layer_ids:
+            raise SLDMigrationError(f"Duplicate SLD layer_id {layer['layer_id']!r}.")
+        layer_ids.add(layer["layer_id"])
+        if not isinstance(layer["visible"], bool) or not isinstance(layer["locked"], bool):
+            raise SLDMigrationError(f"{context} visibility and lock flags must be boolean.")
+        _sld_number(layer["opacity"], "opacity", context)
+        if not 0.0 <= float(layer["opacity"]) <= 1.0:
+            raise SLDMigrationError(f"{context} opacity must be between 0 and 1.")
+        order = layer["order"]
+        if isinstance(order, bool) or not isinstance(order, int) or order < 0 or order in layer_orders:
+            raise SLDMigrationError(f"{context} order must be a unique non-negative integer.")
+        layer_orders.add(order)
+    if "default" not in layer_ids or layer_orders != set(range(len(layers))):
+        raise SLDMigrationError("SLD v5 layers must include default and contiguous unique order values.")
+
+    node_ids: set[str] = set()
+    for index, node in enumerate(model["nodes"]):
+        context = f"v5 node[{index}]"
+        fields = {"node_id", "x", "y", "presentation", "properties", "layer_id", "authoring", "core_binding"}
+        if not isinstance(node, Mapping) or set(node) != fields:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        _sld_string(node["node_id"], "node_id", context)
+        if node["node_id"] in node_ids:
+            raise SLDMigrationError(f"Duplicate SLD node_id {node['node_id']!r}.")
+        node_ids.add(node["node_id"])
+        _sld_number(node["x"], "x", context); _sld_number(node["y"], "y", context)
+        _sld_string(node["layer_id"], "layer_id", context)
+        if node["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown presentation layer.")
+        if node["presentation"] is not None and not isinstance(node["presentation"], Mapping):
+            raise SLDMigrationError(f"{context} presentation must be an object or null.")
+        if not isinstance(node["properties"], Mapping):
+            raise SLDMigrationError(f"{context} properties must be an object.")
+        binding = node["core_binding"]
+        if binding is not None:
+            expected = {"kind", "qualification", "equipment_id", "incarnation_id", "binding_revision"}
+            if not isinstance(binding, Mapping) or set(binding) != expected or binding.get("kind") != "equipment":
+                raise SLDMigrationError(f"{context} Core binding has invalid fields.")
+            _sld_string(binding["equipment_id"], "equipment_id", context)
+            if binding["qualification"] == "legacy_unqualified":
+                if binding["incarnation_id"] is not None or binding["binding_revision"] is not None:
+                    raise SLDMigrationError(f"{context} legacy binding must remain unqualified.")
+            elif binding["qualification"] == "qualified":
+                import uuid
+                try:
+                    canonical_id = str(uuid.UUID(binding["incarnation_id"]))
+                except (ValueError, TypeError, AttributeError) as exc:
+                    raise SLDMigrationError(f"{context} incarnation_id must be a canonical UUID.") from exc
+                if canonical_id != binding["incarnation_id"]:
+                    raise SLDMigrationError(f"{context} incarnation_id must be canonical lowercase UUID.")
+                revision = binding["binding_revision"]
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision <= 0:
+                    raise SLDMigrationError(f"{context} binding_revision must be positive.")
+            else:
+                raise SLDMigrationError(f"{context} has unsupported binding qualification.")
+        if node["authoring"] is not None:
+            try:
+                SLDEquipmentAuthoring.from_dict(node["authoring"])
+            except (TypeError, ValueError, KeyError) as exc:
+                raise SLDMigrationError(f"{context} authoring contract is invalid: {exc}") from exc
+        if binding is not None:
+            try:
+                SLDCoreEquipmentBinding.from_dict(binding)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise SLDMigrationError(f"{context} Core binding contract is invalid: {exc}") from exc
+    connection_ids: set[str] = set()
+    for index, connection in enumerate(model["connections"]):
+        context = f"v5 connection[{index}]"
+        fields = {"connection_id", "source_node_id", "target_node_id", "source_reference", "target_reference", "intent", "core_binding", "route", "properties", "layer_id"}
+        if not isinstance(connection, Mapping) or set(connection) != fields:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        for field in ("connection_id", "source_node_id", "target_node_id", "layer_id"):
+            _sld_string(connection[field], field, context)
+        if not isinstance(connection["properties"], Mapping):
+            raise SLDMigrationError(f"{context} properties must be an object.")
+        if connection["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown presentation layer.")
+        if connection["source_node_id"] not in node_ids or connection["target_node_id"] not in node_ids:
+            if str(connection["properties"].get("lifecycle_state", "BOUND")).upper() != "ORPHANED":
+                raise SLDMigrationError(f"{context} references a missing node without an explicit ORPHANED lifecycle.")
+        if connection["connection_id"] in connection_ids:
+            raise SLDMigrationError(f"Duplicate SLD connection_id {connection['connection_id']!r}.")
+        connection_ids.add(connection["connection_id"])
+        intent = connection["intent"]
+        if not isinstance(intent, Mapping) or intent.get("state") not in {"incomplete", "ready", "invalid", "bound"}:
+            raise SLDMigrationError(f"{context} requires a valid explicit intent.")
+        if not isinstance(intent.get("kind"), str) or not intent["kind"].strip():
+            raise SLDMigrationError(f"{context} intent kind is required.")
+        if not isinstance(intent.get("provenance"), Mapping) or not isinstance(intent.get("validation"), Mapping):
+            raise SLDMigrationError(f"{context} intent provenance and validation must be objects.")
+        if intent["state"] == "bound" and connection["core_binding"] is None:
+            raise SLDMigrationError(f"{context} bound intent requires a Core binding.")
+        if connection["core_binding"] is not None and intent["state"] != "bound":
+            raise SLDMigrationError(f"{context} Core binding requires a bound intent.")
+        try:
+            SLDConnectionIntent.from_dict(intent)
+            parsed_references = {}
+            for reference_field in ("source_reference", "target_reference"):
+                if connection[reference_field] is not None:
+                    parsed_references[reference_field] = SLDEndpointReference.from_dict(connection[reference_field])
+            parsed_binding = (
+                None if connection["core_binding"] is None
+                else SLDCoreConnectionBinding.from_dict(connection["core_binding"])
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise SLDMigrationError(f"{context} typed connection contract is invalid: {exc}") from exc
+        if parsed_binding is not None:
+            if set(parsed_references) != {"source_reference", "target_reference"}:
+                raise SLDMigrationError(f"{context} Core-bound connection requires both typed endpoint references.")
+            if parsed_references["source_reference"] != parsed_binding.source_endpoint:
+                raise SLDMigrationError(f"{context} source reference conflicts with its Core binding.")
+            if parsed_references["target_reference"] != parsed_binding.target_endpoint:
+                raise SLDMigrationError(f"{context} target reference conflicts with its Core binding.")
+        for reference_field, node_field in (("source_reference", "source_node_id"), ("target_reference", "target_node_id")):
+            reference = connection[reference_field]
+            if reference is not None:
+                if not isinstance(reference, Mapping) or reference.get("node_id") != connection[node_field]:
+                    raise SLDMigrationError(f"{context} {reference_field} does not match its connection endpoint node.")
+        route = connection["route"]
+        if not isinstance(route, Mapping) or set(route) != {"routing_mode", "ownership", "points"}:
+            raise SLDMigrationError(f"{context} route is invalid.")
+        if route.get("routing_mode") not in SLD_ROUTING_MODES or route.get("ownership") not in SLD_ROUTE_OWNERSHIP:
+            raise SLDMigrationError(f"{context} route mode or ownership is invalid.")
+        if not isinstance(route.get("points"), list):
+            raise SLDMigrationError(f"{context} route points must be an array.")
+        for point in route["points"]:
+            if not isinstance(point, (list, tuple)) or len(point) != 2:
+                raise SLDMigrationError(f"{context} route points must be coordinate pairs.")
+            _sld_number(point[0], "route x", context)
+            _sld_number(point[1], "route y", context)
+        if not isinstance(connection["properties"], Mapping):
+            raise SLDMigrationError(f"{context} properties must be an object.")
+    annotations = data["annotation_blocks"]
+    if not isinstance(annotations, list):
+        raise SLDMigrationError("SLD v5 annotation_blocks must be an array.")
+    annotation_ids: set[str] = set()
+    for index, block in enumerate(annotations):
+        context = f"v5 annotation_block[{index}]"
+        if not isinstance(block, Mapping) or set(block) != SLD_ANNOTATION_BLOCK_FIELDS:
+            raise SLDMigrationError(f"{context} has invalid fields.")
+        for field in ("block_id", "node_id", "layer_id"):
+            _sld_string(block[field], field, context)
+        if block["block_id"] in annotation_ids:
+            raise SLDMigrationError(f"Duplicate SLD annotation block id {block['block_id']!r}.")
+        annotation_ids.add(block["block_id"])
+        if block["node_id"] not in node_ids or block["layer_id"] not in layer_ids:
+            raise SLDMigrationError(f"{context} references an unknown node or layer.")
+        if not isinstance(block["visible"], bool):
+            raise SLDMigrationError(f"{context} visible must be boolean.")
+        if not isinstance(block["fields"], list) or not block["fields"] or any(not isinstance(value, str) or not value.strip() for value in block["fields"]):
+            raise SLDMigrationError(f"{context} fields must be a non-empty string array.")
+        if len(set(block["fields"])) != len(block["fields"]):
+            raise SLDMigrationError(f"{context} fields must be unique.")
+        _sld_number(block["offset_x"], "offset_x", context)
+        _sld_number(block["offset_y"], "offset_y", context)
+        if block["quadrant"] not in {"top_right", "top_left", "bottom_right", "bottom_left", "custom"}:
+            raise SLDMigrationError(f"{context} quadrant is invalid.")
+
+
 SLD_DOCUMENT_FIELDS = frozenset({"schema", "document_id", "project_id", "document_type", "name", "metadata", "model", "annotation_blocks", "layers"})
 SLD_MODEL_FIELDS = frozenset({"nodes", "connections"})
 SLD_LAYER_FIELDS = frozenset({"layer_id", "name", "visible", "locked", "opacity", "order"})
-SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"})
+SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id", "core_binding"})
 SLD_CONNECTION_FIELDS = frozenset({"connection_id", "source_node_id", "target_node_id", "source_endpoint", "target_endpoint", "route", "properties", "layer_id"})
 SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id", "terminal_point_id"})
 SLD_ROUTE_FIELDS = frozenset({"routing_mode", "ownership", "points"})
@@ -638,12 +1081,15 @@ def _sld_number(value: Any, field: str, context: str) -> None:
 
 
 def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = None) -> None:
-    """Validate canonical schema-4 SLD structure without constructing runtime state."""
+    """Validate active v5 and explicitly supported legacy v4 SLD representations."""
     if not isinstance(data, Mapping):
         raise SLDMigrationError("SLD document must be an object.")
+    if data.get("schema") == 5:
+        validate_canonical_sld_v5(data, project_id=project_id)
+        return
     _sld_unknown(data, SLD_DOCUMENT_FIELDS, "document")
-    if data.get("schema") != SLD_SCHEMA_VERSION:
-        raise SLDMigrationError("SLD document must use schema " + str(SLD_SCHEMA_VERSION) + ".")
+    if data.get("schema") != 4:
+        raise SLDMigrationError("SLD document must use legacy schema 4 or active schema 5.")
     _sld_string(data.get("document_id"), "document_id", "document")
     _sld_string(data.get("project_id"), "project_id", "document")
     if project_id is not None and data.get("project_id") != project_id:
@@ -711,6 +1157,36 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             raise SLDMigrationError("Duplicate SLD node_id " + repr(node["node_id"]) + ".")
         node_ids.add(node["node_id"])
         _sld_string(node["equipment_id"], "equipment_id", context, nullable=True)
+        binding = node.get("core_binding")
+        if binding is not None:
+            legacy_fields = {"kind", "equipment_id", "binding_revision"}
+            qualified_fields = {"kind", "qualification", "equipment_id", "incarnation_id", "binding_revision"}
+            if not isinstance(binding, Mapping) or set(binding) not in (legacy_fields, qualified_fields):
+                raise SLDMigrationError("SLD " + context + " Core binding has invalid fields.")
+            if binding.get("kind") != "equipment":
+                raise SLDMigrationError("SLD " + context + " Core binding kind must be 'equipment'.")
+            _sld_string(binding.get("equipment_id"), "core_binding.equipment_id", context)
+            if node["equipment_id"] is not None and node["equipment_id"] != binding["equipment_id"]:
+                raise SLDMigrationError("SLD " + context + " equipment_id conflicts with Core binding.")
+            if set(binding) == legacy_fields:
+                revision = binding["binding_revision"]
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+                    raise SLDMigrationError("SLD " + context + " legacy binding revision must be non-negative.")
+            elif binding["qualification"] == "qualified":
+                try:
+                    canonical = str(UUID(binding["incarnation_id"]))
+                except (TypeError, ValueError, AttributeError) as exc:
+                    raise SLDMigrationError("SLD " + context + " binding incarnation_id must be a UUID.") from exc
+                if canonical != binding["incarnation_id"]:
+                    raise SLDMigrationError("SLD " + context + " binding incarnation_id must be canonical.")
+                revision = binding["binding_revision"]
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision <= 0:
+                    raise SLDMigrationError("SLD " + context + " qualified binding revision must be positive.")
+            elif binding["qualification"] == "legacy_unqualified":
+                if binding["incarnation_id"] is not None or binding["binding_revision"] is not None:
+                    raise SLDMigrationError("SLD " + context + " legacy-unqualified binding must have null incarnation and revision.")
+            else:
+                raise SLDMigrationError("SLD " + context + " has unsupported Core binding qualification.")
         _sld_number(node["x"], "x", context); _sld_number(node["y"], "y", context)
         if node["presentation"] is not None:
             presentation = node["presentation"]
@@ -876,8 +1352,15 @@ class ProjectPersistenceMigration:
         8: _ProjectSchema8To9(),
         9: _ProjectSchema9To10(),
         10: _ProjectSchema10To11(),
+        11: _ProjectSchema11To12(),
+        12: _ProjectSchema12To13(),
+        13: _ProjectSchema13To14(),
+        14: _ProjectSchema14To15(),
+        15: _ProjectSchema15To16(),
     }
-    _sld_steps: dict[int, SLDMigration] = {1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4()}
+    _sld_steps: dict[int, SLDMigration] = {
+        1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4(), 4: _SLDSchema4To5()
+    }
 
     def migrate_project(self, data: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(data, Mapping):
@@ -909,6 +1392,15 @@ class ProjectPersistenceMigration:
         current.setdefault("measurement", {"channels": []})
         current.setdefault("study_cases", [])
         current.setdefault("ct_transient_models", [])
+        current.setdefault("engineering_reports", [])
+        current.setdefault("panel_designs", [])
+        metadata = current.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Canonical project metadata is required for TCC configuration migration.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ProjectMigrationError("Canonical project metadata requires a project_id for TCC configuration migration.")
+        current.setdefault("tcc_configuration", {"project_id": project_id, "devices": []})
         current = self._migrate_presentation_collection(current)
         current = self._migrate_network_connectivity(current)
         self._reject_legacy_project_aliases(current)
@@ -1120,5 +1612,7 @@ __all__ = [
     "SLDMigration",
     "SLDMigrationError",
     "validate_canonical_sld",
+    "migrate_sld_v4_to_v5",
+    "validate_canonical_sld_v5",
     "UnsupportedProjectSchemaError",
 ]

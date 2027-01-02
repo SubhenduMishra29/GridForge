@@ -16,8 +16,9 @@ from uuid import uuid4
 from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
-    QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
-    QPlainTextEdit, QListWidget, QPushButton, QTimer, QVBoxLayout, QWidget, Qt,
+    QDoubleValidator, QHBoxLayout, QLabel, QLineEdit,
+    QPlainTextEdit, QListWidget, QPushButton, QTabWidget, QTimer, QVBoxLayout,
+    QWidget, Qt,
 )
 from core.application.errors import ApplicationError
 from core.application.commands.control_commands import (
@@ -30,7 +31,7 @@ from core.application.commands.control_commands import (
     SetLadderRungEnabled,
 )
 from ui.canvas.control_canvas import ControlCanvas
-from ui.canvas.navigation_controller import NavigationController
+from ui.canvas.engineering_canvas_view import EngineeringCanvasView
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
 from .control_status_bar import ControlStatusBar
@@ -39,49 +40,39 @@ from ui.events.control_update_coordinator import ControlUpdateCoordinator
 from ui.core.selection_manager import SelectionManager
 from .control_toolbar import ControlToolbar
 from .control_explorer import ControlExplorer
+from .fbd import FBDWorkspaceView
 
 
-class _LadderView(QGraphicsView):
+class _LadderView(EngineeringCanvasView):
+    """Control ladder interaction on the shared engineering viewport."""
+
     def __init__(self, *, interaction: LadderInteraction, scene: ControlCanvas, parent: QWidget | None = None) -> None:
         super().__init__(scene, parent)
         self.setObjectName("ControlLadderView")
         self._interaction = interaction
-        self._navigation = NavigationController(self)
-        self.setMouseTracking(True)
-        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
-        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
-        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def keyPressEvent(self, event) -> None:
+        """Cancel an active Ladder tool/preview with the common Escape gesture."""
+        if (
+            event.key() == Qt.Key.Key_Escape
+            and (
+                self._interaction.active_tool is not None
+                or self._interaction.rung_reorder_active
+            )
+        ):
+            self._interaction.cancel()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         scene = self.scene()
         if scene is not None and scene.items():
-            self._navigation.fit_content()
-
-    def wheelEvent(self, event) -> None:
-        if self._navigation.handle_wheel(event):
-            return
-        super().wheelEvent(event)
-
-    def zoom_in(self) -> None:
-        self._navigation.zoom_in()
-
-    def zoom_out(self) -> None:
-        self._navigation.zoom_out()
-
-    def fit_content(self) -> None:
-        self._navigation.fit_content()
-
-    def dispose(self) -> None:
-        self._navigation.dispose()
+            self.fit_content()
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MiddleButton:
-            self._navigation.start_pan(event.position())
-            event.accept()
-            return
-        if event.button() == Qt.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton:
             point = self.mapToScene(event.position().toPoint())
             if self._interaction.active_tool is not None:
                 self._interaction.place(point.x(), point.y())
@@ -90,15 +81,15 @@ class _LadderView(QGraphicsView):
                 self._interaction.begin_rung_reorder(point.x(), point.y())
             event.accept()
             return
+        # Middle-button pan and all other viewport navigation are shared.
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if self._navigation.is_panning:
-            self._navigation.update_pan(event.position())
-            event.accept()
+        if self.is_panning:
+            super().mouseMoveEvent(event)
             return
         point = self.mapToScene(event.position().toPoint())
-        if self._interaction.rung_reorder_active and event.buttons() & Qt.LeftButton:
+        if self._interaction.rung_reorder_active and event.buttons() & Qt.MouseButton.LeftButton:
             self._interaction.preview_rung_reorder(point.y())
             event.accept()
             return
@@ -106,11 +97,7 @@ class _LadderView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
-        if event.button() == Qt.MiddleButton and self._navigation.is_panning:
-            self._navigation.end_pan()
-            event.accept()
-            return
-        if event.button() == Qt.LeftButton and self._interaction.rung_reorder_active:
+        if event.button() == Qt.MouseButton.LeftButton and self._interaction.rung_reorder_active:
             self._interaction.commit_rung_reorder()
             event.accept()
             return
@@ -137,6 +124,7 @@ class ControlWorkspace(QWidget):
             raise ValueError("ControlWorkspace requires the canonical SelectionManager.")
         self._selection_manager = selection_manager
         self._selection_bound = False
+        self._selection_reconciliation_active = False
         if not isinstance(auto_bind_selection, bool):
             raise TypeError("auto_bind_selection must be bool.")
         self._canvas = ControlCanvas()
@@ -220,6 +208,14 @@ class ControlWorkspace(QWidget):
         )
         self._tool_registry = ControlToolRegistry.create_default(application=application)
         self._view = _LadderView(interaction=self._interaction, scene=self._canvas)
+        self._zoom_changed_listener = self._status.set_zoom_level
+        self._view.navigation_controller.add_zoom_changed_listener(self._zoom_changed_listener)
+        self._status.set_zoom_level(self._view.navigation_controller.get_zoom_level())
+        self._fbd_editor = FBDWorkspaceView(application=application)
+        self._workspace_tabs = QTabWidget(self)
+        self._workspace_tabs.setObjectName("ControlAuthoringTabs")
+        self._workspace_tabs.addTab(self._view, "Ladder")
+        self._workspace_tabs.addTab(self._fbd_editor, "Function Block Diagram")
         self._toolbar = ControlToolbar(
             application=application,
             on_add_rung=self._add_rung,
@@ -302,7 +298,7 @@ class ControlWorkspace(QWidget):
         navigation_layout.addStretch(1)
         surface_layout.addLayout(navigation_layout)
         surface_layout.addWidget(self._toolbar, 0)
-        surface_layout.addWidget(self._view, 1)
+        surface_layout.addWidget(self._workspace_tabs, 1)
         surface_layout.addWidget(self._execution_report, 0)
         surface_layout.addWidget(QLabel("Structured execution diagnostics", self._editor_surface), 0)
         surface_layout.addWidget(self._diagnostic_list, 0)
@@ -434,6 +430,10 @@ class ControlWorkspace(QWidget):
         return self._explorer
 
     @property
+    def fbd_editor(self) -> FBDWorkspaceView:
+        return self._fbd_editor
+
+    @property
     def editor_inspector(self) -> QWidget:
         return self._inspector
 
@@ -502,6 +502,7 @@ class ControlWorkspace(QWidget):
             self._toolbar.set_editing_enabled(True)
             self._refresh_history_actions()
             self._reconcile_selection(model)
+            self._fbd_editor.project(model)
             self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
             self._status.set_status(
                 f"Control: {len(model.rungs)} rung(s), {len(model.components)} component(s)"
@@ -620,7 +621,7 @@ class ControlWorkspace(QWidget):
                 time_step=time_step, period_seconds=period
             )
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not start: {exc}")
+            self._status.set_failure("Control scheduler could not start. Review the scheduler configuration and retry.", exc)
             return
         self._scheduler_activation = activation
         self._scheduler_session_pending = True
@@ -634,7 +635,7 @@ class ControlWorkspace(QWidget):
         try:
             snapshot = self._application.pause_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not pause: {exc}")
+            self._status.set_failure("Control scheduler could not pause. The current execution state is retained for review.", exc)
             return
         state = str(snapshot["state"])
         if state == "pausing":
@@ -649,7 +650,7 @@ class ControlWorkspace(QWidget):
         try:
             snapshot = self._application.resume_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control scheduler could not resume: {exc}")
+            self._status.set_failure("Control scheduler could not resume. Review the active scheduler session and retry.", exc)
             return
         self._refresh_scheduler_controls(str(snapshot["state"]))
         self._scheduler_timer.start()
@@ -666,7 +667,7 @@ class ControlWorkspace(QWidget):
             snapshot = self._application.stop_control_scheduler()
         except (ApplicationError, RuntimeError, ValueError) as exc:
             if manual_current or scheduler_current:
-                self._status.set_status(f"Control execution could not stop: {exc}")
+                self._status.set_failure("Control execution could not be stopped. Review the active execution state before retrying.", exc)
             return
         if manual_future is not None and not manual_future.done():
             if manual_current:
@@ -692,7 +693,7 @@ class ControlWorkspace(QWidget):
                     )
                     self._status.set_status(
                         "Manual Control cycle stopped before evaluation commit."
-                        if manual_running else f"Manual Control cycle failed: {exc}"
+                        if manual_running else "Manual Control cycle failed. Review the execution report for technical details."
                     )
                 else:
                     self._present_cycle_result(result)
@@ -717,7 +718,7 @@ class ControlWorkspace(QWidget):
                         self._execution_report.setPlainText(
                             f"Periodic Control execution stopped: {type(exc).__name__}: {exc}"
                         )
-                        self._status.set_status(f"Control scheduler stopped: {exc}")
+                        self._status.set_failure("Control scheduler stopped after an execution failure. Review the execution report.", exc)
                     else:
                         if result is not None:
                             self._present_cycle_result(result)
@@ -757,7 +758,7 @@ class ControlWorkspace(QWidget):
             try:
                 result = manual_future.result()
             except Exception as exc:
-                self._status.set_status(f"Manual Control cycle stopped: {exc}")
+                self._status.set_failure("Manual Control cycle stopped after an execution failure. Review the execution report.", exc)
                 self._execution_report.setPlainText(
                     f"Manual Control execution stopped: {type(exc).__name__}: {exc}"
                 )
@@ -859,7 +860,7 @@ class ControlWorkspace(QWidget):
         try:
             bindings = tuple(self._application.control_service.configuration.feedback_bindings)
         except (ApplicationError, RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control feedback configuration unavailable: {exc}")
+            self._status.set_failure("Control feedback configuration is unavailable. Refresh the Control project context.", exc)
             return
         executed_ids = {
             decision.control_id for decision in result.execution.executed_decisions
@@ -1089,7 +1090,7 @@ class ControlWorkspace(QWidget):
                 source_identities=source_identities,
             )
         except (ApplicationError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.set_status(f"Diagnostic navigation unavailable: {exc}")
+            self._status.set_failure("Control diagnostic navigation is unavailable. Refresh the current cycle and retry.", exc)
             return False
         if (
             resolution.project_id != cycle.project_id
@@ -1109,7 +1110,7 @@ class ControlWorkspace(QWidget):
         try:
             current = self._application.read_control()
         except RuntimeError as exc:
-            self._status.set_status(f"Diagnostic target is no longer available: {exc}")
+            self._status.set_failure("The Control diagnostic target is no longer available. Refresh the current cycle.", exc)
             return False
         if (
             str(getattr(current, "project_id", "")).strip() != resolution.project_id
@@ -1184,7 +1185,7 @@ class ControlWorkspace(QWidget):
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._manual_cycle_future = None
             self._manual_cycle_activation = None
-            self._status.set_status(f"Control cycle rejected: {exc}")
+            self._status.set_failure("The Control cycle was rejected. Review the execution report and correct the reported prerequisites.", exc)
             lines = [f"Cycle could not start: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", None)
             if diagnostics is None:
@@ -1507,7 +1508,7 @@ class ControlWorkspace(QWidget):
                 )
         except (ApplicationError, RuntimeError, ValueError) as exc:
             self._status.set_status(
-                f"Control {operation} failed: {type(exc).__name__}: {exc}"
+                f"Control {operation} failed. Review the execution report for technical details."
             )
         finally:
             # Re-read the Application projection even after a rejected
@@ -1555,6 +1556,7 @@ class ControlWorkspace(QWidget):
         self._selection_manager.clear(domain="control.component")
         self._selection_manager.clear(domain="control.connection")
         self._inspector.reset_project_context()
+        self._fbd_editor.project(None)
         self._execution_report.clear()
         self._diagnostic_list.clear()
         self._diagnostic_records = ()
@@ -1564,7 +1566,11 @@ class ControlWorkspace(QWidget):
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project exact Control incarnation identities from shared selection."""
-        if self._disposed or not isinstance(selection_by_domain, dict):
+        if (
+            self._disposed
+            or self._selection_reconciliation_active
+            or not isinstance(selection_by_domain, dict)
+        ):
             return
         # Selection notifications can be queued across the project transition.
         # The payload has no project identity, so reject it unless it still
@@ -1573,6 +1579,22 @@ class ControlWorkspace(QWidget):
             return
         component_selections = tuple(selection_by_domain.get("control.component", ()))
         connection_selections = tuple(selection_by_domain.get("control.connection", ()))
+        # Control Inspector and canvas interactions are single-target today.
+        # Never silently project the last identity from an additive or mixed
+        # selection while SelectionManager still advertises several targets.
+        if (
+            len(component_selections) > 1
+            or len(connection_selections) > 1
+            or (component_selections and connection_selections)
+        ):
+            self._selection_reconciliation_active = True
+            try:
+                self._selection_manager.clear(domain="control.component")
+                self._selection_manager.clear(domain="control.connection")
+            finally:
+                self._selection_reconciliation_active = False
+            self._clear_canonical_control_selection()
+            return
         try:
             model = self._application.read_control()
         except RuntimeError:
@@ -1728,12 +1750,23 @@ class ControlWorkspace(QWidget):
             return
 
     def _stop_scheduler_for_disposal(self) -> None:
+        stop_error: BaseException | None = None
         try:
             self._application.stop_control_scheduler()
-        except (ApplicationError, RuntimeError, ValueError):
-            # An already-stopped or unavailable scheduler still needs its
-            # completed Application-owned Futures collected below.
-            pass
+        except (ApplicationError, RuntimeError, ValueError) as exc:
+            # A project transition may already have stopped the scheduler while
+            # making the normal active-project stop command unavailable.
+            stop_error = exc
+
+        state = self._application.control_scheduler_state
+        if state not in {"stopped", "failed"}:
+            error = RuntimeError(
+                "Control scheduler did not reach a terminal state during workspace "
+                f"disposal (state={state!r}); retain the workspace and retry teardown."
+            )
+            if stop_error is not None:
+                raise error from stop_error
+            raise error
 
         if (
             self._application.control_scheduler_future_pending
@@ -1747,13 +1780,20 @@ class ControlWorkspace(QWidget):
                 "after the Application-owned cycle reaches its completion boundary."
             )
 
-        for collect in (
-            self._application.collect_manual_control_cycle_future,
-            self._application.collect_control_scheduler_future,
-        ):
-            future = collect()
-            if future is None:
-                continue
+        retained_manual_future = self._manual_cycle_future
+        collected_manual_future = self._application.collect_manual_control_cycle_future()
+        collected_scheduler_future = self._application.collect_control_scheduler_future()
+        futures = []
+        if collected_manual_future is not None:
+            futures.append(collected_manual_future)
+        elif retained_manual_future is not None:
+            # The Application may already have transferred the completed Future
+            # to another collector; still consume and release this UI-held handle.
+            futures.append(retained_manual_future)
+        if collected_scheduler_future is not None:
+            futures.append(collected_scheduler_future)
+
+        for future in futures:
             try:
                 future.result()
             except BaseException:
@@ -1761,15 +1801,44 @@ class ControlWorkspace(QWidget):
                 # release Future ownership, but do not present stale UI feedback.
                 pass
 
+        # Do not retain completed Future/result graphs or stale activation
+        # identities after the Application has discharged its worker ownership.
+        self._manual_cycle_future = None
+        self._manual_cycle_activation = None
+        self._scheduler_activation = None
+        self._scheduler_session_pending = False
+        self._last_cycle_result = None
+
+    def set_workbench_mode(self, mode: str) -> None:
+        """Project the Application operating mode into the Control Inspector."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("mode must be 'edit' or 'study'.")
+        self._inspector.set_editing_enabled(normalized == "edit")
+        self._toolbar.setEnabled(normalized == "edit")
+        if normalized == "study":
+            self.cancel_transient_interactions()
+
+    def cancel_transient_interactions(self) -> None:
+        """Cancel uncommitted Ladder placement/connection previews on mode change."""
+        self._interaction.cancel()
+
     def dispose(self) -> None:
         """Release Control workspace resources and retain failed steps for retry."""
         if self._disposed and self._dispose_pending_steps == []:
             return
         self._disposed = True
+        self.setEnabled(False)
 
         if self._dispose_pending_steps is None:
             self._dispose_pending_steps = [
                 ("scheduler timer", self._scheduler_timer.stop),
+                (
+                    "scheduler timer callback",
+                    lambda: self._disconnect_owned_signal(
+                        self._scheduler_timer.timeout, self._poll_scheduler
+                    ),
+                ),
                 ("Application control scheduler", self._stop_scheduler_for_disposal),
                 ("instrumentation navigator binding", lambda: self.bind_instrumentation_navigator(None)),
                 (
@@ -1779,8 +1848,11 @@ class ControlWorkspace(QWidget):
                         self._on_canonical_selection,
                     ),
                 ),
-                ("Control interaction state", self._interaction.clear_project_state),
+                ("Control interaction state", lambda: self._interaction.clear_project_state(notify=False)),
+                ("Control Inspector event subscriptions", self._inspector.dispose),
+                ("Control zoom listener", lambda: self._view.navigation_controller.remove_zoom_changed_listener(self._zoom_changed_listener)),
                 ("Control view", self._view.dispose),
+                ("Control FBD view", self._fbd_editor.dispose),
                 ("Control projection coordinator", self._coordinator.dispose),
             ]
 
@@ -1799,6 +1871,13 @@ class ControlWorkspace(QWidget):
                 "ControlWorkspace disposal incomplete; failed cleanup steps remain retryable.",
                 [exc for _label, exc in failures],
             )
+
+        # The widget can remain alive briefly after editor unregistration. Clear
+        # externally supplied callback/navigation owners only after every
+        # retryable teardown operation has succeeded.
+        self._diagnostic_navigation_router = None
+        self._diagnostic_sink = None
+        self._controller = None
 
 
 __all__ = ["ControlWorkspace"]

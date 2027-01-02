@@ -1,6 +1,20 @@
 """Public API for the GridForge V2 protection subsystem."""
 
 from .context import ProtectionContext
+from .tcc_provider_contract import (
+    TCCDeviceFamily, TCCScalarInput, TCCTextInput, TCCRequestIdentity,
+    TCCProviderInputDefinition, TCCProviderFamilyInputContract, TCCCharacteristicRequest,
+    TCCCharacteristicPoint, TCCOperatingBand, TCCSourceEvidence,
+    TCCCharacteristicResult, TCCCharacteristicProvider,
+)
+from .tcc_manufacturer_catalog import (
+    TCCManufacturerCurveProfile,
+    TCCManufacturerCatalogue,
+)
+from .tcc_device_configuration import (
+    TCCConfigurationStatus, TCCInputSourceKind, TCCConfigurationEvidence,
+    TCCConfiguredInput, TCCConfiguredTextInput, TCCDeviceConfiguration, TCCProjectConfiguration,
+)
 from .decision import ProtectionDecision
 from .relay_input import DerivedRelayMeasurement, RelayInput
 from .relay_base import RelayBase
@@ -75,6 +89,13 @@ from .function_catalog import (
 )
 
 __all__ = [
+    "TCCDeviceFamily", "TCCScalarInput", "TCCTextInput", "TCCRequestIdentity",
+    "TCCProviderInputDefinition", "TCCProviderFamilyInputContract", "TCCCharacteristicRequest",
+    "TCCCharacteristicPoint", "TCCOperatingBand", "TCCSourceEvidence",
+    "TCCCharacteristicResult", "TCCCharacteristicProvider",
+    "TCCConfigurationStatus", "TCCInputSourceKind", "TCCConfigurationEvidence",
+    "TCCConfiguredInput", "TCCConfiguredTextInput", "TCCDeviceConfiguration", "TCCProjectConfiguration",
+    "TCCManufacturerCurveProfile", "TCCManufacturerCatalogue",
     "ProtectionContext", "ProtectionDecision", "RelayInput", "DerivedRelayMeasurement", "RelayBase",
     "ProtectionElement", "ProtectionElementState", "ProtectionSystem",
     "ProtectionInputContract", "ProtectionFunctionInputContract", "CONTRACT_24", "CONTRACT_32", "CONTRACT_64", "CONTRACT_64REF", "ANSI64Settings", "ANSI64Relay", "ANSI64REFSettings", "ANSI64REFRelay",

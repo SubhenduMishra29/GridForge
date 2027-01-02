@@ -115,6 +115,15 @@ class ProtectionMeasurementBinding:
             raise TypeError("Persisted commissioning history must be a list or tuple of mappings.")
         if any(not isinstance(item, Mapping) for item in history):
             raise TypeError("Every persisted commissioning history entry must be a mapping.")
+        association = self.metadata.get("transformer_differential_association_lifecycle")
+        if association is not None:
+            if not isinstance(association, Mapping) or association.get("schema_version") != 1:
+                raise ValueError("Persisted transformer 87T association lifecycle is not canonical.")
+        association_history = self.metadata.get("transformer_differential_association_history", ())
+        if not isinstance(association_history, (list, tuple)):
+            raise TypeError("Transformer 87T association history must be a list or tuple of mappings.")
+        if any(not isinstance(item, Mapping) for item in association_history):
+            raise TypeError("Every transformer 87T association history entry must be a mapping.")
         object.__setattr__(
             self, "metadata", _freeze_metadata_value(self.metadata)
         )
@@ -323,6 +332,73 @@ class ProtectionMeasurementBinding:
         if not isinstance(history, (tuple, list)) or any(not isinstance(item, Mapping) for item in history):
             raise ValueError("Persisted commissioning history must be a sequence of mappings.")
         return tuple(MappingProxyType(dict(item)) for item in history)
+
+    @property
+    def transformer_differential_association_lifecycle(self):
+        """Restore the optional typed, versioned 87T association lifecycle record."""
+        raw = self.metadata.get("transformer_differential_association_lifecycle")
+        if raw is None:
+            return None
+        from core.protection.transformer_differential_association_lifecycle import (
+            TransformerDifferentialAssociationLifecycle,
+        )
+        return TransformerDifferentialAssociationLifecycle.from_dict(raw)
+
+    def with_transformer_differential_association_lifecycle(self, record):
+        """Return a binding with exact 87T association evidence and retained history."""
+        from core.protection.transformer_differential_association_lifecycle import (
+            TransformerDifferentialAssociationLifecycle,
+        )
+        if not isinstance(record, TransformerDifferentialAssociationLifecycle):
+            raise TypeError("record must be TransformerDifferentialAssociationLifecycle.")
+        expected = (
+            self.binding_id,
+            self.source_equipment_id,
+            self.instrument_id,
+            self.electrical_side.strip().upper(),
+            self.source_endpoint_reference.terminal_role,
+            self.instrument_primary_side,
+            self.instrument_primary_component_fingerprint,
+            self.phase_or_sequence.strip().upper(),
+        )
+        actual = (
+            record.binding_id,
+            record.transformer_id,
+            record.ct_id,
+            record.winding_side,
+            record.winding_terminal_role,
+            record.ct_primary_side,
+            record.ct_primary_component_fingerprint,
+            record.phase_or_sequence,
+        )
+        if actual != expected:
+            raise ValueError("Transformer 87T association lifecycle does not match the exact persisted binding identity/topology.")
+        if not isclose(
+            self.instrument_ratio,
+            record.ct_primary_rated_current_a / record.ct_secondary_rated_current_a,
+            rel_tol=1e-9,
+            abs_tol=0.0,
+        ):
+            raise ValueError("Transformer 87T association CT ratio does not match the measurement binding.")
+        metadata = _thaw_metadata_value(self.metadata)
+        history = metadata.get("transformer_differential_association_history", [])
+        if not isinstance(history, list):
+            if not isinstance(history, tuple):
+                raise TypeError("Transformer 87T association history must be a list or tuple.")
+            history = list(history)
+        previous = self.transformer_differential_association_lifecycle
+        if previous is not None:
+            history.append(previous.to_dict())
+        metadata["transformer_differential_association_history"] = history
+        metadata["transformer_differential_association_lifecycle"] = record.to_dict()
+        return replace(self, metadata=metadata)
+
+    def invalidate_transformer_differential_association(self, reason: str):
+        """Persist an explicit invalidation as a new lifecycle revision."""
+        current = self.transformer_differential_association_lifecycle
+        if current is None:
+            raise ValueError("No transformer 87T association lifecycle exists to invalidate.")
+        return self.with_transformer_differential_association_lifecycle(current.invalidate(reason))
 
     def correlation_key(self) -> tuple[str, str, str, str, str]:
         """Return the stable correlation identity for result mapping."""

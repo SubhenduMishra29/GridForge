@@ -57,6 +57,10 @@ class OrthogonalRoutingTool(WireTool):
         self._pending_route_request: tuple[tuple[float, float], Any | None] | None = None
         self._pending_route_requested_at: float | None = None
         self._route_update_scheduled = False
+        self._route_preview_timer = QTimer()
+        self._route_preview_timer.setSingleShot(True)
+        self._route_preview_timer.setInterval(self.ROUTE_PREVIEW_INTERVAL_MS)
+        self._route_preview_timer.timeout.connect(self._flush_pending_route_preview)
         self._route_preview_recompute_count = 0
         self._route_preview_coalesced_event_count = 0
         self._last_route_latency_ms: float | None = None
@@ -154,16 +158,33 @@ class OrthogonalRoutingTool(WireTool):
             self._route_preview_coalesced_event_count += 1
         else:
             self._route_update_scheduled = True
-            # Keep one queued callback and always consume the latest pointer
-            # request. A burst of mouse events cannot build an unbounded A* queue.
-            QTimer.singleShot(self.ROUTE_PREVIEW_INTERVAL_MS, self._flush_pending_route_preview)
+            # One owned single-shot timer coalesces pointer updates and can be
+            # stopped synchronously when the tool is cancelled or disposed.
+            self._route_preview_timer.start()
         self._show_preview()
         return True
 
     def _discard_pending_route_update(self) -> None:
-        """Discard stale pointer intent without cancelling the queued callback."""
+        """Discard stale pointer intent and cancel its owned preview timer."""
         self._pending_route_request = None
         self._pending_route_requested_at = None
+        self._route_update_scheduled = False
+        timer = self._route_preview_timer
+        if timer is not None:
+            timer.stop()
+
+    def on_dispose(self) -> None:
+        """Disconnect and release the owned route-preview timer."""
+        self._discard_pending_route_update()
+        timer = self._route_preview_timer
+        if timer is None:
+            return
+        try:
+            timer.timeout.disconnect(self._flush_pending_route_preview)
+        except (RuntimeError, TypeError):
+            # An already-disconnected/deleted Qt timer has no callback to retain.
+            pass
+        self._route_preview_timer = None
 
     def _flush_pending_route_preview(self) -> None:
         """Compute at most one route for the latest request in this event-loop turn."""

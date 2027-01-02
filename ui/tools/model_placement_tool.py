@@ -668,6 +668,15 @@ class ModelPlacementTool(ToolBase):
         position = getattr(result, "position", None) if result is not None else None
         if position is None:
             return None
+        snap_type = getattr(result, "snap_type", None)
+        snap_type_value = getattr(snap_type, "value", snap_type)
+        # Canonical terminal/object acquisition always outranks visual
+        # alignment. Grid/free placement may align to nearby symbol
+        # centrelines and edges to make feeder rows easier to compose.
+        if snap_type_value != "object":
+            align = getattr(self.get_snap_system(), "align_position", None)
+            if callable(align):
+                position = align(position, tolerance=8.0)
         return self._position_tuple(position)
 
     def _show_preview(self, position: Tuple[float, float]) -> None:

@@ -54,6 +54,7 @@ class Cable(Branch):
         conductor_count: int = 1,
         in_service: bool = True,
         conductor_system: BranchConductorSystem | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         if (r0_ohm_per_km is None) != (x0_ohm_per_km is None):
             raise ValueError(
@@ -71,6 +72,7 @@ class Cable(Branch):
             x=0.0,
             b=0.0,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
             rate_mva=thermal_limit_mva,
             in_service=in_service,
             conductor_system=conductor_system,

@@ -40,6 +40,7 @@ def schedule_breaker_open(
             },
         },
         revision_reader=lambda: state.topology_revision,
+        transaction_owner=state,
         operation=EventOperation("switch", str(breaker_id), "open"),
     )
 
@@ -75,6 +76,7 @@ def schedule_breaker_close(
             },
         },
         revision_reader=lambda: state.topology_revision,
+        transaction_owner=state,
         operation=EventOperation("switch", str(breaker_id), "close"),
     )
 
@@ -104,6 +106,7 @@ def schedule_equipment_state(manager: EventManager, state: TransientEventState, 
             },
         },
         revision_reader=lambda: state.topology_revision,
+        transaction_owner=state,
         operation=EventOperation("equipment", key, "conducting" if conducting else "nonconducting"),
     )
 
@@ -124,6 +127,7 @@ def schedule_fault_apply(manager: EventManager, state: TransientEventState, time
             "fault_type": type(fault).__name__,
         },
         revision_reader=lambda: state.topology_revision,
+        transaction_owner=state,
         operation=EventOperation("fault", "active_fault", "apply"),
     )
 
@@ -137,6 +141,7 @@ def schedule_fault_clear(manager: EventManager, state: TransientEventState, time
         priority=priority,
         metadata={"target_kind": "fault", "target_id": "active_fault", "operation": "clear"},
         revision_reader=lambda: state.topology_revision,
+        transaction_owner=state,
         operation=EventOperation("fault", "active_fault", "clear"),
     )
 

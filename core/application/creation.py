@@ -29,6 +29,7 @@ from .commands.battery_commands import CreateBatteryCommand
 from .commands.measurement_commands import CreateCurrentTransformerCommand, CreateCapacitiveVoltageTransformerCommand
 from .commands.pt_commands import CreatePTCommand
 from .commands.relay_commands import CreateRelayCommand
+from .commands.temperature_sensor_commands import CreateRTDCommand, CreateThermocoupleCommand
 
 _CREATE_COMMANDS = {
     "model.create_bus": CreateBusCommand,
@@ -53,6 +54,8 @@ _CREATE_COMMANDS = {
     "model.create_potential_transformer": CreatePTCommand,
     "model.create_capacitive_voltage_transformer": CreateCapacitiveVoltageTransformerCommand,
     "model.create_relay": CreateRelayCommand,
+    "model.create_rtd": CreateRTDCommand,
+    "model.create_thermocouple": CreateThermocoupleCommand,
 }
 
 
@@ -168,6 +171,46 @@ class CreationContractRegistry:
                 raise ValueError(f"{equipment_type}: canonical parameter IDs are blank or duplicated.")
             if set(parameter_mapping) != set(parameter_ids):
                 raise ValueError(f"{equipment_type}: canonical parameter mapping must cover exactly the declared parameter IDs.")
+            raw_terminal_variants = raw_contract.get("terminal_variants", ())
+            terminal_variants = tuple(_freeze_contract_value(item) for item in raw_terminal_variants)
+            variant_selectors = []
+            for variant in terminal_variants:
+                if not isinstance(variant, Mapping):
+                    raise TypeError(f"{equipment_type}: terminal variants must be mappings.")
+                selector_id = str(variant.get("selector_parameter_id", "")).strip()
+                if not selector_id or selector_id not in parameter_ids:
+                    raise ValueError(f"{equipment_type}: terminal variant selector is not a declared parameter.")
+                selector_definition = next(item for item in parameter_contract if item.get("parameter_id") == selector_id)
+                if selector_definition.get("datatype") != "enum":
+                    raise ValueError(f"{equipment_type}: terminal variant selector must be an enum.")
+                variants = variant.get("variants")
+                if not isinstance(variants, Mapping) or set(variants) != {str(value) for value in selector_definition.get("choices", ())}:
+                    raise ValueError(f"{equipment_type}: terminal variants must cover selector choices exactly.")
+                variant_selectors.append(selector_id)
+                for selector_value, requirements in variants.items():
+                    names = []
+                    if not isinstance(requirements, (tuple, list)) or not requirements:
+                        raise ValueError(f"{equipment_type}: each terminal variant requires terminal records.")
+                    for requirement in requirements:
+                        if not isinstance(requirement, Mapping):
+                            raise TypeError(f"{equipment_type}: terminal variant records must be mappings.")
+                        name = str(requirement.get("terminal_name", "")).strip()
+                        if not name or name in names:
+                            raise ValueError(f"{equipment_type}: terminal variant has blank or duplicate roles.")
+                        names.append(name)
+                        if requirement.get("cardinality") not in {"single", "pair", "multiple"}:
+                            raise ValueError(f"{equipment_type}: terminal variant cardinality is invalid.")
+                        if requirement.get("acquisition_state") not in {"required", "optional", "acquired", "pending"}:
+                            raise ValueError(f"{equipment_type}: terminal variant acquisition state is invalid.")
+                        if not isinstance(requirement.get("required"), bool) or not isinstance(requirement.get("initial_endpoint_required"), bool):
+                            raise TypeError(f"{equipment_type}: terminal variant flags must be boolean.")
+                        connection_types = requirement.get("allowed_connection_types")
+                        if not isinstance(connection_types, (tuple, list)) or any(not isinstance(value, str) or not value.strip() for value in connection_types):
+                            raise ValueError(f"{equipment_type}: terminal variant connection types are invalid.")
+                    if set(names) & set(terminal_contract):
+                        raise ValueError(f"{equipment_type}: static and conditional terminal roles overlap.")
+            if len(variant_selectors) != len(set(variant_selectors)):
+                raise ValueError(f"{equipment_type}: duplicate terminal variant selectors.")
             raw_field_dispositions = raw_contract.get("command_field_dispositions")
             if not isinstance(raw_field_dispositions, Mapping):
                 raise ValueError(
@@ -307,6 +350,7 @@ class CreationContractRegistry:
                 "equipment_type": equipment_type,
                 "terminal_contract": terminal_contract,
                 "terminal_requirements": terminal_requirements,
+                "terminal_variants": terminal_variants,
                 "command_type": command_type,
                 "id_field": id_field,
                 "parameter_mapping": _freeze_contract_value(parameter_mapping),
@@ -330,6 +374,24 @@ class CreationContractRegistry:
         except KeyError as exc:
             raise ValueError(f"No canonical creation contract is registered for equipment type {key!r}.") from exc
 
+    def resolve_terminal_requirements(self, equipment_type: str, values: Mapping[str, Any]) -> tuple[Mapping[str, Any], ...]:
+        """Resolve static plus parameter-selected terminal records from the trusted snapshot."""
+        contract = self.resolve(equipment_type)
+        resolved = list(contract["terminal_requirements"])
+        for variant in contract.get("terminal_variants", ()):
+            selector_id = variant["selector_parameter_id"]
+            if selector_id not in values or values[selector_id] is None:
+                raise ValueError(f"{selector_id}: terminal variant selector is required.")
+            selector_value = str(values[selector_id]).strip()
+            try:
+                resolved.extend(variant["variants"][selector_value])
+            except KeyError as exc:
+                raise ValueError(f"Unsupported terminal variant {selector_value!r} for {selector_id!r}.") from exc
+        names = [item["terminal_name"] for item in resolved]
+        if len(names) != len(set(names)):
+            raise ValueError(f"{equipment_type}: resolved terminal inventory contains duplicate roles.")
+        return tuple(resolved)
+
     def snapshot(self) -> Mapping[str, Mapping[str, Any]]:
         return self._contracts
 
@@ -348,6 +410,7 @@ class CreationCommitIntent:
     conditional_requirements: tuple[Mapping[str, Any], ...] = ()
     equipment_type: str = ""
     command_field_dispositions: Mapping[str, Mapping[str, str]] | None = None
+    terminal_requirements: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not all(isinstance(v, str) and v.strip() for v in (self.command_type, self.id_field, self.object_id)):
@@ -362,6 +425,7 @@ class CreationCommitIntent:
         object.__setattr__(self, "endpoints", MappingProxyType(dict(self.endpoints)))
         object.__setattr__(self, "parameter_contract", tuple(MappingProxyType(dict(x)) for x in self.parameter_contract))
         object.__setattr__(self, "conditional_requirements", tuple(MappingProxyType(dict(x)) for x in self.conditional_requirements))
+        object.__setattr__(self, "terminal_requirements", tuple(MappingProxyType(dict(x)) for x in self.terminal_requirements))
         if self.command_field_dispositions is not None:
             object.__setattr__(
                 self,
@@ -431,6 +495,9 @@ def canonicalize_creation_intent(intent: "CreationCommitIntent", canonical_contr
         canonical_contract=canonical_contract,
         command_field_dispositions=intent.command_field_dispositions,
     )
+    resolved_terminal_requirements = resolve_terminal_requirements_from_contract(
+        canonical_contract, intent.values
+    )
     return CreationCommitIntent(
         command_type=canonical_contract["command_type"],
         id_field=canonical_contract["id_field"],
@@ -444,7 +511,35 @@ def canonicalize_creation_intent(intent: "CreationCommitIntent", canonical_contr
         conditional_requirements=canonical_contract["conditional_requirements"],
         equipment_type=canonical_contract["equipment_type"],
         command_field_dispositions=canonical_contract.get("command_field_dispositions", {}),
+        terminal_requirements=resolved_terminal_requirements,
     )
+
+
+def resolve_terminal_requirements_from_contract(
+    canonical_contract: Mapping[str, Any], values: Mapping[str, Any]
+) -> tuple[Mapping[str, Any], ...]:
+    """Resolve static and selected terminal records using trusted contract data only."""
+    resolved = list(canonical_contract.get("terminal_requirements", ()))
+    parameter_defaults = {
+        str(item.get("parameter_id", "")): item.get("default_value")
+        for item in canonical_contract.get("parameter_contract", ())
+    }
+    for variant in canonical_contract.get("terminal_variants", ()):
+        selector_id = variant["selector_parameter_id"]
+        selected = values.get(selector_id, parameter_defaults.get(selector_id))
+        if isinstance(selected, Mapping) and "value" in selected:
+            selected = selected["value"]
+        if selected is None:
+            raise ValueError(f"{selector_id}: terminal variant selector is required before command preparation.")
+        selector_value = str(selected).strip()
+        try:
+            resolved.extend(variant["variants"][selector_value])
+        except KeyError as exc:
+            raise ValueError(f"Unsupported terminal variant {selector_value!r} for {selector_id!r}.") from exc
+    names = [str(item.get("terminal_name", "")).strip() for item in resolved]
+    if any(not name for name in names) or len(names) != len(set(names)):
+        raise ValueError("Resolved creation terminal inventory contains blank or duplicate roles.")
+    return tuple(MappingProxyType(dict(item)) for item in resolved)
 
 
 def validate_creation_values(equipment_type, values, parameter_mapping, parameter_contract, conditional_requirements=()):

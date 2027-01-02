@@ -247,10 +247,19 @@ class ReplaceBranchModelCommand(Command):
     """Replace a Line/Cable model while retaining its canonical branch identity and endpoints."""
     def __init__(self, *, branch_id: str, expected_type: str, replacement_type: str,
                  endpoint_from: EndpointReference, endpoint_to: EndpointReference,
+                 expected_equipment_incarnation_id: str,
                  parameters: dict[str, Any], command_id: UUID | None = None,
                  correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
         if not isinstance(branch_id, str) or not branch_id.strip():
             raise ValueError("branch_id must be a non-empty string.")
+        if not isinstance(expected_equipment_incarnation_id, str):
+            raise TypeError("expected_equipment_incarnation_id must be a canonical UUID string.")
+        try:
+            normalized_incarnation_id = str(UUID(expected_equipment_incarnation_id))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("expected_equipment_incarnation_id must be a canonical UUID string.") from exc
+        if expected_equipment_incarnation_id != normalized_incarnation_id:
+            raise ValueError("expected_equipment_incarnation_id must use canonical lowercase UUID form.")
         expected = str(expected_type).strip().lower()
         replacement = str(replacement_type).strip().lower()
         if (expected, replacement) not in {("line", "cable"), ("cable", "line")}:
@@ -264,7 +273,9 @@ class ReplaceBranchModelCommand(Command):
         super().__init__(**_command(REPLACE_BRANCH_MODEL, {
             "branch_id": branch_id.strip(), "expected_type": expected,
             "replacement_type": replacement, "endpoint_from": endpoint_from,
-            "endpoint_to": endpoint_to, "parameters": dict(parameters),
+            "endpoint_to": endpoint_to,
+            "expected_equipment_incarnation_id": normalized_incarnation_id,
+            "parameters": dict(parameters),
         }, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 class CreateTransformerCommand(Command):

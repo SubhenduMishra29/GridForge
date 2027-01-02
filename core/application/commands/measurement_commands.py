@@ -85,6 +85,7 @@ class TakeCapacitiveVoltageTransformerOutOfServiceCommand(Command):
 
 
 CREATE_MEASUREMENT_CHANNEL = "measurement.create_channel"
+CREATE_TEMPERATURE_MEASUREMENT_CHANNEL = "measurement.create_temperature_channel"
 UPDATE_MEASUREMENT_CHANNEL = "measurement.update_channel"
 DELETE_MEASUREMENT_CHANNEL = "measurement.delete_channel"
 
@@ -101,6 +102,49 @@ class CreateMeasurementChannelCommand(Command):
         super().__init__(
             command_type=CREATE_MEASUREMENT_CHANNEL,
             payload={"definition": dict(definition)},
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
+class CreateTemperatureMeasurementChannelCommand(Command):
+    """Atomically create an RTD/Thermocouple temperature channel and typed acquisition profile."""
+
+    def __init__(
+        self, *, definition: Mapping[str, Any], acquisition_profile: Mapping[str, Any],
+        command_id: UUID | None = None, correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ):
+        if not isinstance(definition, Mapping) or not definition:
+            raise ValueError("definition must be a non-empty temperature channel mapping.")
+        if not isinstance(acquisition_profile, Mapping) or not acquisition_profile:
+            raise ValueError("acquisition_profile must be a non-empty typed profile mapping.")
+        channel_id = definition.get("channel_id", definition.get("id"))
+        source_id = definition.get("source", definition.get("source_id"))
+        producer_id = definition.get("producer_id")
+        profile_channel_id = acquisition_profile.get("channel_id")
+        profile_source_id = acquisition_profile.get("source_id")
+        profile_kind = str(acquisition_profile.get("profile_kind", "")).strip().upper()
+        adapter_id = acquisition_profile.get("adapter_id")
+        if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
+            raise ValueError("Temperature acquisition profile requires an explicit canonical adapter_id.")
+        if not isinstance(channel_id, str) or not channel_id.strip():
+            raise ValueError("Temperature channel definition requires a canonical channel_id.")
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("Temperature channel definition requires an explicit Core sensor source ID.")
+        if producer_id != source_id:
+            raise ValueError("Temperature channel producer_id must equal its explicit Core sensor source ID.")
+        if profile_channel_id != channel_id or profile_source_id != source_id:
+            raise ValueError("Acquisition profile channel_id/source_id must match the temperature channel definition.")
+        if profile_kind not in {"RTD", "THERMOCOUPLE"}:
+            raise ValueError("Temperature acquisition profile_kind must be RTD or THERMOCOUPLE.")
+        super().__init__(
+            command_type=CREATE_TEMPERATURE_MEASUREMENT_CHANNEL,
+            payload={
+                "definition": dict(definition),
+                "acquisition_profile": dict(acquisition_profile),
+            },
             command_id=command_id or uuid4(),
             correlation_id=correlation_id,
             causation_id=causation_id,
@@ -158,6 +202,6 @@ __all__ = [
     "CreateCapacitiveVoltageTransformerCommand", "UpdateCapacitiveVoltageTransformerCommand",
     "DeleteCapacitiveVoltageTransformerCommand", "PutCapacitiveVoltageTransformerInServiceCommand",
     "TakeCapacitiveVoltageTransformerOutOfServiceCommand",
-    "CREATE_MEASUREMENT_CHANNEL", "UPDATE_MEASUREMENT_CHANNEL", "DELETE_MEASUREMENT_CHANNEL",
-    "CreateMeasurementChannelCommand", "UpdateMeasurementChannelCommand", "DeleteMeasurementChannelCommand",
+    "CREATE_MEASUREMENT_CHANNEL", "CREATE_TEMPERATURE_MEASUREMENT_CHANNEL", "UPDATE_MEASUREMENT_CHANNEL", "DELETE_MEASUREMENT_CHANNEL",
+    "CreateMeasurementChannelCommand", "CreateTemperatureMeasurementChannelCommand", "UpdateMeasurementChannelCommand", "DeleteMeasurementChannelCommand",
 ]

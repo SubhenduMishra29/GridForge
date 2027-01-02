@@ -7,8 +7,10 @@ from typing import Any
 from core.application.command import Command
 from core.application.commands.temperature_instrument_commands import (
     SET_TEMPERATURE_INSTRUMENT_INVENTORY, SetTemperatureInstrumentInventoryCommand,
+    APPEND_TEMPERATURE_COMMISSIONING_RECORD, AppendTemperatureInstrumentCommissioningRecordCommand,
 )
 from core.application.results import ApplicationResult
+from core.application.read_models import TemperatureSensorTerminalReadModel, TemperatureSensorRouteHealthReadModel
 from core.application.transaction import Transaction
 from core.model.temperature_instrument import (
     TemperatureAlarmTripBinding, TemperatureInstrument, TemperatureInstrumentInventory,
@@ -36,6 +38,24 @@ class TemperatureInstrumentService:
         self._activation_generation = 0
         self._network: Any | None = None
         self._inventory = TemperatureInstrumentInventory()
+        self._commissioning_authorization_verifier: Any | None = None
+        self._workbench_mode_provider: Any | None = None
+
+    def bind_workbench_mode_provider(self, provider: Any) -> None:
+        if not callable(provider):
+            raise TypeError("workbench mode provider must be callable.")
+        self._workbench_mode_provider = provider
+
+    def bind_commissioning_authorization_verifier(self, verifier: Any) -> None:
+        if not callable(verifier):
+            raise TypeError("commissioning authorization verifier must be callable.")
+        self._commissioning_authorization_verifier = verifier
+
+    @property
+    def instrumentation_wiring_inventory(self) -> Any | None:
+        """Return the immutable canonical wiring inventory used for continuity evidence."""
+        service = self._instrumentation_wiring_service
+        return service.inventory if service is not None else None
 
     def bind_measurement_channels_provider(self, provider: Any | None) -> None:
         if provider is not None and not callable(provider):
@@ -112,6 +132,273 @@ class TemperatureInstrumentService:
     def inventory(self) -> TemperatureInstrumentInventory:
         return self._inventory
 
+    def sensor_terminal_catalog(self) -> tuple[TemperatureSensorTerminalReadModel, ...]:
+        """Expose exact active Network RTD/Thermocouple terminals as detached values."""
+        if self._project_id is None or self._network is None or self._activation_generation < 1:
+            raise RuntimeError("Sensor terminal catalogue requires an active project.")
+        records: list[TemperatureSensorTerminalReadModel] = []
+        for equipment_type, collection_name in (("RTD", "rtds"), ("THERMOCOUPLE", "thermocouples")):
+            collection = getattr(self._network, collection_name, None)
+            if collection is None:
+                raise RuntimeError(f"Canonical Network does not expose {collection_name}.")
+            for equipment in tuple(collection):
+                if self._network.get_by_identity(equipment.id) is not equipment:
+                    raise ValueError(f"Sensor {equipment.id!r} is not the exact registered Network object.")
+                configuration_value = (
+                    getattr(equipment, "wiring_configuration", None)
+                    if equipment_type == "RTD" else getattr(equipment, "thermocouple_type", None)
+                )
+                configuration = getattr(configuration_value, "value", configuration_value)
+                if not isinstance(configuration, str) or not configuration.strip():
+                    raise ValueError(f"Sensor {equipment.id!r} has no canonical configuration.")
+                incarnation_id = getattr(equipment, "equipment_incarnation_id", None)
+                if incarnation_id is not None:
+                    if not isinstance(incarnation_id, str) or not incarnation_id.strip():
+                        raise ValueError(f"Sensor {equipment.id!r} has an invalid equipment incarnation identity.")
+                    incarnation_id = incarnation_id.strip()
+                for order, terminal in enumerate(tuple(getattr(equipment, "terminals", ()))):
+                    if getattr(terminal, "owner", None) is not equipment:
+                        raise ValueError(f"Sensor terminal {equipment.id!r}:{getattr(terminal, 'role', None)!r} has a mismatched Core owner.")
+                    role = getattr(terminal, "role", None)
+                    if not isinstance(role, str) or not role.strip():
+                        raise ValueError(f"Sensor {equipment.id!r} has a terminal without a canonical role.")
+                    records.append(TemperatureSensorTerminalReadModel(
+                        project_id=self._project_id,
+                        activation_generation=self._activation_generation,
+                        equipment_id=equipment.id,
+                        equipment_incarnation_id=incarnation_id,
+                        equipment_type=equipment_type,
+                        equipment_name=equipment.name or equipment.id,
+                        terminal_role=role,
+                        terminal_order=order,
+                        configuration=configuration,
+                        in_service=equipment.in_service,
+                        connected=terminal.is_connected,
+                    ))
+        identities = tuple(item.canonical_identity for item in records)
+        if len(identities) != len(set(identities)):
+            raise ValueError("Canonical sensor terminal catalogue contains duplicate equipment/role identities.")
+        return tuple(sorted(records, key=lambda item: (item.equipment_type, item.equipment_id, item.terminal_order)))
+
+
+    def sensor_route_health_catalog(self) -> tuple[TemperatureSensorRouteHealthReadModel, ...]:
+        """Project active and historical RTD/Thermocouple route evidence without mutation."""
+        if self._project_id is None or self._network is None or self._activation_generation < 1:
+            raise RuntimeError("Sensor route-health reads require an active project.")
+        terminals = self.sensor_terminal_catalog()
+        wiring_inventory = (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        )
+        carriers = (
+            tuple(getattr(wiring_inventory, "cores", ()))
+            + tuple(getattr(wiring_inventory, "panel_wires", ()))
+            if wiring_inventory is not None else ()
+        )
+        carrier_refs: list[tuple[Any, Any]] = []
+        for carrier in carriers:
+            for reference in tuple(getattr(carrier, "terminal_path", ())):
+                carrier_refs.append((carrier, reference))
+
+        known_sensor_types = {item.equipment_id: item.equipment_type for item in terminals}
+        for instrument in self._inventory.instruments:
+            sensor_id = getattr(instrument, "sensor_equipment_id", None)
+            technology = getattr(getattr(instrument, "sensor_technology", None), "value", None)
+            if isinstance(sensor_id, str) and technology in {"RTD", "THERMOCOUPLE"}:
+                known_sensor_types.setdefault(sensor_id, technology)
+
+        records: list[TemperatureSensorRouteHealthReadModel] = []
+        represented: set[tuple[str, str, str | None]] = set()
+        for terminal in terminals:
+            matches = [
+                (carrier, reference) for carrier, reference in carrier_refs
+                if reference.equipment_id == terminal.equipment_id
+                and reference.terminal_role == terminal.terminal_role
+            ]
+            active_exact: list[Any] = []
+            historical_exact: list[Any] = []
+            stale: list[Any] = []
+            replaced: list[Any] = []
+            for carrier, reference in matches:
+                status = str(getattr(carrier, "lifecycle_status", "PLANNED")).upper()
+                if reference.equipment_incarnation_id is None:
+                    stale.append(carrier)
+                elif reference.equipment_incarnation_id != terminal.equipment_incarnation_id:
+                    replaced.append(carrier)
+                elif status in {"PLANNED", "INSTALLED"}:
+                    active_exact.append(carrier)
+                elif status in {"RETIRED", "REPLACED"}:
+                    historical_exact.append(carrier)
+            if not terminal.in_service:
+                health = "OUT_OF_SERVICE"
+                diagnostics = ("Sensor is marked out of service; route evidence is retained unchanged.",)
+            elif active_exact:
+                health = "HEALTHY"
+                diagnostics = ()
+            elif stale:
+                health = "STALE"
+                diagnostics = ("An active or historical route reference lacks equipment-incarnation evidence.",)
+            elif replaced:
+                health = "REPLACED"
+                diagnostics = ("Route references a different equipment incarnation; the current sensor is not silently substituted.",)
+            elif historical_exact:
+                health = "HISTORICAL"
+                diagnostics = ("Only retired or replaced physical route records reference this terminal.",)
+            else:
+                health = "DISCONNECTED"
+                diagnostics = ("No active canonical cable-core or panel-wire route references this terminal.",)
+            route_carriers = active_exact + historical_exact + stale + replaced
+            route_ids = tuple(
+                str(getattr(carrier, "id", "")) for carrier in route_carriers
+                if getattr(carrier, "id", None) is not None
+            )
+            records.append(TemperatureSensorRouteHealthReadModel(
+                project_id=terminal.project_id,
+                activation_generation=terminal.activation_generation,
+                equipment_id=terminal.equipment_id,
+                equipment_incarnation_id=terminal.equipment_incarnation_id,
+                equipment_type=terminal.equipment_type,
+                equipment_name=terminal.equipment_name,
+                terminal_role=terminal.terminal_role,
+                status=health,
+                route_ids=route_ids,
+                diagnostics=diagnostics,
+            ))
+            represented.add((terminal.equipment_id, terminal.terminal_role, terminal.equipment_incarnation_id))
+
+        # Preserve route evidence for endpoints no longer represented by the active
+        # Network catalogue. These records are explicitly historical/stale, never
+        # promoted to an active endpoint or used to synthesize a Core identity.
+        grouped: dict[tuple[str, str, str | None], list[tuple[Any, Any]]] = {}
+        for carrier, reference in carrier_refs:
+            equipment_type = known_sensor_types.get(reference.equipment_id)
+            if equipment_type not in {"RTD", "THERMOCOUPLE"}:
+                continue
+            key = (reference.equipment_id, reference.terminal_role, reference.equipment_incarnation_id)
+            if key not in represented:
+                grouped.setdefault(key, []).append((carrier, reference))
+        for (equipment_id, role, incarnation_id), matches in grouped.items():
+            try:
+                equipment = self._network.get_by_identity(equipment_id)
+            except (KeyError, TypeError, ValueError):
+                equipment = None
+            if equipment is None:
+                health = "MISSING"
+                name = equipment_id
+                diagnostics = ("Referenced sensor is not present in the active Network; historical route data is preserved.",)
+            elif incarnation_id is None:
+                health = "STALE"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Legacy route reference has no equipment-incarnation evidence.",)
+            elif getattr(equipment, "equipment_incarnation_id", None) != incarnation_id:
+                health = "REPLACED"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Route reference belongs to a retired sensor incarnation.",)
+            elif not bool(getattr(equipment, "in_service", False)):
+                health = "OUT_OF_SERVICE"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Sensor is out of service; route evidence is retained unchanged.",)
+            else:
+                health = "HISTORICAL"
+                name = getattr(equipment, "name", "") or equipment_id
+                diagnostics = ("Only non-current route evidence references this terminal.",)
+            records.append(TemperatureSensorRouteHealthReadModel(
+                project_id=self._project_id,
+                activation_generation=self._activation_generation,
+                equipment_id=equipment_id,
+                equipment_incarnation_id=incarnation_id,
+                equipment_type=known_sensor_types[equipment_id],
+                equipment_name=name,
+                terminal_role=role,
+                status=health,
+                route_ids=tuple(str(getattr(carrier, "id", "")) for carrier, _ in matches if getattr(carrier, "id", None) is not None),
+                diagnostics=diagnostics,
+            ))
+        return tuple(sorted(records, key=lambda item: (item.equipment_type, item.equipment_name.casefold(), item.equipment_id, item.terminal_role, item.equipment_incarnation_id or "")))
+
+    def instrument_physical_continuity_status(
+        self, instrument_id: str
+    ) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+        """Assess one instrument's physical path without mutating inventory or wiring."""
+        if self._project_id is None or self._network is None or self._activation_generation < 1:
+            raise RuntimeError("Instrument continuity reads require an active project.")
+        normalized = str(instrument_id).strip()
+        if not normalized:
+            raise ValueError("instrument_id must be non-empty.")
+        instrument = next((item for item in self._inventory.instruments if item.id == normalized), None)
+        if instrument is None:
+            raise KeyError(f"Temperature instrument {normalized!r} does not exist.")
+
+        wiring_inventory = (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        )
+        route_records = self.sensor_route_health_catalog()
+        route_ids = tuple(sorted({
+            route_id
+            for route in route_records
+            if route.equipment_id == instrument.sensor_equipment_id
+            for route_id in route.route_ids
+        }))
+        if instrument.sensor_technology.value in {"RTD", "THERMOCOUPLE"}:
+            current_terminals = {
+                (item.equipment_id, item.terminal_role): item
+                for item in self.sensor_terminal_catalog()
+            }
+            for reference in instrument.sensor_terminals:
+                current = current_terminals.get((reference.equipment_id, reference.terminal_role))
+                if current is None:
+                    return "MISSING", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} is not present in the active Core Network.",
+                    ), route_ids
+                if reference.equipment_incarnation_id is None:
+                    return "STALE", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} has no equipment-incarnation provenance.",
+                    ), route_ids
+                if reference.equipment_incarnation_id != current.equipment_incarnation_id:
+                    return "REPLACED", (
+                        f"Sensor terminal {reference.equipment_id}:{reference.terminal_role} belongs to a different Core equipment incarnation.",
+                    ), route_ids
+                if not current.in_service:
+                    return "OUT_OF_SERVICE", (
+                        f"Sensor {reference.equipment_id} is marked out of service.",
+                    ), route_ids
+
+        if wiring_inventory is None:
+            return "UNVERIFIED", ("No canonical InstrumentationWiringService inventory is available.",), route_ids
+        if not instrument.sensor_terminals or not instrument.receiver_terminals:
+            return "UNVERIFIED", ("Sensor or receiver terminal references are incomplete.",), route_ids
+
+        subset = TemperatureInstrumentInventory(
+            instruments=(instrument,),
+            interfaces=tuple(
+                item for item in self._inventory.interfaces
+                if item.id == instrument.interface_equipment_id
+            ),
+            receiver_inputs=tuple(
+                item for item in self._inventory.receiver_inputs
+                if item.id == instrument.receiver_input_id
+            ),
+            alarm_trip_bindings=tuple(
+                item for item in self._inventory.alarm_trip_bindings
+                if item.instrument_id == instrument.id
+            ),
+            thermocouple_cable_specs=self._inventory.thermocouple_cable_specs,
+            calibrations=tuple(
+                item for item in self._inventory.calibrations
+                if item.instrument_id == instrument.id
+            ),
+        )
+        try:
+            unverified = self._validate_physical_continuity(subset, wiring_inventory)
+        except ValueError as exc:
+            return "DISCONNECTED", (str(exc),), route_ids
+        if instrument.id in unverified:
+            return "UNVERIFIED", (
+                f"Instrument {instrument.tag} does not yet have a complete declared terminal mapping.",
+            ), route_ids
+        return "HEALTHY", (), route_ids
+
     def snapshot_state(self) -> TemperatureInstrumentServiceState:
         return TemperatureInstrumentServiceState(
             self._project_id, self._activation_generation, self._network, self._inventory,
@@ -169,6 +456,12 @@ class TemperatureInstrumentService:
             ) from exc
         if getattr(equipment, "id", None) != reference.equipment_id:
             raise ValueError("Temperature terminal resolved to a different Core equipment identity.")
+        if reference.equipment_incarnation_id is not None and getattr(
+            equipment, "equipment_incarnation_id", None
+        ) != reference.equipment_incarnation_id:
+            raise ValueError(
+                "Temperature terminal belongs to a different equipment incarnation; recommission the endpoint."
+            )
         terminals = getattr(equipment, "terminals", None)
         if terminals is None:
             raise ValueError(f"Temperature terminal owner '{reference.equipment_id}' exposes no Core terminals.")
@@ -196,9 +489,9 @@ class TemperatureInstrumentService:
             refs.extend(receiver.terminals)
         seen = set()
         for reference in refs:
-            if reference.canonical_identity in seen:
+            if reference.qualified_identity in seen:
                 continue
-            seen.add(reference.canonical_identity)
+            seen.add(reference.qualified_identity)
             cls._validate_terminal(network, reference, wiring_inventory)
 
     @staticmethod
@@ -245,7 +538,7 @@ class TemperatureInstrumentService:
                     continue
             path = tuple(carrier.terminal_path)
             for left, right in zip(path, path[1:]):
-                a, b = left.canonical_identity, right.canonical_identity
+                a, b = left.qualified_identity, right.qualified_identity
                 adjacency.setdefault(a, set()).add(b)
                 adjacency.setdefault(b, set()).add(a)
 
@@ -262,8 +555,8 @@ class TemperatureInstrumentService:
                         pending.append(neighbour)
             return False
 
-        start_ids = {item.canonical_identity for item in starts}
-        end_ids = {item.canonical_identity for item in ends}
+        start_ids = {item.qualified_identity for item in starts}
+        end_ids = {item.qualified_identity for item in ends}
         if not start_ids or not end_ids:
             return False
         return (
@@ -430,20 +723,150 @@ class TemperatureInstrumentService:
             raise KeyError(f"Temperature record {record_id!r} does not exist.")
         return self.create_replace_command(replace(self._inventory, **{field: remaining}))
 
+    def _append_authorized_commissioning_record(
+        self, record: Any, *, expected_inventory: TemperatureInstrumentInventory,
+        project_id: str, activation_generation: int,
+    ) -> TemperatureInstrumentInventory:
+        """Append one provider-authorized record without exposing history replacement."""
+        from core.model.temperature_instrument import TemperatureInstrumentCommissioningRecord
+        if not isinstance(record, TemperatureInstrumentCommissioningRecord):
+            raise TypeError("record must be a TemperatureInstrumentCommissioningRecord.")
+        if expected_inventory is not self._inventory:
+            raise RuntimeError("Temperature inventory changed during commissioning authorization.")
+        if self._project_id != project_id or self._activation_generation != activation_generation:
+            raise RuntimeError("Commissioning authorization belongs to a stale project activation.")
+        if not record.authorization_json:
+            raise PermissionError("Commissioning record has no trusted provider attestation.")
+        import json
+        try:
+            authorization = json.loads(record.authorization_json)
+        except (TypeError, ValueError) as exc:
+            raise PermissionError("Commissioning provider attestation is malformed.") from exc
+        expected_action = "APPROVE" if record.action == "APPROVED" else "REVOKE"
+        if (
+            authorization.get("action") != expected_action
+            or authorization.get("project_id") != project_id
+            or authorization.get("activation_generation") != activation_generation
+            or authorization.get("scope_type") != "temperature_instrument"
+            or authorization.get("scope_id") != record.instrument_id
+            or authorization.get("evidence_revision") != record.evidence_revision
+            or authorization.get("evidence_fingerprint") != record.evidence_fingerprint
+            or authorization.get("policy_id") != record.policy_id
+            or authorization.get("authenticated_principal_id") != record.actor_id
+            or authorization.get("prepared_by") != record.prepared_by
+            or authorization.get("verified_by") != record.verified_by
+            or authorization.get("approved_by") != record.approved_by
+            or authorization.get("issued_at") != record.recorded_at
+            or not authorization.get("authorization_id")
+            or not authorization.get("provider_reference")
+        ):
+            raise PermissionError("Commissioning provider attestation does not match the append-only record.")
+        from core.application.commissioning_authorization import CommissioningAuthorization
+        verifier = self._commissioning_authorization_verifier
+        try:
+            attestation = CommissioningAuthorization(**authorization)
+            verified = verifier(attestation) if callable(verifier) else False
+        except (TypeError, ValueError, RuntimeError):
+            verified = False
+        if verified is not True:
+            raise PermissionError(
+                "Temperature commissioning append requires verification by the configured organisational provider."
+            )
+        instrument = next((item for item in self._inventory.instruments if item.id == record.instrument_id), None)
+        if instrument is None:
+            raise ValueError("Commissioning record does not match an active temperature instrument.")
+        history = tuple(sorted(
+            (
+                item for item in self._inventory.commissioning_records
+                if item.instrument_id == record.instrument_id
+            ),
+            key=lambda item: item.revision,
+        ))
+        if record.action == "APPROVED":
+            if instrument.measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Approval record does not match the instrument's current MeasurementChannel.")
+        else:
+            if not history or history[-1].action != "APPROVED":
+                raise ValueError("Only the current approved commissioning record can be revoked.")
+            if history[-1].measurement_channel_id != record.measurement_channel_id:
+                raise ValueError("Revocation must identify the MeasurementChannel of the approval being revoked.")
+        if record.revision != max((item.revision for item in history), default=0) + 1:
+            raise RuntimeError("Commissioning record revision is stale or non-contiguous.")
+        if history and record.evidence_revision <= history[-1].evidence_revision:
+            raise RuntimeError("Commissioning evidence revision must advance monotonically.")
+        replacement = replace(self._inventory, commissioning_records=self._inventory.commissioning_records + (record,))
+        self._validate_inventory(self._network, replacement, (
+            self._instrumentation_wiring_service.inventory
+            if self._instrumentation_wiring_service is not None else None
+        ))
+        self._inventory = replacement
+        return replacement
+
     def supports(self, command: Command) -> bool:
-        return command.command_type == SET_TEMPERATURE_INSTRUMENT_INVENTORY
+        return command.command_type in {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD,
+        }
 
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
-        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
-            raise TypeError("command must be SetTemperatureInstrumentInventoryCommand.")
         if not isinstance(transaction, Transaction) or not transaction.active:
             raise ValueError("Temperature instrument mutations require an active transaction.")
+        if isinstance(command, AppendTemperatureInstrumentCommissioningRecordCommand):
+            from core.application.workbench_mode import WorkbenchMode
+            if (
+                not callable(self._workbench_mode_provider)
+                or self._workbench_mode_provider() is not WorkbenchMode.EDIT
+            ):
+                raise PermissionError("Temperature commissioning records can only be appended in Edit Mode.")
+            if getattr(context, "network", None) is not self._network:
+                raise RuntimeError("Commissioning command does not target the active canonical Network.")
+            record = command.payload["record"]
+            previous_inventory = self._inventory
+            project_id = command.payload["project_id"]
+            generation = command.payload["activation_generation"]
+            updated = self._append_authorized_commissioning_record(
+                record,
+                expected_inventory=command.payload["expected_inventory"],
+                project_id=project_id,
+                activation_generation=generation,
+            )
+
+            def rollback_append() -> None:
+                if (
+                    self._project_id != project_id
+                    or self._activation_generation != generation
+                    or self._network is not context.network
+                    or self._inventory is not updated
+                ):
+                    raise RuntimeError("Stale temperature commissioning transaction rollback rejected.")
+                self._inventory = previous_inventory
+
+            try:
+                transaction.record_undo(rollback_append)
+            except Exception:
+                self._inventory = previous_inventory
+                raise
+            return ApplicationResult.success_result(
+                value=record, message="Temperature commissioning record appended.",
+                metadata={"project_id": command.payload["project_id"],
+                          "activation_generation": command.payload["activation_generation"],
+                          "instrument_id": record.instrument_id, "record_id": record.id,
+                          "changed_collections": ("commissioning_records",),
+                          "append_only": True},
+            )
+        if not isinstance(command, SetTemperatureInstrumentInventoryCommand):
+            raise TypeError("command must be a supported temperature instrument command.")
         network = getattr(context, "network", None)
         if self._project_id is None or network is not self._network:
             raise ValueError("Temperature command does not target the active project Network.")
         if command.payload["expected_inventory"] is not self._inventory:
             raise ValueError("Temperature inventory changed since command preparation.")
         replacement = command.payload["replacement_inventory"]
+        if replacement.commissioning_records != self._inventory.commissioning_records:
+            raise ValueError(
+                "Commissioning history is append-only and cannot be changed by generic inventory replacement; "
+                "use the dedicated Application commissioning lifecycle."
+            )
         wiring_inventory = (
             self._instrumentation_wiring_service.inventory
             if self._instrumentation_wiring_service is not None else None
@@ -483,7 +906,10 @@ class TemperatureInstrumentService:
         )
 
     def handlers(self) -> dict[str, Any]:
-        return {SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute}
+        return {
+            SET_TEMPERATURE_INSTRUMENT_INVENTORY: self.execute,
+            APPEND_TEMPERATURE_COMMISSIONING_RECORD: self.execute,
+        }
 
     def activate(self, context: Any | None, inventory: TemperatureInstrumentInventory | None = None,
                  *, network: Any | None = None, generation: int = 0) -> TemperatureInstrumentServiceState:

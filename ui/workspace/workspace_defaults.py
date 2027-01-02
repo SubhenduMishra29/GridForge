@@ -20,6 +20,7 @@ CONTROL_WORKSPACE_ID = "control"
 PROTECTION_WORKSPACE_ID = "protection"
 STUDY_WORKSPACE_ID = "study"
 LIBRARY_WORKSPACE_ID = "libraries"
+INSTRUMENTATION_WORKSPACE_ID = "instrumentation"
 
 # These IDs identify existing presentation widgets only. They are not workspace
 # placement records and are intentionally outside WorkspaceDefinition.
@@ -50,13 +51,20 @@ SLD_EDITOR_REGIONS = (
     RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
     RegionDefinition(TOOL_SHELF_REGION, TOOL_SHELF_REGION, minimum_size=112, preferred_size=132),
     RegionDefinition(TOOL_SETTINGS_REGION, TOOL_SETTINGS_REGION, visible=False, minimum_size=0, preferred_size=42),
-    # The default SLD layout exposes the populated engineering panels while
-    # retaining a dominant canvas. Overlay and Tool Settings stay contextual.
+    # Match the reference engineering workstation: Project Explorer and the
+    # Tool Shelf share a compact left column, Properties/Inspector sits on the
+    # right, and Elements/Messages remain independently available below the
+    # drawing. Every surrounding pane can be collapsed to reclaim canvas area.
+    # Keep the project hierarchy available beside the symbol/tool rail on
+    # first launch, matching the reference engineering workstation. The
+    # Inspector remains contextual so it does not consume drawing width until
+    # an engineer opens it from the shared utility rail.
     RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=200),
     RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=120),
-    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=True, minimum_size=180, preferred_size=220),
+    RegionDefinition(SIDEBAR_REGION, SIDEBAR_REGION, visible=False, minimum_size=180, preferred_size=220),
     RegionDefinition(OVERLAY_REGION, OVERLAY_REGION, visible=False, minimum_size=0, preferred_size=0),
-    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=110, preferred_size=160),
+    RegionDefinition("elements", "elements", visible=False, minimum_size=100, preferred_size=140),
+    RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=100, preferred_size=160),
     RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=26),
 )
 
@@ -67,13 +75,18 @@ STUDY_EDITOR_DEFINITION = EditorDefinition(
     "study-editor", STUDY_EDITOR, "Study Editor",
     EDITOR_REGIONS + (RegionDefinition("timeline", "timeline"),),
 )
+INSTRUMENTATION_EDITOR_DEFINITION = EditorDefinition(
+    "instrumentation-editor", "instrumentation", "Instrumentation Editor", EDITOR_REGIONS,
+)
 LIBRARY_EDITOR_DEFINITION = EditorDefinition(
     "library-editor", "library", "Libraries Editor",
     (
         RegionDefinition(HEADER_REGION, HEADER_REGION, minimum_size=34, preferred_size=38),
         RegionDefinition("explorer", "explorer", visible=True, minimum_size=160, preferred_size=220),
         RegionDefinition(CANVAS_REGION, CANVAS_REGION, minimum_size=180),
-        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=True, minimum_size=90, preferred_size=120),
+        # Diagnostics are presented by the single shared MainWindow Messages pane.
+        # Keep the structural region hidden to avoid a second empty/duplicate pane.
+        RegionDefinition(DIAGNOSTICS_REGION, DIAGNOSTICS_REGION, visible=False, minimum_size=0, preferred_size=0),
         RegionDefinition(STATUS_REGION, STATUS_REGION, minimum_size=24, preferred_size=28),
     ),
 )
@@ -91,6 +104,10 @@ def _workspace(workspace_id: str, title: str, editor: EditorDefinition, central_
 SLD_WORKSPACE = _workspace(SLD_WORKSPACE_ID, "SLD Workspace", SLD_EDITOR_DEFINITION, "sld")
 CONTROL_WORKSPACE = _workspace(CONTROL_WORKSPACE_ID, "Control Workspace", CONTROL_EDITOR_DEFINITION, "control")
 PROTECTION_WORKSPACE = _workspace(PROTECTION_WORKSPACE_ID, "Protection Workspace", PROTECTION_EDITOR_DEFINITION, "protection")
+INSTRUMENTATION_WORKSPACE = _workspace(
+    INSTRUMENTATION_WORKSPACE_ID, "Instrumentation Workspace",
+    INSTRUMENTATION_EDITOR_DEFINITION, "instrumentation",
+)
 STUDY_WORKSPACE = WorkspaceDefinition(
     workspace_id=STUDY_WORKSPACE_ID,
     title="Study Workspace",
@@ -108,7 +125,7 @@ LIBRARY_WORKSPACE = WorkspaceDefinition(
     metadata={"kind": "libraries", "central_surface": "libraries"},
 )
 
-DEFAULT_WORKSPACES = (SLD_WORKSPACE, CONTROL_WORKSPACE, PROTECTION_WORKSPACE, STUDY_WORKSPACE, LIBRARY_WORKSPACE)
+DEFAULT_WORKSPACES = (SLD_WORKSPACE, CONTROL_WORKSPACE, PROTECTION_WORKSPACE, INSTRUMENTATION_WORKSPACE, STUDY_WORKSPACE, LIBRARY_WORKSPACE)
 
 def default_workspaces() -> tuple[WorkspaceDefinition, ...]:
     return DEFAULT_WORKSPACES
@@ -137,11 +154,11 @@ def validate_default_workspace() -> None:
 validate_default_workspace()
 
 __all__ = [
-    "SLD_WORKSPACE_ID", "CONTROL_WORKSPACE_ID", "PROTECTION_WORKSPACE_ID", "STUDY_WORKSPACE_ID", "LIBRARY_WORKSPACE_ID",
+    "SLD_WORKSPACE_ID", "CONTROL_WORKSPACE_ID", "PROTECTION_WORKSPACE_ID", "INSTRUMENTATION_WORKSPACE_ID", "STUDY_WORKSPACE_ID", "LIBRARY_WORKSPACE_ID",
     "PROJECT_PANEL_ID", "EQUIPMENT_PANEL_ID", "PROPERTIES_PANEL_ID", "ELEMENT_LIST_PANEL_ID",
     "MESSAGES_PANEL_ID", "STUDY_CASES_PANEL_ID", "CANONICAL_PANEL_IDS",
-    "SLD_WORKSPACE", "CONTROL_WORKSPACE", "PROTECTION_WORKSPACE", "STUDY_WORKSPACE", "LIBRARY_WORKSPACE",
+    "SLD_WORKSPACE", "CONTROL_WORKSPACE", "PROTECTION_WORKSPACE", "INSTRUMENTATION_WORKSPACE", "STUDY_WORKSPACE", "LIBRARY_WORKSPACE",
     "DEFAULT_WORKSPACES", "SLD_EDITOR_REGIONS", "SLD_EDITOR_DEFINITION", "CONTROL_EDITOR_DEFINITION",
-    "PROTECTION_EDITOR_DEFINITION", "STUDY_EDITOR_DEFINITION", "LIBRARY_EDITOR_DEFINITION", "default_workspaces",
+    "PROTECTION_EDITOR_DEFINITION", "INSTRUMENTATION_EDITOR_DEFINITION", "STUDY_EDITOR_DEFINITION", "LIBRARY_EDITOR_DEFINITION", "default_workspaces",
     "default_workspace_ids", "get_default_workspace", "get_initial_workspace", "validate_default_workspace",
 ]

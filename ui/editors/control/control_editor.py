@@ -85,6 +85,9 @@ class ControlEditor(QWidget):
         root.addWidget(workspace_splitter, 1)
 
         self.setObjectName("ControlEditor")
+        self._diagnostics_available = diagnostics is not None
+        if not self._diagnostics_available:
+            diagnostics_region.setVisible(False)
         self._region_widgets = {
             "header": header, "explorer": explorer_region, "tool_shelf": shelf,
             "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region,
@@ -97,8 +100,46 @@ class ControlEditor(QWidget):
         self._tool_settings = tool_settings_widget
         self._editor_context = None
         self._region_splitters = {"workspace": workspace_splitter, "body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self._workspace_preference_callbacks: list[tuple[object, object]] = []
+        self._disposed = False
         for splitter in self._region_splitters.values():
-            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
+            callback = self._on_workspace_splitter_moved
+            splitter.splitterMoved.connect(callback)
+            self._workspace_preference_callbacks.append((splitter.splitterMoved, callback))
+
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def _on_workspace_splitter_moved(self, *_args: object) -> None:
+        if not self._disposed:
+            self.workspace_preferences_changed.emit()
+
+    def _disconnect_workspace_preference_callbacks(self) -> None:
+        remaining: list[tuple[object, object]] = []
+        failures: list[BaseException] = []
+        for signal, callback in reversed(self._workspace_preference_callbacks):
+            try:
+                signal.disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Qt may already have removed the exact connection during QObject teardown.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((signal, callback))
+        self._workspace_preference_callbacks = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Editor workspace-preference callback teardown remains incomplete.",
+                failures,
+            )
+
+    def dispose_editor(self) -> None:
+        """Disconnect only splitter callbacks installed by this editor instance."""
+        if self._disposed:
+            return
+        self._disconnect_workspace_preference_callbacks()
+        self._disposed = True
 
     def workspace_region_visibility(self) -> dict[str, bool]:
         """Capture effective visibility for canonical workspace regions."""
@@ -113,13 +154,15 @@ class ControlEditor(QWidget):
         }
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
-        """Capture actual child dimensions for each stable editor splitter."""
+        """Capture visible splitter geometry without replacing hidden-pane history."""
         return {
             splitter_id: tuple(int(value) for value in splitter.sizes())
             for splitter_id, splitter in self._region_splitters.items()
-            if splitter is not None and splitter.count() >= 2 and sum(int(value) for value in splitter.sizes()) > 0
+            if splitter is not None
+            and splitter.count() >= 2
+            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
+            and sum(int(value) for value in splitter.sizes()) > 0
         }
-
     def reset_workspace_preferences(self, definition: object) -> None:
         """Discard user overrides so canonical workspace defaults are restored."""
         if hasattr(self, "_region_user_overrides"):
@@ -150,6 +193,9 @@ class ControlEditor(QWidget):
             frame = self._region_widgets.get(region_id)
             if frame is None:
                 raise ValueError(f"Workspace region {region_id!r} is not realized.")
+            if region_id == "diagnostics" and not self._diagnostics_available:
+                frame.setVisible(False)
+                continue
             if region_id in {"header", "canvas", "status"}:
                 if not visible:
                     raise ValueError(f"Structural region {region_id!r} cannot be hidden.")
@@ -192,9 +238,14 @@ class ControlEditor(QWidget):
             region_id = getattr(region, "region_id", "")
             frame = self._region_widgets.get(region_id)
             if frame is not None and region_id not in {"header", "canvas", "status"}:
-                frame.setVisible(bool(getattr(region, "visible", True)))
+                visible = bool(getattr(region, "visible", True))
+                if region_id == "diagnostics" and not self._diagnostics_available:
+                    visible = False
+                frame.setVisible(visible)
             minimum = int(getattr(region, "minimum_size", 0) or 0)
             if frame is not None:
+                if region_id == "diagnostics" and not self._diagnostics_available:
+                    frame.setVisible(False)
                 if region_id in {"tool_shelf", "explorer", "sidebar"}: frame.setMinimumWidth(minimum)
                 elif region_id in {"header", "tool_settings", "diagnostics", "status"}: frame.setMinimumHeight(minimum)
             value = getattr(region, "preferred_size", None)

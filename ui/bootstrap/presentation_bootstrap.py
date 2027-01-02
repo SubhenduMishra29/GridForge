@@ -207,66 +207,19 @@ class PresentationBootstrap:
         if creation_errors:
             raise ValueError("Creation contract mismatch: " + " ".join(creation_errors))
 
-        # The validated catalogue is the single schema source. Pass a plain,
-        # framework-neutral snapshot into Application; commit handlers resolve
-        # from that trusted snapshot, never from mutable DraftEquipment metadata.
-        contracts = {}
-        for equipment in self.equipment_registry.catalogue():
-            definition = equipment.creation_definition
-            if definition is None:
-                raise ValueError(
-                    f"{equipment.equipment_type}: canonical CreationDefinition is missing."
-                )
-            contracts[definition.equipment_type] = {
-                "equipment_type": definition.equipment_type,
-                "terminal_contract": tuple(equipment.terminal_names),
-                "terminal_requirements": tuple({
-                    "terminal_name": item.terminal_name,
-                    "required": item.required,
-                    "cardinality": item.cardinality,
-                    "allowed_connection_types": tuple(item.allowed_connection_types),
-                    "acquisition_state": item.acquisition_state,
-                    "initial_endpoint_required": item.initial_endpoint_required,
-                } for item in definition.terminal_requirements),
-                "command_type": definition.command_type,
-                "id_field": definition.id_field,
-                "parameter_mapping": dict(definition.parameter_mapping),
-                "endpoint_mapping": dict(definition.endpoint_mapping),
-                "required_connection_terminals": tuple(
-                    requirement.name
-                    for requirement in definition.topology_requirements
-                    if requirement.required
-                ),
-                "parameter_contract": tuple({
-                    "parameter_id": item.parameter_id,
-                    "display_name": item.display_name,
-                    "datatype": item.datatype,
-                    "unit": item.unit,
-                    "required_before_create": item.required_before_create,
-                    "default_value": item.default_value,
-                    "editable": item.editable,
-                    "derived": item.derived,
-                    "choices": tuple(item.choices),
-                    "minimum": item.minimum,
-                    "maximum": item.maximum,
-                    "validation": dict(item.validation),
-                } for item in definition.parameter_definitions),
-                "conditional_requirements": tuple({
-                    "label": item.label,
-                    "require_any": tuple(item.require_any),
-                    "require_all": tuple(item.require_all),
-                } for item in definition.conditional_requirements),
-                "command_field_dispositions": {
-                    field_name: dict(disposition)
-                    for field_name, disposition in definition.command_field_dispositions.items()
-                },
-            }
-        configure_creation_contracts = getattr(application, "configure_creation_contracts", None)
-        if not callable(configure_creation_contracts):
+        # Application bootstrap owns the immutable canonical creation-contract
+        # registry. Presentation composition validates that every visible
+        # equipment type has a corresponding trusted contract, but must never
+        # attempt to replace that registry with a second UI-derived snapshot.
+        registry = getattr(application, "creation_contract_registry", None)
+        resolve_contract = getattr(registry, "resolve", None)
+        if not callable(resolve_contract):
             raise TypeError(
-                "Application must expose configure_creation_contracts() before presentation composition."
+                "Application must expose its configured creation_contract_registry "
+                "before presentation composition."
             )
-        configure_creation_contracts(contracts)
+        for equipment in self.equipment_registry.catalogue():
+            resolve_contract(equipment.equipment_type)
 
     def _synchronize_application_boundary(self) -> None:
         if self.sld_read_synchronizer is None:

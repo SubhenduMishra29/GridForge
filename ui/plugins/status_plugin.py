@@ -107,6 +107,7 @@ from ui.core.qt import (
     QMainWindow,
     QObject,
     QStatusBar,
+    QTimer,
     Qt,
     Signal,
 )
@@ -327,6 +328,11 @@ class StatusPlugin(QObject):
         self._project_change_handler: Any = None
         self._application_event_subscribed = False
         self._project_change_subscribed = False
+        self._message_owner: str | None = None
+        self._message_priority = -1
+        self._message_timer = QTimer(self)
+        self._message_timer.setSingleShot(True)
+        self._message_timer.timeout.connect(self._expire_transient_message)
 
     def bind_authoritative_state(
         self,
@@ -648,6 +654,9 @@ class StatusPlugin(QObject):
             # ------------------------------------------------
             # Transactional rollback
             # ------------------------------------------------
+            self._message_timer.stop()
+            self._message_owner = None
+            self._message_priority = -1
             try:
                 self._unbind_authoritative_state()
             except BaseException as cleanup_exc:
@@ -672,9 +681,17 @@ class StatusPlugin(QObject):
 
         The application's QStatusBar is not destroyed.
 
-        Only status fields created by this plugin are removed.
+        Only status fields and message presentation owned by this plugin are
+        released. The application's QStatusBar lifetime remains external.
         """
 
+        self._message_timer.stop()
+        status_bar = self._status_bar
+        if status_bar is not None and self._message_owner is not None:
+            status_bar.clearMessage()
+            status_bar.setToolTip("")
+        self._message_owner = None
+        self._message_priority = -1
         self._unbind_authoritative_state()
         if not self._initialized:
             return
@@ -1069,41 +1086,85 @@ class StatusPlugin(QObject):
     def set_message(
         self,
         text: str,
-    ) -> None:
-        """
-        Display a transient status-bar message.
+        duration_ms: int = 5000,
+        *,
+        owner: str = "legacy",
+        priority: int = 0,
+        details: str = "",
+    ) -> bool:
+        """Publish an owner-scoped status message with priority arbitration.
 
-        This changes presentation only.
+        Priority levels are informational (0), success (1), warning (2) and
+        error (3). A lower-priority message cannot replace a currently active
+        higher-priority message. Equal-priority messages use latest-wins
+        replacement. A zero duration is persistent until its owner clears it
+        or a message of equal/higher priority replaces it. Durable diagnostics
+        still belong in the owning workspace and Messages surface.
         """
 
-        if not isinstance(
-            text,
-            str,
-        ):
-            raise TypeError(
-                "text must be a string."
-            )
+        if not isinstance(text, str):
+            raise TypeError("text must be a string.")
+        if not isinstance(duration_ms, int) or isinstance(duration_ms, bool):
+            raise TypeError("duration_ms must be an integer.")
+        if duration_ms < 0:
+            raise ValueError("duration_ms cannot be negative.")
+        if not isinstance(owner, str) or not owner.strip():
+            raise ValueError("owner must be a non-empty string.")
+        if not isinstance(priority, int) or isinstance(priority, bool):
+            raise TypeError("priority must be an integer.")
+        if priority < 0 or priority > 3:
+            raise ValueError("priority must be between 0 and 3.")
+        if not isinstance(details, str):
+            raise TypeError("details must be a string.")
 
         status_bar = self._status_bar
-
         if status_bar is None:
-            return
+            return False
+        if self._message_owner is not None and priority < self._message_priority:
+            return False
 
-        status_bar.showMessage(
-            text
-        )
+        self._message_owner = owner.strip()
+        self._message_priority = priority
+        self._message_timer.stop()
+        status_bar.setToolTip(details)
+        status_bar.showMessage(text, duration_ms)
+        if duration_ms > 0:
+            self._message_timer.start(duration_ms)
+        return True
+
+    def _expire_transient_message(self) -> None:
+        """Release arbitration ownership when the current message expires."""
+        self._message_owner = None
+        self._message_priority = -1
+        status_bar = self._status_bar
+        if status_bar is not None:
+            status_bar.clearMessage()
+            status_bar.setToolTip("")
 
     def clear_message(
         self,
-    ) -> None:
-        """Clear the transient status-bar message."""
+        owner: str | None = None,
+    ) -> bool:
+        """Clear a message only when its owner matches.
 
+        Passing no owner is retained as an explicit administrative clear for
+        legacy callers. New operation-scoped callers should always pass the
+        owner supplied to set_message().
+        """
+        if owner is not None and (not isinstance(owner, str) or not owner.strip()):
+            raise ValueError("owner must be a non-empty string or None.")
+        if owner is not None and owner.strip() != self._message_owner:
+            return False
+
+        self._message_timer.stop()
+        self._message_owner = None
+        self._message_priority = -1
         status_bar = self._status_bar
-
         if status_bar is None:
-            return
-
+            return False
         status_bar.clearMessage()
+        status_bar.setToolTip("")
+        return True
 
     # ========================================================
     # CAPABILITIES

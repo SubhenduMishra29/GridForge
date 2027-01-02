@@ -191,6 +191,7 @@ class CurrentTransformer(ElectricalObject):
         p2_endpoint: Any = None,
         s1_endpoint: Any = None,
         s2_endpoint: Any = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a CurrentTransformer.
@@ -246,6 +247,7 @@ class CurrentTransformer(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

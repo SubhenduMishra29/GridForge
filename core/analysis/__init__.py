@@ -30,6 +30,13 @@ from core.analysis.transformer_flow import TransformerFlowCalculator
 from core.analysis.short_circuit import ShortCircuitAnalysis, ShortCircuitAnalyzer, FaultType
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelAssociation,
+    DynamicMachineModelRegistry,
+    DynamicComponentModelAssociation,
+    DynamicComponentModelRegistry,
+    resolve_dynamic_component_conductor_bindings,
+)
 from core.analysis.dynamic_initial_state import (
     CLASSICAL_SYNCHRONOUS_MACHINE_MODEL_TYPE,
     DynamicMachineModelDefinition,
@@ -77,6 +84,7 @@ from core.analysis.transformer_zero_sequence import (
     build_transformer_zero_sequence_shunt,
     classify_transformer_zero_sequence,
 )
+from core.analysis.network_line_cable_applicability import assess_network_line_cable_study_applicability
 from core.analysis.contingency import (
     ContingencyAnalysis,
     ContingencyResult,
@@ -85,6 +93,7 @@ from core.analysis.contingency import (
 )
 
 __all__ = [
+    "assess_network_line_cable_study_applicability",
     "PowerFlowAnalysis",
     "PowerFlowStudyConfiguration",
     "PowerFlowPreparation",
@@ -104,6 +113,11 @@ __all__ = [
     "ShortCircuitAnalyzer",
     "ShortCircuitStudyConfiguration",
     "ShortCircuitPreparation",
+    "DynamicMachineModelAssociation",
+    "DynamicMachineModelRegistry",
+    "DynamicComponentModelAssociation",
+    "DynamicComponentModelRegistry",
+    "resolve_dynamic_component_conductor_bindings",
     "CLASSICAL_SYNCHRONOUS_MACHINE_MODEL_TYPE",
     "DynamicMachineModelDefinition",
     "DynamicInitialState",

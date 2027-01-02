@@ -31,6 +31,7 @@ from core.application.events import (
     StudyCancelled,
     StudyCaseCreated,
     StudyCaseUpdated,
+    StudyCaseDeleted,
     StudyCompleted,
     StudyFailed,
     StudyQueued,
@@ -49,6 +50,7 @@ class StudyCaseRow:
     current: bool = True
     message: str = ""
     details: tuple[str, ...] = ()
+    case_available: bool = True
 
 
 def _flatten_result_value(
@@ -816,6 +818,7 @@ class StudyProjection:
         StudyCancelled,
         StudyCaseCreated,
         StudyCaseUpdated,
+        StudyCaseDeleted,
         NetworkChanged,
         TopologyChanged,
         ProtectionChanged,
@@ -910,6 +913,17 @@ class StudyProjection:
             self._refresh_all_results()
             self._render()
             if not self._cases:
+                self._show_empty_result()
+            self._notify_results_changed()
+            return
+
+        if isinstance(event, StudyCaseDeleted):
+            payload = getattr(event, "payload", {})
+            if not _study_event_matches_active_project(self._application, payload):
+                return
+            self._refresh_all_results()
+            self._render()
+            if not self._active:
                 self._show_empty_result()
             self._notify_results_changed()
             return
@@ -1655,11 +1669,14 @@ class StudyProjection:
             if case is not None:
                 display_name = case.display_name
                 study_type = case.study_type
+            elif study_id in self._results or study_id in self._last_results:
+                display_name = f"{display_name} — execution history (no current Study Case)"
             rows.append(
                 StudyCaseRow(
                     study_id=study_id,
                     display_name=display_name,
                     study_type=study_type,
+                    case_available=case is not None,
                     status=str(entry["status"]),
                     current=entry.get("current", "true") == "true",
                     message=str(entry.get("message") or ""),
@@ -1710,6 +1727,7 @@ class StudyProjection:
                     lambda: self._panel.set_archive_search_handler(None),
                 ),
                 ("Study projection state", self._clear_projection_state),
+                ("Study Cases panel timer and callback ownership", self._panel.dispose),
             ]
         failures: list[Exception] = []
         failure_details: list[str] = []

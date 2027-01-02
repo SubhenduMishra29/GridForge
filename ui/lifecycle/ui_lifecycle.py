@@ -22,6 +22,8 @@ rely on garbage collection as a lifecycle mechanism.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from enum import Enum
 from typing import Callable
 
@@ -65,6 +67,7 @@ class UILifecycle:
         self._document_close_pending = False
         self._workspace_teardown_complete = workspace_teardown is None
         self._cleanup_complete = cleanup is None
+        self._close_in_progress = False
 
     @property
     def phase(self) -> UILifecyclePhase:
@@ -73,6 +76,18 @@ class UILifecycle:
     @property
     def closed(self) -> bool:
         return self._phase is UILifecyclePhase.CLOSED
+
+    @property
+    def close_progress(self) -> MappingProxyType:
+        """Return a detached lifecycle shutdown snapshot without running callbacks."""
+        return MappingProxyType({
+            "phase": self._phase.value,
+            "in_progress": self._close_in_progress,
+            "document_close_pending": self._document_close_pending,
+            "workspace_teardown_complete": self._workspace_teardown_complete,
+            "cleanup_complete": self._cleanup_complete,
+            "complete": self._phase is UILifecyclePhase.CLOSED,
+        })
 
     def start(self) -> UILifecyclePhase:
         """Run the ordered bootstrap/shell/workspace stages."""
@@ -103,32 +118,37 @@ class UILifecycle:
         """Retry teardown in dependency order without disposing later owners early."""
         if self._phase is UILifecyclePhase.CLOSED:
             return self._phase
-        # Closing a partially bootstrapped shell still releases any
-        # workspace/presentation owners whose callbacks were already composed.
-        self._phase = UILifecyclePhase.CLOSING
+        if self._close_in_progress:
+            raise RuntimeError("UILifecycle.close() is already in progress.")
+        self._close_in_progress = True
+        try:
+            # Closing a partially bootstrapped shell still releases any
+            # workspace/presentation owners whose callbacks were composed.
+            self._phase = UILifecyclePhase.CLOSING
 
-        # A document-close failure must leave its workspace dependencies alive.
-        if self._document_close_pending and self._document_close is not None:
-            self._document_close()
-            self._document_close_pending = False
+            # A document-close failure must leave workspace dependencies alive.
+            if self._document_close_pending and self._document_close is not None:
+                self._document_close()
+                self._document_close_pending = False
 
-        # Do not run presentation cleanup until workspace teardown succeeds;
-        # the workspace may still need those presentation services on retry.
-        if not self._workspace_teardown_complete and self._workspace_teardown is not None:
-            self._workspace_teardown()
-            self._workspace_teardown_complete = True
+            # Do not run presentation cleanup until workspace teardown succeeds.
+            if not self._workspace_teardown_complete and self._workspace_teardown is not None:
+                self._workspace_teardown()
+                self._workspace_teardown_complete = True
 
-        if not self._cleanup_complete and self._cleanup is not None:
-            self._cleanup()
-            self._cleanup_complete = True
+            if not self._cleanup_complete and self._cleanup is not None:
+                self._cleanup()
+                self._cleanup_complete = True
 
-        if (
-            not self._document_close_pending
-            and self._workspace_teardown_complete
-            and self._cleanup_complete
-        ):
-            self._phase = UILifecyclePhase.CLOSED
-        return self._phase
+            if (
+                not self._document_close_pending
+                and self._workspace_teardown_complete
+                and self._cleanup_complete
+            ):
+                self._phase = UILifecyclePhase.CLOSED
+            return self._phase
+        finally:
+            self._close_in_progress = False
 
     def _advance(self, phase: UILifecyclePhase) -> None:
         callback = self._callbacks[phase]

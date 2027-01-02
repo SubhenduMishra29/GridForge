@@ -14,6 +14,7 @@ import math
 from uuid import UUID
 from threading import RLock
 from typing import Any
+from weakref import ref as weak_ref
 
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
@@ -66,6 +67,24 @@ class StudyCaseController:
             except (TypeError, ValueError) as exc:
                 raise ValueError("Selected Study Case identity is invalid.") from exc
         return self._application.study_case(study_id)
+
+    def delete_study_case(self, study_id: UUID) -> object | None:
+        """Delete the exact active Study Case definition without deleting execution history."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        with self._scope_lock:
+            if study_id in self._active_scopes:
+                return self._handle_error(RuntimeError("A queued or running Study Case cannot be deleted. Request cancellation and wait for its terminal state first."))
+        try:
+            deleted = self._application.delete_study_case(study_id)
+            if getattr(deleted, "study_id", None) != study_id:
+                raise RuntimeError("Application returned a different Study Case identity after deletion.")
+            return deleted
+        except Exception as exc:
+            return self._handle_error(exc)
 
     def update_study_case(self, study_id: UUID, *args: Any, **kwargs: Any) -> object | None:
         """Rebuild and validate the selected typed configuration before Application update."""
@@ -148,12 +167,7 @@ class StudyCaseController:
                         self._active_scopes.pop(study_id, None)
                 raise
 
-            def _release_scope(_completed: object) -> None:
-                with self._scope_lock:
-                    if self._active_scopes.get(study_id) == scope:
-                        self._active_scopes.pop(study_id, None)
-
-            future.add_done_callback(_release_scope)
+            self._release_scope_when_future_completes(future, study_id, scope)
             return future
         except Exception as exc:
             return self._handle_error(exc)
@@ -186,15 +200,36 @@ class StudyCaseController:
                         self._active_scopes.pop(study_id, None)
                 raise
 
-            def _release_scope(_completed: object) -> None:
-                with self._scope_lock:
-                    if self._active_scopes.get(study_id) == scope:
-                        self._active_scopes.pop(study_id, None)
-
-            future.add_done_callback(_release_scope)
+            self._release_scope_when_future_completes(future, study_id, scope)
             return future
         except Exception as exc:
             return self._handle_error(exc)
+
+    def _release_scope_when_future_completes(
+        self,
+        future: object,
+        study_id: UUID,
+        scope: tuple[str, int, object],
+    ) -> None:
+        """Release the controller's active-scope marker without retaining the controller.
+
+        Study execution and result publication remain Application-owned. This
+        callback performs only local bookkeeping and may run on a worker thread.
+        """
+        controller_ref = weak_ref(self)
+
+        def release_scope(_completed: object) -> None:
+            controller = controller_ref()
+            if controller is None:
+                return
+            with controller._scope_lock:
+                if controller._active_scopes.get(study_id) == scope:
+                    controller._active_scopes.pop(study_id, None)
+
+        add_done_callback = getattr(future, "add_done_callback", None)
+        if not callable(add_done_callback):
+            raise TypeError("Study execution must return a Future-like completion handle.")
+        add_done_callback(release_scope)
 
     def cancel_study(self, study_id: UUID) -> bool:
         """Cancel using the exact project activation captured at submission."""
@@ -270,6 +305,31 @@ class StudyCaseController:
             return payload
         except Exception as exc:
             return self._handle_error(exc)
+
+    def study_applicability_report(self, study_type: str, fault_type: str = "3PH") -> object | None:
+        """Return Line/Cable equipment-data coverage for the selected study family.
+
+        This report is not whole-study readiness; StudyPreparationService
+        remains authoritative for validation and execution.
+        """
+        normalized_type = str(study_type).strip().lower()
+        if normalized_type == "power_flow":
+            report_id = "power_flow"
+        elif normalized_type == "short_circuit":
+            normalized_fault = str(fault_type).strip().upper()
+            report_id = (
+                "short_circuit_three_phase"
+                if normalized_fault == "3PH"
+                else "short_circuit_line_to_line"
+                if normalized_fault == "LL"
+                else "short_circuit_unbalanced"
+            )
+        else:
+            return None
+        reader = getattr(self._application, "read_study_applicability", None)
+        if not callable(reader):
+            raise RuntimeError("Application study applicability read is unavailable.")
+        return reader(report_id)
 
     def available_bus_ids(self) -> tuple[str, ...]:
         """Return canonical Bus identities from the Application read model."""

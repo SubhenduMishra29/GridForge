@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Mapping
 
-from .commands.measurement_commands import CREATE_MEASUREMENT_CHANNEL, UPDATE_MEASUREMENT_CHANNEL, DELETE_MEASUREMENT_CHANNEL
+from .results import ApplicationResult
+
+from .commands.measurement_commands import CREATE_MEASUREMENT_CHANNEL, CREATE_TEMPERATURE_MEASUREMENT_CHANNEL, UPDATE_MEASUREMENT_CHANNEL, DELETE_MEASUREMENT_CHANNEL
 
 from .commands.protection_configuration_commands import (
     CREATE_PROTECTION_CONFIGURATION,
@@ -23,6 +25,10 @@ from .commands.protection_configuration_commands import (
     CREATE_PROTECTION_ZONE,
     UPDATE_PROTECTION_ZONE,
     DELETE_PROTECTION_ZONE,
+    APPROVE_TRANSFORMER_87T_COMMISSIONING,
+    REVOKE_TRANSFORMER_87T_COMMISSIONING,
+    RECORD_TRANSFORMER_87T_ASSOCIATIONS,
+    INVALIDATE_TRANSFORMER_87T_ASSOCIATIONS,
 )
 
 
@@ -136,20 +142,113 @@ class ProtectionConfigurationHandlers:
             transaction=transaction, **command.payload
         )
 
-class MeasurementChannelCommandHandlers:
-    """Route logical CT secondary-channel commands to the canonical Application service."""
+class TransformerDifferentialCommissioningHandlers:
+    """Bind provider-authorized 87T commissioning commands to Application."""
 
     def __init__(self, service) -> None:
         if service is None:
-            raise ValueError("measurement channel service is required.")
+            raise ValueError("transformer differential commissioning service is required.")
         self._service = service
 
     def handlers(self) -> Mapping[str, object]:
         return {
+            APPROVE_TRANSFORMER_87T_COMMISSIONING: self.approve,
+            REVOKE_TRANSFORMER_87T_COMMISSIONING: self.revoke,
+        }
+
+    def approve(self, command, context, transaction):
+        snapshot = command.payload.get("snapshot")
+        if snapshot is None:
+            raise ValueError("87T approval requires an exact live evidence snapshot.")
+        return self._service.approve(snapshot=snapshot, record_id=command.payload.get("record_id"), transaction=transaction)
+
+    def revoke(self, command, context, transaction):
+        snapshot = command.payload.get("snapshot")
+        reason = command.payload.get("reason")
+        if snapshot is None or not isinstance(reason, str) or not reason.strip():
+            raise ValueError("87T revocation requires an exact snapshot and explicit reason.")
+        return self._service.revoke(snapshot=snapshot, reason=reason, record_id=command.payload.get("record_id"), transaction=transaction)
+
+
+class TransformerDifferentialAssociationLifecycleHandlers:
+    """Route explicit 87T association lifecycle changes through Application transactions."""
+
+    def __init__(self, service) -> None:
+        if service is None:
+            raise ValueError("transformer differential association lifecycle service is required.")
+        self._service = service
+
+    def handlers(self) -> Mapping[str, object]:
+        return {
+            RECORD_TRANSFORMER_87T_ASSOCIATIONS: self.record,
+            INVALIDATE_TRANSFORMER_87T_ASSOCIATIONS: self.invalidate,
+        }
+
+    def record(self, command, context, transaction):
+        scheme_id = command.payload.get("scheme_id")
+        if not isinstance(scheme_id, str) or not scheme_id.strip():
+            raise ValueError("87T association record command requires scheme_id.")
+        records = self._service.record_current_associations(scheme_id=scheme_id, transaction=transaction)
+        return ApplicationResult.success_result(
+            value=records, message=f"Transformer 87T association lifecycle recorded: {scheme_id}",
+            metadata={"scheme_id": scheme_id, "record_count": len(records), "readiness_only": True},
+        )
+
+    def invalidate(self, command, context, transaction):
+        scheme_id = command.payload.get("scheme_id")
+        reason = command.payload.get("reason")
+        if not isinstance(scheme_id, str) or not scheme_id.strip() or not isinstance(reason, str) or not reason.strip():
+            raise ValueError("87T association invalidation requires scheme_id and an explicit reason.")
+        records = self._service.invalidate_associations(scheme_id=scheme_id, reason=reason, transaction=transaction)
+        return ApplicationResult.success_result(
+            value=records, message=f"Transformer 87T association lifecycle invalidated: {scheme_id}",
+            metadata={"scheme_id": scheme_id, "record_count": len(records), "readiness_only": True},
+        )
+
+
+class MeasurementChannelCommandHandlers:
+    """Route explicit measurement authoring through the canonical Application services."""
+
+    def __init__(self, service, *, acquisition_profile_registry=None, network_provider=None) -> None:
+        if service is None:
+            raise ValueError("measurement channel service is required.")
+        if acquisition_profile_registry is not None and not callable(getattr(acquisition_profile_registry, "upsert_profile", None)):
+            raise TypeError("acquisition_profile_registry must expose upsert_profile().")
+        if network_provider is not None and not callable(network_provider):
+            raise TypeError("network_provider must be callable.")
+        self._service = service
+        self._acquisition_profile_registry = acquisition_profile_registry
+        self._network_provider = network_provider
+
+    def handlers(self) -> Mapping[str, object]:
+        return {
             CREATE_MEASUREMENT_CHANNEL: self.create_channel,
+            CREATE_TEMPERATURE_MEASUREMENT_CHANNEL: self.create_temperature_channel,
             UPDATE_MEASUREMENT_CHANNEL: self.update_channel,
             DELETE_MEASUREMENT_CHANNEL: self.delete_channel,
         }
+
+    def create_temperature_channel(self, command, context, transaction):
+        registry = self._acquisition_profile_registry
+        network_provider = self._network_provider
+        if registry is None or network_provider is None:
+            raise RuntimeError("RTD/Thermocouple authoring requires the active acquisition profile registry and Network provider.")
+        previous_registry_state = registry.snapshot_state()
+        result = self._service.create_temperature_channel(
+            transaction=transaction, definition=command.payload["definition"]
+        )
+        # The command transaction owns both channel and profile state. If profile
+        # validation fails, the channel creation and registry change roll back
+        # together; no half-configured sensor channel is committed.
+        transaction.record_undo(
+            lambda state=previous_registry_state: registry.restore_state(state)
+        )
+        registry.upsert_profile(
+            command.payload["acquisition_profile"],
+            network=network_provider(),
+            channels=self._service.channels,
+        )
+        return result
 
     def create_channel(self, command, context, transaction):
         return self._service.create_channel(
@@ -167,4 +266,4 @@ class MeasurementChannelCommandHandlers:
         )
 
 
-__all__ = ["ProtectionConfigurationHandlers", "MeasurementChannelCommandHandlers"]
+__all__ = ["ProtectionConfigurationHandlers", "MeasurementChannelCommandHandlers", "TransformerDifferentialCommissioningHandlers", "TransformerDifferentialAssociationLifecycleHandlers"]

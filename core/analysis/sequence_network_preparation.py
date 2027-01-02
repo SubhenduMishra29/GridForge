@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import numpy as np
 
@@ -21,21 +21,38 @@ from core.solver.short_circuit.sequence_network import SequenceNetwork
 class SequenceNetworkPreparation:
     """Build sequence-network data from an authoritative Network."""
 
-    def __init__(self, network: Any, *, base_mva: float | None = None, topology_snapshot: TopologySnapshot | None = None) -> None:
+    def __init__(
+        self,
+        network: Any,
+        *,
+        base_mva: float | None = None,
+        topology_snapshot: TopologySnapshot | None = None,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> None:
         if network is None or not hasattr(network, "buses"):
             raise ValueError("Sequence preparation requires an authoritative Network.")
         if not network.buses:
             raise ValueError("Sequence preparation requires at least one Bus.")
         if base_mva is not None and (not np.isfinite(base_mva) or base_mva <= 0.0):
             raise ValueError("base_mva must be finite and greater than zero.")
+        if check_cancelled is not None and not callable(check_cancelled):
+            raise TypeError("check_cancelled must be callable or None.")
         self.network = network
         self.base_mva = None if base_mva is None else float(base_mva)
+        self._check_cancelled_callback = check_cancelled
+        self._check_cancelled()
         if topology_snapshot is None:
             self.network.rebuild_topology()
+            self._check_cancelled()
             topology_snapshot = self.network.topology_snapshot
             if topology_snapshot is None:
                 raise ValueError("Sequence preparation requires a canonical TopologySnapshot.")
         self.topology_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
+        self._check_cancelled()
+
+    def _check_cancelled(self) -> None:
+        if self._check_cancelled_callback is not None:
+            self._check_cancelled_callback()
 
     @staticmethod
     def _validate_topology_snapshot(network: Any, supplied: TopologySnapshot) -> TopologySnapshot:
@@ -82,6 +99,7 @@ class SequenceNetworkPreparation:
 
     def prepare(self, sequences: Iterable[str] = ("positive", "negative", "zero")) -> SequenceNetwork:
         """Prepare the requested sequence networks without mutating Core."""
+        self._check_cancelled()
         requested = tuple(self._normalize_sequence(value) for value in sequences)
         if not requested:
             raise ValueError("At least one sequence is required.")
@@ -109,6 +127,7 @@ class SequenceNetworkPreparation:
         transformer_zero_two_bus_stamps: list[Any] = []
 
         for element in self._branch_elements():
+            self._check_cancelled()
             if not bool(getattr(element, "in_service", True)):
                 continue
             bus_a, bus_b = self._end_buses(element)
@@ -170,6 +189,7 @@ class SequenceNetworkPreparation:
             branch_data.append((index[from_id], index[to_id], data, str(element_id), self._branch_complex_tap(element)))
 
         for source in self.network.grids:
+            self._check_cancelled()
             if not bool(getattr(source, "in_service", True)):
                 continue
             bus = self._single_bus(source)
@@ -186,6 +206,7 @@ class SequenceNetworkPreparation:
 
         for collection_name in ("generators", "synchronous_machines", "motors"):
             for machine in getattr(self.network, collection_name, ()):
+                self._check_cancelled()
                 if not bool(getattr(machine, "in_service", True)):
                     continue
                 bus = self._single_bus(machine)
@@ -202,6 +223,7 @@ class SequenceNetworkPreparation:
                 branch_data.append((index[bus_id], index[bus_id], data, str(element_id), 1.0 + 0.0j))
 
         for name in requested:
+            self._check_cancelled()
             shunt_stamps = (
                 [(bus_index, equivalent.impedance_pu) for bus_index, equivalent in transformer_zero_shunts]
                 if name == "zero" else []
@@ -213,7 +235,9 @@ class SequenceNetworkPreparation:
             matrix, unavailable = self._build_matrix(
                 len(bus_ids), branch_data, name, shunt_stamps=shunt_stamps,
                 coupled_stamps=coupled_stamps,
+                check_cancelled=self._check_cancelled,
             )
+            self._check_cancelled()
             sequence.set_matrix(name, matrix)
             if not hasattr(sequence, "unavailable_bus_indices"):
                 sequence.unavailable_bus_indices = {}
@@ -375,6 +399,7 @@ class SequenceNetworkPreparation:
         *,
         shunt_stamps: list[tuple[int, complex]] | None = None,
         coupled_stamps: list[tuple[int, int, complex, complex, complex]] | None = None,
+        check_cancelled: Callable[[], None] | None = None,
     ) -> tuple[np.ndarray, tuple[int, ...]]:
         """Build component-wise Zbus matrices and identify ungrounded islands.
 
@@ -386,6 +411,8 @@ class SequenceNetworkPreparation:
         y = np.zeros((size, size), dtype=complex)
         adjacency: list[set[int]] = [set() for _ in range(size)]
         for i, j, data, element_id, tap in branches:
+            if check_cancelled is not None:
+                check_cancelled()
             z = data[sequence]
             if z is None:
                 continue
@@ -406,6 +433,8 @@ class SequenceNetworkPreparation:
                 adjacency[j].add(i)
 
         for i, j, y_ii, y_ij, y_jj in coupled_stamps or ():
+            if check_cancelled is not None:
+                check_cancelled()
             if i == j or not (0 <= i < size and 0 <= j < size):
                 raise ValueError("Coupled transformer zero-sequence stamp requires two distinct valid Bus indices.")
             values = tuple(complex(value) for value in (y_ii, y_ij, y_jj))
@@ -419,6 +448,8 @@ class SequenceNetworkPreparation:
             adjacency[j].add(i)
 
         for bus_index, impedance_pu in shunt_stamps or ():
+            if check_cancelled is not None:
+                check_cancelled()
             if not 0 <= bus_index < size:
                 raise ValueError("Zero-sequence shunt Bus index is outside the prepared topology.")
             impedance = complex(impedance_pu)
@@ -430,12 +461,16 @@ class SequenceNetworkPreparation:
         visited: set[int] = set()
         unavailable: list[int] = []
         for root in range(size):
+            if check_cancelled is not None:
+                check_cancelled()
             if root in visited:
                 continue
             stack = [root]
             component: list[int] = []
             visited.add(root)
             while stack:
+                if check_cancelled is not None:
+                    check_cancelled()
                 current = stack.pop()
                 component.append(current)
                 for neighbor in adjacency[current]:

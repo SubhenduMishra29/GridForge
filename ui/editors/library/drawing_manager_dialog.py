@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from plugins.dwg_export import DWGExportWorkflow
+from plugins.dwg_export.drawing_register_adapter import ApplicationDrawingRegisterAdapter
 from ui.core.qt import (
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -35,6 +38,7 @@ class DrawingManagerDialog(QDialog):
         *,
         source_document_navigation_handler: Any | None = None,
         export_handler: Any | None = None,
+        readiness_handler: Any | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -44,9 +48,12 @@ class DrawingManagerDialog(QDialog):
             raise TypeError("source_document_navigation_handler must be callable or None.")
         if export_handler is not None and not callable(export_handler):
             raise TypeError("export_handler must be callable or None.")
+        if readiness_handler is not None and not callable(readiness_handler):
+            raise TypeError("readiness_handler must be callable or None.")
         self._application = application
         self._source_document_navigation_handler = source_document_navigation_handler
         self._export_handler = export_handler
+        self._readiness_handler = readiness_handler
         self._project_scope = self._current_project_scope()
         self._entries: dict[str, Any] = {}
 
@@ -84,6 +91,15 @@ class DrawingManagerDialog(QDialog):
         actions = QHBoxLayout()
         self._export_button = QPushButton("New DWG Export…", self)
         self._export_button.setEnabled(callable(self._export_handler) and self._project_scope[0] is not None)
+        self._recover_button = QPushButton("Recover DWG Export…", self)
+        self._recover_button.setEnabled(self._project_scope[0] is not None)
+        self._readiness_button = QPushButton("DWG Readiness…", self)
+        self._readiness_button.setToolTip(
+            "Inspect configured ODA, symbol catalogue, coordinate transforms and Control mapping without running an export."
+        )
+        self._recover_button.setToolTip(
+            "Inspect interrupted DWG publication journals and explicitly complete or roll back a verified export."
+        )
         if not callable(self._export_handler):
             self._export_button.setToolTip(
                 "DWG export is unavailable until the host supplies a configured workflow, "
@@ -93,7 +109,10 @@ class DrawingManagerDialog(QDialog):
         self._open_source_button = QPushButton("Open Source SLD", self)
         self._remove_button = QPushButton("Remove Record…", self)
         self._close_button = QPushButton("Close", self)
-        for button in (self._export_button, self._refresh_button, self._open_source_button, self._remove_button):
+        for button in (
+            self._export_button, self._recover_button, self._readiness_button,
+            self._refresh_button, self._open_source_button, self._remove_button,
+        ):
             actions.addWidget(button)
         actions.addStretch(1)
         actions.addWidget(self._close_button)
@@ -106,6 +125,8 @@ class DrawingManagerDialog(QDialog):
         self._search.textChanged.connect(self._populate)
         self._table.itemSelectionChanged.connect(self._show_selected_details)
         self._export_button.clicked.connect(self.start_export)
+        self._recover_button.clicked.connect(self.recover_exports)
+        self._readiness_button.clicked.connect(self.show_dwg_readiness)
         self._refresh_button.clicked.connect(self.refresh)
         self._open_source_button.clicked.connect(self.open_selected_source)
         self._remove_button.clicked.connect(self.remove_selected)
@@ -132,7 +153,7 @@ class DrawingManagerDialog(QDialog):
             raise RuntimeError("Drawing Register scope no longer matches the active project.")
         return snapshot
 
-    def _invalidate_scope(self, message: str) -> None:
+    def _invalidate_scope(self, message: str, *, error: BaseException | None = None) -> None:
         """Fail closed when the dialog can no longer prove its captured project scope."""
         self._entries.clear()
         signals_were_blocked = self._table.blockSignals(True)
@@ -144,20 +165,40 @@ class DrawingManagerDialog(QDialog):
         self._open_source_button.setEnabled(False)
         self._remove_button.setEnabled(False)
         self._export_button.setEnabled(False)
+        self._recover_button.setEnabled(False)
+        # Readiness describes host deployment inputs, not the captured project.
+        self._readiness_button.setEnabled(True)
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
+        self._status.setToolTip(f"{type(error).__name__}: {error}" if error is not None else "")
+
+    def _report_action_error(self, prefix: str, error: Exception) -> None:
+        """Show an actionable summary and retain technical details separately."""
+        message = str(error)
+        scope_failure = (
+            self._current_project_scope() != self._project_scope
+            or "scope" in message.casefold()
+            or "project changed" in message.casefold()
+        )
+        if scope_failure:
+            self._invalidate_scope("The active project changed. Refresh the Drawing Manager before retrying.", error=error)
+        else:
+            self._status.setText(f"{prefix}. Review the technical details and retry after correcting the cause.")
+        self._status.setToolTip(f"{type(error).__name__}: {message}")
 
     def refresh(self) -> None:
         try:
             snapshot = self._read_snapshot()
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._invalidate_scope(str(exc))
+            self._invalidate_scope("The active project scope could not be confirmed. Refresh the Drawing Manager after restoring project context.", error=exc)
             return
         self._scope_label.setText(
             f"Project: {snapshot.project_id}    |    Activation: {snapshot.activation_generation}    |    "
             f"Drawing records: {len(snapshot.entries)}"
         )
         self._export_button.setEnabled(callable(self._export_handler))
+        self._recover_button.setEnabled(True)
+        self._readiness_button.setEnabled(True)
         self._populate()
 
     def _populate(self, _query: str = "") -> None:
@@ -207,6 +248,11 @@ class DrawingManagerDialog(QDialog):
         return value if isinstance(value, str) else None
 
     def _show_selected_details(self) -> None:
+        if self._current_project_scope() != self._project_scope:
+            self._invalidate_scope(
+                "The active project changed. Close and reopen Drawing Manager."
+            )
+            return
         record_id = self._selected_record_id()
         entry = self._entries.get(record_id) if record_id is not None else None
         if entry is None:
@@ -241,6 +287,29 @@ class DrawingManagerDialog(QDialog):
         )
         self._remove_button.setEnabled(entry.status not in _GOVERNED_STATUSES)
 
+    def show_dwg_readiness(self) -> None:
+        """Show a non-mutating report of explicit production DWG host inputs."""
+        if not callable(self._readiness_handler):
+            self._status.setText("DWG readiness details are unavailable from this host composition.")
+            return
+        try:
+            readiness = self._readiness_handler()
+            blockers = tuple(getattr(readiness, "blockers", ()))
+            if any(not isinstance(item, str) or not item for item in blockers):
+                raise TypeError("DWG readiness provider returned invalid blocker identifiers.")
+            state = "Configured inputs present" if bool(getattr(readiness, "ready", False)) else "Configuration incomplete"
+            lines = [state]
+            if blockers:
+                lines.append("")
+                lines.append("Outstanding requirements:")
+                lines.extend(f"• {item}" for item in blockers)
+            else:
+                lines.extend(("", "This is a configuration-presence report only. It does not execute ODA or validate CAD interoperability."))
+            QMessageBox.information(self, "DWG Export Readiness", "\\n".join(lines))
+            self._status.setText(state + (f" — {len(blockers)} blocker(s)." if blockers else "."))
+        except Exception as exc:
+            self._report_action_error("Could not inspect DWG readiness", exc)
+
     def start_export(self) -> None:
         """Open the metadata form only when a configured export workflow is injected."""
         if not callable(self._export_handler):
@@ -258,10 +327,102 @@ class DrawingManagerDialog(QDialog):
             from ui.plugins.dwg_export_dialog import DWGExportDialog
             dialog = DWGExportDialog(self._application, self._export_handler, parent=self)
             if dialog.exec():
-                self._status.setText("DWG export workflow completed; refreshing the Drawing Register.")
+                results = dialog.export_results
+                destinations = ", ".join(str(result.destination) for result in results)
                 self.refresh()
+                self._status.setText(
+                    f"DWG export published and Drawing Register refreshed: {destinations}"
+                    if destinations else
+                    "DWG export dialog closed without a confirmed publication result."
+                )
+                self._status.setToolTip("")
         except Exception as exc:
-            self._status.setText(f"Could not start DWG export: {exc}")
+            self._report_action_error("Could not start DWG export", exc)
+
+
+    def recover_exports(self) -> None:
+        """Inspect and explicitly reconcile verified DWG journals for this project."""
+        try:
+            snapshot = self._read_snapshot()
+            directory = QFileDialog.getExistingDirectory(
+                self, "Select DWG output folder containing recovery journals"
+            )
+            if not directory:
+                return
+            inspections = DWGExportWorkflow.inspect_recovery(directory)
+            if not inspections:
+                self._status.setText("No DWG export recovery journals were found in the selected folder.")
+                return
+            eligible = [
+                item for item in inspections
+                if item.project_id == snapshot.project_id and item.recoverable
+            ]
+            mismatched = [
+                item for item in inspections
+                if item.project_id != snapshot.project_id and item.state not in {"COMPLETE", "ROLLED_BACK"}
+            ]
+            blocked = [
+                item for item in inspections
+                if item.project_id == snapshot.project_id and not item.recoverable
+                and item.state not in {"COMPLETE", "ROLLED_BACK"}
+            ]
+            if not eligible:
+                detail = "; ".join(
+                    f"{item.journal_path.name}: {', '.join(item.issues) or item.state}"
+                    for item in inspections
+                )
+                self._status.setText(
+                    "No recoverable journals match the active project. " + detail
+                )
+                return
+
+            adapter = ApplicationDrawingRegisterAdapter(self._application)
+            commit, compensate = adapter.callbacks()
+            completed = 0
+            rolled_back = 0
+            skipped = 0
+            for item in eligible:
+                if self._current_project_scope() != self._project_scope:
+                    raise RuntimeError("The active project changed during DWG recovery; remaining journals were left untouched.")
+                file_summary = ", ".join(
+                    f"{file.drawing_type.upper()}={file.status}" for file in item.files
+                )
+                prompt = (
+                    f"Export: {item.export_id}\nState: {item.state}\n"
+                    f"Project: {item.project_id}\nFiles: {file_summary}\n\n"
+                    "Yes: complete publication and idempotently reconcile the Drawing Register.\n"
+                    "No: roll back only journal-matching artifacts and compensate an attempted register commit.\n"
+                    "Cancel: stop without changing this or any remaining journal."
+                )
+                answer = QMessageBox.question(
+                    self, "Reconcile DWG Export", prompt,
+                    QMessageBox.StandardButton.Yes
+                    | QMessageBox.StandardButton.No
+                    | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
+                )
+                if answer == QMessageBox.StandardButton.Cancel:
+                    skipped += 1
+                    break
+                action = "complete" if answer == QMessageBox.StandardButton.Yes else "rollback"
+                DWGExportWorkflow.recover_journal(
+                    item.journal_path,
+                    action=action,
+                    on_published=commit,
+                    on_publish_rollback=compensate,
+                )
+                if action == "complete":
+                    completed += 1
+                else:
+                    rolled_back += 1
+            self._status.setText(
+                f"DWG recovery finished: {completed} completed, {rolled_back} rolled back, "
+                f"{skipped} left untouched; {len(blocked)} same-project journal(s) require manual reconciliation; "
+                f"{len(mismatched)} other-project journal(s) were not opened."
+            )
+            self.refresh()
+        except Exception as exc:
+            self._report_action_error("DWG recovery stopped; journal evidence was retained", exc)
 
     def open_selected_source(self) -> None:
         record_id = self._selected_record_id()
@@ -279,7 +440,7 @@ class DrawingManagerDialog(QDialog):
             )
             self._status.setText(f"Opened source SLD document: {entry.source_document_id}")
         except Exception as exc:
-            self._status.setText(f"Could not open source document: {exc}")
+            self._report_action_error("Could not open source document", exc)
 
     def remove_selected(self) -> None:
         record_id = self._selected_record_id()
@@ -315,7 +476,7 @@ class DrawingManagerDialog(QDialog):
             )
             self.refresh()
         except Exception as exc:
-            self._status.setText(f"Could not remove drawing record: {exc}")
+            self._report_action_error("Could not remove drawing record", exc)
 
 
 __all__ = ["DrawingManagerDialog"]

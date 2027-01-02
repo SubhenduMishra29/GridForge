@@ -23,17 +23,25 @@ class LibraryEditor(QWidget):
         header.set_widget(QLabel("Engineering Libraries", header))
         explorer = EditorRegionFrame("Library Explorer", parent=self)
         self._navigation = QListWidget(explorer)
+        self._navigation.setObjectName("LibraryWorkspaceNavigation")
+        self._navigation.setAccessibleName("Engineering library navigation")
+        self._navigation.setAccessibleDescription(
+            "Choose Equipment Library, Model Library, Simulation Providers or Project Equipment. "
+            "The selected destination is shown in the main Library workspace."
+        )
+        self._navigation.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._navigation.addItem("Equipment Library")
         self._navigation.addItem("Model Library")
         self._navigation.addItem("Simulation Providers")
         self._navigation.addItem("Project Equipment")
+        self._navigation.addItem("Drawing Register")
         self._navigation.setCurrentRow(0)
         explorer.set_widget(self._navigation)
         canvas = EditorRegionFrame("Library Canvas", parent=self)
         canvas.set_widget(surface)
         diagnostics = EditorRegionFrame("Library Diagnostics", parent=self)
         diagnostics.set_widget(QLabel(
-            "Application event and validation projections are shared with the other workspaces.",
+            "Application events and validation are available in the shared MainWindow Messages pane.",
             diagnostics,
         ))
         status = EditorRegionFrame("Library Status", parent=self)
@@ -58,7 +66,15 @@ class LibraryEditor(QWidget):
         activate_tab = getattr(surface, "activate_tab", None)
         if not callable(activate_tab):
             raise TypeError("Libraries surface must provide activate_tab().")
-        destinations = ("equipment", "models", "providers", "project")
+        set_navigation_bar_visible = getattr(surface, "set_navigation_bar_visible", None)
+        if not callable(set_navigation_bar_visible):
+            raise TypeError(
+                "Libraries surface must support one canonical navigation bar."
+            )
+        # LibraryEditor owns the visible Explorer navigation. The embedded
+        # QTabWidget remains the page stack, but its duplicate tab bar is hidden.
+        set_navigation_bar_visible(False)
+        destinations = ("equipment", "models", "providers", "project", "drawing_register")
         self._navigation.currentRowChanged.connect(
             lambda index: activate_tab(destinations[index])
             if 0 <= index < len(destinations) else None
@@ -88,12 +104,14 @@ class LibraryEditor(QWidget):
         return {key: not value.isHidden() for key, value in self._region_widgets.items()}
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
+        """Capture visible splitter geometry without replacing hidden-pane history."""
         return {
             key: tuple(int(value) for value in splitter.sizes())
             for key, splitter in self._region_splitters.items()
-            if splitter.count() >= 2 and sum(splitter.sizes()) > 0
+            if splitter.count() >= 2
+            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
+            and sum(int(value) for value in splitter.sizes()) > 0
         }
-
     def apply_editor_definition(self, definition: object) -> None:
         preferred: dict[str, int] = {}
         for region in getattr(definition, "regions", ()) or ():

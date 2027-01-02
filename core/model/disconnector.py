@@ -145,6 +145,7 @@ class Disconnector(ElectricalObject):
         rated_current_a: float | None = None,
         operating_time: float | None = None,
         phase_domain_conductor_roles: tuple[str, ...] | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Disconnector.
@@ -191,6 +192,7 @@ class Disconnector(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

@@ -79,6 +79,9 @@ def deserialize_network(data: dict[str, Any], *, registry: ModelTypeRegistry | N
         if dto.id.strip() == "": raise NetworkSerializationError("Persisted model ID cannot be empty.")
         model = object.__new__(model_type)
         restore_state(model, dto.state)
+        # Restore durable equipment incarnation explicitly before validation
+        # and Network registration. Missing historical DTO fields map to None.
+        object.__setattr__(model, "_equipment_incarnation_id", dto.equipment_incarnation_id)
         if getattr(model, "id", None) != dto.id:
             object.__setattr__(model, "_id", dto.id)
         for terminal_data in dto.terminals:

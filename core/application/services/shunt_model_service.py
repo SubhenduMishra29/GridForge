@@ -29,11 +29,11 @@ class ShuntModelService(ModelServiceSupport):
     @property
     def network(self) -> Network: return self._network
 
-    def create_shunt(self, *, shunt_id: str, name: str = "", endpoint: Bus | Terminal | None = None, g_pu: float = 0.0, b_pu: float = 0.0, in_service: bool = True, transaction: Transaction) -> ApplicationResult[Shunt]:
+    def create_shunt(self, *, shunt_id: str, name: str = "", endpoint: Bus | Terminal | None = None, g_pu: float = 0.0, b_pu: float = 0.0, in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Shunt]:
         self._require_transaction(transaction); self._require_id(shunt_id, "shunt_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("shunt", shunt_id, "Shunt")
-        shunt = Shunt(id=shunt_id, name=name, endpoint=endpoint, g_pu=g_pu, b_pu=b_pu, in_service=in_service)
+        shunt = Shunt(id=shunt_id, equipment_incarnation_id=equipment_incarnation_id, name=name, endpoint=endpoint, g_pu=g_pu, b_pu=b_pu, in_service=in_service)
         self._network.add_shunt(shunt); transaction.record_undo(lambda shunt=shunt: self._network.remove_shunt(shunt)); return self._success(shunt, "shunt", shunt_id, f"Shunt created: {shunt_id}")
 
     def update_shunt(self, *, shunt_id: str, name: str | None = None, g_pu: float | None = None, b_pu: float | None = None, in_service: bool | None = None, transaction: Transaction) -> ApplicationResult[Shunt]:
@@ -68,11 +68,11 @@ class ShuntModelService(ModelServiceSupport):
     def delete_shunt(self, *, shunt_id: str, transaction: Transaction) -> ApplicationResult[Shunt]:
         self._require_transaction(transaction); self._require_id(shunt_id, "shunt_id"); shunt = self._get_required("shunt", shunt_id, "Shunt"); self._require_type(shunt, Shunt, shunt_id, "Shunt"); self._network.remove_shunt(shunt); transaction.record_undo(lambda shunt=shunt: self._network.add_shunt(shunt)); return self._success(shunt, "shunt", shunt_id, f"Shunt deleted: {shunt_id}")
 
-    def create_capacitor(self, *, capacitor_id: str, name: str = "", endpoint: Bus | Terminal | None = None, reactive_power_injection_mvar: float = 0.0, in_service: bool = True, transaction: Transaction) -> ApplicationResult[Capacitor]:
+    def create_capacitor(self, *, capacitor_id: str, name: str = "", endpoint: Bus | Terminal | None = None, reactive_power_injection_mvar: float = 0.0, in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Capacitor]:
         self._require_transaction(transaction); self._require_id(capacitor_id, "capacitor_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("capacitor", capacitor_id, "Capacitor")
-        capacitor = Capacitor(id=capacitor_id, name=name, bus=endpoint, reactive_power_injection_mvar=reactive_power_injection_mvar, in_service=in_service)
+        capacitor = Capacitor(id=capacitor_id, equipment_incarnation_id=equipment_incarnation_id, name=name, bus=endpoint, reactive_power_injection_mvar=reactive_power_injection_mvar, in_service=in_service)
         self._network.add_capacitor(capacitor); transaction.record_undo(lambda capacitor=capacitor: self._network.remove_capacitor(capacitor)); return self._success(capacitor, "capacitor", capacitor_id, f"Capacitor created: {capacitor_id}")
 
     def update_capacitor(self, *, capacitor_id: str, name: str | None = None, endpoint: Bus | Terminal | None = None, reactive_power_injection_mvar: float | None = None, in_service: bool | None = None, transaction: Transaction) -> ApplicationResult[Capacitor]:

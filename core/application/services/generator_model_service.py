@@ -30,10 +30,10 @@ class GeneratorModelService(ModelServiceSupport):
     def network(self) -> Network:
         return self._network
 
-    def create_generator(self, *, generator_id: str, endpoint: Bus | Terminal | None = None, p: float = 0.0, q: float = 0.0, V_setpoint: float = 1.0, q_limits: tuple[float, float] = (-float("inf"), float("inf")), name: str = "", in_service: bool = True, transaction: Transaction) -> ApplicationResult[Generator]:
+    def create_generator(self, *, generator_id: str, endpoint: Bus | Terminal | None = None, p: float = 0.0, q: float = 0.0, V_setpoint: float = 1.0, q_limits: tuple[float, float] = (-float("inf"), float("inf")), name: str = "", in_service: bool = True, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Generator]:
         self._require_transaction(transaction); self._require_id(generator_id, "generator_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
-        self._ensure_not_exists("generator", generator_id, "Generator"); generator = Generator(id=generator_id, endpoint=endpoint, p=p, q=q, V_setpoint=V_setpoint, q_limits=q_limits, name=name, in_service=in_service); self._network.add_generator(generator); transaction.record_undo(lambda generator=generator: self._network.remove_generator(generator)); return self._success(generator, "generator", generator_id, f"Generator created: {generator_id}")
+        self._ensure_not_exists("generator", generator_id, "Generator"); generator = Generator(id=generator_id, equipment_incarnation_id=equipment_incarnation_id, endpoint=endpoint, p=p, q=q, V_setpoint=V_setpoint, q_limits=q_limits, name=name, in_service=in_service); self._network.add_generator(generator); transaction.record_undo(lambda generator=generator: self._network.remove_generator(generator)); return self._success(generator, "generator", generator_id, f"Generator created: {generator_id}")
 
     def update_generator(
         self,

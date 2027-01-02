@@ -170,13 +170,29 @@ class GridScene(QGraphicsScene):
         major_pixel_spacing = grid.major_spacing * scale
 
         if grid.minor_visible and minor_pixel_spacing >= self.MIN_MINOR_GRID_PIXEL_SPACING:
+            # A full minor-line lattice competes visually with conductors,
+            # terminals and equipment at normal drawing scales. Use a quiet
+            # point grid instead; the major grid remains the alignment
+            # reference. SnapSystem still uses the unchanged full-resolution
+            # GridSystem coordinates.
+            spacing = float(grid.minor_spacing)
+            start_x = math.ceil(float(rect.left()) / spacing)
+            end_x = math.floor(float(rect.right()) / spacing)
+            start_y = math.ceil(float(rect.top()) / spacing)
+            end_y = math.floor(float(rect.bottom()) / spacing)
+            points = [
+                QPointF(x_index * spacing, y_index * spacing)
+                for y_index in range(start_y, end_y + 1)
+                for x_index in range(start_x, end_x + 1)
+            ]
             minor_pen = QPen(token_color("canvas_grid_minor"))
             setter = getattr(minor_pen, "setWidthF", None)
             if callable(setter):
-                setter(0.7)
+                setter(0.9 / scale)
             painter.setPen(minor_pen)
-            for x1, y1, x2, y2 in grid.get_lines(rect, major=False):
-                painter.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+            draw_points = getattr(painter, "drawPoints", None)
+            if callable(draw_points) and points:
+                draw_points(points)
 
         if grid.major_visible and major_pixel_spacing >= self.MIN_MAJOR_GRID_PIXEL_SPACING:
             major_pen = QPen(token_color("canvas_grid_major"))

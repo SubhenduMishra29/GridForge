@@ -36,6 +36,7 @@ class BusModelService(ModelServiceSupport):
         angle_deg: float = 0.0,
         frequency_hz: float = 50.0,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
         transaction: Transaction,
     ) -> ApplicationResult[Bus]:
         self._require_transaction(transaction)
@@ -43,7 +44,7 @@ class BusModelService(ModelServiceSupport):
         self._ensure_not_exists("bus", bus_id, "Bus")
 
         bus = Bus(
-            id=bus_id,
+            id=bus_id, equipment_incarnation_id=equipment_incarnation_id,
             name="" if name is None else name,
             nominal_voltage_kv=nominal_voltage_kv,
             voltage_pu=voltage_pu,

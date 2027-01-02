@@ -919,3 +919,11 @@ QWidget#SLDContextualToolStrip QToolButton {
 QWidget#SLDContextualToolStrip QToolButton:hover {
     background: {{hover_background}};
 }
+
+/* SLD header groups distinguish canvas controls from workspace navigation. */
+QLabel#SLDHeaderGroupLabel {
+    color: {{text_secondary}};
+    font-size: {{font_size_caption_pt}}pt;
+    font-weight: 600;
+    padding: 0 {{space_xs_px}}px;
+}

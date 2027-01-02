@@ -19,6 +19,9 @@ class StudyEditor(QWidget):
 
     def __init__(self, *, surface: QWidget | None = None, explorer: QWidget | None = None, tool_shelf: QWidget | None = None, inspector: QWidget | None = None, tool_settings: QWidget | None = None, diagnostics: QWidget | None = None, status: QWidget | None = None, overlay: QWidget | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._surface = surface
+        self._disposed = False
+        self._dispose_pending_region_widgets: tuple[QWidget, ...] | None = None
         header = EditorRegionFrame("Study Header", parent=self); header.set_widget(QLabel("Study Editor", header))
         canvas = EditorRegionFrame("Study Canvas", parent=self); canvas.set_widget(surface or QLabel("Study / Simulation results", self))
         shelf = EditorRegionFrame("Tool Shelf", parent=self)
@@ -90,8 +93,97 @@ class StudyEditor(QWidget):
         self._tool_settings = tool_settings_widget
         self._editor_context = None
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self._workspace_preference_callbacks: list[tuple[object, object]] = []
         for splitter in self._region_splitters.values():
-            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
+            callback = self._on_workspace_splitter_moved
+            splitter.splitterMoved.connect(callback)
+            self._workspace_preference_callbacks.append((splitter.splitterMoved, callback))
+        self._workbench_mode = "edit"
+        self.set_workbench_mode("edit")
+
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def _on_workspace_splitter_moved(self, *_args: object) -> None:
+        if not self._disposed:
+            self.workspace_preferences_changed.emit()
+
+    def _disconnect_workspace_preference_callbacks(self) -> None:
+        remaining: list[tuple[object, object]] = []
+        failures: list[BaseException] = []
+        for signal, callback in reversed(self._workspace_preference_callbacks):
+            try:
+                signal.disconnect(callback)
+            except (RuntimeError, TypeError):
+                # Qt may already have removed the exact connection during QObject teardown.
+                pass
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((signal, callback))
+        self._workspace_preference_callbacks = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Editor workspace-preference callback teardown remains incomplete.",
+                failures,
+            )
+
+    def dispose_editor(self) -> None:
+        """Release region-owned widgets and the Study surface with retryable teardown."""
+        if self._disposed:
+            return
+        self._disconnect_workspace_preference_callbacks()
+        if self._dispose_pending_region_widgets is None:
+            seen: set[int] = set()
+            owned: list[QWidget] = []
+            for region in self._region_widgets.values():
+                widget = getattr(region, "contained_widget", None) if region is not None else None
+                if not isinstance(widget, QWidget) or widget is self._surface or id(widget) in seen:
+                    continue
+                seen.add(id(widget))
+                if callable(getattr(widget, "dispose", None)):
+                    owned.append(widget)
+            self._dispose_pending_region_widgets = tuple(owned)
+
+        remaining: list[QWidget] = []
+        failures: list[BaseException] = []
+        for widget in self._dispose_pending_region_widgets:
+            dispose_widget = getattr(widget, "dispose", None)
+            if not callable(dispose_widget):
+                continue
+            try:
+                dispose_widget()
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append(widget)
+        self._dispose_pending_region_widgets = tuple(remaining)
+        if failures:
+            raise BaseExceptionGroup(
+                "Study editor region widget disposal incomplete; failed owners remain retryable.",
+                failures,
+            )
+
+        dispose = getattr(self._surface, "dispose", None)
+        if callable(dispose):
+            dispose()
+        self._disposed = True
+
+    def set_workbench_mode(self, mode: str) -> None:
+        """Expose Study authoring tools only while the Application is in Study Mode."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("mode must be 'edit' or 'study'.")
+        self._workbench_mode = normalized
+        study_enabled = normalized == "study"
+        self._tool_shelf.setEnabled(study_enabled)
+        self._tool_settings.setEnabled(study_enabled)
+        for frame in self._region_widgets.values():
+            if frame is None:
+                continue
+            contained = getattr(frame, "contained_widget", None)
+            setter = getattr(contained, "set_workbench_mode", None)
+            if callable(setter):
+                setter(normalized)
 
 
     def workspace_region_visibility(self) -> dict[str, bool]:
@@ -107,13 +199,15 @@ class StudyEditor(QWidget):
         }
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
-        """Capture actual child dimensions for each stable editor splitter."""
+        """Capture visible splitter geometry without replacing hidden-pane history."""
         return {
             splitter_id: tuple(int(value) for value in splitter.sizes())
             for splitter_id, splitter in self._region_splitters.items()
-            if splitter is not None and splitter.count() >= 2 and sum(int(value) for value in splitter.sizes()) > 0
+            if splitter is not None
+            and splitter.count() >= 2
+            and all(not splitter.widget(index).isHidden() for index in range(splitter.count()))
+            and sum(int(value) for value in splitter.sizes()) > 0
         }
-
     def reset_workspace_preferences(self, definition: object) -> None:
         """Discard user overrides so canonical workspace defaults are restored."""
         if hasattr(self, "_region_user_overrides"):

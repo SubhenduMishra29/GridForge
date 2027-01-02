@@ -462,7 +462,13 @@ class SLDConnectionItem(QGraphicsPathItem):
             event.ignore()
             return
         menu = QMenu()
+        menu.setTitle("SLD route editing")
+        menu.setAccessibleName("SLD connection route editing menu")
+        menu.setAccessibleDescription("Edit engineer-owned route geometry. Add or remove bends, or restore the supported automatic route. These edits remain within the owning connection workflow.")
+        menu.setFocusPolicy(Qt.StrongFocus)
         add_bend_action = menu.addAction("Add bend here")
+        add_bend_action.setToolTip("Insert an engineer-owned bend at the selected route location.")
+        add_bend_action.setStatusTip(add_bend_action.toolTip())
         remove_bend_action = None
         nearest_index = None
         if self._route_ownership == "engineer" and self._route_points:
@@ -476,6 +482,8 @@ class SLDConnectionItem(QGraphicsPathItem):
                 remove_bend_action = menu.addAction(
                     f"Remove bend {nearest_index + 1}"
                 )
+                remove_bend_action.setToolTip("Remove this engineer-owned route bend; the remaining route geometry is preserved.")
+                remove_bend_action.setStatusTip(remove_bend_action.toolTip())
         reset_action = None
         if (
             self._projection_source == "instrumentation_wiring"
@@ -483,6 +491,8 @@ class SLDConnectionItem(QGraphicsPathItem):
             and self._route_ownership == "engineer"
         ):
             reset_action = menu.addAction("Reset to automatic route")
+            reset_action.setToolTip("Remove engineer-owned bends and return this instrumentation segment to its automatic route.")
+            reset_action.setStatusTip(reset_action.toolTip())
         selected = menu.exec(event.screenPos())
         if selected is add_bend_action:
             position = event.scenePos()

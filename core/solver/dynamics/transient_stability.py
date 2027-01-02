@@ -15,8 +15,9 @@ from typing import Callable, Mapping
 import numpy as np
 
 from .dae_solver import AlgebraicNetworkSolution, DAESolution, DAESolver
-from .events import EventExecution, EventManager
+from .events import EventExecution, EventManager, EventSnapshotAcquisitionError, SimulationEvent
 from core.model.conductor import ConductorRole, ConductorThermalModel
+from core.model.distributed_conductor_thermal import DistributedConductorThermalModel
 
 
 def _freeze_provenance_value(value: object) -> object:
@@ -224,7 +225,17 @@ class TransientDiscontinuity:
         ids = tuple(str(value) for value in self.event_ids)
         if ids != tuple(item.event_id for item in executions):
             raise ValueError("Discontinuity event IDs must match ordered event executions.")
-        if self.post_status not in {"succeeded", "dispatch_failed", "post_evaluation_failed"}:
+        if self.post_status not in {
+            "succeeded",
+            "dispatch_failed",
+            "dispatch_failed_partial_commit",
+            "dispatch_failed_rolled_back",
+            "dispatch_failed_rollback_failed",
+            "post_evaluation_failed",
+            "post_evaluation_failed_partial_commit",
+            "post_evaluation_failed_rolled_back",
+            "post_evaluation_rollback_failed",
+        }:
             raise ValueError("Unsupported discontinuity post-state status.")
         pre_state = np.asarray(self.pre_state, dtype=float).copy()
         if pre_state.ndim != 1 or not np.all(np.isfinite(pre_state)):
@@ -725,6 +736,27 @@ class TransientStabilitySolver:
         self._last_step_discontinuity: TransientDiscontinuity | None = None
         self._last_due_discontinuity: TransientDiscontinuity | None = None
         self._last_due_post_solution: DAESolution | None = None
+        self._last_due_event_executions: tuple[EventExecution, ...] = ()
+        self._last_due_pre_solution: DAESolution | None = None
+        self._last_step_event_executions: tuple[EventExecution, ...] = ()
+        self._last_step_runtime_state_provenance: Mapping[str, object] = (
+            self._uncaptured_event_runtime_state_provenance()
+        )
+
+    @staticmethod
+    def _uncaptured_event_runtime_state_provenance() -> Mapping[str, object]:
+        """Return the versioned schema when no failure-boundary capture was required."""
+        return MappingProxyType({
+            "event_runtime_state_schema_version": 1,
+            "final_detached_network_revision": None,
+            "final_switch_states": MappingProxyType({}),
+            "switch_availability_states": MappingProxyType({}),
+            "final_event_runtime_state_status": "NOT_CAPTURED",
+            "event_runtime_state_capture_status": "NOT_ATTEMPTED",
+            "event_runtime_state_unavailable_reason": (
+                "No incremental-step failure boundary has required runtime-state capture."
+            ),
+        })
 
     @property
     def initialized(self) -> bool:
@@ -738,19 +770,38 @@ class TransientStabilitySolver:
     def last_step_discontinuity(self) -> TransientDiscontinuity | None:
         return self._last_step_discontinuity
 
+    @property
+    def last_step_event_executions(self) -> tuple[EventExecution, ...]:
+        """Return event execution evidence from the most recent incremental step."""
+        return self._last_step_event_executions
+
+    @property
+    def last_step_runtime_state_provenance(self) -> Mapping[str, object]:
+        """Return detached event-owner state observed when the latest step failed."""
+        return self._last_step_runtime_state_provenance
+
     def initialize(self, state: np.ndarray, *, time: float | None = None) -> np.ndarray:
         """Initialize from one detached dynamic state vector."""
         candidate = self.dae_solver.machine_system.validate_global_state(np.asarray(state, dtype=float)).copy()
-        self._time = self.start_time if time is None else float(time)
-        if not math.isfinite(self._time):
+        candidate_time = self.start_time if time is None else float(time)
+        if not math.isfinite(candidate_time):
             raise ValueError("initial time must be finite.")
-        if self._time < self.start_time or self._time > self.end_time:
+        if candidate_time < self.start_time or candidate_time > self.end_time:
             raise ValueError("initial time must lie within [start_time, end_time].")
-        self.dae_solver.evaluate(candidate, self._time)
+        # Evaluate and validate all derived coupling data before publishing the
+        # new coordinator boundary. A failed re-initialization must leave the
+        # previously accepted state/time pair untouched.
+        initial_solution = self.dae_solver.evaluate(candidate, candidate_time)
+        self._refresh_component_coupling_seed(initial_solution)
         self._state = candidate
+        self._time = float(candidate_time)
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
+        self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
         return candidate.copy()
 
     def run(
@@ -761,6 +812,16 @@ class TransientStabilitySolver:
     ) -> TransientStabilityResult:
         if self._state is None:
             raise TransientStabilityError("Transient-stability solver must be initialized before run().")
+
+        # A batch run owns its result evidence; do not leave incremental-step
+        # evidence from an earlier operation visible as the latest step.
+        self._last_step_discontinuity = None
+        self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
+        self._last_due_discontinuity = None
+        self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
 
         times: list[float] = []
         states: list[np.ndarray] = []
@@ -778,9 +839,12 @@ class TransientStabilitySolver:
             failing_time: float | None = None,
         ) -> TransientStabilityError:
             diagnostic = str(cause) if cause is not None else str(message)
+            failure_provenance = dict(self.provenance)
+            failure_provenance.update(self._safe_event_runtime_state_provenance(tuple(discontinuities)))
             partial = self._build_result(
                 times, states, voltages, powers, algebraic_quality,
                 executions, discontinuities,
+                provenance=failure_provenance,
                 execution_status="failed",
                 termination={
                     "status": "failed",
@@ -800,7 +864,8 @@ class TransientStabilitySolver:
                 cause_type=type(cause).__name__ if cause is not None else None,
             )
 
-        if not (should_cancel is not None and should_cancel()):
+        cancelled_at_entry = should_cancel is not None and should_cancel()
+        if not cancelled_at_entry:
             try:
                 due_executions = self._process_due_events()
             except TransientStabilityError as exc:
@@ -809,14 +874,32 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
-                raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
+                else:
+                    executions.extend(self._last_due_event_executions)
+                    accepted = self._last_due_pre_solution
+                    if accepted is not None:
+                        self._record_boundary_solution(accepted, times, states, voltages, powers, algebraic_quality)
+                raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
                 discontinuities.append(self._last_due_discontinuity)
             if record_initial or self._last_due_post_solution is not None:
                 initial = self._last_due_post_solution or self.dae_solver.evaluate(self._state, self._time)
                 self._record_boundary_solution(initial, times, states, voltages, powers, algebraic_quality)
+        elif record_initial:
+            # Cancellation before dispatch must still return the last accepted
+            # initial operating point; pending current-time events remain pending.
+            try:
+                initial = self.dae_solver.evaluate(self._state, self._time)
+                self._refresh_component_coupling_seed(initial)
+                self._record_boundary_solution(initial, times, states, voltages, powers, algebraic_quality)
+            except Exception as exc:
+                raise failure(
+                    "Unable to preserve the accepted initial boundary after cancellation.",
+                    stage="cancelled_initial_boundary_evaluation",
+                    cause=exc,
+                    failing_time=self._time,
+                ) from exc
 
         while self._time < self.end_time - self.event_manager.tolerance:
             if should_cancel is not None and should_cancel():
@@ -832,8 +915,12 @@ class TransientStabilitySolver:
                     discontinuities.append(boundary)
                     executions.extend(boundary.event_executions)
                     self._append_discontinuity_pre_sample(boundary, times, states, voltages, powers, algebraic_quality)
-                    raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
-                raise failure(str(exc), stage="event_dispatch", cause=exc, failing_time=self._time) from exc
+                else:
+                    executions.extend(self._last_due_event_executions)
+                    accepted = self._last_due_pre_solution
+                    if accepted is not None:
+                        self._record_boundary_solution(accepted, times, states, voltages, powers, algebraic_quality)
+                raise failure(str(exc), stage=exc.failing_stage, cause=exc, failing_time=self._time) from exc
             executions.extend(due_executions)
             if self._last_due_discontinuity is not None:
                 discontinuities.append(self._last_due_discontinuity)
@@ -875,27 +962,67 @@ class TransientStabilitySolver:
 
             if event_boundary and next_event_time is not None and abs(self._time - next_event_time) <= self.event_manager.tolerance:
                 pre_event_solution = solution
+                due_events = tuple(
+                    event for event in self.event_manager.pending_events
+                    if event.time > previous_time - self.event_manager.tolerance
+                    and event.time <= self._time + self.event_manager.tolerance
+                )
+                event_transaction = self._capture_event_transaction(due_events)
                 history_start = len(self.event_manager.history)
                 try:
                     event_batch = self.event_manager.process_interval(previous_time, self._time)
                 except Exception as exc:
-                    attempted = self.event_manager.history[history_start:]
+                    # Capture dispatch evidence before attempting seed recovery:
+                    # recovery itself may fail, but must not erase the event history.
+                    attempted = tuple(self.event_manager.history[history_start:])
                     executions.extend(attempted)
-                    if attempted:
-                        discontinuities.append(self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed"))
+                    dispatch_status = self._dispatch_failure_status(attempted)
+                    dispatch_discontinuity = (
+                        self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
+                        if attempted and any(item.status != "not_attempted" for item in attempted)
+                        else None
+                    )
+                    try:
+                        self._refresh_component_coupling_seed(pre_event_solution)
+                    except Exception as seed_error:
+                        if dispatch_discontinuity is not None:
+                            discontinuities.append(dispatch_discontinuity)
+                        if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
+                            self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
+                        raise failure(
+                            f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                            stage="event_dispatch_seed_restore",
+                            cause=seed_error,
+                            failing_time=self._time,
+                        ) from seed_error
+                    if dispatch_discontinuity is not None:
+                        discontinuities.append(dispatch_discontinuity)
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
+                    dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                     raise failure(
                         f"Event dispatch failed at t={self._time:.12g} s; partial trajectory retained.",
-                        stage="event_action", cause=exc, failing_time=self._time,
+                        stage=dispatch_stage, cause=exc, failing_time=self._time,
                     ) from exc
                 try:
+                    self._refresh_component_coupling_seed(pre_event_solution)
                     solution = self.dae_solver.evaluate(self._state, self._time)
+                    self._refresh_component_coupling_seed(solution)
                 except Exception as exc:
                     annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
+                    annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
                     executions.extend(annotated)
                     if event_batch:
-                        discontinuities.append(self._make_discontinuity(pre_event_solution, annotated, None, post_status="post_evaluation_failed"))
+                        rollback_status = (
+                            "post_evaluation_failed_rolled_back"
+                            if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                            else (
+                                "post_evaluation_rollback_failed"
+                                if event_transaction is not None
+                                else "post_evaluation_failed_partial_commit"
+                            )
+                        )
+                        discontinuities.append(self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status))
                     if not times or not math.isclose(times[-1], pre_event_solution.time, rel_tol=0.0, abs_tol=1e-12):
                         self._record(pre_event_solution, times, states, voltages, powers, algebraic_quality)
                     raise failure(
@@ -910,9 +1037,12 @@ class TransientStabilitySolver:
             self._record(solution, times, states, voltages, powers, algebraic_quality)
 
         cancelled = (
-            should_cancel is not None
-            and should_cancel()
-            and self._time < self.end_time - self.event_manager.tolerance
+            cancelled_at_entry
+            or (
+                should_cancel is not None
+                and should_cancel()
+                and self._time < self.end_time - self.event_manager.tolerance
+            )
         )
         if not cancelled and self._time < self.end_time - self.event_manager.tolerance:
             raise failure(
@@ -921,12 +1051,10 @@ class TransientStabilitySolver:
             )
 
         result_provenance = dict(self.provenance)
-        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
-        runtime_event_state = getattr(runtime_owner, "event_state", None)
-        if runtime_event_state is not None:
-            result_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
-            result_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
-            result_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
+        result_provenance.update(self._safe_event_runtime_state_provenance(
+            tuple(discontinuities),
+            observation_status="OBSERVED_AT_COMPLETION",
+        ))
 
         return self._build_result(
             times, states, voltages, powers, algebraic_quality, executions, discontinuities,
@@ -955,6 +1083,8 @@ class TransientStabilitySolver:
         if not math.isfinite(requested_dt) or requested_dt <= 0.0:
             raise ValueError("dt must be a finite number greater than zero.")
         self._last_step_discontinuity = None
+        self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
         if self._time >= self.end_time - self.event_manager.tolerance:
             raise TransientStabilityError("Simulation has reached end_time.")
         # Keep incremental stepping consistent with run(): dispatch events
@@ -963,8 +1093,11 @@ class TransientStabilitySolver:
             self._process_due_events()
         except TransientStabilityError:
             self._last_step_discontinuity = self._last_due_discontinuity
+            self._last_step_event_executions = self._last_due_event_executions
+            self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
             raise
         self._last_step_discontinuity = self._last_due_discontinuity
+        self._last_step_event_executions = self._last_due_event_executions
         previous_time = self._time
         step_end = min(previous_time + requested_dt, self.end_time)
         next_event_time = self.event_manager.next_event_time(previous_time)
@@ -974,31 +1107,96 @@ class TransientStabilitySolver:
         if step_dt <= self.event_manager.tolerance:
             raise TransientStabilityError("Simulation failed to advance toward the next event or end time.")
         solution = self.dae_solver.step(self._state, previous_time, step_dt)
+        if not math.isfinite(float(solution.time)):
+            raise TransientStabilityError("Integrator returned a non-finite simulation time; the last accepted boundary was preserved.")
+        if solution.time <= previous_time:
+            raise TransientStabilityError("Simulation time failed to advance; the last accepted boundary was preserved.")
+        if solution.time > step_end + self.event_manager.tolerance:
+            raise TransientStabilityError("Integrator advanced beyond the requested event or end-time boundary; the last accepted boundary was preserved.")
         self._state = solution.state.copy()
         self._time = float(solution.time)
         if next_event_time is not None and abs(self._time - next_event_time) <= self.event_manager.tolerance:
             pre_event_solution = solution
+            due_events = tuple(
+                event for event in self.event_manager.pending_events
+                if event.time > previous_time - self.event_manager.tolerance
+                and event.time <= self._time + self.event_manager.tolerance
+            )
+            event_transaction = self._capture_event_transaction(due_events)
             history_start = len(self.event_manager.history)
             try:
                 event_batch = self.event_manager.process_interval(previous_time, self._time)
             except Exception as exc:
-                attempted = self.event_manager.history[history_start:]
-                if attempted:
-                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, attempted, None, post_status="dispatch_failed")
+                # Preserve the dispatch record before seed recovery, which can
+                # fail independently of the event transaction.
+                attempted = tuple(self.event_manager.history[history_start:])
+                self._last_step_event_executions = self._last_step_event_executions + attempted
+                dispatch_status = self._dispatch_failure_status(attempted)
+                dispatch_discontinuity = (
+                    self._make_discontinuity(pre_event_solution, attempted, None, post_status=dispatch_status)
+                    if attempted and any(item.status != "not_attempted" for item in attempted)
+                    else None
+                )
+                if dispatch_discontinuity is not None:
+                    self._last_step_discontinuity = dispatch_discontinuity
+                self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if dispatch_discontinuity is None else (dispatch_discontinuity,))
+                try:
+                    self._refresh_component_coupling_seed(pre_event_solution)
+                except Exception as seed_error:
+                    raise TransientStabilityError(
+                        f"Event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                        failing_stage="event_dispatch_seed_restore",
+                        cause_type=type(seed_error).__name__,
+                    ) from seed_error
+                dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
                 raise TransientStabilityError(
-                    f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity."
+                    f"Event dispatch failed at t={self._time:.12g} s; inspect last_step_discontinuity.",
+                    failing_stage=dispatch_stage,
+                    cause_type=type(exc).__name__,
                 ) from exc
             try:
+                self._refresh_component_coupling_seed(pre_event_solution)
                 solution = self.dae_solver.evaluate(self._state, self._time)
+                self._refresh_component_coupling_seed(solution)
             except Exception as exc:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=False, failure=exc)
+                annotated = self._rollback_post_event_transaction(event_transaction, pre_event_solution, annotated)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 if event_batch:
-                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status="post_evaluation_failed")
+                    rollback_status = (
+                        "post_evaluation_failed_rolled_back"
+                        if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                        else (
+                            "post_evaluation_rollback_failed"
+                            if event_transaction is not None
+                            else "post_evaluation_failed_partial_commit"
+                        )
+                    )
+                    self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, None, post_status=rollback_status)
+                self._last_step_runtime_state_provenance = self._safe_event_runtime_state_provenance(() if self._last_step_discontinuity is None else (self._last_step_discontinuity,))
                 raise TransientStabilityError(f"Post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
             if event_batch:
                 annotated = self.event_manager.annotate_post_event_re_evaluation(event_batch, succeeded=True)
+                self._last_step_event_executions = self._last_step_event_executions + tuple(annotated)
                 self._last_step_discontinuity = self._make_discontinuity(pre_event_solution, annotated, solution, post_status="succeeded")
         return solution
+
+    @staticmethod
+    def _dispatch_failure_status(executions: tuple[EventExecution, ...]) -> str:
+        """Classify the aggregate outcome when one or more due batches fail."""
+        if any(
+            item.status == "succeeded"
+            and item.transaction_status in {"committed", "not_applicable"}
+            for item in executions
+        ):
+            # Earlier independent batches (or unowned events) may already have
+            # committed before a later atomic batch failed.
+            return "dispatch_failed_partial_commit"
+        if any(item.transaction_status == "rollback_failed" for item in executions):
+            return "dispatch_failed_rollback_failed"
+        if executions and all(item.transaction_status == "rolled_back" for item in executions):
+            return "dispatch_failed_rolled_back"
+        return "dispatch_failed"
 
     def _process_due_events(self) -> tuple[EventExecution, ...]:
         """Dispatch events due at the current time and refresh algebraic state.
@@ -1011,38 +1209,86 @@ class TransientStabilitySolver:
             return ()
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
         due = tuple(event for event in self.event_manager.pending_events if event.time <= self._time + self.event_manager.tolerance)
         if not due:
             return ()
         pre_solution = self.dae_solver.evaluate(self._state, self._time)
+        self._last_due_pre_solution = pre_solution
+        event_transaction = self._capture_event_transaction(due)
         history_start = len(self.event_manager.history)
         try:
             executions = self.event_manager.process(self._time)
         except Exception as exc:
-            attempted = self.event_manager.history[history_start:]
-            if attempted:
-                self._last_due_discontinuity = self._make_discontinuity(pre_solution, attempted, None, post_status="dispatch_failed")
-            raise TransientStabilityError(f"Current-time event dispatch failed at t={self._time:.12g} s.") from exc
+            # Capture immutable dispatch evidence before attempting coupling-seed
+            # recovery: recovery can fail independently of the event transaction.
+            attempted = tuple(self.event_manager.history[history_start:])
+            self._last_due_event_executions = attempted
+            action_attempted = tuple(item for item in attempted if item.status != "not_attempted")
+            dispatch_status = self._dispatch_failure_status(attempted)
+            if action_attempted:
+                self._last_due_discontinuity = self._make_discontinuity(
+                    pre_solution, attempted, None, post_status=dispatch_status
+                )
+            try:
+                self._refresh_component_coupling_seed(pre_solution)
+            except Exception as seed_error:
+                raise TransientStabilityError(
+                    f"Current-time event dispatch failed and the accepted pre-event coupling seed could not be restored at t={self._time:.12g} s.",
+                    failing_stage="event_dispatch_seed_restore",
+                    cause_type=type(seed_error).__name__,
+                ) from seed_error
+            dispatch_stage = "event_snapshot_acquisition" if isinstance(exc, EventSnapshotAcquisitionError) else "event_action"
+            raise TransientStabilityError(
+                f"Current-time event dispatch failed at t={self._time:.12g} s; inspect retained due-event evidence.",
+                failing_stage=dispatch_stage,
+                cause_type=type(exc).__name__,
+            ) from exc
         try:
+            self._refresh_component_coupling_seed(pre_solution)
             post_solution = self.dae_solver.evaluate(self._state, self._time)
+            self._refresh_component_coupling_seed(post_solution)
         except Exception as exc:
             annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=False, failure=exc)
+            annotated = self._rollback_post_event_transaction(event_transaction, pre_solution, annotated)
+            self._last_due_event_executions = tuple(annotated)
             if annotated:
-                self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status="post_evaluation_failed")
+                rollback_status = (
+                    "post_evaluation_failed_rolled_back"
+                    if event_transaction is not None and annotated[-1].transaction_status == "rolled_back"
+                    else (
+                        "post_evaluation_rollback_failed"
+                        if event_transaction is not None
+                        else "post_evaluation_failed_partial_commit"
+                    )
+                )
+                self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, None, post_status=rollback_status)
             raise TransientStabilityError(f"Current-time post-event algebraic re-evaluation failed at t={self._time:.12g} s.") from exc
         annotated = self.event_manager.annotate_post_event_re_evaluation(executions, succeeded=True)
+        self._last_due_event_executions = tuple(annotated)
         if annotated:
             self._last_due_discontinuity = self._make_discontinuity(pre_solution, annotated, post_solution, post_status="succeeded")
             self._last_due_post_solution = post_solution
         return annotated
 
     def reset(self) -> None:
+        """Return the coordinator and its detached runtime to the captured study baseline."""
+        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        runtime_event_state = getattr(runtime_owner, "event_state", None)
+        reset_runtime = getattr(runtime_event_state, "reset_to_initial_state", None)
+        if callable(reset_runtime):
+            reset_runtime()
+        self.event_manager.reset()
         self._state = None
         self._time = self.start_time
         self._last_step_discontinuity = None
         self._last_due_discontinuity = None
         self._last_due_post_solution = None
-        self.event_manager.reset()
+        self._last_due_event_executions = ()
+        self._last_due_pre_solution = None
+        self._last_step_event_executions = ()
+        self._last_step_runtime_state_provenance = self._uncaptured_event_runtime_state_provenance()
 
     def _append_discontinuity_pre_sample(
         self,
@@ -1077,6 +1323,188 @@ class TransientStabilitySolver:
             algebraic_quality[-1] = self._algebraic_quality(solution)
             return
         self._record(solution, times, states, voltages, powers, algebraic_quality)
+
+    @staticmethod
+    def _capture_event_transaction(events: tuple[SimulationEvent, ...]) -> tuple[object, object] | None:
+        """Capture one owner snapshot when every due event shares that owner."""
+        if not events or any(event.transaction_owner is None for event in events):
+            return None
+        owners = {id(event.transaction_owner) for event in events}
+        if len(owners) != 1:
+            return None
+        owner = events[0].transaction_owner
+        snapshotter = getattr(owner, "snapshot_event_state", None)
+        restorer = getattr(owner, "restore_event_state", None)
+        if not callable(snapshotter) or not callable(restorer):
+            raise TransientStabilityError(
+                "Study-owned transient events require a complete snapshot/restore transaction contract."
+            )
+        return owner, snapshotter()
+
+    def _rollback_post_event_transaction(
+        self,
+        transaction: tuple[object, object] | None,
+        pre_event_solution: DAESolution,
+        executions: tuple[EventExecution, ...],
+    ) -> tuple[EventExecution, ...]:
+        """Restore event-owned state and the accepted pre-event coupling seed."""
+        if transaction is None or not executions:
+            return executions
+        owner, snapshot = transaction
+        try:
+            owner.restore_event_state(snapshot)
+            self._refresh_component_coupling_seed(pre_event_solution)
+        except Exception as rollback_error:
+            return self.event_manager.annotate_post_event_transaction_rollback(
+                executions,
+                succeeded=False,
+                failure=rollback_error,
+            )
+        return self.event_manager.annotate_post_event_transaction_rollback(
+            executions,
+            succeeded=True,
+        )
+
+    def _safe_event_runtime_state_provenance(
+        self,
+        discontinuities: tuple[TransientDiscontinuity, ...] = (),
+        *,
+        observation_status: str = "OBSERVED_AT_FAILURE",
+    ) -> Mapping[str, object]:
+        """Prevent diagnostic projection failures from masking solver outcomes."""
+        try:
+            return self._event_runtime_state_provenance(
+                discontinuities,
+                observation_status=observation_status,
+            )
+        except Exception as exc:
+            statuses = {item.post_status for item in discontinuities}
+            if statuses.intersection({
+                "dispatch_failed_partial_commit",
+                "post_evaluation_failed_partial_commit",
+            }):
+                runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+            elif statuses.intersection({
+                "dispatch_failed_rollback_failed",
+                "post_evaluation_rollback_failed",
+            }):
+                runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+            else:
+                runtime_status = "CAPTURE_FAILED"
+            return MappingProxyType({
+                "event_runtime_state_schema_version": 1,
+                "final_detached_network_revision": None,
+                "final_switch_states": MappingProxyType({}),
+                "switch_availability_states": MappingProxyType({}),
+                "final_event_runtime_state_status": runtime_status,
+                "event_runtime_state_capture_status": "FAILED",
+                "event_runtime_state_unavailable_reason": (
+                    "Runtime-state provenance projection failed: " + type(exc).__name__
+                ),
+            })
+
+    def _event_runtime_state_provenance(
+        self,
+        discontinuities: tuple[TransientDiscontinuity, ...] = (),
+        *,
+        observation_status: str = "OBSERVED_AT_FAILURE",
+    ) -> Mapping[str, object]:
+        """Return a detached, failure-safe projection of event-owned runtime state."""
+        statuses = {item.post_status for item in discontinuities}
+        if statuses.intersection({
+            "dispatch_failed_partial_commit",
+            "post_evaluation_failed_partial_commit",
+        }):
+            runtime_status = "PARTIAL_COMMIT_REQUIRES_REINITIALIZATION"
+        elif statuses.intersection({
+            "dispatch_failed_rollback_failed",
+            "post_evaluation_rollback_failed",
+        }):
+            runtime_status = "ROLLBACK_FAILED_REQUIRES_REINITIALIZATION"
+        else:
+            runtime_status = observation_status
+
+        revision = None
+        breaker_states: Mapping[str, bool] = MappingProxyType({})
+        availability_states: Mapping[str, bool] = MappingProxyType({})
+        failures: list[str] = []
+        try:
+            owner = getattr(self.dae_solver.network_solver, "__self__", None)
+        except Exception as exc:
+            owner = None
+            failures.append(f"event owner lookup failed: {type(exc).__name__}: {exc}")
+        if owner is None:
+            capture_status = "UNAVAILABLE" if not failures else "FAILED"
+            reason = "Network solver has no bound event-state owner." if not failures else "; ".join(failures)
+            if runtime_status == observation_status:
+                runtime_status = "OWNER_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+        else:
+            try:
+                event_state = getattr(owner, "event_state", None)
+            except Exception as exc:
+                event_state = None
+                failures.append(f"event-state lookup failed: {type(exc).__name__}: {exc}")
+            if event_state is None:
+                capture_status = "UNAVAILABLE" if not failures else "FAILED"
+                reason = "Bound network owner does not expose detached event state." if not failures else "; ".join(failures)
+                if runtime_status == observation_status:
+                    runtime_status = "EVENT_STATE_UNAVAILABLE" if not failures else "CAPTURE_FAILED"
+            else:
+                def capture_switch_map(raw: object, field_name: str) -> Mapping[str, bool]:
+                    if not isinstance(raw, Mapping):
+                        raise TypeError(f"{field_name} must be a mapping")
+                    converted: dict[str, bool] = {}
+                    for key, value in raw.items():
+                        identity = str(key).strip()
+                        if not identity or not isinstance(value, bool):
+                            raise ValueError(f"{field_name} contains an invalid identity or non-boolean state")
+                        converted[identity] = value
+                    return MappingProxyType(converted)
+
+                try:
+                    snapshotter = getattr(event_state, "snapshot_event_state", None)
+                    if not callable(snapshotter):
+                        raise AttributeError("event state does not provide snapshot_event_state()")
+                    runtime_snapshot = snapshotter()
+                    raw_revision = runtime_snapshot.topology_revision
+                    if raw_revision is not None and (
+                        isinstance(raw_revision, bool)
+                        or not isinstance(raw_revision, int)
+                        or raw_revision < 0
+                    ):
+                        raise ValueError("topology_revision must be null or a non-negative integer")
+                    revision = raw_revision
+                    breaker_states = capture_switch_map(
+                        runtime_snapshot.breaker_states,
+                        "breaker_states",
+                    )
+                except Exception as exc:
+                    failures.append(f"coherent event-state snapshot unavailable: {type(exc).__name__}: {exc}")
+                try:
+                    snapshot = event_state.snapshot
+                    availability_states = capture_switch_map(
+                        snapshot.switch_available_states,
+                        "switch_available_states",
+                    )
+                except Exception as exc:
+                    failures.append(f"switch availability unavailable: {type(exc).__name__}: {exc}")
+                capture_status = "CAPTURED" if not failures else "PARTIAL"
+                reason = None if not failures else "; ".join(failures)
+        return MappingProxyType({
+            "event_runtime_state_schema_version": 1,
+            "final_detached_network_revision": revision,
+            "final_switch_states": breaker_states,
+            "switch_availability_states": availability_states,
+            "final_event_runtime_state_status": runtime_status,
+            "event_runtime_state_capture_status": capture_status,
+            "event_runtime_state_unavailable_reason": reason,
+        })
+
+    def _refresh_component_coupling_seed(self, solution: DAESolution) -> None:
+        """Carry an accepted pre/post-event voltage solution into the next DAE coupling solve."""
+        refresh = getattr(self.dae_solver, "refresh_component_coupling_seed", None)
+        if callable(refresh):
+            refresh(solution.terminal_voltages)
 
     def _algebraic_quality(self, solution: DAESolution) -> AlgebraicNetworkSolution:
         quality = solution.algebraic_quality
@@ -1116,8 +1544,14 @@ class TransientStabilitySolver:
             post_terminal_voltages=post.terminal_voltages if post is not None else None,
             post_electrical_powers=self._electrical_powers(post.state, post.terminal_voltages) if post is not None else None,
             post_algebraic_quality=post_quality,
-            post_topology_revision=post_quality.topology_revision if post_quality is not None else (
-                executions[-1].post_event_revision if executions else None
+            post_topology_revision=(
+                post_quality.topology_revision
+                if post_quality is not None
+                else (
+                    pre_quality.topology_revision
+                    if post_status in {"post_evaluation_failed_rolled_back", "dispatch_failed_rolled_back"}
+                    else (executions[-1].post_event_revision if executions else None)
+                )
             ),
             post_status=post_status,
         )
@@ -1138,7 +1572,85 @@ class TransientStabilitySolver:
     ) -> TransientStabilityResult:
         result_provenance = dict(self.provenance if provenance is None else provenance)
         result_provenance["execution_status"] = str(execution_status)
+
+        def coupling_boundary_record(quality: AlgebraicNetworkSolution | None) -> Mapping[str, object] | None:
+            if quality is None:
+                return None
+            injection_result = quality.component_injection_result
+            return {
+                "topology_revision": quality.topology_revision,
+                "coupling_iterations": quality.coupling_iterations,
+                "normalized_voltage_residual": quality.coupling_residual,
+                "coupling_tolerance": quality.coupling_tolerance,
+                "component_injection_input_fingerprint": (
+                    None if injection_result is None else injection_result.input_fingerprint
+                ),
+                "component_injection_status": (
+                    None if injection_result is None else injection_result.status
+                ),
+            }
+
+        result_provenance["event_boundary_component_coupling"] = tuple(
+            {
+                "time": float(item.time),
+                "event_ids": tuple(item.event_ids),
+                "post_status": item.post_status,
+                "transaction_batch_ids": tuple(dict.fromkeys(
+                    execution.transaction_batch_id
+                    for execution in item.event_executions
+                    if execution.transaction_batch_id is not None
+                )),
+                "rollback_failures": tuple(
+                    {
+                        "event_id": execution.event_id,
+                        "transaction_batch_id": execution.transaction_batch_id,
+                        "failure_type": execution.rollback_failure_type,
+                        "failure_message": execution.rollback_failure_message,
+                    }
+                    for execution in item.event_executions
+                    if execution.transaction_status == "rollback_failed"
+                ),
+                "pre_event": coupling_boundary_record(item.pre_algebraic_quality),
+                "post_event": coupling_boundary_record(item.post_algebraic_quality),
+            }
+            for item in discontinuities
+        )
         machine_system = self.dae_solver.machine_system
+        if machine_system.component_count:
+            missing_coupling = [
+                index for index, quality in enumerate(algebraic_quality)
+                if quality.coupling_iterations is None
+                or quality.coupling_residual is None
+                or quality.coupling_tolerance is None
+            ]
+            if missing_coupling:
+                raise ValueError(
+                    "A heterogeneous transient trajectory cannot publish accepted samples "
+                    f"without coupled DAE convergence evidence; missing sample indices={missing_coupling}."
+                )
+            coupling_iterations = tuple(int(item.coupling_iterations) for item in algebraic_quality)
+            coupling_residuals = tuple(float(item.coupling_residual) for item in algebraic_quality)
+            coupling_tolerances = tuple(float(item.coupling_tolerance) for item in algebraic_quality)
+            result_provenance["component_coupling"] = {
+                "schema_version": 1,
+                "status": "CONVERGENCE_VERIFIED" if algebraic_quality else "NO_ACCEPTED_SAMPLES",
+                "sampling": "one_record_per_accepted_transient_sample",
+                "stage_count": len(algebraic_quality),
+                "iterations": coupling_iterations,
+                "normalized_voltage_residuals": coupling_residuals,
+                "tolerances": coupling_tolerances,
+                "maximum_iterations": max(coupling_iterations, default=0),
+                "maximum_normalized_voltage_residual": max(coupling_residuals, default=0.0),
+                "maximum_declared_tolerance": max(coupling_tolerances, default=0.0),
+                "coupling_method": "damped_fixed_point_component_current_bus_voltage_iteration",
+            }
+        else:
+            result_provenance["component_coupling"] = {
+                "schema_version": 1,
+                "status": "NOT_APPLICABLE_MACHINE_ONLY",
+                "sampling": "not_applicable",
+                "stage_count": 0,
+            }
         result_provenance["machine_frequency"] = {
             "schema_version": 1,
             "model": "nominal_frequency_hz * (1 + omega_pu)",
@@ -1197,22 +1709,39 @@ class TransientStabilitySolver:
             }
             for event in self.event_manager.events
         )
-        runtime_owner = getattr(self.dae_solver.network_solver, "__self__", None)
-        runtime_event_state = getattr(runtime_owner, "event_state", None)
-        if runtime_event_state is not None:
-            result_provenance["final_detached_network_revision"] = runtime_event_state.topology_revision
-            result_provenance["final_switch_states"] = dict(runtime_event_state.breaker_states)
-            result_provenance["switch_availability_states"] = dict(runtime_event_state.snapshot.switch_available_states)
+        # The caller captures runtime provenance at the solver boundary. Preserve
+        # that exact evidence; only synthesize it for direct builder callers that
+        # did not supply a capture record.
+        if result_provenance.get("event_runtime_state_schema_version") != 1:
+            result_provenance.update(self._safe_event_runtime_state_provenance(
+                discontinuities,
+                observation_status=(
+                    "OBSERVED_AT_COMPLETION" if execution_status != "failed" else "OBSERVED_AT_FAILURE"
+                ),
+            ))
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
-        result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = "The current model is lumped and uniform per branch/conductor; axial segmentation and spatially varying ambient/solar inputs are not yet modelled."
+        has_distributed_temperature_samples = any(
+            ":segment:" in str(channel_id)
+            for sample in conductor_temperatures
+            for channel_id in sample
+        )
+        if has_distributed_temperature_samples:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "Temperature is resolved only at the explicitly configured finite-volume segments; "
+                "no sub-segment interpolation or finer spatial gradient is calculated."
+            )
+        else:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "No distributed segment profile is configured; conductor temperature is lumped and uniform per branch/conductor."
+            )
         if conductor_temperatures:
             result_provenance["thermal_output_channel"] = {
                 "quantity": "conductor_temperature", "unit": "degC",
-                "model": "lumped_per_metre_heat_balance",
-                "temperature_representation": "uniform_per_branch_conductor; not_spatially_resolved",
-                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation"),
+                "model": "distributed_finite_volume_when_profile_configured; otherwise_lumped_per_metre_heat_balance",
+                "temperature_representation": "segment_resolved_only_for_explicit_distributed_profiles; no_spatial_interpolation",
+                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation", "axial_fourier_conduction_for_distributed_profiles"),
                 "current_basis": "balanced_positive_sequence_rms_phase_current",
                 "coupling_mode": "one_way_electrical_current_to_thermal; temperature-adjusted resistance is used in the heat balance, but electrical network impedance is not re-solved as conductor temperature changes",
             }
@@ -1244,15 +1773,20 @@ class TransientStabilitySolver:
             if transformers:
                 reasons["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
             return (), MappingProxyType(reasons)
-        if environment is None:
-            return (), MappingProxyType({"scope": "Thermal environment is not configured; ambient temperature, convection and solar boundary conditions are required."})
+        distributed_profiles_present = any(
+            conductor.distributed_thermal_profile is not None
+            for branch in branches
+            for conductor in getattr(getattr(branch, "conductor_system", None), "conductors", ())
+        )
+        if environment is None and not distributed_profiles_present:
+            return (), MappingProxyType({"scope": "Thermal environment is not configured; lumped conductors require ambient temperature, convection and solar boundary conditions."})
         base_mva = getattr(runtime, "base_mva", None)
         voltage_bases = getattr(runtime, "bus_voltage_bases_kv", {})
         if base_mva is None or not voltage_bases:
             return (), MappingProxyType({"scope": "Power base and bus voltage bases are required to convert per-unit current to RMS amperes."})
         if len(times) != len(algebraic_quality):
             raise ValueError("Thermal integration requires exact time/current sample alignment.")
-        enabled: dict[str, tuple[object, float]] = {}
+        enabled: dict[str, tuple[object, float, object]] = {}
         unavailable: dict[str, str] = {}
         if transformers:
             unavailable["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
@@ -1278,14 +1812,16 @@ class TransientStabilitySolver:
                     unavailable[key] = "Positive-sequence solver does not calculate neutral, PE, screen or pilot currents."
                 elif conductor.thermal_parameters is None:
                     unavailable[key] = "Conductor thermal parameters and initial temperature are not configured."
+                elif conductor.distributed_thermal_profile is None and environment is None:
+                    unavailable[key] = "Lumped conductor thermal environment is not configured; distributed profiles require explicit segment-local environments."
                 else:
-                    enabled[key] = (branch, current_base_a)
+                    enabled[key] = (branch, current_base_a, conductor)
         if not enabled:
             return (), MappingProxyType(unavailable or {"scope": "No phase conductor has a complete thermal parameter set."})
         if not times:
             return (), MappingProxyType({**unavailable, "scope": "No accepted electrical samples are available."})
         pre_event = {float(item.time): item.pre_algebraic_quality.branch_currents for item in discontinuities if item.pre_algebraic_quality is not None}
-        required_branches = {str(branch.branch_id): branch for branch, _ in enabled.values()}
+        required_branches = {str(branch.branch_id): branch for branch, _, _ in enabled.values()}
         def series_current_pu(quality: AlgebraicNetworkSolution, branch: object) -> float | None:
             branch_id = str(branch.branch_id)
             terminal_pair = quality.branch_currents.get(branch_id)
@@ -1315,8 +1851,22 @@ class TransientStabilitySolver:
                 boundary = next((item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12)), None)
                 if boundary is None or any(series_current_pu(boundary, branch) is None for branch in required_branches.values()):
                     return (), MappingProxyType({**unavailable, "scope": f"Pre-event bus-voltage/branch-current data are incomplete at {event_time:g} s; no temperature trajectory is published."})
-        temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
-        samples: list[Mapping[str, float]] = [MappingProxyType(dict(temperatures))]
+        temperatures = {key: float(conductor.thermal_parameters.initial_temperature_c) for key, (_, _, conductor) in enabled.items()}
+        segment_states = {
+            key: DistributedConductorThermalModel.initial_state(conductor.distributed_thermal_profile)
+            for key, (_, _, conductor) in enabled.items()
+            if conductor.distributed_thermal_profile is not None
+        }
+        def publish_temperature_sample() -> Mapping[str, float]:
+            published: dict[str, float] = {}
+            for key, (_, _, conductor) in enabled.items():
+                if conductor.distributed_thermal_profile is None:
+                    published[key] = temperatures[key]
+                    continue
+                for segment_index, value in enumerate(segment_states[key]):
+                    published[f"{key}:segment:{segment_index:04d}"] = float(value)
+            return MappingProxyType(published)
+        samples: list[Mapping[str, float]] = [publish_temperature_sample()]
         for index in range(1, len(times)):
             duration = float(times[index] - times[index - 1])
             if duration <= 0.0:
@@ -1327,14 +1877,22 @@ class TransientStabilitySolver:
                     end_quality = next(item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12))
                     break
             start_quality = algebraic_quality[index - 1]
-            for key, (branch, current_base_a) in enabled.items():
-                branch_id, conductor_id = key.split(":", 1)
+            for key, (branch, current_base_a, conductor) in enabled.items():
                 i0 = float(series_current_pu(start_quality, branch)) * current_base_a
                 i1 = float(series_current_pu(end_quality, branch)) * current_base_a
                 current_rms = math.sqrt(max(0.0, 0.5 * (i0 * i0 + i1 * i1)))
-                parameters = branch.conductor_system.conductor(conductor_id).thermal_parameters
-                temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
-            samples.append(MappingProxyType(dict(temperatures)))
+                parameters = conductor.thermal_parameters
+                if conductor.distributed_thermal_profile is not None:
+                    segment_states[key] = DistributedConductorThermalModel.advance(
+                        parameters,
+                        conductor.distributed_thermal_profile,
+                        segment_states[key],
+                        current_rms,
+                        duration,
+                    )
+                else:
+                    temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
+            samples.append(publish_temperature_sample())
         return tuple(samples), MappingProxyType(unavailable)
 
     def _record(

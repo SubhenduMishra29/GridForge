@@ -46,6 +46,9 @@ from .commands.synchronous_machine_commands import (
 from .commands.motor_commands import CREATE_MOTOR, UPDATE_MOTOR, DELETE_MOTOR
 from .commands.reactor_commands import CREATE_REACTOR, UPDATE_REACTOR, DELETE_REACTOR
 from .commands.solar_commands import CREATE_SOLAR, UPDATE_SOLAR, DELETE_SOLAR
+from .commands.temperature_sensor_commands import (
+    CREATE_RTD, UPDATE_RTD, DELETE_RTD, CREATE_THERMOCOUPLE, UPDATE_THERMOCOUPLE, DELETE_THERMOCOUPLE,
+)
 
 Handler = Callable[[Command, Any, Transaction], ApplicationResult[Any]]
 
@@ -93,6 +96,9 @@ class ModelCommandHandlers:
             CREATE_PT: self.create_pt, UPDATE_PT: self.update_pt, DELETE_PT: self.delete_pt,
             PUT_PT_IN_SERVICE: self.put_pt_in_service, TAKE_PT_OUT_OF_SERVICE: self.take_pt_out_of_service,
             CREATE_BATTERY: self.create_battery, UPDATE_BATTERY: self.update_battery, DELETE_BATTERY: self.delete_battery,
+            CREATE_RTD: self.create_rtd, UPDATE_RTD: self.update_rtd, DELETE_RTD: self.delete_rtd,
+            CREATE_THERMOCOUPLE: self.create_thermocouple, UPDATE_THERMOCOUPLE: self.update_thermocouple,
+            DELETE_THERMOCOUPLE: self.delete_thermocouple,
             PUT_BATTERY_IN_SERVICE: self.put_battery_in_service, TAKE_BATTERY_OUT_OF_SERVICE: self.take_battery_out_of_service,
         }
         for command_type, handler in tuple(handlers.items()):
@@ -128,6 +134,13 @@ class ModelCommandHandlers:
         for key in keys:
             if resolved.get(key) is not None: resolved[key] = EndpointResolver.resolve(context, resolved[key])
         return resolved
+
+    def create_rtd(self, command, context, transaction): return self._model_service.create_rtd(transaction=transaction, **command.payload)
+    def update_rtd(self, command, context, transaction): return self._model_service.update_rtd(transaction=transaction, **command.payload)
+    def delete_rtd(self, command, context, transaction): return self._model_service.delete_rtd(transaction=transaction, **command.payload)
+    def create_thermocouple(self, command, context, transaction): return self._model_service.create_thermocouple(transaction=transaction, **command.payload)
+    def update_thermocouple(self, command, context, transaction): return self._model_service.update_thermocouple(transaction=transaction, **command.payload)
+    def delete_thermocouple(self, command, context, transaction): return self._model_service.delete_thermocouple(transaction=transaction, **command.payload)
 
     def create_bus(self, command, context, transaction):
         payload = dict(command.payload)

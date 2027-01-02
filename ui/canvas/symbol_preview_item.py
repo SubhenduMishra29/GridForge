@@ -13,7 +13,7 @@ from typing import Any, Mapping
 
 from ui.core.qt import QBrush, QGraphicsEllipseItem, QGraphicsItem, QLineF, QPainter, QPen, QRectF, QTransform, Qt
 from ui.equipment.symbol.symbol_definition import SymbolDefinition
-from ui.styling.presentation_style import VisualState, visual_brush, visual_pen, visual_font
+from ui.styling.presentation_style import VisualState, visual_brush, visual_pen, visual_font, token_color
 from ui.sld.bus_presentation import SLDBusPresentationDefinition
 
 
@@ -203,12 +203,26 @@ class SymbolPreviewItem(QGraphicsItem):
     def is_draft_presentation(self) -> bool:
         return self._draft_id is not None
 
+    def _bus_attachment_definition(self) -> SLDBusPresentationDefinition:
+        """Return Bus attachment geometry in symbol-local coordinates.
+
+        DraftSLDCanvasNode.rotation is already sourced from the creation
+        presentation's orientation and is applied by this graphics item.
+        Reusing that same orientation inside SLDBusPresentationDefinition
+        would rotate attachment anchors once here and a second time through
+        mapToScene(). Keep the local Bus span unrotated; the parent item owns
+        the single presentation rotation for both drawing and attachment
+        coordinates.
+        """
+        local_state = dict(self._presentation_state)
+        local_state["orientation"] = 0.0
+        local_state["orientation_deg"] = 0.0
+        return SLDBusPresentationDefinition.from_mapping(local_state)
+
     def _create_endpoint_markers(self) -> tuple[DraftEndpointMarkerItem, ...]:
         markers = []
         if self._element_type.strip().lower() == "bus":
-            bus_definition = SLDBusPresentationDefinition.from_mapping(
-                self._presentation_state
-            )
+            bus_definition = self._bus_attachment_definition()
             for index in range(bus_definition.attachment_count):
                 attachment_id = f"attachment-{index}"
                 anchor = bus_definition.attachment_position(attachment_id)
@@ -296,9 +310,7 @@ class SymbolPreviewItem(QGraphicsItem):
             # Bus placement is represented by electrical attachment
             # boundaries, not by the Core Bus terminal role "bus". Use the
             # same presentation state as the visible endpoint markers.
-            definition = SLDBusPresentationDefinition.from_mapping(
-                self._presentation_state
-            )
+            definition = self._bus_attachment_definition()
             points = []
             for index in range(definition.attachment_count):
                 attachment_id = f"attachment-{index}"
@@ -332,12 +344,9 @@ class SymbolPreviewItem(QGraphicsItem):
         return tuple(points)
 
     def boundingRect(self) -> QRectF:
-        return QRectF(
-            -self._definition.width / 2.0,
-            -self._definition.height / 2.0,
-            self._definition.width,
-            self._definition.height,
-        )
+        """Use the same primitive-aware bounds as committed EquipmentItem."""
+        x, y, width, height = self._definition.local_bounds
+        return QRectF(x, y, width, height)
 
     def paint(self, painter: QPainter, option: Any, widget: Any = None) -> None:
         del option, widget
@@ -385,11 +394,38 @@ class SymbolPreviewItem(QGraphicsItem):
                     )
                 )
             elif kind == "text":
+                # Match committed EquipmentItem: drafting labels and numbers
+                # remain readable when the symbol geometry is mirrored.
+                painter.setPen(QPen(token_color("text_inverse")))
+                painter.setFont(visual_font("engineering"))
+                text_x = float(primitive["x"])
+                text_y = float(primitive["y"])
+                text_width = float(primitive["width"])
+                text_height = float(primitive["height"])
+                text_rect = QRectF(text_x, text_y, text_width, text_height)
+                mirror_x = bool(self._presentation_state.get("mirror_x", False))
+                mirror_y = bool(self._presentation_state.get("mirror_y", False))
+                # The parent graphics transform reflects X for X-only and Y
+                # for the combined X+Y state; cancel that reflection locally
+                # around the text rectangle, exactly as the committed renderer.
+                reflect_text_x = mirror_x and not mirror_y
+                reflect_text_y = mirror_x and mirror_y
+                painter.save()
+                if reflect_text_x or reflect_text_y:
+                    center_x = text_x + text_width / 2.0
+                    center_y = text_y + text_height / 2.0
+                    painter.translate(center_x, center_y)
+                    painter.scale(
+                        -1.0 if reflect_text_x else 1.0,
+                        -1.0 if reflect_text_y else 1.0,
+                    )
+                    painter.translate(-center_x, -center_y)
                 painter.drawText(
-                    QRectF(float(primitive["x"]), float(primitive["y"]), float(primitive["width"]), float(primitive["height"])),
+                    text_rect,
                     Qt.AlignmentFlag.AlignCenter,
                     str(primitive["text"]),
                 )
+                painter.restore()
 
     @staticmethod
     def _point(value: Any):

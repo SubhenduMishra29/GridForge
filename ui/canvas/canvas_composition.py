@@ -22,7 +22,7 @@ from ui.canvas.navigation_controller import NavigationController
 from ui.canvas.engineering_canvas_contract import CanvasInteractionContract
 from ui.canvas.preview_layer import PreviewLayer
 from ui.core.controller import Controller
-from ui.core.qt import QComboBox, QGraphicsView, QHBoxLayout, QLabel, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget, Qt, QTransform
+from ui.core.qt import QCheckBox, QComboBox, QMenu, QToolButton, QGraphicsView, QHBoxLayout, QLabel, QPushButton, QSplitter, QTabWidget, QVBoxLayout, QWidget, Qt, QTransform
 from ui.core.selection_manager import SelectionManager
 from ui.styling import resolve_style_tokens
 from ui.core.snap_system import SnapSystem
@@ -129,6 +129,28 @@ class ReadOnlySLDViewport(QWidget):
     @property
     def document_id(self) -> str | None:
         return self._document_id
+
+    def highlight_merge_conflicts(self, entity_ids: Iterable[str]) -> tuple[str, ...]:
+        """Highlight exact conflicting SLD identities in this read-only viewport."""
+        matched = self._render_system.highlight_merge_conflicts(entity_ids)
+        if matched:
+            self._reconciliation_status.setText(f"Merge conflicts: {len(matched)}")
+            self._reconciliation_status.setToolTip(
+                "Deep-orange items are implicated by unresolved project merge conflicts. "
+                "This comparison viewport remains read-only."
+            )
+        else:
+            self._reconciliation_status.setText("No visible SLD conflict entities")
+            self._reconciliation_status.setToolTip(
+                "Conflicts may concern non-visual fields or entities outside this SLD document."
+            )
+        return matched
+
+    def clear_merge_conflicts(self) -> None:
+        """Clear transient merge styling without changing the source document."""
+        self._render_system.clear_merge_conflict_highlight()
+        self._reconciliation_status.setText("Topology audit pending")
+        self._reconciliation_status.setToolTip("")
 
     def set_reconciliation_diagnostics(self, diagnostics: Iterable[Any]) -> None:
         """Expose background Core/SLD topology audit results beside the comparison selector."""
@@ -462,6 +484,58 @@ class SLDCanvasSurface(QWidget):
         )
         density_combo.currentIndexChanged.connect(self._density_changed_callback)
         header_layout.addWidget(density_combo)
+        profile_combo = QComboBox(header)
+        profile_combo.setObjectName("SLDAnnotationProfile")
+        profile_combo.setToolTip("Choose which engineering annotation categories are emphasized on the SLD.")
+        profile_combo.addItem("Profile: Engineering", "engineering")
+        profile_combo.addItem("Profile: Operational", "operational")
+        profile_combo.addItem("Profile: Study", "study")
+        profile_combo.addItem("Profile: Nameplate", "nameplate")
+        profile_combo.setCurrentIndex(profile_combo.findData(sld_canvas_render_system.annotation_profile))
+        self._annotation_profile_combo = profile_combo
+
+        category_button = QToolButton(header)
+        category_button.setObjectName("SLDAnnotationCategories")
+        category_button.setText("Categories ▾")
+        category_button.setToolTip("Independently show or hide authored, study, live, nameplate and terminal annotations.")
+        category_menu = QMenu(category_button)
+        self._annotation_category_actions = {}
+        self._annotation_category_callbacks = {}
+        category_labels = (("authored", "Authored"), ("study", "Study"), ("live_measurement", "Live measurements"), ("nameplate", "Nameplate"), ("terminal", "Terminal labels"))
+        for category, label in category_labels:
+            action = category_menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(sld_canvas_render_system.annotation_category_visibility.get(category, True))
+            callback = lambda visible, category=category: sld_canvas_render_system.set_annotation_category_visibility(category, visible)
+            action.toggled.connect(callback)
+            self._annotation_category_actions[category] = action
+            self._annotation_category_callbacks[category] = callback
+        category_button.setMenu(category_menu)
+        category_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._annotation_category_button = category_button
+        self._annotation_category_menu = category_menu
+        header_layout.addWidget(category_button)
+
+        def _profile_changed(_index: int) -> None:
+            sld_canvas_render_system.set_annotation_profile(profile_combo.currentData())
+            current = sld_canvas_render_system.annotation_category_visibility
+            for category, action in self._annotation_category_actions.items():
+                previous = action.blockSignals(True)
+                action.setChecked(current.get(category, True))
+                action.blockSignals(previous)
+
+        self._profile_changed_callback = _profile_changed
+        profile_combo.currentIndexChanged.connect(self._profile_changed_callback)
+        header_layout.addWidget(profile_combo)
+
+        legend_toggle = QCheckBox("Legend", header)
+        legend_toggle.setObjectName("SLDAnnotationLegend")
+        legend_toggle.setToolTip("Show or hide the annotation category key on the SLD canvas.")
+        legend_toggle.setChecked(sld_canvas_render_system.annotation_legend_visible)
+        self._annotation_legend_toggle = legend_toggle
+        self._legend_toggled_callback = sld_canvas_render_system.set_annotation_legend_visible
+        legend_toggle.toggled.connect(self._legend_toggled_callback)
+        header_layout.addWidget(legend_toggle)
 
         root.addWidget(header)
 
@@ -519,6 +593,39 @@ class SLDCanvasSurface(QWidget):
             except Exception:
                 _LOGGER.exception("Failed to disconnect SLD annotation density callback")
 
+        profile_combo = getattr(self, "_annotation_profile_combo", None)
+        profile_callback = getattr(self, "_profile_changed_callback", None)
+        self._annotation_profile_combo = None
+        self._profile_changed_callback = None
+        if profile_combo is not None and profile_callback is not None:
+            try:
+                profile_combo.currentIndexChanged.disconnect(profile_callback)
+            except Exception:
+                _LOGGER.exception("Failed to disconnect SLD annotation profile callback")
+
+        category_actions = getattr(self, "_annotation_category_actions", {})
+        category_callbacks = getattr(self, "_annotation_category_callbacks", {})
+        self._annotation_category_actions = {}
+        self._annotation_category_callbacks = {}
+        for category, action in category_actions.items():
+            callback = category_callbacks.get(category)
+            if callback is None:
+                continue
+            try:
+                action.toggled.disconnect(callback)
+            except Exception:
+                _LOGGER.exception("Failed to disconnect SLD annotation category callback")
+        self._annotation_category_menu = None
+        self._annotation_category_button = None
+        legend_toggle = getattr(self, "_annotation_legend_toggle", None)
+        legend_callback = getattr(self, "_legend_toggled_callback", None)
+        self._annotation_legend_toggle = None
+        self._legend_toggled_callback = None
+        if legend_toggle is not None and legend_callback is not None:
+            try:
+                legend_toggle.toggled.disconnect(legend_callback)
+            except Exception:
+                _LOGGER.exception("Failed to disconnect SLD annotation legend callback")
         # Disconnect the exact zoom slots installed by this surface so a
         # retained editor cannot keep the disposed NavigationController alive.
         for button_name, callback_name in (
@@ -721,6 +828,8 @@ class CanvasComposition:
     draft_sld_projection: DraftSLDProjection | None = None
     sld_inspector: Any = None
     _disposed: bool = False
+    _dispose_requested: bool = False
+    _dispose_in_progress: bool = False
     _presentation_refresh_callback: Any = None
     _dispose_pending_steps: list[tuple[str, Any]] | None = None
 
@@ -737,6 +846,8 @@ class CanvasComposition:
 
     def refresh_active_document(self):
         """Reproject the active document after a presentation-only route edit."""
+        if self._dispose_requested or self._disposed:
+            return None
         document = self.sld_controller.active_document
         if document is None:
             return None
@@ -762,7 +873,7 @@ class CanvasComposition:
             _LOGGER.exception("Canvas composition cleanup failed: %s", label)
 
     def _clear_project_state(self, *, clear_sld_graphics: bool) -> None:
-        if self._disposed:
+        if self._dispose_requested or self._disposed:
             return
         failures: list[tuple[str, BaseException]] = []
         tool_manager = getattr(self.interaction_manager, "tool_manager", None)
@@ -795,6 +906,10 @@ class CanvasComposition:
         """Release owned resources and retain failed cleanup steps for retry."""
         if self._disposed:
             return
+        if self._dispose_in_progress:
+            raise RuntimeError("CanvasComposition.dispose() is already in progress.")
+        self._dispose_requested = True
+        self._dispose_in_progress = True
 
         if self._dispose_pending_steps is None:
             operations: list[tuple[str, Any]] = []
@@ -845,6 +960,7 @@ class CanvasComposition:
         self._dispose_pending_steps = remaining
 
         if failures:
+            self._dispose_in_progress = False
             _LOGGER.warning(
                 "Canvas disposal remains incomplete; %d cleanup step(s) retained for retry: %s",
                 len(failures),
@@ -857,6 +973,7 @@ class CanvasComposition:
 
         self.surface._composition = None
         self._disposed = True
+        self._dispose_in_progress = False
 
     @property
     def widget(self) -> QWidget:
@@ -1095,6 +1212,8 @@ class CanvasComposer:
             bind_sld_annotation_runtime(
                 controller=sld_controller,
                 selection_manager=selection_manager,
+                render_diagnostics_provider=lambda renderer=sld_canvas_render_system: renderer.render_diagnostics,
+                tool_manager=tool_manager,
             )
             sld_inspector = properties_panel
             _cleanup_stack.append((
@@ -1145,6 +1264,8 @@ class CanvasComposer:
             bind_sld_annotation_runtime(
                 controller=composition.sld_controller,
                 selection_manager=composition.selection_manager,
+                render_diagnostics_provider=lambda renderer=composition.sld_canvas_render_system: renderer.render_diagnostics,
+                tool_manager=getattr(composition.interaction_manager, "tool_manager", None),
             )
             composition.sld_inspector = properties_panel
         return coordinator

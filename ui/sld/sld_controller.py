@@ -24,11 +24,14 @@ from core.application.commands.equipment_deletion import create_equipment_delete
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
 from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
 from core.network import TopologyEndpointReference
+from core.model import EndpointReference, EquipmentType
 from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
 from core.application.events import ProjectClosed, ProjectLoaded
 from core.application.commands.model_commands import ReplaceBranchModelCommand
 from ui.sld.simple_wire_selection import _core_endpoint
+from core.application.sld_presentation_types import SLDCoreEquipmentBinding
 from core.application.commands.sld_commands import (
+    RecommissionSLDEquipmentBindingCommand,
     AddSLDConnectionCommand,
     AddSLDNodeCommand,
     RemoveSLDConnectionCommand,
@@ -36,6 +39,7 @@ from core.application.commands.sld_commands import (
     SetSLDNodePositionCommand,
     SetSLDNodePresentationCommand,
     SetSLDNodePropertiesCommand,
+    SetSLDCTFeederRootCommand,
     SetSLDAnnotationBlocksCommand,
     SetSLDConnectionRouteCommand,
     CreateSLDLayerCommand,
@@ -459,7 +463,52 @@ class SLDController:
             raise ValueError("The target SLD layer is missing or locked.")
         result = self.application.execute(AddSLDNodeCommand(
             node_id=node.node_id, equipment_id=node.equipment_id, x=node.x, y=node.y, layer_id=layer_id,
+            authoring=None if node.authoring is None else node.authoring.to_dict(),
+            core_binding=None if node.core_binding is None else node.core_binding.to_dict(),
         ))
+        if not result.success:
+            raise RuntimeError(result.message)
+        self._state.mark_dirty()
+
+    def preview_recommission_equipment_binding(self, node_id: str) -> Mapping[str, Any]:
+        """Return an Application-owned immutable preview; never expose a live Core object."""
+        self._require_active_document()
+        preview = self.application.preview_sld_equipment_recommission(node_id)
+        if preview.get("document_id") != self._require_active_document().document_id:
+            raise RuntimeError("The recommission preview belongs to a different active SLD document.")
+        return preview
+
+    def recommission_equipment_binding(
+        self, node_id: str, *, expected_incarnation_id: str,
+        engineer_confirmed: bool, confirmation_note: str,
+    ) -> None:
+        """Submit an explicit rebind after engineer review of the Core incarnation."""
+        document = self._require_active_document()
+        node = document.model.get_node_optional(node_id)
+        if node is None:
+            raise ValueError(f"Unknown SLD node: {node_id!r}.")
+        if not node.equipment_id:
+            raise ValueError("Only an SLD node with a retained logical equipment ID can be recommissioned.")
+        binding = node.core_binding
+        if isinstance(binding, Mapping):
+            binding = SLDCoreEquipmentBinding.from_dict(binding)
+        if binding is None:
+            binding = SLDCoreEquipmentBinding(
+                equipment_id=node.equipment_id, incarnation_id=None,
+                binding_revision=None, qualification="legacy_unqualified",
+            )
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            raise TypeError("SLD node has an unsupported Core binding representation.")
+        if binding.qualification != "legacy_unqualified":
+            raise ValueError("Only legacy-unqualified SLD equipment nodes can be recommissioned.")
+        result = self.application.execute(
+            RecommissionSLDEquipmentBindingCommand(
+                node_id=node.node_id, equipment_id=node.equipment_id,
+                expected_binding=binding.to_dict(),
+                expected_incarnation_id=expected_incarnation_id,
+                engineer_confirmed=engineer_confirmed, confirmation_note=confirmation_note,
+            )
+        )
         if not result.success:
             raise RuntimeError(result.message)
         self._state.mark_dirty()
@@ -478,6 +527,41 @@ class SLDController:
         if not result.success:
             raise RuntimeError(result.message)
         self._state.mark_dirty()
+
+    def set_ct_feeder_root(
+        self,
+        feeder_id: str,
+        root_endpoint: TopologyEndpointReference | None,
+    ) -> None:
+        """Persist an explicit feeder-root topology endpoint through Application history."""
+        self._require_active_document()
+        if root_endpoint is not None and not isinstance(root_endpoint, TopologyEndpointReference):
+            raise TypeError("root_endpoint must be a canonical TopologyEndpointReference or None.")
+        mapping = None if root_endpoint is None else dict(root_endpoint.to_mapping())
+        result = self.application.execute(
+            SetSLDCTFeederRootCommand(feeder_id=feeder_id, root_endpoint=mapping)
+        )
+        if not result.success:
+            raise RuntimeError(result.message)
+        self._state.mark_dirty()
+
+    def ct_feeder_root(self, feeder_id: str) -> TopologyEndpointReference | None:
+        """Return the persisted explicit root anchor for one feeder, if configured."""
+        self._require_active_document()
+        if not isinstance(feeder_id, str) or not feeder_id.strip():
+            raise ValueError("feeder_id must be a non-empty string.")
+        roots = self.application.sld_service.document.get_metadata("ct_feeder_roots", {})
+        if not isinstance(roots, Mapping):
+            raise RuntimeError("Persisted CT feeder-root registry is malformed.")
+        raw = roots.get(feeder_id.strip())
+        return None if raw is None else TopologyEndpointReference.from_mapping(raw)
+
+    def resolve_ct_feeder_sequence(self, feeder_id: str):
+        """Resolve the persisted feeder root against the active Core topology."""
+        root = self.ct_feeder_root(feeder_id)
+        if root is None:
+            raise ValueError(f"CT feeder {feeder_id!r} has no explicitly authored root endpoint.")
+        return self.application.resolve_ct_feeder_sequence(root)
 
     def set_node_properties(self, node_id: str, properties: Dict[str, Any]) -> None:
         self._require_active_document()
@@ -594,14 +678,21 @@ class SLDController:
     def replace_selected_branch_model(
         self, *, connection_id: str, replacement_type: str, parameters: Mapping[str, Any],
     ) -> Any:
-        """Replace a selected SLD Line/Cable using explicit target-model parameters."""
+        """Replace a selected SLD Line/Cable only while its captured Core incarnation is current."""
         document = self._require_active_document()
         identity = str(connection_id).strip()
         if not identity:
             raise ValueError("connection_id is required.")
         connection = document.model.get_connection_optional(identity)
         if connection is None:
-            raise KeyError(f"SLD branch connection {identity!r} is not present in the active document.")
+            matches = tuple(
+                item for item in document.model.connections
+                if str(item.properties.get("core_connection_id") or "").strip() == identity
+                and str(item.properties.get("connection_kind", "")).strip().upper() in {"LINE", "CABLE"}
+            )
+            if len(matches) != 2:
+                raise KeyError(f"SLD branch connection {identity!r} is not present as one canonical branch pair.")
+            connection = matches[0]
         properties = connection.properties
         current = str(properties.get("connection_kind", "")).strip().upper()
         replacement = str(replacement_type).strip().lower()
@@ -609,11 +700,73 @@ class SLDController:
             raise ValueError("Only a selected Line or Cable branch can be replaced.")
         if replacement not in {"line", "cable"} or replacement.upper() == current:
             raise ValueError("Choose the opposite branch model type: Line or Cable.")
-        source = _core_endpoint(connection.source_endpoint)
-        target = _core_endpoint(connection.target_endpoint)
+
+        branch_id = str(properties.get("core_connection_id") or "").strip()
+        if not branch_id:
+            raise ValueError("Selected SLD branch has no canonical Core equipment identity.")
+        branch_node = document.model.get_node_optional(f"sld-branch-{branch_id}")
+        if branch_node is None:
+            raise ValueError("Selected SLD branch has no canonical equipment projection node.")
+        binding = branch_node.core_binding
+        if binding is None or binding.equipment_id != branch_id:
+            raise ValueError("Selected SLD branch has no matching typed Core equipment binding.")
+        expected_incarnation_id = binding.incarnation_id
+        if expected_incarnation_id is None:
+            raise ValueError(
+                "Selected SLD branch binding is legacy-unqualified. Reconcile its Core equipment "
+                "binding before replacing the Line/Cable model."
+            )
+
+        from_link = document.model.get_connection_optional(f"sld-branch-{branch_id}-from")
+        to_link = document.model.get_connection_optional(f"sld-branch-{branch_id}-to")
+        if from_link is None or to_link is None:
+            raise ValueError("Selected SLD branch does not have its complete canonical FROM/TO lead pair.")
+        for link in (from_link, to_link):
+            if (
+                str(link.properties.get("core_connection_id") or "").strip() != branch_id
+                or str(link.properties.get("connection_kind", "")).strip().upper() != current
+            ):
+                raise ValueError("Selected SLD branch lead pair has inconsistent Core identity or model type.")
+        if connection.connection_id not in {from_link.connection_id, to_link.connection_id}:
+            raise ValueError("Selected SLD connection is not part of the resolved Core branch pair.")
+        if (
+            from_link.target_endpoint is None
+            or from_link.target_endpoint.kind != "equipment"
+            or from_link.target_endpoint.equipment_id != branch_id
+            or str(from_link.target_endpoint.terminal_role).upper() != "FROM"
+            or to_link.source_endpoint is None
+            or to_link.source_endpoint.kind != "equipment"
+            or to_link.source_endpoint.equipment_id != branch_id
+            or str(to_link.source_endpoint.terminal_role).upper() != "TO"
+        ):
+            raise ValueError("Selected SLD branch does not retain its canonical FROM/TO equipment terminals.")
+
+        def core_endpoint(endpoint: Any) -> EndpointReference:
+            if endpoint is None:
+                raise ValueError("Selected SLD branch lead is missing endpoint identity.")
+            if endpoint.kind.value == "bus":
+                return EndpointReference.bus(endpoint.bus_id, endpoint.attachment_id)
+            if endpoint.kind.value != "equipment":
+                raise ValueError(f"Unsupported SLD branch endpoint kind: {endpoint.kind!r}.")
+            endpoint_node = document.model.get_node(endpoint.node_id)
+            if endpoint_node.equipment_id != endpoint.equipment_id:
+                raise ValueError("SLD branch endpoint equipment does not match its canonical node.")
+            equipment_type_value = str(endpoint_node.properties.get("element_type", "")).strip().lower()
+            if not equipment_type_value:
+                raise ValueError("SLD branch endpoint node has no canonical equipment type.")
+            return EndpointReference.terminal(
+                equipment_type=EquipmentType(equipment_type_value),
+                equipment_id=endpoint.equipment_id,
+                terminal_role=endpoint.terminal_role,
+            )
+
+        source = core_endpoint(from_link.source_endpoint)
+        target = core_endpoint(to_link.target_endpoint)
         result = self._require_application().execute(ReplaceBranchModelCommand(
-            branch_id=identity, expected_type=current.lower(), replacement_type=replacement,
-            endpoint_from=source, endpoint_to=target, parameters=dict(parameters),
+            branch_id=branch_id, expected_type=current.lower(), replacement_type=replacement,
+            endpoint_from=source, endpoint_to=target,
+            expected_equipment_incarnation_id=expected_incarnation_id,
+            parameters=dict(parameters),
         ))
         if not result.success:
             raise RuntimeError(result.message)
@@ -986,6 +1139,14 @@ class SLDController:
             target_node_id=connection.target_node_id,
             source_endpoint=None if connection.source_endpoint is None else connection.source_endpoint.to_dict(),
             target_endpoint=None if connection.target_endpoint is None else connection.target_endpoint.to_dict(),
+            source_reference=None if connection.source_reference is None else connection.source_reference.to_dict(),
+            target_reference=None if connection.target_reference is None else connection.target_reference.to_dict(),
+            intent=None if connection.intent is None else connection.intent.to_dict(),
+            core_binding=None if connection.core_binding is None else connection.core_binding.to_dict(),
+            connection_kind=connection.properties.get("connection_kind"),
+            core_connection_id=connection.properties.get("core_connection_id"),
+            presentation_owner=connection.properties.get("presentation_owner") or "engineer",
+            projection_source=connection.properties.get("projection_source"),
             route=connection.route.to_dict(),
             layer_id=layer_id,
         ))

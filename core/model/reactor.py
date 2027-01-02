@@ -140,6 +140,7 @@ class Reactor(ElectricalObject, Injection):
         reactive_power_injection_mvar: float = -10.0,
         bus: Any = None,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a shunt reactor.
@@ -175,6 +176,7 @@ class Reactor(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

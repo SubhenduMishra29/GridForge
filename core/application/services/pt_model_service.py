@@ -26,13 +26,13 @@ class PTModelService(ModelServiceSupport):
                   burden_va: float = 100.0, phase_displacement_deg: float = 0.0,
                   in_service: bool = True, primary_a: Bus | Terminal | None = None,
                   primary_b: Bus | Terminal | None = None, secondary_a: Bus | Terminal | None = None,
-                  secondary_b: Bus | Terminal | None = None, transaction: Transaction) -> ApplicationResult[PT]:
+                  secondary_b: Bus | Terminal | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[PT]:
         self._require_transaction(transaction); self._require_id(pt_id, "pt_id")
         endpoints = {"primary_a": primary_a, "primary_b": primary_b, "secondary_a": secondary_a, "secondary_b": secondary_b}
         for field, endpoint in endpoints.items():
             if endpoint is not None: self._validate_endpoint(endpoint, field)
         self._ensure_not_exists("pt", pt_id, "PT")
-        pt = PT(id=pt_id, name=name, primary_voltage_kv=primary_voltage_kv, secondary_voltage_v=secondary_voltage_v,
+        pt = PT(id=pt_id, equipment_incarnation_id=equipment_incarnation_id, name=name, primary_voltage_kv=primary_voltage_kv, secondary_voltage_v=secondary_voltage_v,
                 accuracy_class=accuracy_class, burden_va=burden_va, phase_displacement_deg=phase_displacement_deg,
                 in_service=in_service, primary_a=primary_a, primary_b=primary_b, secondary_a=secondary_a, secondary_b=secondary_b)
         self._network.add_potential_transformer(pt)

@@ -10,6 +10,10 @@ from __future__ import annotations
 
 from abc import ABC
 from typing import Any
+from uuid import UUID, uuid4
+
+
+_GENERATE_EQUIPMENT_INCARNATION = object()
 
 
 class ElectricalObject(ABC):
@@ -21,14 +25,36 @@ class ElectricalObject(ABC):
 
     TYPE = "ELECTRICAL_OBJECT"
 
-    def __init__(self, id: str, name: str = "") -> None:
+    def __init__(
+        self,
+        id: str,
+        name: str = "",
+        *,
+        equipment_incarnation_id: str | None | object = _GENERATE_EQUIPMENT_INCARNATION,
+    ) -> None:
         if id is None: raise ValueError("Object ID cannot be None.")
         if not isinstance(id, str): raise TypeError("Object ID must be a string.")
         normalized_id = id.strip()
         if not normalized_id: raise ValueError("Object ID cannot be empty.")
         if name is None: name = ""
         if not isinstance(name, str): raise TypeError("Object name must be a string.")
+        if equipment_incarnation_id is _GENERATE_EQUIPMENT_INCARNATION or equipment_incarnation_id is ...:
+            normalized_incarnation_id: str | None = str(uuid4())
+        elif equipment_incarnation_id is None:
+            normalized_incarnation_id = None
+        else:
+            if not isinstance(equipment_incarnation_id, str):
+                raise TypeError("Equipment incarnation ID must be a canonical UUID string or None.")
+            try:
+                parsed_incarnation_id = UUID(equipment_incarnation_id)
+            except (ValueError, AttributeError) as exc:
+                raise ValueError("Equipment incarnation ID must be a canonical UUID string.") from exc
+            normalized_incarnation_id = str(parsed_incarnation_id)
+            if equipment_incarnation_id != normalized_incarnation_id:
+                raise ValueError("Equipment incarnation ID must use canonical lowercase UUID form.")
+
         object.__setattr__(self, "_id", normalized_id)
+        object.__setattr__(self, "_equipment_incarnation_id", normalized_incarnation_id)
         self.name = name.strip() or normalized_id
 
     @property
@@ -38,6 +64,15 @@ class ElectricalObject(ABC):
     @id.setter
     def id(self, value: str) -> None:
         raise AttributeError("ElectricalObject.id is immutable after construction.")
+
+    @property
+    def equipment_incarnation_id(self) -> str | None:
+        """Immutable identity of this equipment creation, or None when legacy-unqualified."""
+        return self._equipment_incarnation_id
+
+    @equipment_incarnation_id.setter
+    def equipment_incarnation_id(self, value: str | None) -> None:
+        raise AttributeError("ElectricalObject.equipment_incarnation_id is immutable after construction.")
 
     @property
     def element_type(self) -> str:

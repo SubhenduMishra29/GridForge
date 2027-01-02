@@ -9,6 +9,19 @@
 from __future__ import annotations
 
 from .application import Application
+from .transformer_profiles import (
+    TransformerProfileRecord, TransformerProfileCollection,
+    PutTransformerProfileCommand, RemoveTransformerProfileCommand,
+    SetTransformerMeasurementBindingsCommand, TransformerProfileApplicationService,
+)
+from .events import EngineeringReportPublished, TemperatureInstrumentInventoryChanged
+from .commissioning_authorization import (
+    CommissioningAuthorizationRequest,
+    CommissioningAuthorization,
+    OrganisationalCommissioningIdentityProvider,
+    CommissioningAuthorizationDenied,
+)
+from .read_models import TemperatureInstrumentReadModel
 
 from .protection_audit_checkpoint import (
     ProtectionAuditCheckpointSigner,
@@ -61,6 +74,13 @@ from .solver_provider import (
     SolverRollbackError,
     SolverSynchronizationError,
 )
+from .tcc_provider_registry import (
+    TCCProviderDescriptor,
+    TCCProviderRegistrationError,
+    TCCProviderRegistry,
+    TCCProviderRegistryError,
+    TCCProviderResolutionError,
+)
 from .configuration_review import ConfigurationReviewRecord
 from .bootstrap import create_application, recover_application
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
@@ -70,13 +90,18 @@ from .report_document import (
     ReportSection,
     build_control_cycle_report,
     build_protection_cycle_report,
+    build_tcc_coordination_report,
     build_sld_document_report,
     build_study_result_report,
+    build_study_comparison_report,
 )
 from .report_package import (
     EngineeringReportPackage,
+    EngineeringReportPackageIssue,
+    EngineeringReportPackageReadiness,
     EngineeringReportPackageBuilder,
     build_engineering_report_package,
+    inspect_engineering_report_package_readiness,
 )
 from .control_diagnostic_navigation import (
     ControlDiagnosticNavigationResolution,
@@ -123,11 +148,29 @@ from .protection_dependency import (
     build_protection_dependency_registry,
 )
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
-from .recovery import ApplicationRecoveryStatus, ApplicationRecoveryComposition
+from .recovery_artifacts import (
+    RecoveryArtifactCatalogEntry,
+    RecoveryArtifactMaintenanceResult,
+    RecoveryArtifactStore,
+)
+from .recovery import (
+    ApplicationRecoveryStatus,
+    ApplicationRecoveryComposition,
+    RecoveryArtifactInspection,
+    inspect_recovery_artifact,
+)
 from .project_presentation import ProjectPresentationCollection
+from .project_merge import (
+    ProjectMergeChange, ProjectMergeChangeKind, ProjectMergeComparison,
+    ProjectMergeConflict, ProjectMergeConflictKind, ProjectMergePreview,
+    ProjectMergeResolutionChoice, ProjectMergeResolutionDecision, ProjectMergeResolvedCandidate,
+)
+from .project_merge_history import ProjectMergeHeadPreview, ProjectMergeRevisionGraph, ProjectMergeRevisionNode
+from .project_merge_validation import ProjectMergeCandidateValidator, ValidatedProjectMergeCandidate
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
 from .read_models import (
+    PanelDesignReadModel,
     ConfigurationReviewReadModel,
     InstrumentationWiringReadModel,
     InstrumentationWiringSchedulesReadModel,
@@ -194,6 +237,23 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "PanelDesignReadModel",
+    "EngineeringReportPublished",
+    "TransformerProfileRecord",
+    "TransformerProfileCollection",
+    "PutTransformerProfileCommand",
+    "RemoveTransformerProfileCommand",
+    "SetTransformerMeasurementBindingsCommand",
+    "TransformerProfileApplicationService",
+    "CommissioningAuthorizationRequest",
+    "CommissioningAuthorization",
+    "OrganisationalCommissioningIdentityProvider",
+    "CommissioningAuthorizationDenied",
+    "ProjectMergeChange", "ProjectMergeChangeKind", "ProjectMergeComparison",
+    "ProjectMergeConflict", "ProjectMergeConflictKind", "ProjectMergePreview",
+    "ProjectMergeResolutionChoice", "ProjectMergeResolutionDecision", "ProjectMergeResolvedCandidate",
+    "ProjectMergeHeadPreview", "ProjectMergeRevisionGraph", "ProjectMergeRevisionNode",
+    "ProjectMergeCandidateValidator", "ValidatedProjectMergeCandidate",
     "CTTransientModelApplicationService",
     "SimulationSessionError",
     "SimulationSessionState",
@@ -245,11 +305,16 @@ __all__ = [
     "ReportSection",
     "build_control_cycle_report",
     "build_protection_cycle_report",
+    "build_tcc_coordination_report",
     "build_sld_document_report",
     "build_study_result_report",
+    "build_study_comparison_report",
     "EngineeringReportPackage",
+    "EngineeringReportPackageIssue",
+    "EngineeringReportPackageReadiness",
     "EngineeringReportPackageBuilder",
     "build_engineering_report_package",
+    "inspect_engineering_report_package_readiness",
     "ControlCycleService",
     "DynamicControlCycleResult",
     "DynamicControlCycleService",
@@ -283,6 +348,11 @@ __all__ = [
     "build_protection_dependency_registry",
     "ApplicationRecoveryStatus",
     "ApplicationRecoveryComposition",
+    "RecoveryArtifactCatalogEntry",
+    "RecoveryArtifactMaintenanceResult",
+    "RecoveryArtifactStore",
+    "RecoveryArtifactInspection",
+    "inspect_recovery_artifact",
     "ProjectTransitionDecision",
     "ProjectTransitionRequired",
     "ProjectPresentationCollection",
@@ -336,6 +406,8 @@ __all__ = [
     "ValidationSeverity",
     "ValidationSummary",
     "ValidationService",
+    "TemperatureInstrumentInventoryChanged",
+    "TemperatureInstrumentReadModel",
     "TemperatureInstrumentService",
     "TemperatureInstrumentServiceState",
     "TemperatureInstrumentCommandHandlers",

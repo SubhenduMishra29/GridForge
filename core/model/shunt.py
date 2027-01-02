@@ -124,6 +124,7 @@ class Shunt(ElectricalObject, Injection):
         b_pu: float = 0.0,
         name: str = "",
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Shunt.
@@ -165,6 +166,7 @@ class Shunt(ElectricalObject, Injection):
             self,
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # ========================================================

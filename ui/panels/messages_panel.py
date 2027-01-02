@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable
 
-from ui.styling.presentation_style import resolve_style_tokens
+from ui.styling.presentation_style import resolve_style_tokens, token_color
 
 from ui.core.qt import (
     QComboBox,
@@ -45,13 +45,14 @@ class MessagesPanelWidget(QWidget):
             int, tuple[Any, str, str | None, str | None, int | None]
         ] = {}
         self._events: tuple[str, ...] = ()
-        self._targeted_diagnostics: tuple[tuple[str, Any, str], ...] = ()
+        self._targeted_diagnostics: tuple[tuple[Any, ...], ...] = ()
         self._selection_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._diagnostic_document_activator: Callable[[str, str, int], bool] | None = None
         self._diagnostic_router: Any | None = None
         self._routed_diagnostic_handlers: dict[str, Callable[[dict[str, Any]], Any]] = {}
         self._routed_diagnostics: dict[str, tuple[dict[str, Any], ...]] = {}
+        self._disposed = False
 
         self._search = QLineEdit(self)
         self._search.setObjectName("MessagesSearch")
@@ -103,7 +104,12 @@ class MessagesPanelWidget(QWidget):
             "Activate an SLD, Control or Protection diagnostic to navigate to its exact current target."
         )
         self._list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self._list.itemClicked.connect(self._navigate_diagnostic)
+        self._list.setWordWrap(True)
+        self._list.setAlternatingRowColors(True)
+        self._list.setUniformItemSizes(False)
+        self._list.setSpacing(resolve_style_tokens().space_xs_px)
+        # Selection only reviews context. Explicit button activation or Enter/double-click
+        # performs navigation, so a single click never changes workspace unexpectedly.
         self._list.itemActivated.connect(self._navigate_diagnostic)
 
         self._navigate_button = QPushButton("Navigate to selected diagnostic", self)
@@ -116,9 +122,7 @@ class MessagesPanelWidget(QWidget):
         self._navigate_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._navigate_button.setEnabled(False)
         self._navigate_button.clicked.connect(self._navigate_selected_diagnostic)
-        self._list.currentItemChanged.connect(
-            lambda *_: self._update_navigation_action_state()
-        )
+        self._list.currentItemChanged.connect(self._on_current_item_changed)
 
         self._navigation_feedback = QLabel("No diagnostic navigation feedback.", self)
         self._navigation_feedback.setObjectName("MessagesNavigationFeedback")
@@ -128,6 +132,16 @@ class MessagesPanelWidget(QWidget):
             "When focus moves here, review the message before choosing another diagnostic."
         )
         self._navigation_feedback.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._navigation_feedback.setWordWrap(True)
+        self._navigation_feedback.setProperty("role", "status")
+
+        self._selection_context = QLabel("Select a message to review its diagnostic context.", self)
+        self._selection_context.setObjectName("MessagesSelectionContext")
+        self._selection_context.setWordWrap(True)
+        self._selection_context.setAccessibleName("Selected diagnostic context")
+        self._selection_context.setAccessibleDescription(
+            "Shows the selected message severity, source, affected object and diagnostic code."
+        )
 
         self._count = QLabel("0 messages", self)
         self._count.setObjectName("MessagesResultCount")
@@ -148,18 +162,22 @@ class MessagesPanelWidget(QWidget):
         title.setAccessibleDescription("Project-scoped engineering messages, events and actionable diagnostics.")
         root.addWidget(title)
         root.addWidget(self._search)
-        filters = QHBoxLayout()
+        filters = QVBoxLayout()
         filters.setSpacing(tokens.space_xs_px)
-        filters.addWidget(self._severity_filter)
-        filters.addWidget(self._stream_filter)
+        filter_row = QHBoxLayout()
+        filter_row.setSpacing(tokens.space_xs_px)
+        filter_row.addWidget(self._severity_filter, 1)
+        filter_row.addWidget(self._stream_filter, 2)
+        filters.addLayout(filter_row)
         filters.addWidget(self._source_filter)
         root.addLayout(filters)
         root.addWidget(self._list)
+        root.addWidget(self._selection_context)
         root.addWidget(self._navigate_button)
         root.addWidget(self._navigation_feedback)
         root.addWidget(self._count)
         self._count.setAccessibleDescription(
-            "Number of visible messages after applying the current search, severity, stream and source filters."
+            "Shows the number of matching messages and the visible critical, error and warning totals after all active filters."
         )
         for previous, current in zip(
             (self._search, self._severity_filter, self._stream_filter, self._source_filter),
@@ -222,6 +240,14 @@ class MessagesPanelWidget(QWidget):
         self._events = tuple(str(message) for message in messages)[-self._MAX_EVENT_ROWS:]
         self._render()
 
+    @property
+    def is_disposed(self) -> bool:
+        return self._disposed
+
+    def _require_active(self) -> None:
+        if self._disposed:
+            raise RuntimeError("MessagesPanelWidget has been disposed.")
+
     def bind_diagnostic_navigation(
         self,
         selection_manager: Any,
@@ -229,6 +255,7 @@ class MessagesPanelWidget(QWidget):
         *,
         document_activator: Callable[[str, str, int], bool] | None = None,
     ) -> None:
+        self._require_active()
         if selection_manager is None or not callable(getattr(selection_manager, "select_single", None)):
             raise TypeError("selection_manager must provide select_single().")
         if not callable(locator):
@@ -241,18 +268,87 @@ class MessagesPanelWidget(QWidget):
         self._update_navigation_action_state()
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        self._require_active()
         if router is None or not callable(getattr(router, "navigate", None)):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_router = router
         self._update_navigation_action_state()
 
     def bind_routed_diagnostic_handler(self, workspace_id: str, handler: Callable[[dict[str, Any]], Any]) -> None:
+        self._require_active()
         if workspace_id not in {"control", "protection"} or not callable(handler):
             raise ValueError("routed diagnostic handler must target Control or Protection.")
         self._routed_diagnostic_handlers[workspace_id] = handler
         self._update_navigation_action_state()
 
+    def unbind_diagnostic_navigation(
+        self,
+        *,
+        selection_manager: Any | None = None,
+        locator: Callable[[Any, str], bool] | None = None,
+        document_activator: Callable[[str, str, int], bool] | None = None,
+    ) -> bool:
+        """Release navigation callbacks only while all supplied owner identities match."""
+        if self._disposed:
+            return False
+        expected = (selection_manager, locator, document_activator)
+        current = (
+            self._selection_manager,
+            self._diagnostic_locator,
+            self._diagnostic_document_activator,
+        )
+        if any(value is not None and value is not actual for value, actual in zip(expected, current)):
+            return False
+        self._selection_manager = None
+        self._diagnostic_locator = None
+        self._diagnostic_document_activator = None
+        self._update_navigation_action_state()
+        return True
+
+    def unbind_diagnostic_navigation_router(self, router: Any | None = None) -> bool:
+        if self._disposed or self._diagnostic_router is None:
+            return False
+        if router is not None and self._diagnostic_router is not router:
+            return False
+        self._diagnostic_router = None
+        self._update_navigation_action_state()
+        return True
+
+    def unbind_routed_diagnostic_handler(
+        self,
+        workspace_id: str,
+        handler: Callable[[dict[str, Any]], Any] | None = None,
+    ) -> bool:
+        if self._disposed:
+            return False
+        current = self._routed_diagnostic_handlers.get(workspace_id)
+        if current is None or (handler is not None and current is not handler):
+            return False
+        del self._routed_diagnostic_handlers[workspace_id]
+        self._update_navigation_action_state()
+        return True
+
+    def dispose(self) -> None:
+        """Idempotently release external navigation bindings; never mutate engineering state."""
+        if self._disposed:
+            return
+        self._disposed = True
+        self._selection_manager = None
+        self._diagnostic_locator = None
+        self._diagnostic_document_activator = None
+        self._diagnostic_router = None
+        self._routed_diagnostic_handlers.clear()
+        self._routed_diagnostics.clear()
+        self._validation_targets.clear()
+        self._targeted_diagnostics = ()
+        self._navigate_button.setEnabled(False)
+        self._navigate_button.setToolTip("This Messages panel has been disposed.")
+        self._navigation_feedback.setText(
+            "Messages panel disposed; diagnostic navigation is unavailable."
+        )
+
     def set_routed_diagnostics(self, source: str, entries: Iterable[dict[str, Any]]) -> None:
+        self._require_active()
         if not isinstance(source, str) or not source.strip():
             raise ValueError("diagnostic source must be non-empty.")
         normalized = []
@@ -283,19 +379,52 @@ class MessagesPanelWidget(QWidget):
         self._targeted_diagnostics = ()
         self._render()
 
-    def append_targeted_diagnostic(self, message: str, identity: Any, domain: str) -> None:
+    def append_targeted_diagnostic(
+        self,
+        message: str,
+        identity: Any,
+        domain: str,
+        *,
+        document_id: str | None = None,
+        project_id: str | None = None,
+        activation_generation: int | None = None,
+    ) -> None:
+        """Append a targeted diagnostic, enabling navigation only with full SLD provenance.
+
+        Legacy callers may omit all scope fields; those rows remain visible but
+        intentionally non-actionable. Supplying any scope field requires the
+        complete document/project/activation identity tuple.
+        """
         if not isinstance(message, str) or not message.strip():
             raise ValueError("diagnostic message must be non-empty.")
         if identity is None or not isinstance(domain, str) or not domain.strip():
             raise ValueError("diagnostic target identity and domain are required.")
+        supplied_scope = (document_id, project_id, activation_generation)
+        if any(value is not None for value in supplied_scope):
+            if (
+                not isinstance(document_id, str) or not document_id.strip()
+                or not isinstance(project_id, str) or not project_id.strip()
+                or isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise ValueError(
+                    "Actionable SLD diagnostics require document, project and positive activation-generation identity."
+                )
+            entry = (
+                message.strip(), identity, domain.strip(), document_id.strip(),
+                project_id.strip(), activation_generation,
+            )
+        else:
+            entry = (message.strip(), identity, domain.strip())
         self._targeted_diagnostics = (
             *self._targeted_diagnostics,
-            (message.strip(), identity, domain.strip()),
+            entry,
         )[-self._MAX_TARGETED_ROWS:]
         self._render()
 
     def _has_actionable_navigation_target(self, item: QListWidgetItem | None) -> bool:
-        if item is None:
+        if self._disposed or item is None:
             return False
         target = item.data(Qt.ItemDataRole.UserRole)
         if isinstance(target, dict):
@@ -326,9 +455,29 @@ class MessagesPanelWidget(QWidget):
             and self._diagnostic_document_activator is not None
         )
 
+    def _on_current_item_changed(
+        self, current: QListWidgetItem | None, _previous: QListWidgetItem | None
+    ) -> None:
+        self._update_navigation_action_state()
+        if current is None:
+            self._selection_context.setText("Select a message to review its diagnostic context.")
+            return
+        severity = str(current.data(self._ROLE_SEVERITY) or "UNSPECIFIED")
+        source = str(current.data(self._ROLE_SOURCE) or "Unattributed")
+        object_id = str(current.data(self._ROLE_OBJECT) or "Not recorded")
+        code = str(current.data(self._ROLE_CODE) or "Not recorded")
+        self._selection_context.setText(
+            f"{severity}  |  {source}  |  Affected object: {object_id}  |  Code: {code}"
+        )
+
     def _update_navigation_action_state(self) -> None:
-        self._navigate_button.setEnabled(
-            self._has_actionable_navigation_target(self._list.currentItem())
+        item = self._list.currentItem()
+        actionable = self._has_actionable_navigation_target(item)
+        self._navigate_button.setEnabled(actionable)
+        self._navigate_button.setToolTip(
+            "Navigate to the selected diagnostic's current workspace target."
+            if actionable else
+            "This message has no complete, current navigation target."
         )
 
     def _navigate_selected_diagnostic(self) -> None:
@@ -344,6 +493,8 @@ class MessagesPanelWidget(QWidget):
         self._navigate_diagnostic(item)
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
+        if self._disposed:
+            return
         target = item.data(Qt.ItemDataRole.UserRole)
         if isinstance(target, dict):
             workspace_id = target.get("workspace_id")
@@ -360,6 +511,8 @@ class MessagesPanelWidget(QWidget):
             )
             if not success:
                 self._report_navigation_failure(message)
+            else:
+                self._report_navigation_success(message or "Diagnostic target reached.")
             return
         if not isinstance(target, tuple) or len(target) != 5:
             self._navigate_sld_diagnostic(item)
@@ -377,6 +530,12 @@ class MessagesPanelWidget(QWidget):
         )
         if not success:
             self._report_navigation_failure(message)
+        else:
+            self._report_navigation_success(message or "Diagnostic target reached.")
+
+    def _report_navigation_success(self, message: str) -> None:
+        normalized = str(message).strip() or "Diagnostic target reached."
+        self._navigation_feedback.setText(f"Navigation successful: {normalized}")
 
     def _report_navigation_failure(self, message: str) -> None:
         """Expose stale-target feedback and return keyboard focus to its explanation."""
@@ -437,6 +596,9 @@ class MessagesPanelWidget(QWidget):
             )
             return False
         manager.select_single(selection_identity, domain=selection_domain)
+        self._report_navigation_success(
+            f"SLD target {selection_identity} selected in domain {selection_domain}."
+        )
         return True
 
     @staticmethod
@@ -509,9 +671,10 @@ class MessagesPanelWidget(QWidget):
         tooltip: str | None = None,
         severity_override: str | None = None,
     ) -> None:
+        severity = severity_override or self._severity_for_message(message)
         item = QListWidgetItem(message)
         item.setData(Qt.ItemDataRole.UserRole, target)
-        item.setData(self._ROLE_SEVERITY, severity_override or self._severity_for_message(message))
+        item.setData(self._ROLE_SEVERITY, severity)
         item.setData(self._ROLE_STREAM, stream)
         source, object_id, code = self._message_metadata(
             message,
@@ -522,6 +685,19 @@ class MessagesPanelWidget(QWidget):
         item.setData(self._ROLE_SOURCE, source)
         item.setData(self._ROLE_OBJECT, object_id)
         item.setData(self._ROLE_CODE, code)
+        object_label = object_id or "Object not recorded"
+        item.setText(
+            f"{severity}  |  {source}  |  {object_label}\n{message}"
+        )
+        severity_token = {
+            "DEBUG": "text_muted",
+            "INFO": "state_info",
+            "WARNING": "state_warning",
+            "ERROR": "state_invalid",
+            "CRITICAL": "state_conflict",
+            "UNSPECIFIED": "text_muted",
+        }.get(severity, "text_muted")
+        item.setForeground(token_color(severity_token))
         workspace = target.get("workspace_id") if isinstance(target, dict) else None
         project_id = target.get("project_id") if isinstance(target, dict) else None
         generation = target.get("activation_generation") if isinstance(target, dict) else None
@@ -530,9 +706,10 @@ class MessagesPanelWidget(QWidget):
             if workspace and project_id and isinstance(generation, int)
             else "Navigation target is not available or does not carry complete project activation provenance."
         )
+        severity = severity_override or self._severity_for_message(message)
         description = (
-            f"Stream: {stream}; severity: {severity_override or self._severity_for_message(message)}; "
-            f"source: {source}; object: {object_id or 'not recorded'}; "
+            f"Severity: {severity}; stream: {stream}; source: {source}; "
+            f"affected object: {object_id or 'not recorded'}; "
             f"diagnostic code: {code or 'not recorded'}. {navigation}"
         )
         item.setData(Qt.ItemDataRole.AccessibleTextRole, message)
@@ -562,6 +739,11 @@ class MessagesPanelWidget(QWidget):
         stream = self._stream_filter.currentData()
         source = self._source_filter.currentData()
         visible = 0
+        severity_counts = {
+            "CRITICAL": 0,
+            "ERROR": 0,
+            "WARNING": 0,
+        }
         total = self._list.count()
         for index in range(total):
             item = self._list.item(index)
@@ -580,7 +762,15 @@ class MessagesPanelWidget(QWidget):
             item.setHidden(not matches)
             if matches:
                 visible += 1
-        self._count.setText(f"Showing {visible} of {total} messages")
+                item_severity = item.data(self._ROLE_SEVERITY)
+                if item_severity in severity_counts:
+                    severity_counts[item_severity] += 1
+        self._count.setText(
+            f"Showing {visible} of {total}  |  "
+            f"Critical {severity_counts['CRITICAL']}  ·  "
+            f"Errors {severity_counts['ERROR']}  ·  "
+            f"Warnings {severity_counts['WARNING']}"
+        )
 
     def _render(self) -> None:
         self._list.clear()
@@ -614,13 +804,23 @@ class MessagesPanelWidget(QWidget):
                     target=target,
                     tooltip="Activate to navigate to the exact workspace diagnostic target in its originating project activation.",
                 )
-        for message, identity, domain in self._targeted_diagnostics:
+        for diagnostic in self._targeted_diagnostics:
+            message, identity, domain = diagnostic[:3]
+            scoped = len(diagnostic) == 6
+            target = (
+                (identity, domain, diagnostic[3], diagnostic[4], diagnostic[5])
+                if scoped else (identity, domain)
+            )
             self._add_item(
                 message,
                 stream="targeted_diagnostic",
-                source_hint="Legacy targeted diagnostic",
-                target=(identity, domain),
-                tooltip="Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance.",
+                source_hint="SLD" if scoped else "Legacy targeted diagnostic",
+                target=target,
+                tooltip=(
+                    "Activate to open the originating SLD document and select the exact diagnostic target."
+                    if scoped else
+                    "Visible diagnostic only: this legacy targeted diagnostic has no document/project provenance."
+                ),
                 severity_override="UNSPECIFIED",
             )
         self._refresh_source_filter()

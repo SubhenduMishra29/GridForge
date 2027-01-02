@@ -7,6 +7,8 @@ inputs; this module does not invent wiring, ranges, thresholds or settings.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from datetime import datetime
 from enum import Enum
 from math import isfinite
@@ -454,6 +456,127 @@ class TemperatureCalibrationRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class TemperatureInstrumentCommissioningRecord:
+    """Append-only approval or revocation evidence for one temperature channel."""
+
+    id: str
+    instrument_id: str
+    measurement_channel_id: str
+    action: str
+    revision: int
+    evidence_revision: int
+    evidence_snapshot_json: str
+    evidence_fingerprint: str
+    policy_id: str
+    actor_id: str
+    recorded_at: str
+    prepared_by: Optional[str] = None
+    verified_by: Optional[str] = None
+    approved_by: Optional[str] = None
+    reason: Optional[str] = None
+    authorization_json: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        for field in (
+            "id", "instrument_id", "measurement_channel_id", "policy_id",
+            "actor_id", "evidence_snapshot_json", "evidence_fingerprint",
+            "recorded_at",
+        ):
+            object.__setattr__(self, field, _text(getattr(self, field), field))
+        action = _text(self.action, "action").upper()
+        if action not in {"APPROVED", "REVOKED"}:
+            raise ValueError("Commissioning action must be APPROVED or REVOKED.")
+        object.__setattr__(self, "action", action)
+        for field in ("revision", "evidence_revision"):
+            value = getattr(self, field)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{field} must be a positive integer.")
+        try:
+            recorded = datetime.fromisoformat(self.recorded_at.replace("Z", "+00:00"))
+            snapshot = json.loads(self.evidence_snapshot_json)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Commissioning timestamp or evidence snapshot is malformed.") from exc
+        if recorded.utcoffset() is None:
+            raise ValueError("Commissioning timestamp must include an explicit UTC offset.")
+        if not isinstance(snapshot, dict):
+            raise ValueError("Commissioning evidence snapshot must be a JSON object.")
+        if hashlib.sha256(self.evidence_snapshot_json.encode("utf-8")).hexdigest() != self.evidence_fingerprint:
+            raise ValueError("Commissioning evidence fingerprint does not match its immutable snapshot.")
+        for field in ("prepared_by", "verified_by", "approved_by", "reason"):
+            object.__setattr__(self, field, _optional(getattr(self, field), field))
+        authorization_json = _optional(self.authorization_json, "authorization_json")
+        if authorization_json is not None:
+            try:
+                authorization = json.loads(authorization_json)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Commissioning authorization attestation must be valid JSON.") from exc
+            if not isinstance(authorization, dict) or json.dumps(authorization, sort_keys=True, separators=(",", ":")) != authorization_json:
+                raise ValueError("Commissioning authorization attestation must be a canonical JSON object.")
+            expected_action = "APPROVE" if action == "APPROVED" else "REVOKE"
+            expected_attestation = {
+                "action": expected_action,
+                "scope_type": "temperature_instrument",
+                "scope_id": self.instrument_id,
+                "evidence_revision": self.evidence_revision,
+                "evidence_fingerprint": self.evidence_fingerprint,
+                "policy_id": self.policy_id,
+                "authenticated_principal_id": self.actor_id,
+                "prepared_by": self.prepared_by,
+                "verified_by": self.verified_by,
+                "approved_by": self.approved_by,
+                "issued_at": self.recorded_at,
+            }
+            if any(authorization.get(name) != value for name, value in expected_attestation.items()):
+                raise ValueError(
+                    "Commissioning record fields do not match the persisted provider authorization attestation."
+                )
+            if snapshot.get("schema") != 1:
+                raise ValueError("Provider-attested temperature commissioning evidence must use schema 1.")
+            if authorization.get("project_id") != snapshot.get("project_id"):
+                raise ValueError("Commissioning attestation project does not match its evidence snapshot.")
+            if action == "APPROVED":
+                snapshot_instrument = snapshot.get("instrument")
+                snapshot_channel = snapshot.get("measurement_channel")
+                if (
+                    not isinstance(snapshot_instrument, dict)
+                    or snapshot_instrument.get("id") != self.instrument_id
+                    or not isinstance(snapshot_channel, dict)
+                    or snapshot_channel.get("id") != self.measurement_channel_id
+                ):
+                    raise ValueError("Approval record identity does not match its immutable instrument/channel evidence.")
+            elif (
+                snapshot.get("action") != "REVOKE"
+                or snapshot.get("instrument_id") != self.instrument_id
+                or snapshot.get("approved_measurement_channel_id") != self.measurement_channel_id
+                or snapshot.get("reason") != self.reason
+                or not snapshot.get("revoked_record_id")
+            ):
+                raise ValueError("Revocation record identity does not match its immutable revocation evidence.")
+            if (
+                not isinstance(authorization.get("project_id"), str)
+                or not authorization.get("project_id").strip()
+                or not isinstance(authorization.get("authorization_id"), str)
+                or not authorization.get("authorization_id").strip()
+                or not isinstance(authorization.get("provider_reference"), str)
+                or not authorization.get("provider_reference").strip()
+                or isinstance(authorization.get("evidence_revision"), bool)
+                or not isinstance(authorization.get("evidence_revision"), int)
+                or authorization.get("evidence_revision") < 1
+                or isinstance(authorization.get("activation_generation"), bool)
+                or not isinstance(authorization.get("activation_generation"), int)
+                or authorization.get("activation_generation") < 1
+            ):
+                raise ValueError("Commissioning provider attestation is missing its project, activation or issuer identity.")
+        object.__setattr__(self, "authorization_json", authorization_json)
+        if action == "APPROVED" and not all(
+            getattr(self, field) for field in ("prepared_by", "verified_by", "approved_by")
+        ):
+            raise ValueError("Approved commissioning requires prepared_by, verified_by and approved_by identities.")
+        if action == "REVOKED" and not self.reason:
+            raise ValueError("Commissioning revocation requires an explicit reason.")
+
+
+@dataclass(frozen=True, slots=True)
 class TemperatureInstrumentInventory:
     """Immutable service-specific inventory; no implicit legacy classification."""
 
@@ -463,6 +586,7 @@ class TemperatureInstrumentInventory:
     alarm_trip_bindings: tuple[TemperatureAlarmTripBinding, ...] = ()
     thermocouple_cable_specs: tuple[TemperatureThermocoupleCableSpec, ...] = ()
     calibrations: tuple[TemperatureCalibrationRecord, ...] = ()
+    commissioning_records: tuple[TemperatureInstrumentCommissioningRecord, ...] = ()
 
     def __post_init__(self) -> None:
         groups = (
@@ -472,6 +596,7 @@ class TemperatureInstrumentInventory:
             ("alarm_trip_bindings", self.alarm_trip_bindings, TemperatureAlarmTripBinding),
             ("thermocouple_cable_specs", self.thermocouple_cable_specs, TemperatureThermocoupleCableSpec),
             ("calibrations", self.calibrations, TemperatureCalibrationRecord),
+            ("commissioning_records", self.commissioning_records, TemperatureInstrumentCommissioningRecord),
         )
         all_ids: list[str] = []
         for name, values, expected in groups:
@@ -501,6 +626,18 @@ class TemperatureInstrumentInventory:
         interface_tags = [item.tag for item in self.interfaces]
         if len(interface_tags) != len(set(interface_tags)):
             raise ValueError("Temperature interface tags must be unique within this inventory.")
+        commissioning_by_instrument: dict[str, list[TemperatureInstrumentCommissioningRecord]] = {}
+        for record in self.commissioning_records:
+            instrument = instruments.get(record.instrument_id)
+            if instrument is None:
+                raise ValueError(f"Commissioning record '{record.id}' references a missing instrument.")
+            if instrument.measurement_channel_id != record.measurement_channel_id:
+                raise ValueError(f"Commissioning record '{record.id}' references a different MeasurementChannel.")
+            commissioning_by_instrument.setdefault(record.instrument_id, []).append(record)
+        for instrument_id, records in commissioning_by_instrument.items():
+            revisions = [item.revision for item in records]
+            if revisions != sorted(revisions) or len(revisions) != len(set(revisions)):
+                raise ValueError(f"Commissioning history for '{instrument_id}' must have unique increasing revisions.")
         for instrument in self.instruments:
             if instrument.calibration_id is not None:
                 calibration = calibrations.get(instrument.calibration_id)
@@ -593,5 +730,5 @@ __all__ = [
     "TemperatureConsumerKind", "TemperatureInstrument", "TemperatureInterfaceDevice",
     "TemperatureTerminalMapping", "TemperatureReceiverInputKind", "TemperatureReceiverInput",
     "TemperatureAlarmTripBinding", "TemperatureThermocoupleCableClass",
-    "TemperatureThermocoupleCableSpec", "TemperatureInstrumentInventory",
+    "TemperatureThermocoupleCableSpec", "TemperatureInstrumentCommissioningRecord", "TemperatureInstrumentInventory",
 ]

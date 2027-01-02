@@ -655,6 +655,63 @@ class SnapSystem:
         """Return the current canonical presentation candidate sources."""
         return tuple(self._registered_items.values())
 
+    def align_position(
+        self,
+        position: Any,
+        *,
+        tolerance: float = 8.0,
+    ) -> QPointF:
+        """Align a placement point to nearby visible SLD symbol edges/centrelines.
+
+        This is presentation assistance only: it does not return terminal
+        identities, register endpoints, or mutate any electrical object.
+        Candidate ordering is stable by registration order and anchor order.
+        """
+        self._ensure_active()
+        self._validate_point(position, "position")
+        self._validate_tolerance(tolerance)
+        x, y = float(position.x()), float(position.y())
+        x_candidates: list[tuple[float, int, int, float]] = []
+        y_candidates: list[tuple[float, int, int, float]] = []
+        for item_key, item in sorted(
+            self._registered_items.items(),
+            key=lambda entry: self._registration_order.get(entry[0], 0),
+        ):
+            if not isinstance(item, (BusItem, EquipmentItem)):
+                continue
+            if not self._is_attached_to_active_scene(item) or not self._is_effectively_visible(item):
+                continue
+            bounds_getter = getattr(item, "sceneBoundingRect", None)
+            if not callable(bounds_getter):
+                continue
+            bounds = bounds_getter()
+            left, right = float(bounds.left()), float(bounds.right())
+            top, bottom = float(bounds.top()), float(bounds.bottom())
+            anchor_order = (
+                (left + right) / 2.0,
+                left,
+                right,
+            )
+            vertical_order = (
+                (top + bottom) / 2.0,
+                top,
+                bottom,
+            )
+            registration_order = self._registration_order.get(item_key, 0)
+            for rank, candidate in enumerate(anchor_order):
+                distance = abs(x - candidate)
+                if distance <= float(tolerance):
+                    x_candidates.append((distance, registration_order, rank, candidate))
+            for rank, candidate in enumerate(vertical_order):
+                distance = abs(y - candidate)
+                if distance <= float(tolerance):
+                    y_candidates.append((distance, registration_order, rank, candidate))
+        if x_candidates:
+            x = min(x_candidates)[3]
+        if y_candidates:
+            y = min(y_candidates)[3]
+        return QPointF(x, y)
+
     @property
     def last_snap_metrics(self) -> dict[str, object]:
         """Return the latest broad/narrow-phase snap diagnostics and bounded latency distribution."""

@@ -31,13 +31,13 @@ class MeasurementModelService(ModelServiceSupport):
     def network(self) -> Network:
         return self._network
 
-    def create_current_transformer(self, *, ct_id: str, name: str = "", primary_rated_current_a: float = 100.0, secondary_rated_current_a: float = 5.0, burden_va: float | None = None, accuracy_class: str | None = None, frequency_hz: float = 50.0, polarity: CTPolarity | str = CTPolarity.P1_P2, in_service: bool = True, p1_endpoint: Bus | Terminal | None = None, p2_endpoint: Bus | Terminal | None = None, s1_endpoint: Bus | Terminal | None = None, s2_endpoint: Bus | Terminal | None = None, transaction: Transaction) -> ApplicationResult[CurrentTransformer]:
+    def create_current_transformer(self, *, ct_id: str, name: str = "", primary_rated_current_a: float = 100.0, secondary_rated_current_a: float = 5.0, burden_va: float | None = None, accuracy_class: str | None = None, frequency_hz: float = 50.0, polarity: CTPolarity | str = CTPolarity.P1_P2, in_service: bool = True, p1_endpoint: Bus | Terminal | None = None, p2_endpoint: Bus | Terminal | None = None, s1_endpoint: Bus | Terminal | None = None, s2_endpoint: Bus | Terminal | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[CurrentTransformer]:
         self._require_transaction(transaction); self._require_id(ct_id, "ct_id")
         endpoints = {"p1_endpoint": p1_endpoint, "p2_endpoint": p2_endpoint, "s1_endpoint": s1_endpoint, "s2_endpoint": s2_endpoint}
         for field, endpoint in endpoints.items():
             if endpoint is not None: self._validate_endpoint(endpoint, field)
         self._ensure_not_exists("ct", ct_id, "CurrentTransformer")
-        ct = CurrentTransformer(id=ct_id, name=name, primary_rated_current_a=primary_rated_current_a, secondary_rated_current_a=secondary_rated_current_a, burden_va=burden_va, accuracy_class=accuracy_class, frequency_hz=frequency_hz, polarity=polarity, in_service=in_service, p1_endpoint=p1_endpoint, p2_endpoint=p2_endpoint, s1_endpoint=s1_endpoint, s2_endpoint=s2_endpoint)
+        ct = CurrentTransformer(id=ct_id, equipment_incarnation_id=equipment_incarnation_id, name=name, primary_rated_current_a=primary_rated_current_a, secondary_rated_current_a=secondary_rated_current_a, burden_va=burden_va, accuracy_class=accuracy_class, frequency_hz=frequency_hz, polarity=polarity, in_service=in_service, p1_endpoint=p1_endpoint, p2_endpoint=p2_endpoint, s1_endpoint=s1_endpoint, s2_endpoint=s2_endpoint)
         self._network.add_current_transformer(ct)
         transaction.record_undo(lambda ct=ct: self._network.remove_current_transformer(ct))
         return self._success(ct, "ct", ct_id, f"CurrentTransformer created: {ct_id}")
@@ -91,13 +91,13 @@ class MeasurementModelService(ModelServiceSupport):
         state = "put in service" if in_service else "taken out of service"
         return self._success(ct, "ct", ct_id, f"CurrentTransformer {state}: {ct_id}")
 
-    def create_capacitive_voltage_transformer(self, *, cvt_id: str, name: str = "", rated_primary_voltage_kv: float = 220.0, rated_secondary_voltage_v: float = 110.0, accuracy_class: str = "0.5", rated_burden_va: float = 100.0, polarity: CVTPolarity | str = CVTPolarity.NORMAL, frequency_hz: float = 50.0, in_service: bool = True, h1_endpoint: Bus | Terminal | None = None, h2_endpoint: Bus | Terminal | None = None, x1_endpoint: Bus | Terminal | None = None, x2_endpoint: Bus | Terminal | None = None, transaction: Transaction) -> ApplicationResult[CapacitiveVoltageTransformer]:
+    def create_capacitive_voltage_transformer(self, *, cvt_id: str, name: str = "", rated_primary_voltage_kv: float = 220.0, rated_secondary_voltage_v: float = 110.0, accuracy_class: str = "0.5", rated_burden_va: float = 100.0, polarity: CVTPolarity | str = CVTPolarity.NORMAL, frequency_hz: float = 50.0, in_service: bool = True, h1_endpoint: Bus | Terminal | None = None, h2_endpoint: Bus | Terminal | None = None, x1_endpoint: Bus | Terminal | None = None, x2_endpoint: Bus | Terminal | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[CapacitiveVoltageTransformer]:
         self._require_transaction(transaction); self._require_id(cvt_id, "cvt_id")
         endpoints = {"h1_endpoint": h1_endpoint, "h2_endpoint": h2_endpoint, "x1_endpoint": x1_endpoint, "x2_endpoint": x2_endpoint}
         for field, endpoint in endpoints.items():
             if endpoint is not None: self._validate_endpoint(endpoint, field)
         self._ensure_not_exists("cvt", cvt_id, "CapacitiveVoltageTransformer")
-        cvt = CapacitiveVoltageTransformer(id=cvt_id, name=name, rated_primary_voltage_kv=rated_primary_voltage_kv, rated_secondary_voltage_v=rated_secondary_voltage_v, accuracy_class=accuracy_class, rated_burden_va=rated_burden_va, polarity=polarity, frequency_hz=frequency_hz, in_service=in_service, h1_endpoint=h1_endpoint, h2_endpoint=h2_endpoint, x1_endpoint=x1_endpoint, x2_endpoint=x2_endpoint)
+        cvt = CapacitiveVoltageTransformer(id=cvt_id, equipment_incarnation_id=equipment_incarnation_id, name=name, rated_primary_voltage_kv=rated_primary_voltage_kv, rated_secondary_voltage_v=rated_secondary_voltage_v, accuracy_class=accuracy_class, rated_burden_va=rated_burden_va, polarity=polarity, frequency_hz=frequency_hz, in_service=in_service, h1_endpoint=h1_endpoint, h2_endpoint=h2_endpoint, x1_endpoint=x1_endpoint, x2_endpoint=x2_endpoint)
         self._network.add_capacitive_voltage_transformer(cvt); transaction.record_undo(lambda cvt=cvt: self._network.remove_capacitive_voltage_transformer(cvt)); return self._success(cvt, "cvt", cvt_id, f"CapacitiveVoltageTransformer created: {cvt_id}")
 
     def update_capacitive_voltage_transformer(self, *, cvt_id: str, name: str | None = None, rated_primary_voltage_kv: float | None = None, rated_secondary_voltage_v: float | None = None, accuracy_class: str | None = None, rated_burden_va: float | None = None, polarity: CVTPolarity | str | None = None, frequency_hz: float | None = None, in_service: bool | None = None, transaction: Transaction) -> ApplicationResult[CapacitiveVoltageTransformer]:

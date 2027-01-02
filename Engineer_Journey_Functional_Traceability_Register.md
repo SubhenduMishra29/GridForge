@@ -14,10 +14,11 @@
 
 # GridForge V2 — Engineer Journey Functional Traceability Register
 
-Scope: PR #1696 — SLD Engineering Workbench only.
+Scope: Reconciled PR #1696 baseline now integrated into `main`; remaining SLD engineer journeys and separate Control, Protection, Studies, Reports and cross-workbench balance work continue from `balance/engineering-workbench-continuation-2026-12-25`.
 Baseline: Additional Implementation Specification supplied 2026-12-11 and the 58-entry ZIP package (57 visual references plus folder entry).
 Authoritative repository: `SubhenduMishra29/GridForge`.
-Working branch: `ui-rebuild/engineering-workbench-foundation`.
+Integrated baseline: PR #2021 merged to `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.  
+Balance branch: `balance/engineering-workbench-continuation-2026-12-25`.
 
 ## Status vocabulary
 
@@ -3361,7 +3362,7 @@ Preserved selected action-binding identity across Inspector list refreshes only 
 - The catalog presents execution status, live freshness or archived state, archive integrity, engineering evidence eligibility, project ID, source revision and execution identity as separate fields. Eligibility refusal reasons and archive integrity diagnostics remain distinct and are available in provenance tooltips.
 - Double-clicking a catalog row selects the exact live Study Case result or archive record in its existing detail view. The implementation reuses Application read models and comparison/export services; it does not introduce a duplicate result registry or UI-side engineering arithmetic.
 - Live and archive inventory is published only after the active project ID and activation generation remain stable across both reads. No active project clears the catalog.
-- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Catalog filtering, export-from-catalog, complete report generation across SLD/Control/Protection/Studies, end-to-end equipment navigation, persistence/reproducibility and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Four-discipline report builders and deterministic packages are present; the session-scoped Engineering Reports catalog supports individual and package export; SLD and selected live/archive Study generation are exposed; successful Control and Protection Application cycles now publish reports automatically with explicit failure events. Catalog filtering/navigation refinement, durable report retention/archive lineage, end-to-end equipment navigation and interactive GUI acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 - Reports engineer entry: the persistent Reports navigation item and `view.reports` action now open the Execution Catalog in the existing Study editor after refreshing Application-owned live/archive read models. Catalog rows double-click into the exact existing live or archive detail projection. This is source-only; navigation, selection and project-switch behavior remain unaccepted pending authorized interactive verification.
 
@@ -3854,10 +3855,764 @@ StudyService now supports escalation from non-blocking to blocking shutdown with
 ### SLD-14/15 — CT orientation and rollback compensation (2026-12-25)
 - Integrated the CT endpoint-A/B × existing-P1/P2 orientation resolver into ElectricalInsertionService. CT-to-CT insertion accepts complementary polarity pairs and rejects equal-polarity pairs during preflight; non-CT mappings are unchanged.
 - Hardened the SLD insertion inverse to attempt independent replacement-wire, inserted-node and original-connection cleanup operations after any individual BaseException. Original causes are retained in BaseExceptionGroup for CommandManager fail-closed degradation and interruption handling.
-- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, recovery UI/artifact policy, undo/redo and save/reopen remain open.
+- Regression tests from contributor PR #2009 were deliberately not integrated or run under the tests-later instruction. Source-only fetch-back is required; engineer acceptance, operator-facing artifact discovery/inspection and retention policy, undo/redo and save/reopen remain open.
 
 
 ### SH-12 / GF-MASTER-0153 — CommandManager callback teardown (2026-12-25)
 - Application.shutdown now conditionally releases the exact Application-owned pre-commit hook, history-scope provider and recovery snapshot provider from the active CommandManager. Replacement callbacks installed by another composition are preserved.
 - CommandManager exposes its configured recovery snapshot provider through a read-only property so teardown can perform an identity/equality-guarded release rather than clearing unknown state.
 - Scope is limited to the active manager at shutdown. Handler registry ownership and manager replacement handoff remain separately audited. Source fetch-back only; no tests or runtime checks.
+
+
+### SLD recovery artifact integrity — 2026-12-25
+- Retained the canonical #1696 staged replacement-Application workflow; it restores the canonical project package into a hidden candidate and validates project, presentation collection, SLD views/canvas and workspace identity before shell publication.
+- Added checksummed v2 recovery artifacts: stable snapshot and envelope SHA-256 digests, plus project ID, project path, activation generation, active SLD document ID and draft-network provenance.
+- Exported a detached `inspect_recovery_artifact(path)` API. It verifies v2 artifacts, rejects malformed/tampered records, and classifies v1 artifacts as `LEGACY_UNVERIFIED`. Inspection never applies draft data or mutates Core.
+- Preserved SH-12's new CommandManager recovery-provider accessor and exact-owner shutdown unbinding while applying the artifact changes.
+- Authored source regressions for scope metadata, valid artifact inspection, snapshot/envelope tampering, legacy-v1 classification and no-replay behavior. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- Operator-facing discovery/inspection, export/discard and retention/cleanup policy, restart durability acceptance, recovery shell GUI, undo/redo and save/reopen remain deferred. See `audit/SLD_RECOVERY_ARTIFACT_CONTRACT.md`.
+
+
+### SH-12 — Application lifecycle callback teardown (GF-MASTER-0155)
+- Application-installed project-state, presentation and post-network activators are registered under a stable owner token in ProjectLifecycleService. Shutdown removes only that token; base callbacks and other composition owners remain active.
+- Lifecycle callback order and reverse compensation order are preserved when owner chains are rebuilt. Presentation configuration snapshots retain the unowned base callback.
+- Application shutdown is idempotent and new command/project/study/Control scheduling work is rejected after disposal.
+- Source regressions cover other-owner preservation, exact detachment, compensation order and post-disposal rejection. Tests were not run; interactive project-transition and runtime acceptance remain deferred.
+
+
+## 2026-12-25 — PR #1696 baseline migration and balance continuation
+
+- Reconciled successor PR #2021 was merged into `main` at `e0c8456168ec28600606a7d069251be73bd42b10`.
+- All 339 changed paths from PR #1696 were carried forward: 115 added and 224 modified; no file deletions. The newer seven-commit `main` history was retained, including SH-11/SH-12 audit records and both register histories.
+- Original PR #1696 is closed as superseded, not represented as a GitHub merge. Its exact head `1f9f1f922e08bb10728c3a147a92701a2138a0d3` is preserved at `archive/pr-1696-pre-split-2026-12-25`.
+- Balance work continues from `balance/engineering-workbench-continuation-2026-12-25`, based on the merged mainline. The remaining backlog is not declared complete; source-only work continues and runtime/GUI/test acceptance remains deferred.
+- Integration evidence: PR #2021; merge commit `e0c8456168ec28600606a7d069251be73bd42b10`; staging snapshot `d954632e31ece704f3d04cbd71d5579caef31f3b`.
+- Verification boundary: Git tree reconciliation and source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## 2026-12-25 — Balance continuation PR opened
+
+- Follow-up balance PR: https://github.com/SubhenduMishra29/GridForge/pull/2022 (Draft; base `main`, branch `balance/engineering-workbench-continuation-2026-12-25`).
+- The PR carries forward the open work without treating source presence as acceptance. Priority remains common workbench interaction/ergonomics, SLD and Control gaps, Protection/IEC 61850, Studies/transient/Reports, Electrical CAD, Panel Design, Administration, then cross-workbench engineer journeys.
+- This opening commit synchronizes migration records only; production implementation is to be advanced in bounded commits on this same PR. The backlog tasks remain open unless separately supported by source and acceptance evidence.
+
+
+## 2026-12-25 — SH-12 Application lifecycle disposal source correction
+
+- Added idempotent terminal `ProjectLifecycleService.dispose()` to release the lifecycle's Application-owned activation, validation, persistence, presentation, snapshot and post-network callback references, plus active project/network/presentation references.
+- Added disposed-state guards to lifecycle mutation and configuration entry points so a disposed lifecycle cannot be reactivated or rebound.
+- `Application.shutdown()` now invokes lifecycle disposal in the final executor-teardown path, including when an earlier shutdown stage raises.
+- This is source-level correction only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending focused idempotence, shutdown-failure and lifecycle-ownership acceptance; no runtime/GUI acceptance is claimed.
+- Changed paths: `core/application/project_lifecycle.py`; `core/application/application.py`.
+
+
+## 2026-12-25 — SH-12 candidate CommandManager ownership rollback correction
+
+- Runtime replacement now snapshots the candidate CommandManager's pre-existing handler registry, pre-commit hook, history-scope provider, recovery snapshot provider and recovery directory before Application composition is installed.
+- If later project-state activation setup fails after the candidate was composed, the candidate is restored to its exact prior composition instead of being cleared wholesale. This preserves unrelated candidate-owner handlers/callbacks while releasing Application-installed bindings.
+- The lifecycle rollback closure applies the same candidate restoration before restoring the previous manager's captured ownership and Application runtime references.
+- ProjectLifecycleService.dispose() also clears the retained rollback exception reference so its traceback cannot keep retired activation frames and their object graphs alive.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending remaining callback/handler ownership review and authorized acceptance.
+- Changed paths: core/application/bootstrap.py; core/application/project_lifecycle.py.
+
+
+## 2026-12-25 — SH-12 exhaustive runtime ownership compensation
+
+- Candidate-manager restoration now attempts every owned composition component independently and records failures instead of stopping after the first failed cleanup operation.
+- Failed activation and later lifecycle rollback both restore Application runtime references in a finally path, even when candidate or previous-manager ownership restoration reports an error. Incomplete compensation is surfaced as an explicit RuntimeError with the failed ownership components; it is not silently swallowed.
+- This closes the identified candidate cleanup gap for failures after runtime replacement but before activation returns its rollback callback, while preserving the candidate's unrelated pre-existing registry and callback state.
+- Source-only inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware candidate cleanup refinement
+
+- Candidate rollback no longer restores its entire prior handler registry unconditionally. It removes only SLD/extension handler additions whose exact installed identities are still present, preserving later third-party registrations and replacements.
+- Pre-commit, history-scope and recovery callbacks are restored only when the currently installed callback is still the exact Application-owned binding. A newer owner's replacement is left untouched.
+- Compensation continues to attempt all independent cleanup operations and restores the previous Application runtime references in a finally path; incomplete cleanup is surfaced explicitly.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 Application-owned CommandManager handler teardown
+
+- Application now retains exact handler identities for SLD handlers, extension handlers and the initial composition-root handler registry. Runtime replacement refreshes the ownership ledger for the newly composed manager; lifecycle rollback restores the prior ledger together with the prior runtime references.
+- Application.shutdown removes only handlers whose current registry values still match the recorded Application-owned identities. Later third-party registrations or replacements remain installed; externally supplied CommandManagers are not wholesale-cleared.
+- This closes the source-identified handler-retention path in which bootstrap-created closures and SLD/extension adapters could remain reachable through an externally retained CommandManager after Application shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete lifecycle/handler ownership inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 owner-aware previous-manager restoration
+
+- Runtime handoff rollback now restores prior CommandManager handlers only into vacant command types. Later third-party registrations or replacements on the retired manager are preserved.
+- Previous pre-commit, history-scope and recovery callbacks are restored only when the corresponding slot remains vacant after handoff. This prevents rollback from overwriting a newer owner installed while the candidate runtime was active.
+- Restoration attempts all independent components and returns explicit ownership errors to the caller; Application runtime references and handler-ownership ledgers are restored in the surrounding finally path.
+- Source-only correction; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending full ownership inventory and authorized acceptance.
+- Changed path: core/application/bootstrap.py.
+
+
+## 2026-12-25 — SH-12 SLDService Application back-reference release
+
+- Source inspection confirmed SLDService retained a strong _application reference and active presentation document. Added identity-checked detach_application(application), which clears both only when the supplied Application is still the attached owner.
+- Application.shutdown now detaches the SLD service's Application/document references even if CommandManager handler-registry teardown raises, while preserving the service if another Application has since taken ownership.
+- Combined with exact-identity handler removal, this closes the identified externally-retained SLDService → Application reference path at shutdown.
+- Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. SH-12 remains OPEN pending complete callback/reference inventory and authorized acceptance.
+- Changed paths: core/application/application.py; core/application/services/sld_service.py.
+
+
+## 2026-12-25 — SH-12 independent shutdown cleanup failure isolation
+
+- Refactored `Application.shutdown()` so each independent teardown operation is attempted separately: Control cancellation; exact-identity CommandManager handler removal; pre-commit, history-scope and recovery callback detachment; SLDService back-reference release; MeasurementChannel sample/usage/solver/wiring callback detachment; instrumentation validators; temperature measurement-channel provider; StudyService; multi-plugin solver orchestrator; Control scheduler executor; DraftNetwork commit executor; and ProjectLifecycleService disposal.
+- A failure in one callback or service teardown no longer skips later independent cleanup operations. Failures are retained with operation labels and surfaced together as a `BaseExceptionGroup` after all cleanup attempts.
+- Existing ownership checks remain in force: handlers and callbacks are detached only when the currently installed binding is still owned by this Application. Replacement bindings from other owners are preserved.
+- This is a source-level failure-isolation correction, not proof that every external service accepted teardown. SH-12 remains OPEN pending the remaining lifecycle/reference inventory and authorized acceptance.
+- Static source fetch-back only. No tests, imports, compilation, lint, CI/workflows, startup, runtime, GUI or numerical checks were run.
+- Changed path: `core/application/application.py`.
+
+
+### SH-11 — ETAP-style SLD main-window first-use arrangement (2026-12-28)
+- Reference: supplied ETAP Load Flow Analysis main-window screenshot, mapped to direct SLD reference ordinal 8 in `audit/SH11_REFERENCE_SCREEN_MATRIX.md`.
+- Expected engineer journey: open the project into a drawing-first SLD surface; the canvas is the dominant white workspace; compact tools remain reachable; Project/Equipment Explorer, Properties Inspector and Messages can be opened from existing panel controls; selecting an object can reveal the Inspector without changing Core/Application state.
+- Source correction: SLD workspace defaults and SLDEditor initialization now keep Explorer, Inspector and Messages hidden on first open. Existing panel controls, selection-driven Inspector behavior, user overrides, Tool Shelf, document tabs and status remain in place.
+- Architecture: no second shell, dock manager, workspace state model, action router or engineering-state authority was introduced. MainWindow/ShellPlugin/WorkspaceRealizer/EngineeringEditorHost remain canonical.
+- Remaining: right-side utility/action rail, exact menu/toolbar ordering and density, full visual proportions, and authorized interactive GUI acceptance. Status: IMPLEMENTED — UNACCEPTED (SOURCE); SH-11 remains PARTIAL. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### SH-11 — right-side engineering utility rail (2026-12-28)
+- Engineer journey: keep zoom/fit and panel visibility actions reachable on the right edge while the SLD canvas remains the dominant central surface.
+- Implementation: `MainWindow.configure_utility_rail()` is configured by the existing composition root and dispatches through the canonical UIActionRouter. SLD receives zoom-in, zoom-out and fit plus shared view actions; Control, Protection and Studies receive shared view actions. Action enabled/checked state and workspace visibility are projected from existing providers.
+- No duplicate action handlers, command authority, shell or workspace state model was introduced. Source implementation only; rendered icon/glyph density and GUI behavior remain unaccepted. SH-11 remains PARTIAL.
+
+
+### SH-11 — two-row top command arrangement (2026-12-28)
+- Engineer journey: retain application tools and workspace navigation in the first horizontal toolbar row; place active-discipline actions in a second row, matching the supplied ETAP window's two-tier command hierarchy.
+- Implementation: MainWindow inserts a native toolbar break before the canonical contextual toolbar, applies compact toolbar metrics and concise labels, and preserves full action descriptions/tooltips. All action activation remains routed through UIActionRouter.
+- No new command/action authority or toolbar plugin is introduced. Source-only implementation; actual rendered icon artwork, overflow and visual proportions remain unaccepted. SH-11 remains PARTIAL.
+
+
+### SH-11 — canonical engineering toolbar icon artwork (2026-12-28)
+- Engineer journey: place frequently used electrical equipment directly from the compact second toolbar row using recognizable canonical equipment symbols, while retaining the left Tool Shelf and its existing activation behavior.
+- Implementation: MainWindow receives a presentation-only icon provider from main.py. It resolves existing SLD tool action IDs to their matching ToolDefinitions and calls the same ToolIconAdapter used by the Tool Shelf. The adapter reuses SymbolRegistry and PaletteSymbolAdapter; explicit action icon IDs are resolved exactly. Existing routed tool actions are exposed without creating new tools, commands or state owners.
+- Icon-bearing buttons show compact artwork and preserve accessible names/descriptions; actions without a valid icon retain text labels. All activations remain UIActionRouter dispatches. Source-only; visual acceptance remains pending.
+
+
+### SH-11 — grouped SLD engineering toolbar (2026-12-28)
+- Engineer journey: find electrical placement tools by discipline category in a compact, symbol-led second toolbar row.
+- Implementation: use the already category-sorted SLD ToolDefinition sequence to select existing `tool.sld.*` routed actions. MainWindow adds native toolbar separators at category transitions and keeps category context in tooltip/presentation metadata. The visible groups follow the established taxonomy (Drawing, Conductors, Switchgear, Transformers, Generation, Loads & Drives, Reactive Power, Energy Storage, Sources, Measurements, Protection, Placement), omitting empty categories.
+- No duplicate catalogue, action authority or runtime tool state is introduced. Source-only; visual acceptance remains pending.
+
+
+### SH-11 — engineering icon coverage traceability (2026-12-28)
+- Engineer journey: toolbar placement actions should show the matching electrical equipment symbol rather than an arbitrary icon.
+- Static reconciliation confirms matching exact icon/symbol IDs for the 23 built-in SLD identities listed in the SH-11 reference matrix. ToolIconAdapter uses declared icon_id and the canonical SymbolRegistry/PaletteSymbolAdapter; unknown identities are not silently mapped to another device.
+- Battery is a special metadata case: its tool class omits a SYMBOL_ID constant, while the default ToolDefinition derives icon ID from tool ID; the built-in battery symbol exists. No extra mapping was added.
+- Standards note: catalogue identity is not certification. IEC candidate geometry and terminal anchors remain in review/unreviewed, so toolbar use must not advertise standards compliance.
+- Visual GUI acceptance and source-backed standards review remain open.
+
+[2026-12-28] SH-11 / duplicate pane-control reconciliation — consolidated Explorer, Inspector, Messages and Tool Shelf visibility controls into the canonical MainWindow right utility rail. Removed the duplicate SLD editor-header panel toggle set and removed pane/maximize toggles from the contextual toolbar's shared action list; contextual toolbar retains project undo/redo while the utility rail remains the single presentation surface for pane visibility/maximize. SLD region widgets, WorkspaceSurfaceHost visibility state, user preferences and UIActionRouter command dispatch remain authoritative and unchanged. No second dock manager or pane state was introduced. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual verification remains pending.
+
+[2026-12-28] SH-11 / duplicate diagnostics pane reconciliation — removed the second Library MessagesPanelWidget and its mirrored ApplicationEventMessagesProjection and ValidationProjection. Engineering feedback, routed Control/Protection diagnostics, action failures, targeted diagnostics and validation now have one Messages presentation/projection rather than being broadcast into duplicate SLD and Library message panes. Library workspace diagnostics region remains structural but is hidden by default and points users to the shared MainWindow Messages pane; no duplicate content widget is mounted. Removed obsolete Library diagnostics binding from ControlSurfaceHost. The single SLD Messages panel remains the authoritative diagnostics view. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+
+[2026-12-28] SH-11 / legacy dock-wrapper reconciliation — confirmed Control Explorer is mounted once inside ControlEditor; Protection Explorer/Inspector are mounted once inside ProtectionEditor; Study Cases navigation is the Study Explorer while specialized results and authoring/commands are intentionally split into Study workspace results and Inspector functions. These are discipline/function-specific regions, not duplicate dock copies. All six built-in PanelsPlugin widgets (project, equipment, properties, element_list, messages, study_cases) are detached from legacy QDockWidget wrappers before Region hosting. Added a composition-time invariant that fails closed if any legacy panel dock remains after detachment, preventing hidden/restored duplicate dock surfaces. No engineering widget or capability removed. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / compact engineering chrome — reduced workspace-navigation and contextual-toolbar heights/icon sizes; constrained the project status label and shortened visible status to project name plus save state while retaining full project identity/revision in tooltip and accessibility metadata. Added a first-row Project Commands strip using existing UIActionRouter routes for Save, project Undo and project Redo; removed project-level history actions from the discipline contextual toolbar. Project command enabled state refreshes from the canonical router. SLD, Control, Protection and Studies remain the primary engineering destinations; secondary Project/Libraries/Reports navigation remains available. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / complete SLD pane visibility coverage — added canonical routed `view.toggle_tool_shelf` action and wired it through the action catalog, MainWindow utility rail, active-workspace enabled/checked projections and the existing `ControlSurfaceHost` region visibility API. Tool Shelf can now be independently hidden/restored instead of remaining a permanent left-side width tax; maximize/restore continues to preserve the pane visibility snapshot. Existing Explorer, Inspector, Messages and Tool Settings routes remain unchanged. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks.
+[2026-12-28] SH-11 / reference-aligned SLD pane composition — reviewed the 57-image reference archive and GridForge UI architecture/power-system diagram drawings. Recomposed the SLD body as a compact stacked left workstation column (Project Explorer above Tool Shelf), dominant central drawing canvas and independently collapsible right Inspector. Added a dedicated bottom splitter with independently hideable Elements and Messages panes; moved the existing Element List widget out of Explorer tabs into the bottom Elements pane. Added canonical UIActionRouter actions `view.toggle_tool_shelf` and `view.toggle_elements`, with active-workspace enabled/checked state and utility-rail presentation. Explorer and Inspector are visible by default, bottom Elements/Messages are hidden until requested, and editor maximize collapses all surrounding panes while preserving each pane's restore visibility and splitter proportions. Workspace preference persistence now recognizes SLD `left` and `bottom` splitters and migrates legacy four-column `body` sizes to the new three-column body. Utility rail uses short readable labels rather than platform-dependent glyphs. Source fetch-back/static inspection only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI checks. Visual acceptance remains pending an actual application screenshot.
+
+
+[2026-12-28] SH-11 navigation journey — Modes menu now provides Edit Mode → SLD and Study Mode → SLD / Control / Protection / Studies. All entries reuse the canonical workspace activation callback; the four Study Mode destinations no longer appear as duplicate top-toolbar navigation buttons. Project, Libraries and Reports remain separate focused destinations. GUI journey acceptance remains pending; source fetch-back only.
+
+
+### Phase 1 — common engineering canvas viewport foundation (2026-12-28)
+- Engineer journey: zoom, pan and fit a diagram using the same predictable viewport gestures and commands while moving between Control Ladder, Control FBD and Protection; SLD retains its established specialized interactions.
+- Implementation: added `ui.canvas.engineering_canvas_view.EngineeringCanvasView`, a presentation-only QGraphicsView adapter using the existing `NavigationController` for wheel zoom, anchored zoom, middle-button pan, zoom in/out, fit-to-content and reset-view.
+- Adopted by Control `_LadderView`, Control `FBDWorkspaceView` and `ProtectionGraphicsSurface`. Discipline-specific click/selection/placement/connection handlers remain in their existing controllers and Application command paths.
+- Protection's fit gesture and FBD page fit now call the shared `fit_content()` contract rather than bypassing it with direct `fitInView` calls.
+- SLD's `GraphicsView` was intentionally not replaced: it already owns a `NavigationController` and carries additional SLD-only terminal zoom, electrical palette drag, symbol transforms and connection acquisition behavior. The shared viewport contract is being adopted without flattening these semantics.
+- Remaining: keyboard/escape parity, canonical routed view actions, context-menu parity, Study spatial-result surfaces, and full four-discipline GUI acceptance.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+- Lifecycle refinement: Control workspace disposal now releases both Ladder and FBD navigation controllers; FBD clears its node-position callback first. Protection view disposal disconnects its selection observer and disposes inherited navigation bindings. No additional state owner is introduced.
+
+### Phase 1B — contextual selection consistency (2026-12-28)
+- Engineer journey: when an operator deselects the last Protection canvas object, the Inspector must return to its empty/context-neutral state rather than showing stale relay/function settings.
+- Implementation: ProtectionGraphicsSurface._on_scene_selection now clears the existing canonical SelectionManager.PROTECTION domain when Select mode is active and no Protection node remains selected. The SelectionManager remains the only selection authority and its existing subscribers drive Inspector synchronization.
+- Remaining: audit equivalent Control and SLD clear paths; establish explicit Study case/result selection context; align empty-selection and contextual action states; GUI acceptance pending.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### Phase 1C — Escape cancellation parity (2026-12-28)
+- Engineer journey: press Escape while placing/wiring/reordering in Control Ladder or connecting a Protection measurement channel; the transient interaction must cancel without clearing the currently selected engineering object or changing persistent project state.
+- Control Ladder: `_LadderView.keyPressEvent` routes Escape to the existing `LadderInteraction.cancel()` owner, clearing transient previews and active interaction state.
+- Protection: `ProtectionGraphicsSurface.keyPressEvent` routes Escape to `ProtectionInteractionController.cancel()`, clears the preview line and returns to Select without mutating the canonical selected object.
+- SLD retains its specialized keyboard path through `GraphicsView` and its interaction manager. FBD and Studies require a focused interaction-lifecycle review before adding key handlers; no no-op or unrelated study-run cancellation was introduced.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase 1C — SLD palette-drag Escape completion (2026-12-28)
+- Engineer journey: while dragging an equipment item from the Tool Shelf onto the SLD canvas, Escape must discard the uncommitted placement preview and restore the tool that was active before the drag.
+- GraphicsView.keyPressEvent now recognizes Escape only while its viewport-owned palette-drag session is active, delegates cleanup to _finish_palette_drag(restore_previous_tool=True), and accepts the event. The existing InteractionManager remains the owner of ordinary wire/terminal/tool cancellation.
+- FBD has no transient canvas preview state in the audited implementation; node movement is committed through its existing callback. Study actions are discrete workflows, and Escape is deliberately not bound to cancel_study().
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). Source fetch-back only; no tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase 1D — context-sensitive canvas navigation (2026-12-28)
+- Engineer journey: right-clicking a Control Ladder, Control FBD or Protection diagram opens the same navigation menu close to the working pointer: Zoom In, Zoom Out, Fit to Content, Reset View.
+- All actions call the existing EngineeringCanvasView methods backed by its NavigationController. SLD keeps its established selection-aware context menu and is not wrapped in a duplicate generic menu.
+- Status: IMPLEMENTED — UNACCEPTED (SOURCE). GUI right-click and focus acceptance remains pending; no tests, imports, compilation, CI/workflows, startup, runtime or numerical checks were run.
+
+### 2026-12-28 — Shared canvas navigation access policy
+- Generic navigation context menu removed from `EngineeringCanvasView`; common zoom/fit/reset methods remain available through the existing viewport contract.
+- SLD selection-aware context actions are unchanged. Context menus are reserved for object-/discipline-specific actions with contextual value.
+- **Status:** source correction integrated in the SH-11 contribution branch; exact primary access points for Zoom/Fit/Reset across menus, toolbars, utility rail and shortcuts remain under Phase 0 inventory. No GUI acceptance claimed.
+
+### SH-11 — MainWindow utility rail and project command state reconciliation (2026-12-28)
+- Engineer journey: switch between SLD, Control, Protection and Studies while the right-side view/pane actions remain visible for the active discipline and accurately reflect canonical enabled/checked state.
+- MainWindow now resolves canonical editor IDs against focused navigation aliases for both contextual toolbar and utility rail. The canonical Study workspace ID (`study`) therefore activates the configured `studies` utility action set rather than leaving all rail actions hidden.
+- Utility rail retains its own UIActionRouter reference; it does not depend on incidental contextual-toolbar initialization. Missing router state disables actions instead of raising during projection.
+- Project Save/Undo/Redo action enabled state is refreshed on contextual action-state and project lifecycle updates.
+- SLD Tool Shelf remains the only full equipment-placement catalogue; the contextual SLD toolbar contains curated selection, movement, wire, navigation and edit commands, not a second full equipment list.
+- Status: SOURCE CORRECTED — UNACCEPTED. Running GUI navigation, Study Mode transition, command enablement and reference-based layout acceptance remain pending. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### PRO-04 — Protection Zone authoring (2026-12-28)
+- Engineer journey: inspect existing project-scoped Protection zones, create a new explicit zone from canonical relay/element/binding/breaker identities, and revise or delete only a disabled, uncommissioned zone.
+- The Protection Inspector now hosts a Zone panel backed by Application read models and the existing transactional Create/Update/DeleteProtectionZoneCommand handlers. The panel fences reads and submissions by project ID and activation generation, and checks topology revision before editing.
+- New and updated zones remain disabled and uncommissioned. Enabled/commissioned zones are not editable/deletable through this panel; stale-topology zones cannot be edited until reconciliation. Panel disposal clears its Application reference and project snapshot.
+- Remaining: diagram-based authoring, topology/coverage validation, trip-path/coordination integration, commissioning and GUI acceptance.
+- Status: SOURCE INTEGRATED — UNACCEPTED / PARTIAL. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+### CAD-03H — Multi-page drawing orientation and viewport-fit evidence (2026-12-28)
+- Engineer journey: prepare a multi-sheet DWG plan with an explicit page orientation and declared model-space extents for each sheet; reject a sheet when its model extents cannot fit its actual paper-space viewport.
+- DrawingPlan schema v4 now captures `orientation` and `model_extents` per sheet. Schema-v3 plans retain landscape compatibility; v4-only data cannot be silently serialized under schema v3. A shared geometry contract drives plan validation and ODA layout output, and the v4 manifest records orientation/extents with the drawing-plan digest.
+- Existing declared numeric scale validation from PR #2084 is preserved and applied against the orientation-specific viewport height.
+- Remaining: targeted regression tests, ODA conversion, DWG/DXF round-trip, persistence/recovery, GUI output review and independent AutoCAD/BricsCAD interoperability acceptance.
+- Status: SOURCE INTEGRATED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, ODA or numerical checks were run.
+
+
+### 2026-12-28 — SLD authoring, persistence and engineering-network journey (architecture decision)
+- Engineer journey: create or edit an SLD, save at any stage (including incomplete work), reopen it, progressively supply electrical meaning, and only then promote valid electrical changes into the engineering network used by studies and other disciplines.
+- Authoritative ownership: persistent SLD document owns symbols, drawing geometry, routes and layers; Core owns equipment, terminals, electrical connectivity, topology and validated study inputs; Application owns commands, intent translation, identity binding, validation, transactions, rollback and coordinated persistence.
+- Boundary rule: never pass the entire SLD drawing into Core. Drawing proximity and route geometry are not proof of electrical connectivity. Unbound or incomplete SLD content remains persistent presentation/engineering intent and must not create phantom Core equipment or connections.
+- Persistence evidence: ProjectPersistenceService stores SLD presentations and serialized Core network separately. Network serializer/deserializer reconstructs Core equipment/connectivity and topology independently of drawing geometry.
+- Study evidence: StudyExecutionContext fences execution by project, activation and source/topology revision provenance. The existing detached candidate-network path is DraftNetwork-based and is a migration dependency.
+- Migration scope: replace the separate DraftNetwork authoring/projection/rendering lifecycle with persistent SLD engineering intent; retain a single SLD canvas and authoring workflow. Define explicit unbound/bound/needs-attention states and distinguish presentation revision from electrical/topology revision.
+- Remaining source trace: load flow, short circuit, protection coordination, transient stability, Control/FBD signal mapping and Reports provenance. Their exact identity and revision contracts are not yet claimed as audited.
+- Status: ARCHITECTURE DECISION RECORDED; DOWNSTREAM TRACE / IMPLEMENTATION / ACCEPTANCE OPEN. No production code changed; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+## 2026-12-28 — Edit/Study mode journey traceability
+
+| Engineer journey | Edit Mode | Study Mode | Enforcement |
+|---|---|---|---|
+| Navigate project and all disciplines | Allowed | Allowed | Workspace navigation independent of mode |
+| Select equipment and inspect properties | Allowed | Allowed, read-only | Canonical selection/read models; Control/Protection Inspector editing disabled |
+| Modify SLD network/equipment/connections | Allowed | Prohibited | Application command, history, draft commit and presentation guards |
+| Modify Control logic/configuration | Allowed | Prohibited | Application command guard; Control Inspector and embedded toolbar disabled |
+| Modify Protection settings/bindings | Allowed | Prohibited | Application command guard; Protection Inspector mutation controls disabled |
+| Run live Control/Protection operations | Allowed where supported | Prohibited | Application guards for runtime/scheduler/reset/live Protection |
+| Create/re-author/run Study Cases | Prohibited | Allowed | StudyCasesPanelWidget plus Application Study Mode guards |
+| Run Protection snapshot/differential studies | Prohibited | Allowed | Application Study Mode guards |
+| Inspect/export existing results | Read-only where supported | Allowed | Read models and result export remain available |
+| Base Undo/Redo | Allowed | Prohibited | Project toolbar hides; Application guards |
+| Cancel running Study | Safety cancellation | Allowed | Cancellation remains available in either mode |
+| Switch project | Allowed | Allowed with SAVE/CANCEL | DISCARD of dirty base data blocked; edge acceptance open |
+
+**Authority:** Application owns operating mode; UIActionRouter, toolbars and Inspectors are projections. Active discipline is orthogonal. Edit Mode permits base-model authoring only; Study Mode permits study artifact/result mutation only.
+
+**Open acceptance:** exhaustive direct-mutator/shortcut/plugin audit; source revision isolation; project-switch DISCARD behavior; complete GUI acceptance. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Edit/Study mode — Application mutation boundary audit (2026-12-28)
+- Phase-domain conductor authoring now fails immediately outside Edit Mode at the public Application entrypoint; canonical command execution retains its independent Edit Mode guard.
+- Instrumentation wiring and Protection configuration mutation facades delegate to canonical Application commands, which enforce Edit Mode centrally.
+- Detached SLD DraftNetwork setters are lifecycle/recovery state APIs and do not alter Core. Draft promotion is guarded in both synchronous and asynchronous commit paths; Study Mode cannot promote the draft into the base network.
+- Report catalog restoration and solver/control runtime configuration are treated as composition/lifecycle responsibilities, not engineer-facing authoring controls. Their alternate entrypoint ownership remains part of the plugin/lifecycle audit.
+- Status: BOUNDED SOURCE AUDIT COMPLETE; plugin/shortcut/UI bypass audit and base-revision isolation acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 0 function ownership and action-surface baseline — 2026-12-28
+- Added the source-level matrix mapping SLD, Control, Protection, Studies, reporting and cross-workbench journeys from UI entry point through canonical controller/tool and Application boundary to engineering owner and read projection/report.
+- Recorded the roles of the Modes menu, workspace navigation aliases, both toolbar rows, utility rail, canonical action catalogue, shortcut metadata, command-palette entry, Tool Shelves and six canonical panels.
+- Clarified that menus/toolbars/utility rail/shortcuts/palette are alternate presentations of canonical action IDs, not separate command owners; Project Explorer and Equipment Browser remain distinct hierarchy vs catalogue responsibilities.
+- Recorded remaining acceptance: exhaustive dynamic action/shortcut/context-menu enumeration, nested command/Core path audit, Study Mode source-revision isolation, per-reference GUI comparison and interaction acceptance.
+- Status: PHASE 0 SOURCE-LEVEL BASELINE COMPLETE FOR INSPECTED SURFACES; engineering and visual acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+## Phase 1 main-window information architecture — 2026-12-28
+- Defined the target shell journey from project/navigation row through contextual engineering actions into the discipline's primary task surface, contextual Inspector and supporting diagnostics/results regions.
+- SLD remains drawing-first; Control retains Ladder/FBD; Protection retains relay/function/measurement/TCC/coordination; Studies retains study-case and chart/table/report surfaces.
+- Defined the mode-by-discipline interaction matrix, pane collapse/restore expectations, action authority rules and detailed acceptance checklist in `audit/PHASE1_MAIN_WINDOW_INFORMATION_ARCHITECTURE_BLUEPRINT.md`.
+- Status: DESIGN BLUEPRINT RECORDED; source implementation and visual/interaction acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Main menu and command-discovery correction — 2026-12-28
+- One host QMenuBar is shared by MainWindow and MenuPlugin; MenuPlugin no longer replaces or deletes the host bar.
+- Modes is the only discipline/mode selector; the duplicate Workspaces menu and redundant SLD/Control/Protection/Study action routes are removed.
+- The full dynamic Tools menu is removed because the discipline Tool Shelves are the full catalogue. Command Palette remains search over canonical actions/tools.
+- Topology/Map are View → Network Views; Reports is under Studies; Libraries remains a focused navigation destination.
+- Source-level menu ownership is corrected; final rendered order, action state and plugin lifecycle remain pending GUI/runtime acceptance.
+
+
+### Project/document lifecycle — safe dirty SLD close (2026-12-28)
+- The dirty-document close journey now requires an explicit Save or Don't Save decision. Cancel, Escape, window-close and any unrecognized result leave the document open and preserve unsaved changes.
+- Save remains the default; all three buttons retain accessible labels and descriptions.
+- Status: SOURCE CORRECTED; GUI acceptance of all decision/dismissal paths remains open. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### Canonical continuation synchronization — 2026-12-28
+- Reconciled the latest canonical #2022 audit/register changes through merge commit a779b8ff6d7dca82da41422ebd4a2c9ea1ae6922.
+- The Study Mode, Phase 0 ownership matrix, Phase 1 shell blueprint, native menu correction and safe dirty-document close correction are preserved on the synchronized continuation branch.
+- Current PR #2092 comparison: 48 ahead / 0 behind; open Draft. No tests, imports, compilation, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### AUX-UI-01 — FBD variable authoring and Protection wiring navigation (2026-12-28)
+- FBD variable authoring retains name and initial-value entries unless the Application command reports success; failed submissions no longer erase uncommitted engineering input.
+- Main FBD authoring controls and status surface now expose accessible names/descriptions.
+- Protection physical-wiring navigation reports recoverable local feedback on missing context or navigator failure; technical detail remains available in the status tooltip.
+- Protection wiring/dependency status labels expose accessible names.
+- Status: SOURCE CORRECTED — UNACCEPTED. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+
+### SLD connection projection failure — stale geometry retirement (2026-12-28)
+- When a committed route cannot be re-realized against the latest projection, the renderer retires the previous visible route and records the current realization diagnostic rather than presenting stale geometry as valid.
+- Canonical connection identity, endpoint descriptors and Core topology are not changed by the presentation cleanup.
+- Status: SOURCE CORRECTED — UNACCEPTED. Failure injection, cleanup retry and recovery acceptance remain open; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+
+### Canonical continuation sync — #2022 head 9bea7d2 (2026-12-28)
+- The Phase 0 ownership inventory, Phase 1 shell blueprint, native menu ownership correction, Application-owned Edit/Study mode enforcement, FBD input-retention/accessibility correction, Protection physical-wiring navigation recovery, and SLD stale-route retirement are preserved on the synchronized continuation.
+- Existing pane preference persistence is shared across SLD, Control, Protection and Studies through WorkspacePreferenceStore/WorkspaceController/WorkspaceRealizer; no duplicate owner was introduced.
+- PR #2092 remains open Draft; comparison 79 ahead / 0 behind; GitHub mergeable=true.
+- No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard, screen-reader or numerical checks were run.
+
+
+### SH-11 — SLD inspection remains available in Study Mode (2026-12-28)
+
+- Engineer journey: while in Study Mode, navigate to SLD, select equipment, inspect its properties and navigate the drawing without being offered active base-engineering authoring controls.
+- SLDEditor.set_workbench_mode() disables the SLD Tool Shelf and Tool Settings in Study Mode while leaving the canvas, selection/navigation, Project Explorer and Inspector available.
+- The composition root projects the same Application-owned mode into the SLD editor as it already does for Control, Protection and Studies.
+- Application command guards remain the final protection against mutation through alternate routes; this is a presentation/interaction correction, not a replacement authorization layer.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. GUI inspection, keyboard/shortcut bypass review and end-to-end read-only acceptance remain open. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### A3.8.1 — SLD Core binding qualification and generation ownership (2026-12-29)
+
+- During SLD equipment-node creation, a qualified binding must resolve to the exact live Core equipment incarnation through transaction-visible evidence or the Application Core Network context.
+- SLDService is the sole allocator of new binding generations; caller-supplied revisions cannot be replayed as newly issued generations.
+- Historical legacy-unqualified records remain unqualified and are never upgraded from a logical equipment ID alone.
+- Failed creation may consume a generation but cannot cause its reuse; this preserves monotonic allocation.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Fetch-back confirms the source edits. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### A3.8.2 — SLD binding lifecycle audit (2026-12-29)
+
+- Qualified binding schema now rejects zero and negative generations.
+- Qualified creation fails closed when Application Network identity lookup does not return a live Core object.
+- Explicit legacy-unqualified binding payloads remain unqualified even when same-ID Core evidence is available.
+- Line/Cable creation and Simple Wire-to-Line/Cable replacement supply transaction-visible Core evidence.
+- Historical undo/rollback restoration preserves the captured typed binding identity and generation; allocator state is not rewound.
+- **Status:** SOURCE IMPLEMENTED — UNACCEPTED. Source fetch-back only; runtime and engineering acceptance remain open.
+
+
+### A3.8.3 — Persistence and activation audit (2026-12-29) — BLOCKED
+
+- Active SLD persistence remains schema 4. `SLDDocument.to_dict()` delegates to `SLDModel.to_dict()`; `SLDNode.to_dict()` omits typed `authoring` and `core_binding`, so equipment incarnation UUID and binding generation are lost across active save serialization.
+- Typed v5 serializer/deserializer methods exist but are dormant. The migration registry has no SLD 4-to-5 step; `SLD_SCHEMA_VERSION` remains 4.
+- v5 connections require explicit intent and typed endpoint references. Legacy v4 connections must migrate conservatively as incomplete/non-authoritative unless exact Core binding evidence can be established.
+- **Status:** BLOCKING PERSISTENCE DEFECT IDENTIFIED; implementation pending. Do not claim save/reopen integrity or lifecycle acceptance.
+
+
+### A3.8.4 — Detached v4-to-v5 migration contract (2026-12-29)
+
+- Added conservative migration and canonical v5 structural validation helpers.
+- Legacy equipment references become `legacy_unqualified` bindings only; incarnation UUIDs and generations are never inferred.
+- Legacy connection endpoint provenance is retained. Typed endpoint references are emitted only for structurally complete legacy equipment terminal roles or bus attachment triples. Every migrated connection remains `incomplete` and unbound pending engineering reconciliation.
+- Active package persistence remains schema 4; this staged helper is not yet registered or wired into save/load. Save/reopen acceptance remains open.
+
+
+### A3.8.5 — Active SLD v5 persistence connected (2026-12-29)
+
+- Active SLD schema is now v5, with registered deterministic v4-to-v5 migration.
+- SLDDocument.to_dict() emits typed v5 nodes/connections; from_dict() restores v5 via typed deserialization and retains explicit legacy v4 compatibility.
+- Legacy node equipment IDs remain legacy_unqualified; connections lacking an explicit intent become incomplete, retain legacy endpoint provenance, and remain unbound.
+- Persistence collection validation dispatches by SLD schema and validates typed v5 contracts without changing the single-collection or sole-route-owner model.
+- Acceptance pending: source-only work completed; no tests or runtime/project activation/save-reopen checks were run.
+
+
+A3.8.5 refinement: v5 validation now covers the layer registry, node/connection layer membership, annotation block identity and fields, route geometry, typed endpoint references, and exact legacy equipment-ID matching before producing a typed core-terminal reference. Ambiguous endpoint evidence remains provenance-only.
+
+
+### A3.8.6 — Project activation/document lifecycle source audit (2026-12-29)
+
+- Traced typed SLD persistence through collection deserialization, lifecycle candidate validation/activation, workspace adoption, active document switching, SLDService binding, and save snapshot serialization.
+- Document switching reuses the canonical registered SLDDocument instance. Typed node binding and connection intent/binding data are not rebuilt from equipment logical IDs in the inspected transition path.
+- Fixed null active_document_id normalization when a non-empty persisted document collection exists: choose its first document to satisfy ProjectPresentationCollection's required active-member invariant and align with load's existing fallback.
+- Acceptance remains pending: no runtime, project reopen, multi-document switching, or binding-generation round-trip checks were run.
+
+
+A3.8.6 refinement — fixed the multi-document binding-generation allocator gap. SLDService now observes the maximum qualified binding revision across all registered SLD documents before initial activation, switching, and active- and background-document replacement. Observation advances only the allocator and never mutates persisted bindings; rollback does not rewind the allocator.
+
+
+### A3.8.7 — SLD connection lifecycle integrity (2026-12-29)
+
+- Enforced bidirectional Core binding/intent consistency, mandatory typed source/target references for Core-bound connections, exact endpoint-reference equality with the Core binding, and node-identity agreement.
+- Applied matching checks in canonical v5 persistence validation.
+- Reviewed add/remove, selection deletion, route mutation, series insertion, reconciliation compensation, snapshot restoration, undo and redo paths. Typed contracts and route geometry remain within the same SLDConnection record; no alternate route owner introduced.
+- Core topology remains outside SLDModel mutation authority. Runtime acceptance remains pending.
+
+
+A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
+- Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
+- Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+A3.8.8 — Core-to-SLD connection reconciliation audit
+- Extended SLDService's non-mutating Core/SLD audit for Simple Wire and paired Line/Cable presentation links.
+- Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
+- No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
+- Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### A3.8.9 — Binding creation and activation integration audit (2026-12-29)
+
+- Confirmed SLDCoreConnectionBinding is a typed identity/provenance contract, not a commit receipt. Its source_revision is a non-negative integer and its endpoints are strict typed SLDEndpointReference values.
+- NetworkState.topology_revision increments on topology invalidation and is retained when topology is rebuilt. It is a network-wide topology generation, not a per-record revision. A mismatch means the binding was captured against an earlier network topology generation; it does not alone establish that the bound connection identity/endpoints are invalid.
+- The inspected SLDService/application paths do not yet expose a proven typed binding construction site. Legacy presentation properties remain insufficient authority to create one. Core commit ordering, endpoint mapping, and transaction compensation must be traced before implementation.
+- Activation has a read-only post-network audit callback contract and an existing Application diagnostics slot, but the exact registration and publication flow is not yet established. Do not claim activation diagnostics are running.
+- No production code changed in this audit tranche. Runtime and engineering acceptance remain pending.
+
+
+### A3.8.10 — Simple Wire typed binding creation (2026-12-29)
+
+- Source trace confirms Core mutation and SLD companion creation are coordinated in the same Application transaction. Core SimpleWireConnectionService registers the Core inverse; SLDService registers the SLD inverse before its structural mutation. CommandManager commits only after pre-commit reconciliation succeeds. Undo executes the committed inverse journal; redo replays the immutable originating command through a new transaction.
+- Application now resolves the exact transaction-visible Core SimpleWireConnection and verifies its endpoint pair against the originating command before binding. For terminal-to-terminal wires, it creates typed `core_terminal` endpoint references, a bound `SLDConnectionIntent`, and `SLDCoreConnectionBinding` with the post-Core-mutation Network.state.topology_revision and command provenance. All typed values enter through AddSLDConnectionCommand and are persisted in the same transaction as the SLD companion.
+- Bus-ended wires are intentionally not assigned fabricated `terminal_point_id` values. Core Bus identity currently supplies bus_id + attachment_id; the strict typed SLD bus_attachment endpoint also requires terminal_point_id, which the inspected direct projection path does not supply. Junction projection remains rejected. Bus-ended typed binding remains open.
+- Reconnection typed-reference/binding/intent preservation and Line/Cable typed binding remain separate follow-up work. No tests/runtime checks were run; acceptance remains pending.
+
+
+### A3.8.11 — Simple Wire endpoint reconnection
+- The Application reconnect boundary verifies the exact transaction-visible Core record and ordered endpoint pair after the Core mutation, before committing.
+- Terminal-to-terminal reconnection rebuilds both typed endpoint references and the bound intent/Core binding pair at the current topology generation. Bus-ended reconnection removes the qualified binding and records an incomplete intent until a canonical Bus terminal-point identity exists.
+- SLD mutates only the selected endpoint; the unaffected endpoint must already match Core. Route geometry and ownership remain untouched.
+- Undo/rollback restores exact legacy and typed endpoint state and rejects independent route/endpoint/binding changes. Undo/redo and save/reopen acceptance remain pending; source-only fetch-back performed.
+
+
+### A3.8.12 — Line/Cable typed lead binding
+- A Core Line/Cable is one branch object with authoritative FROM/TO Core terminals. Its SLD projection remains one branch symbol and two paired lead connections.
+- Application verifies exact transaction-visible branch identity, terminal ownership/roles and attached endpoint object identity before projection.
+- Each lead receives its own typed binding to the same Core branch record, with ordered typed references for the external endpoint and the branch's FROM/TO terminal. Terminal endpoints are qualified independently.
+- A Bus-ended lead remains explicitly incomplete and unbound until the canonical Bus terminal-point identity is available; the opposite terminal-ended lead can still be bound. The branch audit distinguishes intentional incomplete state from missing binding and checks bound intent consistency.
+- Source implementation only; undo/redo, activation audit and save/reopen acceptance remain pending. No runtime/test checks or PR merges.
+
+
+### 2026-12-29 — A3.8.13 Line/Cable typed bindings during committed Simple Wire replacement — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application replacement reconciliation now validates the exact transaction-visible Core branch object, canonical FROM/TO terminal ownership and roles, and the ordered endpoint snapshots returned by the replacement command.
+- The replacement uses the command's authoritative endpoint mappings to resolve the external SLD endpoints; it does not infer endpoint identity from the removed Simple Wire's legacy properties.
+- Each replacement lead receives its own typed binding to the same Core Line/Cable record: FROM lead = external source to branch FROM; TO lead = branch TO to external target. Each lead receives a matching bound intent when its external terminal identity is authoritative.
+- Bus-ended leads remain explicitly incomplete and unbound, with no fabricated Bus terminal-point identity. The other terminal-ended lead may still be bound independently.
+- The original route split, paired lead identities, branch node identity, layer and route ownership remain unchanged. All SLD changes remain inside the existing Core replacement transaction and its inverse journal.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### 2026-12-29 — A3.8.14 Line/Cable endpoint reconnection typed projection — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application pre-commit now handles both single-terminal reconnection on a Line/Cable FROM or TO terminal and atomic paired endpoint replacement. It validates the transaction-visible Core branch, canonical terminal roles, resolved target objects and exact command/result endpoint mappings.
+- Each changed branch end updates only its corresponding persistent SLD lead: FROM changes the external source of the FROM lead; TO changes the external target of the TO lead. The opposite lead is untouched for single-end reconnection; paired replacement updates both leads in the same transaction.
+- Each updated lead receives its ordered typed endpoint references, intent and Core binding when the external endpoint is a terminal. Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity contract is available.
+- Route geometry, route ownership, paired lead identities and branch-node identity are preserved. Per-lead inverse snapshots restore endpoint descriptors, typed refs, intent and Core binding while guarding against independent route/state changes.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+### SH-11 VIS-DRAW-06 — palette/canvas Busbar stroke-weight parity (2026-12-29)
+- Preserved the canonical `SymbolDefinition.stroke_width` for explicitly weighted line primitives in the equipment palette; the override is scoped with painter save/restore. Generic line widths and non-line primitives retain their existing rendering.
+- Source integration only; visual parity and GUI acceptance remain pending.
+
+
+### SH-11 SLD-08 — direct-wire reconnect preview orientation (2026-12-29)
+- Corrected the empty-route reconnect preview so source-end replacement preserves source-to-target point ordering and derives its elbow from the new source; target-end replacement retains the corresponding target-oriented elbow. Existing authored bends remain unchanged.
+- Transient preview only; Core topology and persistent route ownership are unchanged. GUI acceptance remains pending.
+
+
+### SH-11 SLD — live canvas zoom status (2026-12-29)
+- The existing SLD status strip now displays the current zoom percentage from the canvas `NavigationController` and refreshes on its zoom notifications. The listener is detached before canvas disposal; no second zoom authority is introduced.
+- GUI verification of wheel, toolbar, fit/reset, editor activation and disposal remains pending.
+
+
+### SH-11 VIS-DRAW-01 — annotation collision and viewport clearance (2026-12-29)
+- SLD annotation reflow now treats visible committed/draft equipment, visible committed/draft conductors and phase-domain overlay segments as obstacles, while excluding only the annotation's own owner. Non-selectable labels may receive transient viewport-edge translation; selectable terminal-block labels retain authored positions. Pan, zoom and viewport resize trigger reflow through NavigationController/GraphicsView notifications.
+- This is transient presentation layout; authored annotation coordinates are retained. Dense-diagram, pan/zoom/resize and GUI acceptance remain pending.
+
+
+## 2026-12-29 — SH-11 Phase 1F: spatial-canvas zoom and Control single-target selection
+- Control Ladder, Protection and FBD spatial canvases now expose live zoom percentages from their existing `NavigationController`; listeners initialize from actual scale and are removed during workspace disposal. SLD zoom remains in its own status strip.
+- Control selection reconciliation now fails closed for additive multi-component, multi-connection or mixed-domain selection, clearing both Control-owned selection domains and suppressing recursive projection notifications during reconciliation.
+- Source-only integration; wheel/toolbar/fit/reset, selection transitions and disposal acceptance remain pending.
+
+
+## 2027-01-02 — engineer journey status reconciliation
+
+This addendum normalizes source implementation against end-to-end journey acceptance. Existing source foundations must not be counted as accepted engineer journeys.
+
+| Journey family | Source status | Remaining journey work |
+|---|---|---|
+| Project create/open/save/close/reopen and package integrity | PARTIAL | Exercise complete project lifecycle and schema migration; verify recovery, revision/save state and package round-trip after authorization. |
+| SLD equipment creation/configuration/insertion | PARTIAL | Complete all equipment families, insertion combinations, terminal snapping, reconnect from either endpoint, dependencies, atomic delete and undo/redo. |
+| SLD CT/PT/CVT and earth/neutral commissioning | PARTIAL | Complete multiple CT/PT/CVT arrangements, phase-neutral-earth, primary local-earth endpoint/impedance provenance and engineer diagnostics; acceptance pending. |
+| Instrumentation sensor installation/wiring/commissioning | PARTIAL | A3.20 temperature channel/profile create path and Control exact-terminal/qualified-channel binding plus event-driven source-picker refresh are source-implemented; complete trusted source/interface commissioning, Protection composite-input/physical route coverage, transformer monitoring profile/catalogue/adapter/driver/persistence and full save/reopen/project-switch/undo/redo acceptance. |
+| Control/FBD authoring and project geometry | PARTIAL | Complete sensor consumer binding and interaction gaps; save/reopen, clone/fork geometry and undo/redo acceptance remain. |
+| Protection TCC configuration/coordination | PARTIAL | Complete device-family provider selection, manufacturer evidence/tolerance, SLD synchronization, persistence/reporting and Study grading. #2260/#2265 are candidates only. |
+| Protection Zone commissioning | PARTIAL | Complete rooted feeder reachability, all-scenario primary/backup grading and exact Breaker-duty/ANSI 67 evidence acceptance. #2264 is a candidate only. |
+| Studies/transient/GGOV1 | PARTIAL | WB-129 source foundation exists; focused rollback/interpolation/solver tests and authorized numerical/OEM/plant acceptance remain. |
+| Reports/archive/comparison | PARTIAL | Complete result/report lifecycle, archive comparison and TCC tolerance evidence projection/persistence. |
+| Shared workbench interaction/accessibility | PARTIAL | Complete diagnostic routing, keyboard-only, screen-reader, auxiliary interaction and GUI acceptance. |
+| Electrical CAD, Panel Design and Administration | NOT IMPLEMENTED as complete journeys | Define and implement each workspace and its end-to-end engineer journey. |
+
+### Next journey execution order
+1. Instrumentation source/profile authoring and qualified consumer binding.
+2. Protection provider-family selection, WB-137 feeder reachability/grading and WB-138 tolerance evidence.
+3. SLD cross-workspace terminal and complete insertion/reconnection lifecycle.
+4. Control/FBD sensor-consumer authoring and project geometry persistence.
+5. Shared workbench diagnostics, interaction and accessibility.
+6. Studies, reports, archive/comparison and solver acceptance.
+7. Electrical CAD, Panel Design and Administration.
+
+Acceptance remains pending and no runtime/GUI/engineering validation is claimed. Source-only reconciliation; no tests/imports/compilation/CI/startup/runtime/GUI/numerical checks performed.
+
+
+## 2027-01-02 — Protection journey source integration update
+
+The Protection TCC and Zone journeys have advanced from prior partial source foundations:
+- TCC authoring now exposes exact relay, Breaker, Trip Unit, Fuse and Motor Protection identities from the selected Protection function's canonical action-target association.
+- Protection Zone authoring now supports deterministic rooted feeder path validation and explicit Study/scenario-bound ANSI 51/51N primary/backup CTI grading.
+- TCC provider tolerance grading now uses exact Study-current operating-band samples and conservative provider/breaker-clearing bounds, with evidence provenance and explicit non-evaluable states.
+
+JOURNEY STATUS REMAINS PARTIAL. Full provider coverage, SLD↔TCC synchronization, persistence/reporting, all-scenario engineering acceptance, GUI and save/reopen remain outstanding. PRs #2260/#2264/#2265 remain open Draft although their reviewed source changes are now integrated into #2022.
+
+
+**Live PR state correction:** #2260 is CLOSED/unmerged; #2264 and #2265 remain OPEN/Draft/unmerged. This corrects the earlier all-open statement. The three contributions' reviewed source changes remain integrated into #2022.
+
+
+## 2027-01-02 — Protection journey and new contribution state correction
+
+Live #2022 continuation comparison: 3,101 ahead / 0 behind `main`; merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains OPEN / DRAFT / UNMERGED.
+
+**Protection TCC / Zone journey source state**
+- Family-aware TCC routing (#2260), rooted feeder reachability and Study-backed ANSI 51/51N Zone grading (#2264), and provider timing-band tolerance grading (#2265) are selectively SOURCE-INTEGRATED in #2022. The journey remains PARTIAL, not accepted.
+- Current PR states: #2260 CLOSED / UNMERGED; #2264 OPEN / DRAFT / UNMERGED; #2265 OPEN / DRAFT / UNMERGED.
+- Remaining journey work includes complete manufacturer/provider coverage, TCC↔SLD synchronization, persistence/reporting, multi-document/project-switch behavior, numerical and GUI acceptance, and end-to-end commissioning.
+
+**New TCC→SLD synchronization candidate**
+- PR #2267 is OPEN / DRAFT / UNMERGED and proposes exact configured trip-device selection from the TCC panel through the shared SelectionManager. It has not changed canonical #2022; treat this journey increment as NOT INTEGRATED pending exact source comparison.
+- Its family-routing content overlaps source already integrated from #2260 and must not be copied a second time without a delta review.
+
+**Duplicate work-item identity**
+- Existing WB-140 remains A3.20 Instrumentation channel/acquisition-profile authoring. PR #2267's use of WB-140 for TCC family routing is a duplicate-ID conflict. Do not overwrite the Instrumentation task; require renumbering and keep the TCC→SLD delta unnumbered until canonical assignment.
+
+All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-journey acceptance remains PENDING. Source fetch-back/register reconciliation only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/accessibility checks performed.
+
+
+## 2027-01-02 — TCC-to-SLD selection journey source increment
+
+- The TCC panel now has an explicit action to select the exact SLD trip-device associated with the selected Protection function and the corresponding canonical Protection relay.
+- Resolution is action-time and exact: exactly one current Protection function configuration, matching relay identity, explicit supported SLD trip-device target or exact shared relay/equipment identity only. No name, adjacency or fuzzy matching.
+- Uses the existing shared SelectionManager and verifies active project/activation scope before applying the selection.
+- Source increment selectively integrated from PR #2267; overlapping family-aware TCC routing was already represented from #2260 and was not duplicated.
+- Journey status: SOURCE IMPLEMENTED; GUI, active-workspace, project-switch, multi-document and engineer acceptance remain PENDING.
+- PR #2267 remains OPEN / DRAFT / UNMERGED. Canonical WB-140 remains Instrumentation A3.20; the PR's duplicate WB-140 label is not adopted.
+
+
+## 2027-01-02 — RTD / Thermocouple channel-authoring journey source increment
+
+- Instrumentation now supports selecting an existing Core RTD/Thermocouple and exact terminal role, entering a family-specific acquisition profile, and creating the MeasurementChannel plus profile through one Application command transaction.
+- The journey captures exact producer identity, trusted timestamp domain, freshness, channel scaling/polarity, adapter ID, RTD wiring/CVD/lead correction or Thermocouple type-specific forward/inverse coefficients, temperature limits and optional calibration.
+- Missing/ambiguous/out-of-service sensor or terminal, unsupported family, invalid coefficients, absent adapter identity or invalid clock-domain data fails closed through the existing Application/Core validators.
+- No hardware adapter is started and no live sample/quality is fabricated. Acquisition driver registration, signed producer ingress and commissioning remain separate authorities.
+- Journey status: **SOURCE IMPLEMENTED — CREATE PATH; ACCEPTANCE PENDING**. Undo/redo, persistence round-trip, project-switch, GUI and end-to-end commissioning remain unverified.
+- Contribution recheck: #2226's transformer plugin and Study Cases files are already identical; its stale TCC/dynamics files were not copied. #2256 Protection Zone, #2257 GGOV1 retention and #2258/#2259 feeder-root/topology foundations are already represented in current #2022 source. Tests-only #2218 was not imported.
+
+
+## 2027-01-02 — RTD / Thermocouple cross-workspace consumer binding journey
+
+- Control source selection now displays the exact Core sensor equipment and terminal role associated with each instrument-backed MeasurementChannel. The information comes from the Application configuration read model, not from producer IDs or inferred labels.
+- Only explicitly QUALIFIED channels with complete source-terminal identity are offered. On mapping submission, the current configuration is re-read and compared to the selected terminal identity; stale or changed terminal provenance fails closed.
+- Existing Application-owned Control mapping, commissioning/quality/freshness validation, instrumentation receiver reconciliation, physical wiring endpoint resolution and Protection input mapping remain authoritative.
+- Journey status: **SOURCE IMPLEMENTED — terminal provenance and revalidation; ACCEPTANCE PENDING**. Consumer invalidation on lifecycle changes, project-switch/reopen, undo/redo and full Control/Protection journey acceptance remain open.
+
+
+## 2027-01-02 — Transformer monitoring telemetry publication journey
+
+- The active transformer plugin entrypoint now submits telemetry snapshots through an Application-owned API. Application validates active project, Network, instrumentation and MeasurementChannel activation identity under the shared execution lock.
+- All plugin telemetry point → canonical Core MeasurementChannel bindings and producer attestations are resolved before mutation. The snapshot requires one authenticated acquisition frame and is committed through the existing atomic MeasurementChannel multi-sample transaction; commit failure restores all affected channels.
+- The transformer plugin no longer reaches into host Network, instrumentation or channel registry from its active publication entrypoint. Core MeasurementChannel remains the sample authority.
+- Journey status: **PARTIAL — atomic Application ingress SOURCE IMPLEMENTED; full profile/catalogue/source installation/adapter/channel lifecycle NOT IMPLEMENTED; ACCEPTANCE PENDING.** Boolean digital values remain unsupported by Core MeasurementChannel and are not coerced.
+
+- WB-142 follow-up: telemetry publication also requires the snapshot target to resolve to exactly one Core Transformer in the active project Network.
+
+
+## 2027-01-02 — SLD wire reconnect exact hit journey
+
+- When reconnecting a committed or draft Simple Wire, exact equipment/draft terminal hits and exact Bus attachment hits retain their dedicated typed snap resolvers.
+- An explicit hit on a non-endpoint equipment body, connection or wire segment now fails closed; it cannot fall through to nearest-object snapping and accidentally bind a nearby unrelated terminal. Empty-canvas hits may still use the general object snap path.
+- Existing Application reconnect command, project/activation/document fence, endpoint identity and committed read-back paths remain authoritative.
+- Journey status: **SOURCE CORRECTION IMPLEMENTED; END-TO-END ACCEPTANCE PENDING.** Test both source and target replacement across supported terminal/Bus endpoint permutations, stale/ambiguous/foreign targets, route preservation, undo/redo and save/reopen after authorization.
+
+
+## 2027-01-02 — WB-144 shared workbench interaction increment
+
+- Study execution journey now distinguishes submission failure, queued/running state, accepted cancellation request and service-confirmed terminal state in a persistent accessible status surface. Failed submission preserves the selected case.
+- Study archive comparison and export failures retain selected evidence and provide inline recovery feedback; successful export reports its destination.
+- Protection status summary now has accessible metadata and separates actionable user feedback from technical exception detail.
+- Global transient status has a defined default duration rather than indefinite display.
+- Journey status remains PARTIAL; keyboard/screen-reader, GUI, diagnostic navigation, project-switch and end-to-end acceptance remain PENDING.
+
+### WB-144 follow-through — Instrumentation export and transient playback
+- Instrumentation schedule export now reports success/failure in its persistent accessible panel, avoids duplicate modal dialogs and preserves atomic all-or-none file publication.
+- Transient playback operation failures retain the selected result, stop the failed playback session and expose actionable status/technical details.
+- Journey acceptance remains PENDING for GUI, keyboard/screen-reader, cross-workspace diagnostic routing and complete Reports lifecycle.
+
+
+## 2027-01-02 — WB-145 Reports lifecycle source tranche
+- Engineering Reports selection now presents a read-only preview of immutable report provenance, section availability, record counts and diagnostics.
+- Catalog refresh failure is distinguished from an empty or populated catalog. SLD/Study report generation, single-document export and four-discipline package actions provide persistent accessible success/failure/cancellation feedback; no duplicate modal error/success dialogs remain in those report-specific host paths.
+- Host JSON publication continues to stage in the destination directory and atomically replace only after complete write; exact destination is reported on success.
+- Source journey remains PARTIAL: operations are synchronous (no progress/cancel contract), stale-source warning, print/PDF/pagination, package compatibility projection, archive/comparison, Breaker-current/Zone and TCC tolerance report evidence remain open. GUI, keyboard and screen-reader acceptance PENDING.
+
+## 2027-01-02 — SAD V5 V2/V3 journey allocation
+
+Reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_SCOPE_RECONCILIATION.md`.
+
+**V2 engineer journeys to complete**
+1. Create/edit/connect/insert/reconnect/delete/undo/redo/save/reopen electrical SLD, including instrument transformers, CT sequence, neutral/earth/ground and endpoint provenance.
+2. Configure Control/FBD and consume qualified, provenance-bound MeasurementChannels without confusing physical wiring and logical signal bindings.
+3. Configure Protection relays/functions, measurement associations, TCC/coordination, zones, breaker duty, IEC 61850 mapping and sequence-of-events evidence.
+4. Author/commission Instrumentation sources, sensor terminals, acquisition profiles and MeasurementChannels; trace consumers across Control/Protection.
+5. Create/run/cancel/inspect/archive/compare foundational Studies with explicit source revision and solver capability; produce traceable engineering Reports.
+6. Complete shared project/workbench diagnostics, accessibility, save/discard/cancel, project switching and recovery journeys.
+
+**V3 journeys to carry forward**
+- Advanced OPF/voltage-collapse/large contingency, full EMT, portfolio QSTS, Monte Carlo reliability, advanced BESS/microgrid optimization.
+- GPU/NPU-accelerated engineering workflows with numerical/performance evidence.
+- Enterprise multi-user revision conflict resolution, high-frequency time-series, client-server/web deployment and third-party plugin installation/governance.
+
+The allocation does not replace the existing journey order or mark any journey accepted. Each V2 journey remains SOURCE IMPLEMENTED/PARTIAL/MISSING/ACCEPTANCE PENDING according to its own evidence. No runtime, GUI, numerical, hardware, accessibility or standards acceptance is claimed.
+
+
+## WB-146 — Protection report Zone and Breaker-duty evidence
+- Protection report journey now projects explicit Zone membership and stored Study-backed Breaker interrupting-duty evidence from a detached Application configuration snapshot.
+- Evidence is kept separate from the live Protection execution cycle and carries project/activation/topology provenance. No inferred feeder/relay/breaker relationship or recalculated fault current is introduced.
+- Source implementation complete; report/export, stale-source comprehension, save/reopen and engineer acceptance remain pending.
+
+
+## WB-147 — TCC tolerance evidence report persistence
+- Added a Study-bound Application report builder for TCC coordination snapshots. It retains provider/version, curve samples, exact operating-time bands, source evidence, tolerance grades, Breaker timing evidence and diagnostics.
+- Report publication requires matching Study/project/model/topology identity and the current active source revision. The immutable report catalog is the persistence boundary; no duplicate result store was added.
+- Provider service composition, explicit engineer save action, package inclusion, save/reopen and engineering acceptance remain pending.
+
+
+## 2027-01-02 — Study Case save/reopen and deletion gap (STD-001)
+
+- The Study Case authoring and execution path supports five typed families and retains stable UUID, project/activation scope, source revision, case revision and configuration fingerprint in Application-owned definitions.
+- The current definitions are held in Application memory. The inspected ProjectLifecycle save contract does not serialize or restore them, and active case listing is filtered to the current activation generation.
+- The inspected Application, StudyCaseController and StudyCasesPanelWidget paths do not expose a Study Case deletion operation.
+- **Journey status: PARTIALLY IMPLEMENTED; SAVE/CLOSE/REOPEN AND DELETE NOT IMPLEMENTED IN THE INSPECTED PATH; ACCEPTANCE PENDING.** Complete versioned project persistence through the existing project lifecycle, preserve typed case identity/provenance, define clone/fork and dirty/revision behavior, add scoped deletion, then verify create/edit/delete/save/close/reopen/run and stale-revision journeys.
+- Source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or persistence round-trip checks were run.
+
+
+2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
+- Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
+- The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
+- TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — Foundational Study solver scope and cancellation trace (STD-002–STD-006)
+
+- **Power Flow:** Application prepares from detached revision-bound execution context, applies typed convergence tolerance/iteration limits and propagates cancellation into Newton-Raphson. Numerical and engineering acceptance remains pending.
+- **Short-Circuit:** detached sequence/phase-domain preparation and typed result path are present. The bootstrap handler invokes synchronous `ShortCircuitAnalysis.run()` without a cancellation callback; cancellation is observed only before and after the solver call. Cooperative cancellation is a V2 lifecycle gap unless a bounded non-interruptible contract is explicitly adopted and reflected in UI feedback.
+- **Contingency:** cancellation is propagated into outage-case processing and nested Power Flow. Source supports N-1/N-2/N-3 combinations. V2 target is validated N-1; broad/large N-2/N-3 campaigns are V3 expansion.
+- **Transient Stability:** initial Power Flow, detached dynamic preparation, versioned event manifest and DAE cancellation callback are present. V2 target is electromechanical transient stability; full EMT is V3.
+- StudyService remains the single Application-owned scheduler; no parallel study scheduler is required.
+- **Journey status:** source paths present with acceptance pending; Short-Circuit cooperative cancellation remains partial. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or cancellation-latency checks were run.
+
+
+2027-01-02 | WB-147 TCC service-composition and engineer save-action correction
+- **Supersedes the earlier WB-147 source-fetch-back correction:** `core/application/bootstrap.py` already composes `TCCDeviceConfigurationService`, `TCCCalculationApplicationService`, `TCCCoordinationApplicationService`, the Application-owned TCC provider registry, Breaker timing evidence service, command handlers, project activation/deactivation, and project package save/restore. The earlier statement that TCC calculation service composition was absent was incorrect.
+- Added an accessible Protection Coordination action, **Save commissioned TCC report to Engineering Reports**. It publishes only the exact current, completed, evidence-eligible Protection Study-bound commissioned snapshots already calculated and displayed by the panel, through `Application.build_tcc_coordination_report`; it refuses stale project scopes and reports per-study publication failures.
+- Publication enters the existing immutable Application report catalog. Project save persists catalog documents through the existing project package lifecycle; the UI explicitly instructs the engineer to save the project after publication. No parallel TCC store was introduced.
+- **Remaining:** project save/close/reopen and report package/serialization acceptance; keyboard/screen-reader and full engineer journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+## 2027-01-02 — SAD V6 engineer-journey disposition
+
+- **Workbench/SLD:** SLD document tabs and multi-region workbench are source-present but acceptance pending. Read-only Power Flow/live measurement/transient overlays exist. V2 requires synchronized bounded companion views (SLD + TCC/result/SOE), currentness-fenced overlays and preserved selection/authoring state; see WB-016.
+- **Insertion:** retain separate CT series, PT/CVT shunt and Line/Cable branch-replacement journeys; do not unify them into a generic drop-on-wire operation. Validate first/middle/last route positions, undo/redo, route geometry and save/reopen.
+- **Study suite:** existing five canonical Study Case types are not the full V6 suite. Motor Dynamics remains experimental; conductor thermal model is a limited foundation. Add validated V2 baselines for motor start, harmonics, critical equipment thermal, grounding step/touch, arc flash and DC battery sizing only where complete typed inputs and reference cases exist; see STD-019. Advanced EMT/QSTS/Monte Carlo/OPF remain V3.
+- **Control:** native FBD is not established by source; CTL-006 is explicitly V2-required and not implemented. Complete Ladder and FBD execution/persistence, debugging and safe simulation-only force/override with authorization, expiry and audit. Do not imply unrestricted live hardware forcing.
+- **Instrumentation:** complete CT/PT/CVT and field-instrument schedules, wiring, ratios/polarity/phase/units/quality/burden and commissioning evidence across workspaces. Detailed nonlinear saturation models remain staged for V3 unless a validated bounded model is approved.
+- **Acceptance:** all new and refined requirements remain acceptance pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical/hardware/performance checks were run.
+
+
+2027-01-02 | WB-148 report package round-trip and historical Protection report lifecycle
+- Added strict `EngineeringReportPackage.from_dict()` / `from_json()` round-trip support. Parsing rejects duplicate JSON object members and non-finite constants; the parser rehydrates immutable report documents, rebuilds the package and verifies the exact canonical payload, four-discipline coverage, compatibility metadata, document count, lineage and deterministic package digest. No schema version change.
+- Corrected a real close/reopen export defect: persisted report documents deliberately retain their original `activation_generation`; after reopening, single-report export previously attempted to republish the old snapshot and failed the current-generation guard. Export now requires the exact immutable document already present in the active project's catalog and same project identity, but does not republish or rewrite historical provenance.
+- Corrected package export after reopen using the same rule. Documents must be exact catalog snapshots for the active project; the package builder still requires a common original activation generation and compatible engineering revision basis. It does not combine different activation generations or rebind old evidence to the current session.
+- Reports preview now labels historical activation snapshots as historical and explicitly says their original provenance is preserved. Package selection is disabled with guidance when project, activation or engineering revision bases differ.
+- **Persistence trace confirmed in source:** Application save snapshots the active project's catalog; `ProjectPersistenceService.save` writes canonical `engineering_reports` records; load rehydrates via `EngineeringReportDocument.from_dict`, validates project identity and duplicate documents; project activation restores the immutable catalog. Project transition SAVE/DISCARD/CANCEL remains the existing gate. No second report store or project schema bump introduced.
+- **Protection journey:** commissioned TCC snapshots → Protection Coordination save action → Application report builder → immutable report catalog → project package save → project load/activation restore → Reports catalog preview/export/package. Historical reports remain evidence snapshots and are never re-commissioned or rebound. Cross-discipline package requires one common historical activation/revision basis.
+- **Contribution scan:** WB-136 PR #2256 and typed Zone feeder-root PR #2258 remain separate open/unmerged contributions from Madhuri's fork; #2256 is relevant to future Protection Zone evidence completeness but is not silently merged in this report/persistence tranche. New WB-142 PRs #2273/#2274, A3.27 PR #2270 and Madhuri staging PR #2226 are also open/unmerged; WB-115 #2218 is test-only and no tests were run. Preserve their histories for the next contribution reconciliation pass.
+- **Status:** package serialization and historical report export source gaps CLOSED; project package save/load/activation restore source path already present and traced; end-to-end close/reopen and package round-trip acceptance PENDING because explicitly prohibited checks were not run. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — Physical engineering / CAD / Panel Design / BOQ journey disposition
+
+Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_BOQ_V2_V3_DISPOSITION.md`.
+
+| Journey | Source status | V2 target | V3 carry-forward / remaining evidence |
+|---|---|---|---|
+| Electrical CAD drawing lifecycle | PARTIAL — CAD-01/02/03 foundations present; full workspace/import/interoperability acceptance pending | Complete Drawing Register projection/workspace, multi-page authoring, bounded DXF import/underlay and export, revision/provenance, optional configured ODA DWG bridge | Broad bidirectional DWG fidelity, complex entities/xrefs and advanced CAD interoperability |
+| Panel Design / cubicle GA | NOT IMPLEMENTED as a complete journey | 2D GA/front elevation, typed panel/cubicle configuration, equipment-instance association, rule-driven clearance and Drawing Register linkage | Parametric 3D cubicles, compartments and 3D substation/room spatial placement |
+| Cable installation routing | NOT IMPLEMENTED as a plant-wide route journey; instrumentation wiring identities are a separate foundation | Explicit cable schedules and declared installed lengths for QTO; no route inferred from SLD geometry | 3D tray/trench/gantry graph, constrained routing, segment fill, bend/pull/segregation/thermal validation and route-derived lengths |
+| Engineering QTO / BOQ | NOT IMPLEMENTED as a complete workflow | Reproducible equipment/cable/termination quantity take-off from typed schedules and versioned rules | 3D route-derived material quantities, governed catalogues and tender/procurement package |
+
+**Critical boundary:** electrical cable length used in network impedance is not the physical installed route length. Drawing coordinates do not establish electrical topology. Panel layout, physical route, DrawingPlan and QTO are separate domain-owned projections joined by stable identities and revisioned Application contracts.
+
+Acceptance for each journey remains pending. Static source review only; no CAD interoperability, GUI, routing, numerical, standards or engineering acceptance performed.
+
+- Protection report journey: Zone membership and feeder-root identity; ordered CT sequence; actual scenario-bound ANSI 67 phasors/decision; primary/backup directional grading; exact Breaker terminal A/B/C current and symmetrical-RMS interrupting duty. Report projection now exposes explicit evidence-scope reasons and marks the section partial when Zone/report topology, activation, Study/scenario or required evidence does not reconcile. Acceptance pending.
+
+
+2027-01-02 | WB-149 Protection report evidence integrity reconciliation
+- Reconciled WB-136 PR #2256 against the active #2022 branch. The scenario snapshot, directional relay and Protection Study source files are byte-identical between the contribution head and #2022. The active branch already has the typed Zone evidence records, exact terminal Breaker duty contract, commissioning preparation, persistence mapping and expanded Protection Zone UI. Other fork files differ and are not to be copied wholesale over the more advanced #2022 source. PR #2256 remains open/unmerged; its fork history is preserved.
+- Reconciled PR #2258: its proposed `EndpointReference` is a competing type. #2022 already uses Core `TopologyEndpointReference` for feeder-root topology identity, serializes it in Protection Zone configuration, and validates topology membership. Do not introduce a parallel endpoint type. PR #2258 remains open/unmerged; history preserved.
+- Corrected the Protection report projection: evidence is no longer marked scoped solely because its project/activation/topology fields match the stored Zone. ANSI 67 evidence now requires complete Study/scenario/evidence identity, sealed Study-scenario timestamp domain, exact phase/polarization pair, channel/reference identities, phasor/angle fields, valid/unblocked decision state and current pickup/operate/trip provenance. Breaker duty requires exact FROM/TO terminal role, A/B/C conductor identities and phase-current records, symmetrical-RMS basis, ratings and Study/scenario identity. Time grading receives equivalent Study/scenario and primary/backup completeness checks.
+- Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
+- The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
+- **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+
+
+
+## 2027-01-02 — Transformer monitoring and WB-143–WB-146 journey reconciliation
+
+- **Transformer monitoring:** engineer can author a schema-versioned TransformerProfile against one exact Core Transformer and ordered winding set; author/remove exact plugin telemetry-point→Core MeasurementChannel bindings; Application validates terminal-backed CT/PT/CVT channels and physical installed winding-temperature source/interface/installation identity; telemetry ingress uses the persisted binding set and profile-enabled catalogue. Profile/binding revisions persist through canonical project schema 15 and rebind to the active project generation. Journey remains PARTIAL for physical-source installation creation/commissioning UI, transformer adapter health, alarm/trend/report presentation and save/reopen/rollback/undo/redo acceptance.
+- **SLD insertion/reconnection:** exact explicit non-endpoint hit rejection is source-implemented. Full insertion combinations, CT first/middle/last, PT/CVT shunt/secondary, neutral/earth, route preservation, dependency-safe deletion/history and full engineer journey remain PARTIAL.
+- **Shared workbench:** persistent accessible operation feedback improvements are source-present. Cross-workspace diagnostic navigation/ownership, message priority arbitration, remaining auxiliary interactions and keyboard/screen-reader/GUI acceptance remain PENDING.
+- **Studies/Reports:** Study Case definitions are already persisted and restored through the canonical project lifecycle; Reports preview/export/package lineage and historical report export are source-present. Archive/comparison, Study Case deletion/history, cooperative solver cancellation, progress/cancel UI, print/PDF/pagination and full evidence integration remain PARTIAL.
+- **Electrical CAD/Panel/QTO:** Drawing Register and instrumentation wiring schedule foundations exist; complete Drawing Register/DXF workspace, 2D Panel Design and deterministic schedule-derived QTO are not implemented as complete journeys. Canonical facility IDs CAD-010 and BOQ-001 remain open. WB-146 remains the already-assigned Protection report evidence task and is not reused.
+
+All save/reopen, clone/fork, undo/redo, GUI, accessibility, numerical, hardware, standards and engineer-journey acceptance remain PENDING. Source fetch-back/static inspection only.
+
+
+**WB-142 follow-up:** profile/binding dependencies are revalidated during project activation and before save; exact active Core Transformer/winding, MeasurementChannel and physical instrumentation installation associations must resolve. Project-wide binding identity collisions and stale profile replacement are rejected. Acceptance remains pending.
+
+## 2027-01-02 — WB-144 common workbench interaction source closeout
+
+- Status: SOURCE COMPLETE — ACCEPTANCE PENDING. Shared status messages have stable operation owners and severity priorities; lower-priority work cannot overwrite active higher-priority failures, and unrelated operations cannot clear another owner's persistent message.
+- Control/Protection/FBD/SLD and instrumentation-facing feedback surfaces retain concise actionable status with technical detail separated from primary user text. Messages selection is non-navigating; explicit navigation preserves exact project/activation target fencing.
+- Ambiguous project search requires a deliberate result choice. SLD terminal chooser and canvas/route menus have explicit keyboard/accessibility descriptions. DWG export, recovery-artifact management and project merge dialogs expose accessible actions and recoverable operation outcomes.
+- The source journey is complete for the WB-144 shared interaction foundation. Actual GUI rendering, keyboard-only traversal, screen-reader announcement/reading order, focus restoration and end-to-end cross-workspace failure journeys remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering checks were run.
+## 2027-01-02 — WB-145 Study Case deletion/history and Short-Circuit cancellation source tranche
+
+- Study Case definitions now participate in the existing project save/restore lifecycle through immutable save snapshots and dirty-state tracking. Deleting a runnable definition is explicit, protected against active execution and does not delete live/archive result history.
+- Retained live execution records without a current Study Case definition are presented as history-only. Archived records remain available through the existing archive surface.
+- Short-Circuit cancellation now propagates through preparation, sequence and phase-domain solvers. The Study lifecycle receives a cancelled terminal outcome only when the cancellation token confirms the request; dense numerical library calls remain non-preemptible until their safe return boundary.
+- WB-145 remains PARTIAL for report-package compatibility projection, managed progress/cancel, stale-source warnings, print/PDF/pagination and complete archive/Breaker/Zone/TCC report evidence. GUI, save/close/reopen, numerical, keyboard/screen-reader and engineering acceptance remain pending.

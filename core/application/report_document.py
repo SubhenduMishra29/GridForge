@@ -6,11 +6,12 @@ not calculate engineering values or retain mutable Core/UI objects.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 import json
 from types import MappingProxyType
 from typing import Any, Mapping
+from uuid import UUID
 import math
 
 from .control_cycle import ControlCycleResult
@@ -53,6 +54,23 @@ def _plain_value(value: Any) -> Any:
     if isinstance(value, tuple):
         return [_plain_value(item) for item in value]
     return value
+
+
+def _report_data(value: Any) -> Any:
+    """Detach supported provider/study dataclasses into canonical report values."""
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return {key: _report_data(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_report_data(item) for item in value]
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: _report_data(getattr(value, item.name)) for item in fields(value)}
+    raise TypeError(
+        f"Unsupported TCC report value type: {type(value).__module__}.{type(value).__qualname__}."
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +127,12 @@ class EngineeringReportDocument:
             raise ValueError("activation_generation must be a positive integer.")
         if self.source_revision is not None and not isinstance(self.source_revision, ProjectRevision):
             raise TypeError("source_revision must be a ProjectRevision or None.")
-        if self.schema != _REPORT_SCHEMA or self.schema_version != _REPORT_SCHEMA_VERSION:
+        if (
+            self.schema != _REPORT_SCHEMA
+            or isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version != _REPORT_SCHEMA_VERSION
+        ):
             raise ValueError("Unsupported engineering report schema.")
         sections = tuple(self.sections)
         if not sections or any(not isinstance(item, ReportSection) for item in sections):
@@ -152,6 +175,59 @@ class EngineeringReportDocument:
             ],
         }
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "EngineeringReportDocument":
+        """Rehydrate one persisted immutable report envelope without rebinding provenance."""
+        if not isinstance(data, Mapping):
+            raise TypeError("Engineering report payload must be a mapping.")
+        schema = data.get("schema")
+        schema_version = data.get("schema_version")
+        if schema != _REPORT_SCHEMA:
+            raise ValueError(f"Unsupported engineering report schema: {schema!r}.")
+        if (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version != _REPORT_SCHEMA_VERSION
+        ):
+            raise ValueError(f"Unsupported engineering report schema version: {schema_version!r}.")
+        revision_data = data.get("source_revision")
+        if revision_data is None:
+            revision = None
+        elif isinstance(revision_data, Mapping):
+            revision = ProjectRevision(**dict(revision_data))
+        else:
+            raise TypeError("source_revision must be an object or null.")
+        raw_sections = data.get("sections")
+        if not isinstance(raw_sections, (list, tuple)):
+            raise TypeError("Engineering report sections must be an array.")
+        sections = []
+        for index, item in enumerate(raw_sections):
+            if not isinstance(item, Mapping):
+                raise TypeError(f"Engineering report section {index} must be an object.")
+            diagnostics = item.get("diagnostics", ())
+            records = item.get("records", ())
+            if not isinstance(diagnostics, (list, tuple)):
+                raise TypeError(f"Engineering report section {index} diagnostics must be an array.")
+            if not isinstance(records, (list, tuple)):
+                raise TypeError(f"Engineering report section {index} records must be an array.")
+            sections.append(ReportSection(
+                section_id=item.get("section_id"),
+                title=item.get("title"),
+                status=item.get("status"),
+                diagnostics=tuple(diagnostics),
+                records=tuple(records),
+            ))
+        return cls(
+            discipline=data.get("discipline"),
+            title=data.get("title"),
+            project_id=data.get("project_id"),
+            activation_generation=data.get("activation_generation"),
+            source_identity=data.get("source_identity"),
+            source_revision=revision,
+            sections=tuple(sections),
+            schema=schema,
+            schema_version=schema_version,
+        )
     def to_json(self) -> str:
         """Return canonical JSON without silently stringifying unsupported values."""
         try:
@@ -294,6 +370,9 @@ def build_protection_cycle_report(
     audit_records: tuple[Any, ...] = (),
     audit_integrity_status: str = "unavailable",
     audit_integrity_diagnostics: tuple[str, ...] = (),
+    protection_configuration_snapshot: Mapping[str, Any] | None = None,
+    protection_configuration_status: str = "unavailable",
+    protection_configuration_diagnostics: tuple[str, ...] = (),
 ) -> EngineeringReportDocument:
     """Build a detached Protection report from one Application-scoped cycle."""
     if not isinstance(result, ProtectionExecutionResult):
@@ -309,6 +388,8 @@ def build_protection_cycle_report(
         raise ValueError("Protection report generation requires complete Application cycle identity, time and revision provenance.")
     if not isinstance(audit_integrity_status, str) or not audit_integrity_status.strip():
         raise ValueError("audit_integrity_status must be a non-empty string.")
+    if protection_configuration_status not in {"available", "empty", "unavailable"}:
+        raise ValueError("protection_configuration_status must be available, empty or unavailable.")
 
     decision_records = tuple({
         "relay_id": str(item.relay_id),
@@ -444,6 +525,287 @@ def build_protection_cycle_report(
         else "unavailable"
     )
 
+    zone_diagnostics = tuple(protection_configuration_diagnostics)
+    zone_records = []
+    zone_projection_incomplete = False
+    if protection_configuration_status == "available":
+        if not isinstance(protection_configuration_snapshot, Mapping):
+            zone_diagnostics += ("Protection configuration snapshot payload is unavailable.",)
+            zone_projection_incomplete = True
+        elif (
+            protection_configuration_snapshot.get("project_id") != result.project_id
+            or protection_configuration_snapshot.get("activation_generation") != result.activation_generation
+        ):
+            zone_diagnostics += (
+                "Protection configuration snapshot belongs to a different project activation; zone evidence was withheld.",
+            )
+            zone_projection_incomplete = True
+        else:
+            raw_zones = protection_configuration_snapshot.get("zones", ())
+            if not isinstance(raw_zones, (list, tuple)):
+                zone_diagnostics += ("Protection configuration zone collection is not an array.",)
+                zone_projection_incomplete = True
+            else:
+                snapshot_revision = protection_configuration_snapshot.get("revision")
+                snapshot_identity = protection_configuration_snapshot.get("content_identity")
+                for zone in raw_zones:
+                    if not isinstance(zone, Mapping):
+                        zone_diagnostics += ("A malformed Protection zone record was excluded from the report.",)
+                        zone_projection_incomplete = True
+                        continue
+                    if zone.get("project_id") != result.project_id:
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} belongs to another project and was excluded.",
+                        )
+                        zone_projection_incomplete = True
+                        continue
+                    zone_topology_matches = (
+                        zone.get("topology_revision") == result.source_revision.topology_revision
+                    )
+                    if not zone_topology_matches:
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} topology does not match the Protection report source revision.",
+                        )
+
+                    def scoped_zone_evidence(field_name: str, *, requires_activation: bool = True) -> tuple[Mapping[str, Any], ...]:
+                        nonlocal zone_projection_incomplete
+                        projected = []
+                        raw_items = zone.get(field_name, ())
+                        if not isinstance(raw_items, (list, tuple)):
+                            zone_projection_incomplete = True
+                            return ({
+                                "evidence_status": "malformed",
+                                "evidence_status_reasons": ("evidence_collection_is_not_an_array",),
+                            },)
+                        for evidence in raw_items:
+                            if not isinstance(evidence, Mapping):
+                                zone_projection_incomplete = True
+                                projected.append({
+                                    "evidence_status": "malformed",
+                                    "evidence_status_reasons": ("evidence_record_is_not_a_mapping",),
+                                })
+                                continue
+                            item = dict(evidence)
+                            project_match = item.get("project_id") == result.project_id
+                            activation_match = (
+                                item.get("activation_generation") == result.activation_generation
+                                if requires_activation else None
+                            )
+                            topology_match = item.get("topology_revision") == zone.get("topology_revision")
+                            reasons = []
+                            if not project_match:
+                                reasons.append("project_identity_mismatch_or_legacy_unscoped")
+                            if requires_activation and activation_match is not True:
+                                reasons.append("activation_generation_mismatch_or_legacy_unscoped")
+                            if not topology_match:
+                                reasons.append("topology_revision_mismatch")
+                            if not zone_topology_matches:
+                                reasons.append("zone_topology_differs_from_report_source")
+                            if not all(
+                                isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                for name in ("study_id", "scenario_id", "evidence_id")
+                            ):
+                                reasons.append("study_scenario_or_evidence_identity_missing")
+
+                            if field_name == "directional_operating_evidence":
+                                phase = str(item.get("current_phase", "")).upper()
+                                expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(phase)
+                                if (
+                                    item.get("sample_timestamp_domain") != "PROTECTION_STUDY_SCENARIO"
+                                    or item.get("voltage_phase_pair") != expected_pair
+                                    or item.get("direction") not in {"FORWARD", "REVERSE", "INDETERMINATE"}
+                                    or not all(
+                                        isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                        for name in (
+                                            "element_id", "voltage_channel_id", "current_channel_id",
+                                            "voltage_reference_basis_id", "current_reference_basis_id",
+                                            "acquisition_frame_id",
+                                        )
+                                    )
+                                    or any(
+                                        not isinstance(item.get(name), bool)
+                                        for name in ("pickup", "operate", "trip_request", "blocked", "valid")
+                                    )
+                                    or item.get("valid") is not True
+                                    or item.get("blocked") is not False
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in (
+                                            "sample_timestamp", "voltage_angle_deg", "current_angle_deg",
+                                            "angle_difference_deg", "reference_difference_deg", "forward_angle_deg",
+                                            "operating_tolerance_deg", "current_magnitude_a",
+                                        )
+                                    )
+                                ):
+                                    reasons.append("ansi_67_polarization_or_decision_evidence_incomplete")
+                            elif field_name == "breaker_duty_evidence":
+                                conductor_ids = item.get("conductor_ids")
+                                phase_currents = item.get("phase_currents_ka_rms")
+                                if (
+                                    item.get("rating_basis") != "SYMMETRICAL_RMS"
+                                    or item.get("terminal_role") not in {"FROM", "TO"}
+                                    or not isinstance(conductor_ids, Mapping)
+                                    or set(conductor_ids) != {"A", "B", "C"}
+                                    or any(not isinstance(value, str) or not value.strip() for value in conductor_ids.values())
+                                    or len(set(conductor_ids.values())) != 3
+                                    or not isinstance(phase_currents, Mapping)
+                                    or set(phase_currents) != {"A", "B", "C"}
+                                    or any(
+                                        not isinstance(value, (int, float)) or isinstance(value, bool)
+                                        for value in phase_currents.values()
+                                    )
+                                    or not isinstance(item.get("breaker_id"), str)
+                                    or not item.get("breaker_id", "").strip()
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in (
+                                            "voltage_kv", "fault_current_ka_rms", "interrupting_rating_ka_rms",
+                                        )
+                                    )
+                                ):
+                                    reasons.append("exact_breaker_terminal_or_abc_duty_evidence_incomplete")
+                            elif field_name == "time_grading":
+                                if (
+                                    not all(
+                                        isinstance(item.get(name), str) and bool(item.get(name, "").strip())
+                                        for name in ("primary_element_id", "backup_element_id")
+                                    )
+                                    or not all(
+                                        isinstance(item.get(name), (int, float)) and not isinstance(item.get(name), bool)
+                                        for name in ("required_cti_s", "evaluated_cti_s")
+                                    )
+                                ):
+                                    reasons.append("time_grading_relationship_evidence_incomplete")
+
+                            item["evidence_scope"] = "protection_study"
+                            item["project_identity_matches_report"] = project_match
+                            item["activation_matches_report"] = activation_match
+                            item["topology_matches_zone"] = topology_match
+                            item["zone_topology_matches_report_source"] = zone_topology_matches
+                            item["evidence_status_reasons"] = tuple(reasons)
+                            item["evidence_status"] = "scoped" if not reasons else "incomplete_or_provenance_mismatch"
+                            if reasons:
+                                zone_projection_incomplete = True
+                            projected.append(item)
+                        return tuple(projected)
+
+                    directional_grading = tuple(
+                        dict(item, evidence_scope="zone_configuration_reference",
+                             provenance_status="not_self_scoped")
+                        for item in zone.get("directional_grading", ())
+                        if isinstance(item, Mapping)
+                    ) if isinstance(zone.get("directional_grading", ()), (list, tuple)) else ()
+                    directional_evidence = scoped_zone_evidence("directional_operating_evidence")
+                    time_grading = scoped_zone_evidence("time_grading")
+                    breaker_duty = scoped_zone_evidence("breaker_duty_evidence")
+
+                    directional_by_key = {
+                        (item.get("element_id"), item.get("scenario_id")): item
+                        for item in directional_evidence
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    projected_grading = []
+                    for relationship in directional_grading:
+                        relationship = dict(relationship)
+                        primary = directional_by_key.get((
+                            relationship.get("primary_element_id"), relationship.get("scenario_id")
+                        ))
+                        backup = directional_by_key.get((
+                            relationship.get("backup_element_id"), relationship.get("scenario_id")
+                        ))
+                        relationship_matches = (
+                            primary is not None
+                            and backup is not None
+                            and primary.get("direction") == relationship.get("direction")
+                            and backup.get("direction") == relationship.get("direction")
+                        )
+                        relationship["operating_evidence_status"] = (
+                            "matched" if relationship_matches else "missing_or_direction_mismatch"
+                        )
+                        if not relationship_matches:
+                            zone_projection_incomplete = True
+                        projected_grading.append(relationship)
+
+                    scoped_breakers = {
+                        item.get("breaker_id")
+                        for item in breaker_duty
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    missing_trip_targets = tuple(
+                        breaker_id for breaker_id in zone.get("trip_target_ids", ())
+                        if breaker_id not in scoped_breakers
+                    )
+                    commissioned = zone.get("commissioned", False)
+                    if commissioned and (
+                        not isinstance(zone.get("feeder_root_endpoint"), Mapping)
+                        or not zone.get("expected_ct_sequence_ids")
+                        or not zone.get("trip_target_ids")
+                        or not directional_evidence
+                        or not directional_grading
+                        or not breaker_duty
+                        or missing_trip_targets
+                    ):
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Commissioned Protection zone {zone.get('zone_id', '<unknown>')!r} has incomplete ANSI 67 grading or exact Breaker duty report evidence.",
+                        )
+                    study_ids = {
+                        item.get("study_id")
+                        for collection in (directional_evidence, time_grading, breaker_duty)
+                        for item in collection
+                        if item.get("evidence_status") == "scoped"
+                    }
+                    if len(study_ids) > 1:
+                        zone_projection_incomplete = True
+                        zone_diagnostics += (
+                            f"Protection zone {zone.get('zone_id', '<unknown>')!r} combines evidence from different Protection Studies.",
+                        )
+
+                    zone_records.append({
+                        "zone_id": zone.get("zone_id"),
+                        "project_id": zone.get("project_id"),
+                        "protected_object_type": zone.get("protected_object_type"),
+                        "protected_object_id": zone.get("protected_object_id"),
+                        "relay_ids": zone.get("relay_ids", ()),
+                        "protection_element_ids": zone.get("protection_element_ids", ()),
+                        "measurement_binding_ids": zone.get("measurement_binding_ids", ()),
+                        "trip_target_ids": zone.get("trip_target_ids", ()),
+                        "feeder_root_endpoint": zone.get("feeder_root_endpoint"),
+                        "expected_ct_sequence_ids": zone.get("expected_ct_sequence_ids", ()),
+                        "topology_revision": zone.get("topology_revision"),
+                        "zone_topology_matches_report_source": zone_topology_matches,
+                        "enabled": zone.get("enabled", False),
+                        "commissioned": commissioned,
+                        "configuration_snapshot_revision": snapshot_revision,
+                        "configuration_snapshot_content_identity": snapshot_identity,
+                        "configuration_snapshot_scope": "active_project_configuration_at_report_capture",
+                        "directional_grading": tuple(projected_grading),
+                        "directional_operating_evidence": directional_evidence,
+                        "time_grading": time_grading,
+                        "breaker_duty_evidence": breaker_duty,
+                        "protection_study_ids": tuple(sorted(study_ids)),
+                        "missing_breaker_duty_trip_target_ids": missing_trip_targets,
+                        "directional_operating_evidence_count": len(directional_evidence),
+                        "directional_operating_evidence_scoped_count": sum(
+                            item.get("evidence_status") == "scoped" for item in directional_evidence
+                        ),
+                        "breaker_duty_evidence_count": len(breaker_duty),
+                        "breaker_duty_evidence_scoped_count": sum(
+                            item.get("evidence_status") == "scoped" for item in breaker_duty
+                        ),
+                    })
+    elif protection_configuration_status == "unavailable":
+        zone_diagnostics += ("Active Protection configuration snapshot is unavailable; zone and breaker-duty evidence could not be projected.",)
+        zone_projection_incomplete = True
+
+    zone_section_status = (
+        "available" if zone_records and not zone_projection_incomplete and not zone_diagnostics
+        else "partial" if zone_records or (zone_diagnostics and protection_configuration_status == "available")
+        else "empty" if protection_configuration_status == "empty"
+        else "unavailable"
+    )
+
     sections = (
         ReportSection(
             section_id="cycle_summary",
@@ -490,6 +852,16 @@ def build_protection_cycle_report(
             records=({"summary": audit_record}, *tuple(audit_payloads)),
         ),
         ReportSection(
+            section_id="protection_zones_and_breaker_duty",
+            title="Protection Zones, ANSI 67 operation and Study-backed Breaker interrupting-duty evidence",
+            status=zone_section_status,
+            diagnostics=zone_diagnostics + (
+                ("Zone configuration is a separately captured active-project snapshot, not part of the Protection execution cycle.",)
+                if zone_records else ()
+            ),
+            records=tuple(zone_records),
+        ),
+        ReportSection(
             section_id="diagnostics",
             title="Protection cycle diagnostics",
             status="available" if cycle_diagnostics else "empty",
@@ -504,6 +876,118 @@ def build_protection_cycle_report(
         source_identity=f"protection-cycle:{result.project_id}:{result.activation_generation}:{result.cycle_id}",
         source_revision=result.source_revision,
         sections=sections,
+    )
+
+
+
+
+
+def build_tcc_coordination_report(*, study: Any, snapshot: Any) -> EngineeringReportDocument:
+    """Build a durable report from one exact Protection Study-bound TCC snapshot."""
+    from .protection_study import ProtectionStudyResult
+    from .tcc_coordination import TCCCoordinationSnapshot
+
+    if not isinstance(study, ProtectionStudyResult):
+        raise TypeError("study must be a ProtectionStudyResult.")
+    if not isinstance(snapshot, TCCCoordinationSnapshot):
+        raise TypeError("snapshot must be a TCCCoordinationSnapshot.")
+    binding = snapshot.binding
+    if (
+        binding.study_id != study.study_id
+        or binding.project_id != study.project_id
+        or binding.model_revision != study.source_revision.model_revision
+        or binding.topology_revision != study.topology_revision
+        or study.source_revision.topology_revision != study.topology_revision
+    ):
+        raise ValueError("TCC coordination snapshot does not match the exact Protection Study identity and revisions.")
+
+    curve_records = []
+    for curve in snapshot.curves:
+        characteristic = curve.characteristic
+        curve_records.append({
+            "device_id": curve.device_id,
+            "device_family": curve.device_family.value,
+            "function_id": curve.function_id,
+            "breaker_id": curve.breaker_id,
+            "equipment_id": curve.equipment_id,
+            "provider_id": characteristic.provider_id,
+            "provider_version": characteristic.provider_version,
+            "standard": characteristic.standard,
+            "characteristic_id": characteristic.characteristic_id,
+            "request_identity": _report_data(characteristic.request_identity),
+            "request_manufacturer": characteristic.request_manufacturer,
+            "request_equipment_model": characteristic.request_equipment_model,
+            "request_catalogue_revision": characteristic.request_catalogue_revision,
+            "points": _report_data(characteristic.points),
+            "operating_band": _report_data(characteristic.operating_band),
+            "tolerance_status": "available" if characteristic.operating_band else "not_provided",
+            "source_evidence_ids": characteristic.source_evidence_ids,
+            "source_evidence": _report_data(characteristic.source_evidence),
+        })
+
+    grade_records = tuple(_report_data(item) for item in snapshot.grades)
+    breaker_records = tuple(_report_data(item) for item in snapshot.breaker_timing_evidence)
+    diagnostic_records = tuple({"stage": "tcc_coordination", "message": item} for item in snapshot.diagnostics)
+    summary = {
+        "study_id": str(study.study_id),
+        "project_id": study.project_id,
+        "activation_generation": study.activation_generation,
+        "model_revision": study.source_revision.model_revision,
+        "topology_revision": study.source_revision.topology_revision,
+        "study_evaluation_status": study.status,
+        "study_evaluation_scope": study.evaluation_scope,
+        "curve_count": len(curve_records),
+        "coordination_grade_count": len(grade_records),
+        "breaker_timing_evidence_count": len(breaker_records),
+        "diagnostic_count": len(diagnostic_records),
+        "current_axis_min_a": snapshot.current_min_a,
+        "current_axis_max_a": snapshot.current_max_a,
+        "time_axis_min_s": snapshot.time_min_s,
+        "time_axis_max_s": snapshot.time_max_s,
+    }
+    return EngineeringReportDocument(
+        discipline="protection",
+        title="Protection TCC coordination report",
+        project_id=study.project_id,
+        activation_generation=study.activation_generation,
+        source_identity=(
+            f"tcc-coordination:{study.project_id}:{study.activation_generation}:"
+            f"{study.study_id}:{study.source_revision.model_revision}:"
+            f"{study.source_revision.topology_revision}"
+        ),
+        source_revision=study.source_revision,
+        sections=(
+            ReportSection(
+                section_id="tcc_summary",
+                title="TCC Study binding and summary",
+                status="available",
+                records=(summary,),
+            ),
+            ReportSection(
+                section_id="tcc_curves",
+                title="Provider characteristic samples and tolerance envelopes",
+                status="available" if curve_records else "empty",
+                records=tuple(curve_records),
+            ),
+            ReportSection(
+                section_id="tcc_coordination_grades",
+                title="Nominal and provider-tolerance coordination grades",
+                status="available" if grade_records else "empty",
+                records=grade_records,
+            ),
+            ReportSection(
+                section_id="tcc_breaker_timing_evidence",
+                title="Commissioned breaker trip-to-full-clearing evidence",
+                status="available" if breaker_records else "empty",
+                records=breaker_records,
+            ),
+            ReportSection(
+                section_id="tcc_diagnostics",
+                title="TCC coordination diagnostics",
+                status="available" if diagnostic_records else "empty",
+                records=diagnostic_records,
+            ),
+        ),
     )
 
 
@@ -727,6 +1211,7 @@ def build_study_result_report(
     record: Any,
     source: str,
     export_payload: Mapping[str, Any],
+    execution_record_id: UUID | None = None,
 ) -> EngineeringReportDocument:
     """Wrap an existing lossless Study export without rerunning or recalculating it."""
     if source not in {"live", "archive"}:
@@ -746,6 +1231,12 @@ def build_study_result_report(
     if study_id is None:
         raise ValueError("Study report requires a Study Case identity.")
     record_id = getattr(record, "record_id", None) if source == "archive" else None
+    if execution_record_id is None and source == "archive":
+        execution_record_id = record_id
+    if not isinstance(execution_record_id, UUID):
+        raise ValueError("Study report requires the exact execution record identity.")
+    if source == "archive" and execution_record_id != record_id:
+        raise ValueError("Archived Study report execution identity differs from its archive record.")
     if source == "archive" and record_id is None:
         raise ValueError("Archived Study report requires an archive record identity.")
 
@@ -766,6 +1257,7 @@ def build_study_result_report(
     summary = {
         "source": source,
         "record_id": None if record_id is None else str(record_id),
+        "execution_record_id": str(execution_record_id),
         "study_id": str(study_id),
         "project_id": project_id,
         "activation_generation": activation_generation,
@@ -786,7 +1278,7 @@ def build_study_result_report(
     }
     source_identity = (
         f"study-{source}:{project_id}:{activation_generation}:"
-        f"{record_id if record_id is not None else study_id}:"
+        f"{execution_record_id}:"
         f"{source_revision.model_revision}:{source_revision.topology_revision}:"
         f"{source_revision.presentation_revision}"
     )
@@ -833,11 +1325,186 @@ def build_study_result_report(
     )
 
 
+def build_study_comparison_report(
+    *,
+    comparison: Any,
+    capture_project_id: str,
+    capture_activation_generation: int,
+    capture_revision: ProjectRevision,
+) -> EngineeringReportDocument:
+    """Capture an exact live/archive comparison as an immutable Studies report.
+
+    The report envelope uses the current capture activation. Original left/right
+    execution generations, archive IDs, saved timestamps, source revisions and
+    integrity evidence remain explicit in its lineage section. A shared source
+    revision is attached only when both inputs match the capture revision;
+    otherwise the report remains exportable but cannot enter a compatible
+    cross-discipline package.
+    """
+    left = getattr(comparison, "left", None)
+    right = getattr(comparison, "right", None)
+    if left is None or right is None:
+        raise ValueError("Study comparison report requires both exact execution records.")
+    if not isinstance(capture_project_id, str) or not capture_project_id.strip():
+        raise ValueError("capture_project_id must be non-empty.")
+    if (
+        isinstance(capture_activation_generation, bool)
+        or not isinstance(capture_activation_generation, int)
+        or capture_activation_generation < 1
+    ):
+        raise ValueError("capture_activation_generation must be positive.")
+    if not isinstance(capture_revision, ProjectRevision):
+        raise TypeError("capture_revision must be a ProjectRevision.")
+    for label, record in (("left", left), ("right", right)):
+        if getattr(record, "project_id", None) != capture_project_id:
+            raise ValueError(f"Study comparison {label} record belongs to another project.")
+        if not isinstance(getattr(record, "study_id", None), UUID):
+            raise ValueError(f"Study comparison {label} record has no exact execution identity.")
+        generation = getattr(record, "activation_generation", None)
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
+            raise ValueError(f"Study comparison {label} record has invalid activation provenance.")
+
+    left_source_revision = getattr(left, "source_revision", None)
+    right_source_revision = getattr(right, "source_revision", None)
+    common_source_revision = (
+        capture_revision
+        if (
+            bool(getattr(comparison, "compatible", False))
+            and left_source_revision == right_source_revision == capture_revision
+        )
+        else None
+    )
+
+    def lineage_record(record: Any) -> Mapping[str, Any]:
+        archived = getattr(record, "record_id", None) is not None
+        return {
+            "source": "archive" if archived else "live",
+            "execution_record_id": str(record.study_id),
+            "record_id": str(record.record_id) if archived else None,
+            "study_id": str(record.study_id),
+            "project_id": record.project_id,
+            "activation_generation": record.activation_generation,
+            "source_revision": _report_data(record.source_revision),
+            "study_type": str(getattr(record, "study_type", "")),
+            "status": str(getattr(record, "status", "")),
+            "message": str(getattr(record, "message", "")),
+            "saved_at": getattr(record, "saved_at", None),
+            "archive_integrity_status": (
+                str(getattr(record, "integrity_status", "unverified"))
+                if archived else "not_applicable"
+            ),
+            "archive_integrity_message": (
+                str(getattr(record, "integrity_message", ""))
+                if archived else "Live execution; archive integrity is not applicable."
+            ),
+            "evidence_eligible": bool(getattr(record, "evidence_eligible", False)),
+            "eligibility_reasons": tuple(getattr(record, "eligibility_reasons", ()) or ()),
+            "draft_document_id": getattr(record, "draft_document_id", None),
+            "draft_snapshot_id": getattr(record, "draft_snapshot_id", None),
+            "draft_revision": getattr(record, "draft_revision", None),
+            "case_revision": getattr(record, "case_revision", None),
+            "case_fingerprint": getattr(record, "case_fingerprint", None),
+        }
+
+    lineage = (lineage_record(left), lineage_record(right))
+    left_source = lineage[0]["source"]
+    right_source = lineage[1]["source"]
+    left_id = lineage[0]["record_id"] or lineage[0]["execution_record_id"]
+    right_id = lineage[1]["record_id"] or lineage[1]["execution_record_id"]
+    source_identity = (
+        f"study-comparison:{capture_project_id}:{capture_activation_generation}:"
+        f"{left_source}:{left_id}:{right_source}:{right_id}"
+    )
+    diagnostics = tuple(
+        str(item) for item in (
+            *tuple(getattr(comparison, "provenance_diagnostics", ()) or ()),
+            *tuple(getattr(comparison, "transient_compatibility_diagnostics", ()) or ()),
+        )
+    )
+    summary = {
+        "comparison_compatible": bool(getattr(comparison, "compatible", False)),
+        "compatibility_message": str(getattr(comparison, "compatibility_message", "")),
+        "comparison_scope": str(getattr(comparison, "comparison_scope", "UNKNOWN")),
+        "same_source_revision": bool(getattr(comparison, "same_source_revision", False)),
+        "same_activation_generation": bool(getattr(comparison, "same_activation_generation", False)),
+        "numeric_comparison_status": str(getattr(comparison, "numeric_comparison_status", "UNKNOWN")),
+        "capture_project_id": capture_project_id,
+        "capture_activation_generation": capture_activation_generation,
+        "capture_revision": _report_data(capture_revision),
+        "package_source_revision_available": common_source_revision is not None,
+    }
+    numeric_deltas = tuple(_report_data(item) for item in (getattr(comparison, "numeric_deltas", ()) or ()))
+    transient_signals = tuple(_report_data(item) for item in (getattr(comparison, "transient_signal_deltas", ()) or ()))
+    transient_events = tuple(_report_data(item) for item in (getattr(comparison, "transient_event_matches", ()) or ()))
+    transient_discontinuities = tuple(_report_data(item) for item in (getattr(comparison, "transient_discontinuity_deltas", ()) or ()))
+    earth_return_deltas = tuple(_report_data(item) for item in (getattr(comparison, "transformer_earth_return_deltas", ()) or ()))
+    return EngineeringReportDocument(
+        discipline="studies",
+        title="Study execution comparison report",
+        project_id=capture_project_id,
+        activation_generation=capture_activation_generation,
+        source_identity=source_identity,
+        source_revision=common_source_revision,
+        sections=(
+            ReportSection(
+                section_id="comparison_summary",
+                title="Comparison compatibility and provenance scope",
+                status="available",
+                records=(summary,),
+            ),
+            ReportSection(
+                section_id="comparison_execution_lineage",
+                title="Exact live/archive execution lineage",
+                status="available",
+                records=lineage,
+            ),
+            ReportSection(
+                section_id="comparison_numeric_deltas",
+                title="Base-compatible numerical deltas",
+                status="available" if numeric_deltas else "empty",
+                records=numeric_deltas,
+            ),
+            ReportSection(
+                section_id="comparison_transient_signals",
+                title="Exact-grid transient signal deltas",
+                status="available" if transient_signals else "empty",
+                records=transient_signals,
+            ),
+            ReportSection(
+                section_id="comparison_transient_events",
+                title="Matched transient semantic events",
+                status="available" if transient_events else "empty",
+                records=transient_events,
+            ),
+            ReportSection(
+                section_id="comparison_transient_discontinuities",
+                title="Pre/post transient discontinuity deltas",
+                status="available" if transient_discontinuities else "empty",
+                records=transient_discontinuities,
+            ),
+            ReportSection(
+                section_id="comparison_transformer_earth_return",
+                title="Transformer earth-return comparison evidence",
+                status="available" if earth_return_deltas else "empty",
+                records=earth_return_deltas,
+            ),
+            ReportSection(
+                section_id="comparison_diagnostics",
+                title="Comparison provenance and compatibility diagnostics",
+                status="available" if diagnostics else "empty",
+                records=tuple({"code": item} for item in diagnostics),
+            ),
+        ),
+    )
+
+
 __all__ = [
     "ReportSection",
     "EngineeringReportDocument",
     "build_control_cycle_report",
     "build_protection_cycle_report",
+    "build_tcc_coordination_report",
     "build_sld_document_report",
     "build_study_result_report",
+    "build_study_comparison_report",
 ]

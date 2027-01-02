@@ -26,25 +26,36 @@ from .unsymmetrical_fault import UnsymmetricalFault
 class ShortCircuitSolver:
     """Execute a prepared short-circuit problem without live Core access."""
 
-    def __init__(self, input_data: ShortCircuitInput) -> None:
+    def __init__(self, input_data: ShortCircuitInput, *, cancellation_token: Any | None = None) -> None:
         if not isinstance(input_data, ShortCircuitInput):
             raise TypeError("ShortCircuitSolver requires a ShortCircuitInput.")
+        if cancellation_token is not None and not hasattr(cancellation_token, "cancelled"):
+            raise TypeError("cancellation_token must expose a cancelled state.")
         self.input = input_data
+        self._cancellation_token = cancellation_token
         self.last_result: ShortCircuitResult | None = None
 
+    def _check_cancelled(self) -> None:
+        token = self._cancellation_token
+        if token is not None and bool(getattr(token, "cancelled", False)):
+            raise InterruptedError("Short-Circuit calculation cancellation requested at a solver boundary.")
+
     def _execute(self) -> dict:
+        self._check_cancelled()
         data = self.input
         if data.fault_type is FaultType.THREE_PHASE:
             if data.thevenin_impedance is None:
                 raise ValueError("Three-phase short-circuit input requires a Thevenin impedance.")
-            return SymmetricalFault(data.thevenin_impedance).calculate_three_phase_fault(
+            result = SymmetricalFault(data.thevenin_impedance).calculate_three_phase_fault(
                 bus_index=data.fault_bus_index,
                 Vprefault=data.prefault_voltage,
                 Zf=data.fault_impedance,
             )
+            self._check_cancelled()
+            return result
         if data.sequence_snapshot is None:
             raise ValueError("Unsymmetrical short-circuit input requires a sequence snapshot.")
-        return UnsymmetricalFault(
+        result = UnsymmetricalFault(
             data.sequence_snapshot,
             fault_bus_index=data.fault_bus_index,
         ).calculate(
@@ -53,6 +64,8 @@ class ShortCircuitSolver:
             Vprefault=data.prefault_voltage,
             Zf=data.fault_impedance,
         )
+        self._check_cancelled()
+        return result
 
     @staticmethod
     def _phase_from_sequence(sequence_currents: dict[str, complex]) -> dict[str, complex]:
@@ -128,7 +141,9 @@ class ShortCircuitSolver:
         required = self._required_for_fault()
         records: dict[str, dict[str, complex]] = {}
         diagnostics: list[str] = []
+        self._check_cancelled()
         for index, bus_id in enumerate(self.input.bus_ids):
+            self._check_cancelled()
             unavailable = tuple(
                 sequence for sequence in required
                 if not snapshot.is_bus_available(sequence, index)
@@ -343,7 +358,9 @@ class ShortCircuitSolver:
         branches: dict[str, ShortCircuitBranchCurrent] = {}
 
         required = self._required_for_fault()
+        self._check_cancelled()
         for source in snapshot.sources:
+            self._check_cancelled()
             if not all(snapshot.is_bus_available(name, source.bus_index) for name in required):
                 continue
             sequence_currents = self._source_current_sequences(source, voltages)
@@ -373,7 +390,9 @@ class ShortCircuitSolver:
                 phase_currents=phase,
             )
 
+        self._check_cancelled()
         for branch in snapshot.branches:
+            self._check_cancelled()
             if not all(
                 snapshot.is_bus_available(name, index)
                 for name in required
@@ -425,7 +444,9 @@ class ShortCircuitSolver:
         required = self._required_for_fault()
         transformer_shunts = {item.transformer_id: item for item in snapshot.transformer_zero_shunts}
         transformer_two_bus = {item.transformer_id: item for item in snapshot.transformer_zero_two_bus_stamps}
+        self._check_cancelled()
         for branch in snapshot.branches:
+            self._check_cancelled()
             if branch.equipment_type == "Transformer":
                 # Positive and negative sequence traverse the two-winding
                 # primitive. Zero sequence is checked only at the explicitly
@@ -496,7 +517,9 @@ class ShortCircuitSolver:
                     f"Terminal currents unavailable for {branch.equipment_type} '{branch.branch_id}': no supported terminal primitive."
                 )
                 continue
+            self._check_cancelled()
             for role, bus_id, signed_sequence in terminal_sequence_records:
+                self._check_cancelled()
                 phase_currents = self._phase_from_sequence(signed_sequence)
                 key = f"{branch.branch_id}:{role}"
                 if key in records:
@@ -659,9 +682,14 @@ class ShortCircuitSolver:
 
     def solve(self) -> ShortCircuitResult:
         """Execute exactly once from the immutable input contract."""
+        self._check_cancelled()
         if self.input.phase_domain_case is not None:
-            return self._solve_phase_domain()
+            result = self._solve_phase_domain()
+            self._check_cancelled()
+            self.last_result = result
+            return result
         values = self._execute()
+        self._check_cancelled()
         typed = self._fault_typed_quantities(values)
         sequence_bus_voltages, sequence_bus_voltage_status, sequence_bus_voltage_diagnostics = (
             self._sequence_bus_voltage_payload(typed)

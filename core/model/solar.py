@@ -122,6 +122,7 @@ class Solar(ElectricalObject, Injection):
         bus: Any = None,
         terminal: Terminal | None = None,
         dynamic_model: Any = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Solar generator.
@@ -171,6 +172,7 @@ class Solar(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # ========================================================

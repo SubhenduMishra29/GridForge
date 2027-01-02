@@ -56,6 +56,35 @@ class ApplicationEvent:
 
 
 @dataclass(frozen=True)
+class TransformerProfileChanged(ApplicationEvent):
+    """A project-scoped transformer monitoring profile was authored or removed."""
+
+    def __init__(
+        self, *, operation: str, transformer_id: str, profile_revision: int,
+        project_id: str, activation_generation: int,
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+    ) -> None:
+        if operation not in {"put", "remove", "bindings"}:
+            raise ValueError("Transformer profile operation must be put, remove or bindings.")
+        if not isinstance(transformer_id, str) or not transformer_id or transformer_id != transformer_id.strip():
+            raise ValueError("transformer_id must be canonical non-empty text.")
+        if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
+            raise ValueError("project_id must be canonical non-empty text.")
+        for name, value in (("profile_revision", profile_revision), ("activation_generation", activation_generation)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer.")
+        super().__init__(
+            "transformer.profile.changed",
+            {
+                "operation": operation, "transformer_id": transformer_id,
+                "profile_revision": profile_revision, "project_id": project_id,
+                "activation_generation": activation_generation,
+            },
+            correlation_id=correlation_id, causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class ElementCreated(ApplicationEvent):
     def __init__(self, *, element_id: str, element_type: str,
                  correlation_id: UUID | None = None,
@@ -166,6 +195,69 @@ class SimpleWireConnectionRemoved(ApplicationEvent):
         payload = {"connection_id": connection_id, "endpoint_a": dict(endpoint_a), "endpoint_b": dict(endpoint_b)}
         if metadata: payload.update(metadata)
         super().__init__("simple_wire.removed", payload, correlation_id=correlation_id, causation_id=causation_id)
+
+
+@dataclass(frozen=True)
+class AcquisitionAdapterChanged(ApplicationEvent):
+    """Semantic fact that a project's runtime acquisition adapter binding changed."""
+
+    def __init__(
+        self, *, operation: str, source_id: str, adapter_id: str | None,
+        project_id: str, activation_generation: int,
+    ) -> None:
+        if operation not in {"registered", "unregistered"}:
+            raise ValueError("Acquisition adapter operation must be registered or unregistered.")
+        for name, value in (("source_id", source_id), ("project_id", project_id)):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if adapter_id is not None and (
+            not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip()
+        ):
+            raise ValueError("adapter_id must be a canonical non-empty string or None.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        super().__init__(
+            "acquisition.adapter_changed",
+            {
+                "operation": operation,
+                "source_id": source_id,
+                "adapter_id": adapter_id,
+                "project_id": project_id,
+                "activation_generation": activation_generation,
+            },
+        )
+
+
+@dataclass(frozen=True)
+class AcquisitionProfileChanged(ApplicationEvent):
+    """Project-scoped semantic fact that a typed acquisition profile changed."""
+
+    def __init__(
+        self, *, operation: str, profile_id: str, source_id: str, channel_id: str,
+        project_id: str, activation_generation: int,
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if operation not in {"upsert", "remove", "execute", "undo", "redo"}:
+            raise ValueError("Acquisition profile operation is unsupported.")
+        for name, value in (
+            ("profile_id", profile_id), ("source_id", source_id),
+            ("channel_id", channel_id), ("project_id", project_id),
+        ):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be positive.")
+        payload = dict(metadata or {})
+        payload.update({
+            "operation": operation, "profile_id": profile_id, "source_id": source_id,
+            "channel_id": channel_id, "project_id": project_id,
+            "activation_generation": activation_generation,
+        })
+        super().__init__(
+            "acquisition.profile_changed", payload,
+            correlation_id=correlation_id, causation_id=causation_id,
+        )
 
 
 @dataclass(frozen=True)
@@ -291,6 +383,54 @@ class CTTransientModelChanged(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class DrawingRegisterChanged(ApplicationEvent):
+    """Semantic fact that the active project's issued Drawing Register changed."""
+
+    def __init__(
+        self,
+        *,
+        operation: str,
+        project_id: str,
+        activation_generation: int,
+        entry_count: int,
+        changed_record_ids: tuple[str, ...],
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if operation not in {"execute", "undo", "redo"}:
+            raise ValueError("Drawing Register operation must be execute, undo or redo.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("Drawing Register event requires a project identity.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("Drawing Register event requires a positive activation generation.")
+        if isinstance(entry_count, bool) or not isinstance(entry_count, int) or entry_count < 0:
+            raise ValueError("Drawing Register event entry_count must be non-negative.")
+        if not isinstance(changed_record_ids, tuple) or any(
+            not isinstance(value, str) or not value.strip() for value in changed_record_ids
+        ):
+            raise TypeError("changed_record_ids must be a tuple of non-empty record identities.")
+        payload = dict(metadata or {})
+        payload.update({
+            "operation": operation,
+            "project_id": project_id.strip(),
+            "activation_generation": activation_generation,
+            "entry_count": entry_count,
+            "changed_record_ids": tuple(sorted(set(value.strip() for value in changed_record_ids))),
+        })
+        super().__init__(
+            "cad.drawing_register.changed",
+            payload,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class ProtectionChanged(ApplicationEvent):
     """Semantic fact that Application-owned protection read state changed."""
 
@@ -394,6 +534,11 @@ class StudyCaseUpdated(_OperationEvent):
     _EVENT_TYPE = "study.case_updated"
 
 
+class StudyCaseDeleted(_OperationEvent):
+    """A Study Case definition was deleted while execution history was retained."""
+    _EVENT_TYPE = "study.case_deleted"
+
+
 class StudyQueued(_OperationEvent):
     _EVENT_TYPE = "study.queued"
 
@@ -438,11 +583,11 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
-    "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
-    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
+    "ApplicationEvent", "EngineeringReportPublished", "ElementCreated", "ElementRemoved", "ElementUpdated",
+    "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "AcquisitionProfileChanged", "TemperatureInstrumentInventoryChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
-    "StudyCaseCreated", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
+    "StudyCaseCreated", "StudyCaseUpdated", "StudyCaseDeleted", "StudyQueued", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
     "ControlComponentCreated", "ControlComponentUpdated", "ControlComponentRemoved",
     "ControlConnectionCreated", "ControlConnectionRemoved", "ControlDependencyCreated", "ControlDependencyRemoved",
     "ControlProgramChanged", "ControlStateChanged", "ControlExecutionStarted", "ControlExecutionCompleted",
@@ -465,7 +610,72 @@ class DraftChanged(ApplicationEvent):
 
 
 @dataclass(frozen=True)
+class TemperatureInstrumentInventoryChanged(ApplicationEvent):
+    """Project-scoped semantic fact that temperature instrument configuration changed."""
+
+    def __init__(
+        self, *, operation: str, project_id: str, activation_generation: int,
+        changed_collections: tuple[str, ...],
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> None:
+        if operation not in {"execute", "undo", "redo"}:
+            raise ValueError("operation must be execute, undo or redo.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be non-empty.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be positive.")
+        collections = tuple(changed_collections)
+        allowed = {
+            "instruments", "interfaces", "receiver_inputs", "alarm_trip_bindings",
+            "thermocouple_cable_specs", "calibrations", "commissioning_records",
+        }
+        if not collections or any(item not in allowed for item in collections):
+            raise ValueError("changed_collections must identify supported temperature inventory collections.")
+        payload = {
+            "operation": operation, "project_id": project_id.strip(),
+            "activation_generation": activation_generation,
+            "changed_collections": collections,
+        }
+        payload.update(dict(metadata or {}))
+        super().__init__(
+            "temperature_instruments.changed", payload,
+            correlation_id=correlation_id, causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class NetworkCommitted(ApplicationEvent):
     """Semantic completion boundary for one aggregate DraftNetwork commit."""
     def __init__(self, *, metadata: Mapping[str, Any] | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
         super().__init__("network.committed", dict(metadata or {}), correlation_id=correlation_id, causation_id=causation_id)
+
+@dataclass(frozen=True)
+class EngineeringReportPublished(ApplicationEvent):
+    """Project-scoped semantic fact that an immutable report entered the catalog."""
+
+    def __init__(
+        self, *, discipline: str, project_id: str, activation_generation: int,
+        source_identity: str,
+    ) -> None:
+        if discipline not in {"sld", "control", "protection", "studies"}:
+            raise ValueError("Engineering report discipline is unsupported.")
+        for name, value in (("project_id", project_id), ("source_identity", source_identity)):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be canonical non-empty text.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be a positive integer.")
+        super().__init__(
+            "engineering_report.published",
+            {
+                "discipline": discipline,
+                "project_id": project_id,
+                "activation_generation": activation_generation,
+                "source_identity": source_identity,
+            },
+        )
+

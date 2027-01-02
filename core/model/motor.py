@@ -182,6 +182,7 @@ class Motor(ElectricalObject, Injection):
         impedance_base_voltage_kv: float | None = None,
         short_circuit_internal_voltage_pu: float | None = None,
         short_circuit_internal_angle_deg: float = 0.0,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Motor.
@@ -238,6 +239,7 @@ class Motor(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

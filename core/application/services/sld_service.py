@@ -17,7 +17,16 @@ from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
-from ..sld_presentation_types import SLDEndpoint, SLDEndpointKind, SLDPresentationLayer
+from ..sld_presentation_types import (
+    SLDEndpoint,
+    SLDEndpointKind,
+    SLDPresentationLayer,
+    SLDEquipmentAuthoring,
+    SLDCoreEquipmentBinding,
+    SLDEndpointReference,
+    SLDConnectionIntent,
+    SLDCoreConnectionBinding,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +45,7 @@ class SLDService:
 
     INSERTION_POSITION_TOLERANCE = 5.0
     INSERTION_POSITION_TOLERANCE_SQ = INSERTION_POSITION_TOLERANCE ** 2
+    EQUIPMENT_BINDING_GENERATION_METADATA_KEY = "core_equipment_binding_generation"
 
     COMMAND_TYPES = frozenset({
         "sld.set_node_position",
@@ -43,12 +53,14 @@ class SLDService:
         "sld.set_node_transforms",
         "sld.set_node_presentation",
         "sld.add_node",
+        "sld.recommission_equipment_binding",
         "sld.remove_node",
         "sld.delete_selection",
         "sld.add_connection",
         "sld.remove_connection",
         "sld.set_connection_route",
         "sld.set_node_properties",
+        "sld.set_ct_feeder_root",
         "sld.set_annotation_blocks",
         "sld.create_layer",
         "sld.update_layer",
@@ -68,6 +80,7 @@ class SLDService:
         self._application = application
         self._symbol_presentation_factory = symbol_presentation_factory
         self._endpoint_anchor_resolver = endpoint_anchor_resolver
+        self._binding_generation = 0
         if application is not None:
             self.attach_application(application)
         self.bind_document(document)
@@ -94,6 +107,67 @@ class SLDService:
                     "Application-authoritative active presentation."
                 )
         self._document = document
+        existing_generations = [
+            node.core_binding.binding_revision
+            for node in document.model.nodes
+            if getattr(node, "core_binding", None) is not None
+            and node.core_binding.qualification == "qualified"
+            and isinstance(node.core_binding.binding_revision, int)
+        ]
+        persisted_generation = document.get_metadata(self.EQUIPMENT_BINDING_GENERATION_METADATA_KEY, 0)
+        if isinstance(persisted_generation, bool) or not isinstance(persisted_generation, int) or persisted_generation < 0:
+            raise ValueError("Persisted Core equipment binding generation must be a non-negative integer.")
+        self._binding_generation = max(
+            self._binding_generation, persisted_generation, max(existing_generations, default=0)
+        )
+
+    def observe_document_collection(self, documents: Any) -> None:
+        """Advance the allocator past every qualified binding in the project collection.
+
+        Binding revisions are service-issued monotonic generations. Looking only
+        at the active document is insufficient after reopening a multi-document
+        project: an inactive document may contain a later persisted generation.
+        Observation never rewrites a document or lowers the allocator.
+        """
+        if isinstance(documents, (str, bytes)):
+            raise TypeError("documents must be an iterable of SLD documents.")
+        try:
+            document_values = tuple(documents)
+        except TypeError as exc:
+            raise TypeError("documents must be an iterable of SLD documents.") from exc
+        generations: list[int] = []
+        for document in document_values:
+            persisted_generation = document.get_metadata(
+                self.EQUIPMENT_BINDING_GENERATION_METADATA_KEY, 0
+            )
+            if (
+                isinstance(persisted_generation, bool)
+                or not isinstance(persisted_generation, int)
+                or persisted_generation < 0
+            ):
+                raise ValueError(
+                    "Persisted Core equipment binding generation must be a non-negative integer."
+                )
+            generations.append(persisted_generation)
+            model = getattr(document, "model", None)
+            nodes = getattr(model, "nodes", None)
+            if nodes is None:
+                raise TypeError("Every observed SLD document must expose model.nodes.")
+            for node in nodes:
+                binding = getattr(node, "core_binding", None)
+                if binding is None or binding.qualification != "qualified":
+                    continue
+                revision = binding.binding_revision
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision <= 0:
+                    raise ValueError("Qualified SLD binding revisions must be positive integers.")
+                generations.append(revision)
+        if generations:
+            self._binding_generation = max(self._binding_generation, *generations)
+
+    def _next_binding_generation(self) -> int:
+        self._binding_generation += 1
+        self.document.set_metadata(self.EQUIPMENT_BINDING_GENERATION_METADATA_KEY, self._binding_generation)
+        return self._binding_generation
 
     @staticmethod
     def presentation_connection_id(core_connection_id: str) -> str:
@@ -180,6 +254,37 @@ class SLDService:
                 })
                 continue
 
+            branch_binding = getattr(node, "core_binding", None)
+            if isinstance(branch_binding, Mapping):
+                try:
+                    branch_binding = SLDCoreEquipmentBinding.from_dict(branch_binding)
+                except (TypeError, ValueError):
+                    branch_binding = None
+            if (
+                not isinstance(branch_binding, SLDCoreEquipmentBinding)
+                or branch_binding.qualification != "qualified"
+                or branch_binding.incarnation_id is None
+            ):
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_UNQUALIFIED",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+            live_incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+            if (
+                branch_binding.equipment_id != core_id
+                or branch_binding.incarnation_id != live_incarnation_id
+            ):
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_INCARNATION_MISMATCH",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+
             by_id = {str(connection.connection_id): connection for _, connection in entries}
             from_link = by_id[f"sld-branch-{core_id}-from"]
             to_link = by_id[f"sld-branch-{core_id}-to"]
@@ -213,6 +318,67 @@ class SLDService:
                 ):
                     valid = False
                     break
+                binding = getattr(connection, "core_binding", None)
+                intent = getattr(connection, "intent", None)
+                if binding is None:
+                    if intent is not None and intent.state == "incomplete":
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_INCOMPLETE",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "document_id": document_id,
+                            "intent_kind": str(intent.kind),
+                            "reason": "typed_external_endpoint_identity_unavailable",
+                        })
+                    else:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_MISSING",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "document_id": document_id,
+                        })
+                else:
+                    if intent is None or intent.state != "bound" or str(intent.kind).lower() != kind.lower():
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_INTENT_BINDING_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "intent_state": None if intent is None else str(intent.state),
+                            "intent_kind": None if intent is None else str(intent.kind),
+                        })
+                    if (
+                        str(binding.connection_id) != core_id
+                        or str(binding.record_type).strip().lower() != kind.lower()
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_IDENTITY_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_connection_id": str(binding.connection_id),
+                            "binding_record_type": str(binding.record_type),
+                        })
+                    if (
+                        connection.source_reference != binding.source_endpoint
+                        or connection.target_reference != binding.target_endpoint
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ENDPOINT_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                        })
+                    topology_revision = getattr(network, "topology_revision", None)
+                    if (
+                        isinstance(topology_revision, int)
+                        and not isinstance(topology_revision, bool)
+                        and binding.source_revision != topology_revision
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_TOPOLOGY_GENERATION_DRIFT",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_source_revision": binding.source_revision,
+                            "observed_topology_generation": topology_revision,
+                        })
             if not valid:
                 diagnostics.append({
                     "code": "BRANCH_PRESENTATION_ENDPOINT_MISMATCH",
@@ -352,6 +518,54 @@ class SLDService:
                         "core_connection_id": core_id,
                         "presentation_owner": owner,
                     })
+                # Typed Core binding is the persisted authority link. Legacy
+                # core_connection_id properties remain useful for migration
+                # diagnostics, but cannot substitute for the typed contract.
+                binding = getattr(connection, "core_binding", None)
+                if binding is None:
+                    diagnostics.append({
+                        "code": "CORE_CONNECTION_BINDING_MISSING",
+                        "connection_id": str(connection.connection_id),
+                        "core_connection_id": core_id,
+                        "document_id": None if document_id is None else str(document_id),
+                    })
+                else:
+                    if str(binding.connection_id) != core_id:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ID_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_connection_id": str(binding.connection_id),
+                        })
+                    if str(binding.record_type).strip().lower() not in {"simple_wire", "simplewire"}:
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_TYPE_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_record_type": str(binding.record_type),
+                        })
+                    if (
+                        connection.source_reference != binding.source_endpoint
+                        or connection.target_reference != binding.target_endpoint
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_CONNECTION_BINDING_ENDPOINT_MISMATCH",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                        })
+                    topology_revision = getattr(network, "topology_revision", None)
+                    if (
+                        isinstance(topology_revision, int)
+                        and not isinstance(topology_revision, bool)
+                        and binding.source_revision != topology_revision
+                    ):
+                        diagnostics.append({
+                            "code": "CORE_TOPOLOGY_GENERATION_DRIFT",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": core_id,
+                            "binding_source_revision": binding.source_revision,
+                            "observed_topology_generation": topology_revision,
+                        })
             for diagnostic in diagnostics[document_diagnostic_start:]:
                 diagnostic.setdefault(
                     "document_id",
@@ -379,7 +593,7 @@ class SLDService:
 
         original_connections = tuple(self.document.model.connections)
         previous = {
-            str(connection.connection_id): connection.to_dict()
+            str(connection.connection_id): self._snapshot_connection_state(connection)
             for connection in original_connections
         }
         original_by_id = {
@@ -400,6 +614,22 @@ class SLDService:
             connection.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
             connection.properties.clear()
             connection.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+            connection.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            connection.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            connection.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            connection.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
 
         def rollback() -> None:
             collisions = []
@@ -449,7 +679,7 @@ class SLDService:
                 original = original_by_id[connection_id]
                 current = self.document.model.get_connection_optional(connection_id)
                 if current is original:
-                    if current.to_dict() != snapshot:
+                    if self._snapshot_connection_state(current) != snapshot:
                         restore_original_fields(current, snapshot)
                 elif current is None:
                     self._restore_connection_snapshot(snapshot)
@@ -686,6 +916,14 @@ class SLDService:
     def application(self) -> Any:
         return self._application
 
+    def detach_application(self, application: Any) -> bool:
+        """Release the Application back-reference and active document when still owned."""
+        if self._application is not application:
+            return False
+        self._application = None
+        self.detach_document()
+        return True
+
     def detach_document(self) -> Any:
         """Detach the active document so closed projects cannot be mutated."""
         document = self._document
@@ -734,7 +972,8 @@ class SLDService:
         elif command.command_type == "sld.set_node_transforms":
             node_ids.update(str(item["node_id"]) for item in payload["transforms"])
         elif command.command_type in {
-            "sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"
+            "sld.set_node_presentation", "sld.set_node_properties",
+            "sld.remove_node", "sld.recommission_equipment_binding",
         }:
             node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.delete_selection":
@@ -827,7 +1066,10 @@ class SLDService:
             "sld.set_node_transforms": self._set_node_transforms,
             "sld.set_node_presentation": self._set_node_presentation,
             "sld.add_node": lambda cmd, tx: self._add_node(
-                cmd, tx, authoritative_value=authoritative_value
+                cmd, tx, context=context, authoritative_value=authoritative_value
+            ),
+            "sld.recommission_equipment_binding": lambda cmd, tx: self._recommission_equipment_binding(
+                cmd, tx, context=context
             ),
             "sld.remove_node": self._remove_node,
             "sld.delete_selection": self._remove_selection,
@@ -835,6 +1077,7 @@ class SLDService:
             "sld.remove_connection": lambda cmd, tx: self._remove_connection(cmd, tx, context=context),
             "sld.set_connection_route": self._set_connection_route,
             "sld.set_node_properties": self._set_node_properties,
+            "sld.set_ct_feeder_root": self._set_ct_feeder_root,
             "sld.set_annotation_blocks": self._set_annotation_blocks,
             "sld.create_layer": self._mutate_layer_state,
             "sld.update_layer": self._mutate_layer_state,
@@ -887,6 +1130,9 @@ class SLDService:
                 ),
                 "expected_properties": deepcopy(node.properties),
                 "equipment_id": node.equipment_id,
+                "layer_id": node.layer_id,
+                "authoring": None if node.authoring is None else node.authoring.to_dict(),
+                "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
                 "identity": {
                     key: deepcopy(node.properties.get(key))
                     for key in (
@@ -914,6 +1160,9 @@ class SLDService:
                 if (
                     target is not snapshot["node"]
                     or target.equipment_id != snapshot["equipment_id"]
+                    or target.layer_id != snapshot["layer_id"]
+                    or (None if target.authoring is None else target.authoring.to_dict()) != snapshot["authoring"]
+                    or (None if target.core_binding is None else target.core_binding.to_dict()) != snapshot["core_binding"]
                     or target_identity != snapshot["identity"]
                 ):
                     raise ValueError(
@@ -1130,6 +1379,7 @@ class SLDService:
         command: Command,
         transaction: Transaction,
         *,
+        context: Any = None,
         authoritative_value: Any = None,
     ) -> ApplicationResult:
         p = command.payload
@@ -1148,11 +1398,73 @@ class SLDService:
                 details={"layer_id": layer_id, "object_kind": "SLD node"},
             )
         equipment_id = p.get("equipment_id")
-        if equipment_id is not None:
+        authoring = p.get("authoring")
+        core_binding = p.get("core_binding")
+        if core_binding is not None:
+            if not isinstance(core_binding, Mapping):
+                raise TypeError("core_binding must be a mapping.")
+            binding_value = SLDCoreEquipmentBinding.from_dict(core_binding)
+            bound_equipment_id = binding_value.equipment_id
+            if equipment_id is not None and str(equipment_id) != bound_equipment_id:
+                raise ValueError("legacy equipment_id conflicts with typed Core equipment binding.")
+            if binding_value.qualification == "qualified" and authoritative_value is None:
+                network = getattr(context, "network", None)
+                getter = getattr(network, "get_by_identity", None)
+                if not callable(getter):
+                    raise ValueError(
+                        "Qualified SLD equipment binding requires an Application Core Network context."
+                    )
+                try:
+                    authoritative_value = getter(bound_equipment_id)
+                except (KeyError, LookupError) as exc:
+                    raise ValueError(
+                        "Qualified SLD equipment binding does not resolve to a live Core equipment object."
+                    ) from exc
+                if authoritative_value is None:
+                    raise ValueError(
+                        "Qualified SLD equipment binding does not resolve to a live Core equipment object."
+                    )
+            self._validate_equipment_reference(
+                bound_equipment_id,
+                authoritative_value=authoritative_value,
+            )
+            if binding_value.qualification == "qualified":
+                if authoritative_value is None:
+                    raise ValueError(
+                        "Qualified SLD equipment binding requires authoritative Core incarnation evidence."
+                    )
+                self._require_qualified_binding(binding_value, authoritative_value)
+                # The service, not the caller or a restored payload, owns every
+                # newly issued binding generation.
+                binding_value = SLDCoreEquipmentBinding(
+                    equipment_id=bound_equipment_id,
+                    incarnation_id=binding_value.incarnation_id,
+                    binding_revision=self._next_binding_generation(),
+                )
+            # Explicit legacy-unqualified bindings stay unqualified even when
+            # a current Core object happens to share their logical equipment ID.
+            core_binding = binding_value.to_dict()
+        elif equipment_id is not None:
             self._validate_equipment_reference(
                 str(equipment_id),
                 authoritative_value=authoritative_value,
             )
+            if authoritative_value is not None:
+                incarnation_id = getattr(authoritative_value, "equipment_incarnation_id", None)
+                if incarnation_id is None:
+                    raise ValueError("New SLD Core binding cannot qualify legacy-unqualified equipment.")
+                core_binding = SLDCoreEquipmentBinding(
+                    equipment_id=str(equipment_id),
+                    incarnation_id=incarnation_id,
+                    binding_revision=self._next_binding_generation(),
+                ).to_dict()
+            else:
+                core_binding = SLDCoreEquipmentBinding(
+                    equipment_id=str(equipment_id),
+                    incarnation_id=None,
+                    binding_revision=None,
+                    qualification="legacy_unqualified",
+                ).to_dict()
         presentation_owner = str(p.get("presentation_owner", "engineer"))
         projection_source = p.get("projection_source")
         if presentation_owner not in {"engineer", "projection"}:
@@ -1231,6 +1543,8 @@ class SLDService:
                 deepcopy(dict(node.properties)),
                 deepcopy(node_presentation),
                 node.layer_id,
+                None if node.authoring is None else node.authoring.to_dict(),
+                None if node.core_binding is None else node.core_binding.to_dict(),
             )
 
         # Capture the created object and its state after successful insertion.
@@ -1296,6 +1610,8 @@ class SLDService:
                 presentation=presentation,
                 properties=properties,
                 layer_id=layer_id,
+                authoring=authoring,
+                core_binding=core_binding,
             )
             created_node = self.document.model.get_node_optional(node_id)
             if created_node is not None:
@@ -1309,6 +1625,135 @@ class SLDService:
             message="SLD node added.",
             metadata={"presentation_operation": "add_node", "node_id": p["node_id"]},
         )
+
+    def _recommission_equipment_binding(
+        self, command: Command, transaction: Transaction, *, context: Any = None
+    ) -> ApplicationResult:
+        """Explicitly qualify one legacy SLD node against a confirmed live Core incarnation."""
+        payload = command.payload
+        node_id = payload.get("node_id")
+        equipment_id = payload.get("equipment_id")
+        expected_binding_data = payload.get("expected_binding")
+        expected_incarnation_id = payload.get("expected_incarnation_id")
+        confirmation_note = payload.get("confirmation_note")
+        if payload.get("engineer_confirmed") is not True:
+            raise ValueError("Engineer confirmation is required for SLD equipment recommission.")
+        if not isinstance(node_id, str) or not node_id.strip():
+            raise ValueError("node_id must be a non-empty string.")
+        if not isinstance(equipment_id, str) or not equipment_id.strip():
+            raise ValueError("equipment_id must be a non-empty string.")
+        if not isinstance(confirmation_note, str) or not confirmation_note.strip():
+            raise ValueError("An engineer confirmation note is required.")
+        if len(confirmation_note.strip()) > 1000:
+            raise ValueError("Engineer confirmation note must not exceed 1000 characters.")
+        if not isinstance(expected_binding_data, Mapping):
+            raise TypeError("expected_binding must contain the displayed legacy binding snapshot.")
+        node = self.document.model.get_node_optional(node_id)
+        if node is None:
+            raise ValueError(f"Cannot recommission missing SLD node {node_id!r}.")
+        if node.equipment_id != equipment_id:
+            raise ValueError("Recommission must retain the SLD node's existing logical equipment ID.")
+        current_binding = node.core_binding
+        if isinstance(current_binding, Mapping):
+            current_binding = SLDCoreEquipmentBinding.from_dict(current_binding)
+        if current_binding is None:
+            current_binding = SLDCoreEquipmentBinding(
+                equipment_id=equipment_id, incarnation_id=None,
+                binding_revision=None, qualification="legacy_unqualified",
+            )
+        if not isinstance(current_binding, SLDCoreEquipmentBinding):
+            raise TypeError("SLD node Core binding has an unsupported representation.")
+        if current_binding.qualification != "legacy_unqualified":
+            raise ValueError("Only legacy-unqualified SLD equipment nodes can be recommissioned.")
+        expected_binding = SLDCoreEquipmentBinding.from_dict(expected_binding_data)
+        if expected_binding.qualification != "legacy_unqualified" or expected_binding.to_dict() != current_binding.to_dict():
+            raise ValueError("The reviewed legacy binding changed or is not legacy-unqualified.")
+        if expected_binding.equipment_id != equipment_id:
+            raise ValueError("The reviewed legacy binding does not match the selected equipment ID.")
+        network = getattr(context, "network", None)
+        getter = getattr(network, "get_by_identity", None)
+        if not callable(getter):
+            raise RuntimeError("SLD recommission requires the ApplicationContext Core Network.")
+        try:
+            core_object = getter(equipment_id)
+        except KeyError as exc:
+            raise ValueError(f"Cannot recommission {equipment_id!r}: no live Core equipment resolves.") from exc
+        if core_object is None:
+            raise ValueError(f"Cannot recommission {equipment_id!r}: Core Network returned no object.")
+        core_id = getattr(core_object, "id", None)
+        incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+        if core_id is None or str(core_id) != equipment_id:
+            raise ValueError("Resolved Core object does not match the selected logical equipment ID.")
+        if not isinstance(incarnation_id, str):
+            raise ValueError("Resolved Core equipment has no qualified incarnation UUID.")
+        from uuid import UUID
+        try:
+            canonical_incarnation_id = str(UUID(incarnation_id))
+            canonical_expected_incarnation_id = str(UUID(expected_incarnation_id))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("The confirmed and live Core incarnation identifiers must be UUIDs.") from exc
+        if canonical_incarnation_id != incarnation_id or canonical_expected_incarnation_id != expected_incarnation_id or incarnation_id != expected_incarnation_id:
+            raise ValueError("The live Core incarnation changed after engineer confirmation; review again.")
+        node_kind = str(node.properties.get("element_type", "")).strip().upper()
+        core_kind = str(getattr(core_object, "element_type", "")).strip().upper()
+        if not node_kind or not core_kind or node_kind != core_kind:
+            raise ValueError("Recommission requires matching explicit SLD and Core equipment types.")
+        previous_binding = None if node.core_binding is None else (
+            node.core_binding.to_dict() if isinstance(node.core_binding, SLDCoreEquipmentBinding)
+            else dict(node.core_binding)
+        )
+        previous_properties = deepcopy(dict(node.properties))
+        original_node = node
+        generation = self._next_binding_generation()
+        qualified_binding = SLDCoreEquipmentBinding(
+            equipment_id=equipment_id, incarnation_id=incarnation_id, binding_revision=generation,
+        )
+        confirmation_record = {
+            "operation": "engineer_confirmed_recommission", "equipment_id": equipment_id,
+            "incarnation_id": incarnation_id, "binding_revision": generation,
+            "confirmation_note": confirmation_note.strip(), "command_id": str(command.command_id),
+        }
+        expected_properties = deepcopy(previous_properties)
+        expected_properties["identity_recommission"] = confirmation_record
+        expected_properties["lifecycle_state"] = "BOUND"
+        def restore_legacy_binding() -> None:
+            target = self.document.model.get_node_optional(node_id)
+            if target is not original_node:
+                raise ValueError("Cannot undo SLD recommission: the original node identity changed.")
+            raw_binding = target.core_binding
+            current = None if raw_binding is None else (
+                raw_binding.to_dict() if isinstance(raw_binding, SLDCoreEquipmentBinding)
+                else SLDCoreEquipmentBinding.from_dict(raw_binding).to_dict()
+            )
+            if target.equipment_id != equipment_id or current != qualified_binding.to_dict() or deepcopy(dict(target.properties)) != expected_properties:
+                raise ValueError("Cannot undo SLD recommission: node binding or confirmation evidence changed.")
+            target.core_binding = None if previous_binding is None else SLDCoreEquipmentBinding.from_dict(previous_binding)
+            target.properties.clear()
+            target.properties.update(deepcopy(previous_properties))
+            self.document.mark_modified()
+        transaction.record_undo(restore_legacy_binding)
+        node.core_binding = qualified_binding
+        node.properties["identity_recommission"] = confirmation_record
+        node.properties["lifecycle_state"] = "BOUND"
+        self.document.mark_modified()
+        return ApplicationResult.success_result(
+            message="Legacy SLD equipment binding recommissioned against the confirmed Core incarnation.",
+            metadata={"presentation_operation": "recommission_equipment_binding", "node_id": node_id,
+                      "equipment_id": equipment_id, "incarnation_id": incarnation_id,
+                      "binding_revision": generation},
+        )
+
+    @staticmethod
+    def _require_qualified_binding(binding: SLDCoreEquipmentBinding, core_object: Any) -> None:
+        """Require a typed SLD binding to identify this exact Core incarnation."""
+        if binding.qualification != "qualified":
+            raise ValueError("Legacy-unqualified SLD bindings cannot authorize Core reconciliation.")
+        core_id = getattr(core_object, "id", None)
+        incarnation_id = getattr(core_object, "equipment_incarnation_id", None)
+        if str(core_id) != binding.equipment_id or incarnation_id != binding.incarnation_id:
+            raise ValueError(
+                "SLD Core binding does not match the authoritative equipment incarnation."
+            )
 
     def _validate_equipment_reference(
         self,
@@ -1403,7 +1848,13 @@ class SLDService:
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return
-        previous = node.to_dict()
+        binding = getattr(node, "core_binding", None)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            raise ValueError(
+                f"SLD node for {equipment_id!r} has no typed Core incarnation binding; recommission is required."
+            )
+        self._require_qualified_binding(binding, core_object)
+        previous = self._snapshot_node_state(node)
         # Convert the already-mutated Core object into the existing
         # presentation projection shape without querying Application
         # ReadService. The Core object remains the authoritative source.
@@ -1428,6 +1879,9 @@ class SLDService:
 
         original_node = node
         expected_node_equipment_id = equipment_id
+        expected_node_layer_id = node.layer_id
+        expected_node_authoring = None if node.authoring is None else node.authoring.to_dict()
+        expected_node_core_binding = None if node.core_binding is None else node.core_binding.to_dict()
         expected_node_identity = {
             key: deepcopy(projected_properties.get(key))
             for key in (
@@ -1452,6 +1906,9 @@ class SLDService:
                 }
                 if (
                     target.equipment_id != expected_node_equipment_id
+                    or target.layer_id != expected_node_layer_id
+                    or (None if target.authoring is None else target.authoring.to_dict()) != expected_node_authoring
+                    or (None if target.core_binding is None else target.core_binding.to_dict()) != expected_node_core_binding
                     or target_identity != expected_node_identity
                 ):
                     raise ValueError(
@@ -1466,6 +1923,15 @@ class SLDService:
             target.properties.clear()
             target.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
             target.equipment_id = snapshot.get("equipment_id")
+            target.layer_id = snapshot.get("layer_id", self.document.default_layer_id)
+            target.authoring = (
+                None if snapshot.get("authoring") is None
+                else SLDEquipmentAuthoring.from_dict(snapshot["authoring"])
+            )
+            target.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreEquipmentBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore_updated_node)
@@ -2054,6 +2520,9 @@ class SLDService:
         transaction: Transaction,
         terminal_anchors: Mapping[str, tuple[float, float]] | None = None,
         route_geometry: Mapping[str, Any] | None = None,
+        endpoint_a: Mapping[str, Any] | None = None,
+        endpoint_b: Mapping[str, Any] | None = None,
+        source_revision: int,
     ) -> None:
         """Atomically replace one persistent SLD wire with an inserted node and two wires.
 
@@ -2114,7 +2583,7 @@ class SLDService:
 
         if str(old_connection.properties.get("connection_kind", "")).upper() != "SIMPLE_WIRE":
             raise ValueError("Electrical insertion requires a Simple Wire SLD companion.")
-        snapshot = old_connection.to_dict()
+        snapshot = self._snapshot_connection_state(old_connection)
         route = old_connection.route.to_dict()
         if not isinstance(route_geometry, Mapping):
             raise ValidationError(
@@ -2162,7 +2631,7 @@ class SLDService:
             route=route,
         )
 
-        node_snapshot = existing_node.to_dict() if existing_node is not None else None
+        node_snapshot = self._snapshot_node_state(existing_node) if existing_node is not None else None
         previous_document_modified = bool(getattr(self.document, "modified", False))
         source_node = self.document.model.get_node(old_connection.source_node_id)
         target_node = self.document.model.get_node(old_connection.target_node_id)
@@ -2294,6 +2763,201 @@ class SLDService:
 
         input_presentation_endpoint = presentation_endpoint(input_endpoint)
         output_presentation_endpoint = presentation_endpoint(output_endpoint)
+
+        def core_endpoint_payload(
+            value: Mapping[str, Any] | None,
+            *,
+            fallback: Any | None = None,
+        ) -> dict[str, Any]:
+            raw = dict(value or {})
+            kind = str(raw.get("kind", "")).lower()
+            if not kind and fallback is not None:
+                kind = "terminal" if fallback.kind.value == "equipment" else "bus"
+                if kind == "terminal":
+                    raw = {
+                        "kind": kind,
+                        "object_id": fallback.equipment_id,
+                        "terminal_role": fallback.terminal_role,
+                    }
+                else:
+                    raw = {
+                        "kind": kind,
+                        "object_id": fallback.bus_id,
+                        "attachment_id": fallback.attachment_id,
+                    }
+            if kind == "terminal":
+                equipment_id_value = str(raw.get("object_id") or raw.get("equipment_id") or "").strip()
+                role = str(raw.get("terminal_role") or raw.get("semantic_role") or "").strip()
+                if not equipment_id_value or not role:
+                    raise ValidationError(
+                        code="INSERTION_TYPED_ENDPOINT_INVALID",
+                        message="A replacement Simple Wire requires a complete Core equipment-terminal identity.",
+                        details={"endpoint": raw},
+                    )
+                if equipment_id_value == str(equipment_id):
+                    resolved_node_id = node_id
+                elif fallback is not None and (
+                    fallback.kind.value == "equipment"
+                    and str(fallback.equipment_id) == equipment_id_value
+                    and str(fallback.terminal_role) == role
+                ):
+                    resolved_node_id = str(fallback.node_id)
+                else:
+                    resolved_node = self.document.model.get_node_by_equipment_id_optional(equipment_id_value)
+                    if resolved_node is None:
+                        raise ValidationError(
+                            code="INSERTION_TYPED_ENDPOINT_NODE_MISSING",
+                            message="The SLD node for a replacement connection terminal cannot be resolved.",
+                            details={"equipment_id": equipment_id_value, "terminal_role": role},
+                        )
+                    resolved_node_id = str(resolved_node.node_id)
+                return {
+                    "kind": "core_terminal",
+                    "node_id": resolved_node_id,
+                    "equipment_id": equipment_id_value,
+                    "semantic_role": role,
+                }
+            if kind == "bus":
+                bus_id_value = str(raw.get("object_id") or raw.get("bus_id") or "").strip()
+                attachment_id_value = str(raw.get("attachment_id") or "").strip()
+                if not bus_id_value or not attachment_id_value:
+                    raise ValidationError(
+                        code="INSERTION_TYPED_BUS_ENDPOINT_INVALID",
+                        message="A replacement Simple Wire Bus endpoint requires bus and attachment identities.",
+                        details={"endpoint": raw},
+                    )
+                if fallback is not None and (
+                    fallback.kind.value == "bus"
+                    and str(fallback.bus_id) == bus_id_value
+                    and str(fallback.attachment_id) == attachment_id_value
+                ):
+                    resolved_node_id = str(fallback.node_id)
+                    terminal_point_id = fallback.terminal_point_id
+                else:
+                    resolved_node = self.document.model.get_node_by_equipment_id_optional(bus_id_value)
+                    if resolved_node is None:
+                        raise ValidationError(
+                            code="INSERTION_TYPED_BUS_NODE_MISSING",
+                            message="The SLD node for a replacement connection Bus attachment cannot be resolved.",
+                            details={"bus_id": bus_id_value, "attachment_id": attachment_id_value},
+                        )
+                    resolved_node_id = str(resolved_node.node_id)
+                    terminal_point_id = None
+                payload = {
+                    "kind": "bus_attachment",
+                    "node_id": resolved_node_id,
+                    "bus_id": bus_id_value,
+                    "attachment_id": attachment_id_value,
+                }
+                if terminal_point_id:
+                    payload["terminal_point_id"] = str(terminal_point_id)
+                return payload
+            raise ValidationError(
+                code="INSERTION_TYPED_ENDPOINT_KIND_UNSUPPORTED",
+                message="Only Core terminal and Bus attachment endpoints can be used for electrical insertion.",
+                details={"endpoint": raw},
+            )
+
+        def require_core_presentation_match(
+            value: Mapping[str, Any] | None,
+            presentation_endpoint: Any | None,
+            *,
+            field_name: str,
+        ) -> None:
+            if presentation_endpoint is None or value is None:
+                raise ValidationError(
+                    code="INSERTION_ENDPOINT_MAPPING_MISSING",
+                    message="Core insertion endpoints must match both persisted SLD wire endpoints.",
+                    details={"field": field_name},
+                )
+            raw = dict(value)
+            kind = str(raw.get("kind", "")).lower()
+            if kind == "terminal":
+                matches = (
+                    presentation_endpoint.kind.value == "equipment"
+                    and str(raw.get("object_id") or raw.get("equipment_id") or "")
+                    == str(presentation_endpoint.equipment_id)
+                    and str(raw.get("terminal_role") or raw.get("semantic_role") or "")
+                    == str(presentation_endpoint.terminal_role)
+                )
+            elif kind == "bus":
+                matches = (
+                    presentation_endpoint.kind.value == "bus"
+                    and str(raw.get("object_id") or raw.get("bus_id") or "")
+                    == str(presentation_endpoint.bus_id)
+                    and str(raw.get("attachment_id") or "")
+                    == str(presentation_endpoint.attachment_id)
+                )
+            else:
+                matches = False
+            if not matches:
+                raise ValidationError(
+                    code="INSERTION_ENDPOINT_MAPPING_MISMATCH",
+                    message="Core endpoint order does not match the persisted SLD route endpoint order.",
+                    details={"field": field_name, "core_endpoint": raw},
+                )
+
+        require_core_presentation_match(
+            endpoint_a, old_connection.source_endpoint, field_name="endpoint_a"
+        )
+        require_core_presentation_match(
+            endpoint_b, old_connection.target_endpoint, field_name="endpoint_b"
+        )
+        first_source_reference = core_endpoint_payload(endpoint_a, fallback=old_connection.source_endpoint)
+        first_target_reference = core_endpoint_payload(input_endpoint)
+        second_source_reference = core_endpoint_payload(output_endpoint)
+        second_target_reference = core_endpoint_payload(endpoint_b, fallback=old_connection.target_endpoint)
+        if (
+            first_source_reference["node_id"] != str(old_connection.source_node_id)
+            or first_target_reference["node_id"] != str(node_id)
+            or second_source_reference["node_id"] != str(node_id)
+            or second_target_reference["node_id"] != str(old_connection.target_node_id)
+        ):
+            raise ValidationError(
+                code="INSERTION_TYPED_ENDPOINT_NODE_MISMATCH",
+                message="Typed replacement endpoint references do not follow the captured SLD connection direction.",
+                details={"connection_id": str(connection_id)},
+            )
+        if isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0:
+            raise ValidationError(
+                code="INSERTION_SOURCE_REVISION_INVALID",
+                message="A committed Core connection requires an explicit non-negative topology revision.",
+                details={"source_revision": source_revision},
+            )
+
+        def connection_contract(
+            connection_identity: str,
+            source_reference: Mapping[str, Any],
+            target_reference: Mapping[str, Any],
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
+            provenance = {
+                "operation": "series_equipment_insertion",
+                "parent_connection_id": str(connection_id),
+                "root_connection_id": self._resolve_insertion_lineage(old_connection.properties, str(connection_id))[0],
+                "insertion_equipment_id": str(equipment_id),
+                "replacement_connection_id": str(connection_identity),
+            }
+            intent = {
+                "kind": "simple_wire",
+                "state": "bound",
+                "provenance": provenance,
+                "validation": {"status": "validated_by_core_transaction"},
+            }
+            binding = {
+                "record_type": "simple_wire",
+                "connection_id": str(connection_identity),
+                "source_revision": int(source_revision),
+                "source_endpoint": dict(source_reference),
+                "target_endpoint": dict(target_reference),
+            }
+            return intent, binding
+
+        first_intent, first_binding = connection_contract(
+            first_core_id, first_source_reference, first_target_reference
+        )
+        second_intent, second_binding = connection_contract(
+            second_core_id, second_source_reference, second_target_reference
+        )
         properties = dict(old_connection.properties)
         # Preserve the complete insertion ancestry when another instrument is
         # inserted into either replacement lead. The immediate parent remains
@@ -2374,11 +3038,56 @@ class SLDService:
                     )
             else:
                 props = getattr(current, "properties", {})
+                expected_source_node = (
+                    str(old_connection.source_node_id) if connection_id_to_remove == first_id
+                    else str(node_id)
+                )
+                expected_target_node = (
+                    str(node_id) if connection_id_to_remove == first_id
+                    else str(old_connection.target_node_id)
+                )
+                expected_source_endpoint = (
+                    old_connection.source_endpoint.to_dict()
+                    if connection_id_to_remove == first_id and old_connection.source_endpoint is not None
+                    else output_presentation_endpoint if connection_id_to_remove == second_id
+                    else None
+                )
+                expected_target_endpoint = (
+                    input_presentation_endpoint if connection_id_to_remove == first_id
+                    else old_connection.target_endpoint.to_dict()
+                    if old_connection.target_endpoint is not None
+                    else None
+                )
+                expected_route = route_for(first_polyline if connection_id_to_remove == first_id else second_polyline)
                 if (
                     str(props.get("core_connection_id", "")) != str(core_id)
                     or str(props.get("connection_kind", "")).upper() != "SIMPLE_WIRE"
-                    or str(current.source_node_id) not in {str(old_connection.source_node_id), str(node_id)}
-                    or str(current.target_node_id) not in {str(old_connection.target_node_id), str(node_id)}
+                    or str(current.source_node_id) != expected_source_node
+                    or str(current.target_node_id) != expected_target_node
+                    or (None if current.source_endpoint is None else current.source_endpoint.to_dict()) != expected_source_endpoint
+                    or (None if current.target_endpoint is None else current.target_endpoint.to_dict()) != expected_target_endpoint
+                    or current.route.to_dict() != expected_route
+                    or str(current.layer_id) != str(old_connection.layer_id)
+                    or (None if current.source_reference is None else current.source_reference.to_dict())
+                        != (
+                            first_source_reference if connection_id_to_remove == first_id
+                            else second_source_reference
+                        )
+                    or (None if current.target_reference is None else current.target_reference.to_dict())
+                        != (
+                            first_target_reference if connection_id_to_remove == first_id
+                            else second_target_reference
+                        )
+                    or (None if current.intent is None else current.intent.to_dict())
+                        != (
+                            first_intent if connection_id_to_remove == first_id
+                            else second_intent
+                        )
+                    or (None if current.core_binding is None else current.core_binding.to_dict())
+                        != (
+                            first_binding if connection_id_to_remove == first_id
+                            else second_binding
+                        )
                 ):
                     raise ValueError(
                         f"Cannot safely identify partially created SLD insertion connection {connection_id_to_remove!r}."
@@ -2423,6 +3132,28 @@ class SLDService:
                     if current_node is None:
                         self._restore_node_snapshot(node_snapshot or {})
                     else:
+                        expected_node_properties = deepcopy(dict(node_snapshot.get("properties", {})))
+                        expected_node_properties.update(node_properties)
+                        expected_node_presentation = (
+                            presentation if presentation is not None
+                            else node_snapshot.get("presentation")
+                        )
+                        current_node_presentation = (
+                            None if current_node.presentation is None
+                            else current_node.presentation.to_dict()
+                        )
+                        if (
+                            float(current_node.x) != float(position[0])
+                            or float(current_node.y) != float(position[1])
+                            or dict(current_node.properties) != expected_node_properties
+                            or current_node_presentation != expected_node_presentation
+                            or current_node.layer_id != node_snapshot.get("layer_id", self.document.default_layer_id)
+                            or (None if current_node.authoring is None else current_node.authoring.to_dict()) != node_snapshot.get("authoring")
+                            or (None if current_node.core_binding is None else current_node.core_binding.to_dict()) != node_snapshot.get("core_binding")
+                        ):
+                            raise ValueError(
+                                f"Cannot restore SLD insertion node; its identity or typed/presentation state changed: {node_id!r}."
+                            )
                         current_node.set_position(float(node_snapshot["x"]), float(node_snapshot["y"]))
                         if node_snapshot.get("presentation") is None:
                             current_node.clear_presentation()
@@ -2431,6 +3162,15 @@ class SLDService:
                         current_node.properties.clear()
                         current_node.properties.update(dict(node_snapshot.get("properties", {})))
                         current_node.equipment_id = node_snapshot.get("equipment_id")
+                    current_node.layer_id = node_snapshot.get("layer_id", self.document.default_layer_id)
+                    current_node.authoring = (
+                        None if node_snapshot.get("authoring") is None
+                        else SLDEquipmentAuthoring.from_dict(node_snapshot["authoring"])
+                    )
+                    current_node.core_binding = (
+                        None if node_snapshot.get("core_binding") is None
+                        else SLDCoreEquipmentBinding.from_dict(node_snapshot["core_binding"])
+                    )
             except BaseException as exc:
                 rollback_errors.append(exc)
 
@@ -2440,6 +3180,10 @@ class SLDService:
                     if current_old is not old_connection:
                         raise ValueError(
                             f"Cannot restore original SLD connection; identity already reused: {old_id!r}."
+                        )
+                    if self._snapshot_connection_state(current_old) != snapshot:
+                        raise ValueError(
+                            f"Cannot restore original SLD connection; its typed or presentation state changed: {old_id!r}."
                         )
                 else:
                     self._restore_connection_snapshot(snapshot)
@@ -2489,6 +3233,10 @@ class SLDService:
             route=route_for(first_polyline),
             properties=dict(properties, core_connection_id=first_core_id),
             layer_id=old_connection.layer_id,
+            source_reference=first_source_reference,
+            target_reference=first_target_reference,
+            intent=first_intent,
+            core_binding=first_binding,
         )
         created_connection_refs[first_id] = self.document.model.get_connection(first_id)
         self.document.model.create_connection(
@@ -2500,6 +3248,10 @@ class SLDService:
             route=route_for(second_polyline),
             properties=dict(properties, core_connection_id=second_core_id),
             layer_id=old_connection.layer_id,
+            source_reference=second_source_reference,
+            target_reference=second_target_reference,
+            intent=second_intent,
+            core_binding=second_binding,
         )
         created_connection_refs[second_id] = self.document.model.get_connection(second_id)
         self.document.mark_modified()
@@ -2508,18 +3260,33 @@ class SLDService:
         self,
         *,
         equipment_id: str,
+        core_object: Any,
         transaction: Transaction,
     ) -> str:
-        """Remove or orphan a Core-bound SLD node using field-level ownership."""
+        """Remove or orphan a node only when its exact Core incarnation is proven."""
+        if not isinstance(equipment_id, str) or not equipment_id.strip():
+            raise ValueError("equipment_id must be a non-empty canonical identity.")
         node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
         if node is None:
             return "REMOVED"
-        snapshot = node.to_dict()
+        binding = getattr(node, "core_binding", None)
+        if isinstance(binding, Mapping):
+            binding = SLDCoreEquipmentBinding.from_dict(binding)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            return "UNQUALIFIED_UNRESOLVED"
+        if binding.qualification != "qualified":
+            return "UNQUALIFIED_UNRESOLVED"
+        if binding.equipment_id != equipment_id:
+            raise ValueError(
+                "SLD node logical equipment identity disagrees with its qualified Core binding."
+            )
+        self._require_qualified_binding(binding, core_object)
+        snapshot = self._snapshot_node_state(node)
         attached = tuple(
             connection for connection in self.document.model.connections
             if connection.source_node_id == node.node_id or connection.target_node_id == node.node_id
         )
-        connection_snapshots = tuple(connection.to_dict() for connection in attached)
+        connection_snapshots = tuple(self._snapshot_connection_state(connection) for connection in attached)
         original_connections = {connection.connection_id: connection for connection in attached}
 
         def restore_node_in_place(target: Any, node_snapshot: Mapping[str, Any]) -> None:
@@ -2534,6 +3301,15 @@ class SLDService:
             target.properties.clear()
             target.properties.update(deepcopy(dict(node_snapshot.get("properties", {}))))
             target.equipment_id = node_snapshot.get("equipment_id")
+            target.layer_id = node_snapshot.get("layer_id", self.document.default_layer_id)
+            target.authoring = (
+                None if node_snapshot.get("authoring") is None
+                else SLDEquipmentAuthoring.from_dict(node_snapshot["authoring"])
+            )
+            target.core_binding = (
+                None if node_snapshot.get("core_binding") is None
+                else SLDCoreEquipmentBinding.from_dict(node_snapshot["core_binding"])
+            )
 
         def restore_connection_in_place(target: Any, connection_snapshot: Mapping[str, Any]) -> None:
             source = connection_snapshot.get("source_endpoint")
@@ -2542,6 +3318,22 @@ class SLDService:
             target.target_endpoint = None if target_endpoint is None else SLDEndpoint.from_dict(target_endpoint)
             target.properties.clear()
             target.properties.update(deepcopy(dict(connection_snapshot.get("properties", {}))))
+            target.source_reference = (
+                None if connection_snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(connection_snapshot["source_reference"])
+            )
+            target.target_reference = (
+                None if connection_snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(connection_snapshot["target_reference"])
+            )
+            target.intent = (
+                None if connection_snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(connection_snapshot["intent"])
+            )
+            target.core_binding = (
+                None if connection_snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(connection_snapshot["core_binding"])
+            )
 
         def orphan_connection(connection: Any) -> None:
             former_core_connection_id = connection.properties.pop("core_connection_id", None)
@@ -2605,6 +3397,9 @@ class SLDService:
                         y=node_snapshot.get("y", 0.0),
                         presentation=node_snapshot.get("presentation"),
                         properties=node_snapshot.get("properties", {}),
+                        layer_id=node_snapshot.get("layer_id", self.document.default_layer_id),
+                        authoring=node_snapshot.get("authoring"),
+                        core_binding=node_snapshot.get("core_binding"),
                     )
                 elif current_node is not original_node:
                     raise ValueError(
@@ -2670,6 +3465,9 @@ class SLDService:
                     y=node_snapshot.get("y", 0.0),
                     presentation=node_snapshot.get("presentation"),
                     properties=node_snapshot.get("properties", {}),
+                    layer_id=node_snapshot.get("layer_id", self.document.default_layer_id),
+                    authoring=node_snapshot.get("authoring"),
+                    core_binding=node_snapshot.get("core_binding"),
                 )
             elif current_node is not original_node:
                 raise ValueError(
@@ -2701,6 +3499,7 @@ class SLDService:
         transaction.record_undo(restore)
 
         node.equipment_id = None
+        node.core_binding = None
         node.properties.pop("projection_source", None)
         node.properties["lifecycle_state"] = "ORPHANED"
         node.properties["orphaned_equipment_id"] = equipment_id
@@ -2827,7 +3626,7 @@ class SLDService:
                 "identities do not match the preserved distinct SLD node identities."
             )
 
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
         original = connection
         rebound_snapshot: dict[str, Any] | None = None
 
@@ -2837,7 +3636,7 @@ class SLDService:
                 raise ValueError(
                     "Cannot roll back Simple Wire rebind; canonical presentation identity changed."
                 )
-            if rebound_snapshot is None or current.to_dict() != rebound_snapshot:
+            if rebound_snapshot is None or self._snapshot_connection_state(current) != rebound_snapshot:
                 raise ValueError(
                     "Cannot roll back Simple Wire rebind; the rebound connection state "
                     "changed after this transaction. Refusing to overwrite newer route, "
@@ -2849,6 +3648,22 @@ class SLDService:
             current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
             current.properties.clear()
             current.properties.update(dict(snapshot.get("properties", {})))
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore_orphaned_snapshot)
@@ -2862,39 +3677,137 @@ class SLDService:
         properties["lifecycle_state"] = "BOUND"
         properties["projection_source"] = "core_transaction"
         self.document.mark_modified()
-        rebound_snapshot = connection.to_dict()
+        rebound_snapshot = self._snapshot_connection_state(connection)
         return True
 
     def reconcile_branch_model_replacement(
         self, *, connection_id: str, expected_kind: str, replacement_kind: str,
-        transaction: Transaction,
+        core_object: Any, transaction: Transaction,
     ) -> None:
-        """Change only the Line/Cable semantic kind; retain route and endpoint presentation."""
-        connection = self.document.model.get_connection_optional(str(connection_id))
-        if connection is None:
-            raise ValueError(f"SLD branch presentation {connection_id!r} is missing.")
-        properties = connection.properties
-        current_kind = str(properties.get("connection_kind", "")).strip().upper()
+        """Update branch node/lead semantics without changing its incarnation or routes."""
+        branch_id = str(connection_id).strip()
         expected = str(expected_kind).strip().upper()
         replacement = str(replacement_kind).strip().upper()
+        if not branch_id:
+            raise ValueError("Branch identity must be a non-empty string.")
         if (expected, replacement) not in {("LINE", "CABLE"), ("CABLE", "LINE")}:
             raise ValueError("SLD branch replacement supports only LINE/CABLE conversion.")
-        if current_kind != expected:
+        core_id = getattr(core_object, "id", None)
+        if core_id is None or str(core_id) != branch_id:
+            raise ValueError("The replacement Core branch does not match the requested branch identity.")
+        core_kind = str(getattr(core_object, "element_type", "")).strip().upper()
+        if core_kind != replacement:
             raise ValueError(
-                f"Stale SLD branch kind: expected {expected}, found {current_kind or 'UNSPECIFIED'}."
+                f"Replacement Core branch type mismatch: expected {replacement}, found {core_kind or 'UNSPECIFIED'}."
             )
-        snapshot = dict(properties)
 
-        def restore_kind(connection=connection, snapshot=snapshot, identity=str(connection_id)):
-            current = self.document.model.get_connection_optional(identity)
-            if current is not connection:
-                raise ValueError("Cannot undo branch replacement: SLD connection identity changed.")
-            connection.properties.clear()
-            connection.properties.update(snapshot)
+        node_matches = tuple(
+            item for item in self.document.model.nodes
+            if str(getattr(item, "equipment_id", "")) == branch_id
+        )
+        if len(node_matches) > 1:
+            raise ValueError(f"Multiple SLD nodes claim Core branch identity {branch_id!r}.")
+        node = node_matches[0] if node_matches else None
+        branch_connections = tuple(
+            item for item in self.document.model.connections
+            if str(item.properties.get("core_connection_id", "")) == branch_id
+        )
+        direct_connection = self.document.model.get_connection_optional(branch_id)
+        if node is None:
+            if branch_connections or direct_connection is not None:
+                raise ValueError(
+                    f"SLD branch presentation for {branch_id!r} has connections but no incarnation-bound equipment node."
+                )
+            return
+
+        binding = getattr(node, "core_binding", None)
+        if isinstance(binding, Mapping):
+            binding = SLDCoreEquipmentBinding.from_dict(binding)
+        if not isinstance(binding, SLDCoreEquipmentBinding):
+            raise ValueError(
+                f"SLD branch node for {branch_id!r} has no typed incarnation binding; recommission is required."
+            )
+        self._require_qualified_binding(binding, core_object)
+
+        node_kind = str(node.properties.get("element_type", "")).strip().upper()
+        if node_kind != expected:
+            raise ValueError(
+                f"Stale SLD branch node kind: expected {expected}, found {node_kind or 'UNSPECIFIED'}."
+            )
+        if direct_connection is not None and all(direct_connection is not item for item in branch_connections):
+            raise ValueError(
+                f"SLD branch identity {branch_id!r} is shadowed by a non-companion connection."
+            )
+        if len(branch_connections) not in {0, 2}:
+            raise ValueError(
+                f"SLD branch {branch_id!r} must have either zero or two lead connections; "
+                f"found {len(branch_connections)}."
+            )
+        for item in branch_connections:
+            if item.source_node_id != node.node_id and item.target_node_id != node.node_id:
+                raise ValueError(
+                    f"SLD branch lead {item.connection_id!r} does not reference branch node {node.node_id!r}."
+                )
+            current_kind = str(item.properties.get("connection_kind", "")).strip().upper()
+            if current_kind != expected:
+                raise ValueError(
+                    f"Stale SLD branch lead kind for {item.connection_id!r}: "
+                    f"expected {expected}, found {current_kind or 'UNSPECIFIED'}."
+                )
+
+        node_snapshot = deepcopy(dict(node.properties))
+        node_binding_snapshot = binding.to_dict()
+        original_node = node
+        connection_snapshots = tuple(
+            (item, deepcopy(dict(item.properties)))
+            for item in branch_connections
+        )
+        expected_node_properties = deepcopy(node_snapshot)
+        expected_node_properties["element_type"] = replacement.lower()
+        expected_connection_properties = []
+        for item, snapshot in connection_snapshots:
+            expected_properties = deepcopy(snapshot)
+            expected_properties["connection_kind"] = replacement
+            expected_connection_properties.append(expected_properties)
+
+        def restore_branch_semantics() -> None:
+            current_node = self.document.model.get_node_optional(original_node.node_id)
+            if current_node is not original_node:
+                raise ValueError("Cannot undo branch replacement: SLD node identity changed.")
+            raw_current_binding = current_node.core_binding
+            if isinstance(raw_current_binding, Mapping):
+                current_binding = SLDCoreEquipmentBinding.from_dict(raw_current_binding).to_dict()
+            elif isinstance(raw_current_binding, SLDCoreEquipmentBinding):
+                current_binding = raw_current_binding.to_dict()
+            else:
+                current_binding = None
+            if (
+                current_node.equipment_id != branch_id
+                or current_binding != node_binding_snapshot
+                or deepcopy(dict(current_node.properties)) != expected_node_properties
+            ):
+                raise ValueError(
+                    "Cannot undo branch replacement: SLD node identity, binding or semantic state changed."
+                )
+            for (original_connection, snapshot), expected_properties in zip(
+                connection_snapshots, expected_connection_properties
+            ):
+                current = self.document.model.get_connection_optional(original_connection.connection_id)
+                if current is not original_connection or deepcopy(dict(current.properties)) != expected_properties:
+                    raise ValueError(
+                        "Cannot undo branch replacement: SLD lead connection identity or state changed."
+                    )
+            current_node.properties.clear()
+            current_node.properties.update(deepcopy(node_snapshot))
+            for original_connection, snapshot in connection_snapshots:
+                original_connection.properties.clear()
+                original_connection.properties.update(deepcopy(snapshot))
             self.document.mark_modified()
 
-        transaction.record_undo(restore_kind)
-        properties["connection_kind"] = replacement
+        transaction.record_undo(restore_branch_semantics)
+        node.properties["element_type"] = replacement.lower()
+        for item in branch_connections:
+            item.properties["connection_kind"] = replacement
         self.document.mark_modified()
 
     def reconcile_core_branch_create(
@@ -2912,8 +3825,12 @@ class SLDService:
         y: float | None = None,
         correlation_id: Any = None,
         causation_id: Any = None,
+        source_reference: Mapping[str, Any] | None = None,
+        target_reference: Mapping[str, Any] | None = None,
+        source_revision: int | None = None,
+        command_id: Any = None,
     ) -> tuple[str, str | None, str | None]:
-        """Project a Core Line/Cable using the canonical branch node and paired lead identities."""
+        """Project a Core Line/Cable with independently typed FROM/TO lead bindings."""
         from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
 
         if not isinstance(branch_id, str) or not branch_id.strip():
@@ -2923,6 +3840,8 @@ class SLDService:
             raise ValueError("branch_kind must be 'line' or 'cable'.")
         if str(getattr(core_object, "id", "")) != branch_id:
             raise ValueError("The transaction-visible branch object does not match branch_id.")
+        if str(getattr(core_object, "element_type", "")).strip().lower() != kind:
+            raise ValueError("The transaction-visible branch type does not match branch_kind.")
 
         model = self.document.model
         node_id = f"sld-branch-{branch_id}"
@@ -2988,10 +3907,58 @@ class SLDService:
             "terminal_point_id": None,
         }
         route = {"routing_mode": "orthogonal", "ownership": "auto", "points": []}
-        for connection_id, from_node, to_node, first_endpoint, second_endpoint in (
-            (from_connection_id, source_node_id, node_id, source_endpoint, branch_from_endpoint),
-            (to_connection_id, node_id, target_node_id, branch_to_endpoint, target_endpoint),
+        branch_from_reference = {
+            "kind": "core_terminal",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "semantic_role": "FROM",
+        }
+        branch_to_reference = {
+            "kind": "core_terminal",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "semantic_role": "TO",
+        }
+        if (source_reference is not None or target_reference is not None) and (
+            isinstance(source_revision, bool)
+            or not isinstance(source_revision, int)
+            or source_revision < 0
         ):
+            raise ValueError("Typed Line/Cable bindings require a non-negative Core topology generation.")
+
+        lead_contracts = (
+            (
+                from_connection_id, source_node_id, node_id, dict(source_endpoint), branch_from_endpoint,
+                source_reference, branch_from_reference, "FROM",
+            ),
+            (
+                to_connection_id, node_id, target_node_id, branch_to_endpoint, dict(target_endpoint),
+                branch_to_reference, target_reference, "TO",
+            ),
+        )
+        for connection_id, from_node, to_node, first_endpoint, second_endpoint, first_reference, second_reference, role in lead_contracts:
+            typed_first = None if first_reference is None else dict(first_reference)
+            typed_second = None if second_reference is None else dict(second_reference)
+            is_bound = typed_first is not None and typed_second is not None
+            lead_intent = {
+                "kind": kind,
+                "state": "bound" if is_bound else "incomplete",
+                "provenance": {
+                    "source": "application_core_transaction",
+                    "command_id": None if command_id is None else str(command_id),
+                    "connection_id": branch_id,
+                    "lead_role": role,
+                    "reason": None if is_bound else "external_bus_terminal_point_identity_unavailable",
+                },
+                "validation": {"status": "passed" if is_bound else "pending"},
+            }
+            lead_binding = None if not is_bound else {
+                "record_type": kind,
+                "connection_id": branch_id,
+                "source_revision": source_revision,
+                "source_endpoint": typed_first,
+                "target_endpoint": typed_second,
+            }
             result = self.execute(
                 AddSLDConnectionCommand(
                     connection_id=connection_id,
@@ -2999,6 +3966,10 @@ class SLDService:
                     target_node_id=to_node,
                     source_endpoint=dict(first_endpoint),
                     target_endpoint=dict(second_endpoint),
+                    source_reference=typed_first,
+                    target_reference=typed_second,
+                    intent=lead_intent,
+                    core_binding=lead_binding,
                     route=route,
                     connection_kind=kind.upper(),
                     core_connection_id=branch_id,
@@ -3020,11 +3991,17 @@ class SLDService:
         branch_id: str,
         branch_kind: str,
         core_object: Any,
+        source_endpoint: Mapping[str, Any],
+        target_endpoint: Mapping[str, Any],
+        source_reference: Mapping[str, Any] | None,
+        target_reference: Mapping[str, Any] | None,
+        source_revision: int | None,
+        command_id: Any = None,
         transaction: Transaction,
         correlation_id: Any = None,
         causation_id: Any = None,
     ) -> tuple[str, str, str]:
-        """Atomically replace one persistent Simple Wire companion with a Line/Cable symbol and two links."""
+        """Atomically replace one persistent Simple Wire companion with a typed Line/Cable projection."""
         from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
 
         if not isinstance(replaced_connection_id, str) or not replaced_connection_id.strip():
@@ -3036,6 +4013,8 @@ class SLDService:
             raise ValueError("branch_kind must be 'line' or 'cable'.")
         if str(getattr(core_object, "id", "")) != branch_id:
             raise ValueError("The transaction-visible branch object does not match branch_id.")
+        if str(getattr(core_object, "element_type", "")).strip().lower() != kind:
+            raise ValueError("The transaction-visible branch type does not match branch_kind.")
 
         matches = tuple(
             item for item in self.document.model.connections
@@ -3132,8 +4111,15 @@ class SLDService:
         rotation = math.degrees(math.atan2(tangent[1], tangent[0]))
         branch_element_type = kind
         branch_connection_kind = kind.upper()
-        source_endpoint = original.source_endpoint.to_dict()
-        target_endpoint = original.target_endpoint.to_dict()
+        source_endpoint = dict(source_endpoint)
+        target_endpoint = dict(target_endpoint)
+        if (
+            source_endpoint.get("node_id") != original.source_node_id
+            or target_endpoint.get("node_id") != original.target_node_id
+            or source_endpoint != original.source_endpoint.to_dict()
+            or target_endpoint != original.target_endpoint.to_dict()
+        ):
+            raise ValueError("Replacement endpoint mappings must exactly match the committed Simple Wire presentation endpoints.")
         branch_from_endpoint = {
             "kind": "equipment",
             "node_id": node_id,
@@ -3152,6 +4138,18 @@ class SLDService:
             "attachment_id": None,
             "terminal_point_id": None,
         }
+        branch_from_reference = {
+            "kind": "core_terminal", "node_id": node_id,
+            "equipment_id": branch_id, "semantic_role": "FROM",
+        }
+        branch_to_reference = {
+            "kind": "core_terminal", "node_id": node_id,
+            "equipment_id": branch_id, "semantic_role": "TO",
+        }
+        if (source_reference is not None or target_reference is not None) and (
+            isinstance(source_revision, bool) or not isinstance(source_revision, int) or source_revision < 0
+        ):
+            raise ValueError("Typed replacement leads require a non-negative Core topology generation.")
         left_route = {
             "routing_mode": route_snapshot.get("routing_mode", "orthogonal"),
             "ownership": route_snapshot.get("ownership", "auto"),
@@ -3176,7 +4174,7 @@ class SLDService:
         # dirty marker rather than leaving a failed operation marked modified.
         transaction.record_rollback_finalizer(restore_document_dirty_state)
 
-        original_snapshot = original.to_dict()
+        original_snapshot = self._snapshot_connection_state(original)
         original_identity = original
         original_connection_id = str(original.connection_id)
 
@@ -3188,7 +4186,7 @@ class SLDService:
                 raise ValueError(
                     "Cannot restore replaced Simple Wire presentation; its identity is owned by another connection."
                 )
-            elif current.to_dict() != original_snapshot:
+            elif self._snapshot_connection_state(current) != original_snapshot:
                 raise ValueError(
                     "Cannot restore replaced Simple Wire presentation; its state changed after replacement."
                 )
@@ -3225,6 +4223,28 @@ class SLDService:
                 target_node_id=node_id,
                 source_endpoint=source_endpoint,
                 target_endpoint=branch_from_endpoint,
+                source_reference=source_reference,
+                target_reference=branch_from_reference,
+                intent={
+                    "kind": kind,
+                    "state": "bound" if source_reference is not None else "incomplete",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": None if command_id is None else str(command_id),
+                        "connection_id": branch_id,
+                        "operation": "committed_simple_wire_replacement",
+                        "lead_role": "FROM",
+                        "reason": None if source_reference is not None else "external_bus_terminal_point_identity_unavailable",
+                    },
+                    "validation": {"status": "passed" if source_reference is not None else "pending"},
+                },
+                core_binding=None if source_reference is None else {
+                    "record_type": kind,
+                    "connection_id": branch_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": dict(source_reference),
+                    "target_endpoint": branch_from_reference,
+                },
                 route=left_route,
                 connection_kind=branch_connection_kind,
                 core_connection_id=branch_id,
@@ -3245,6 +4265,28 @@ class SLDService:
                 target_node_id=original.target_node_id,
                 source_endpoint=branch_to_endpoint,
                 target_endpoint=target_endpoint,
+                source_reference=branch_to_reference,
+                target_reference=target_reference,
+                intent={
+                    "kind": kind,
+                    "state": "bound" if target_reference is not None else "incomplete",
+                    "provenance": {
+                        "source": "application_core_transaction",
+                        "command_id": None if command_id is None else str(command_id),
+                        "connection_id": branch_id,
+                        "operation": "committed_simple_wire_replacement",
+                        "lead_role": "TO",
+                        "reason": None if target_reference is not None else "external_bus_terminal_point_identity_unavailable",
+                    },
+                    "validation": {"status": "passed" if target_reference is not None else "pending"},
+                },
+                core_binding=None if target_reference is None else {
+                    "record_type": kind,
+                    "connection_id": branch_id,
+                    "source_revision": source_revision,
+                    "source_endpoint": branch_to_reference,
+                    "target_endpoint": dict(target_reference),
+                },
                 route=right_route,
                 connection_kind=branch_connection_kind,
                 core_connection_id=branch_id,
@@ -3261,6 +4303,181 @@ class SLDService:
 
         return node_id, from_connection_id, to_connection_id
 
+    def reconcile_core_branch_endpoint_reconnection(
+        self,
+        *,
+        branch_id: str,
+        branch_kind: str,
+        end: str,
+        endpoint: Mapping[str, Any],
+        external_reference: Mapping[str, Any] | None,
+        source_revision: int | None,
+        command_id: Any,
+        transaction: Transaction,
+    ) -> str:
+        """Rebind one external end of a persistent Line/Cable lead atomically."""
+        kind = str(branch_kind).strip().lower()
+        if kind not in {"line", "cable"}:
+            raise ValueError("Branch endpoint reconciliation supports only Line and Cable.")
+        if end not in {"FROM", "TO"}:
+            raise ValueError("Branch endpoint role must be FROM or TO.")
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty string.")
+        mapped = dict(endpoint)
+        mapped.setdefault("terminal_point_id", None)
+        expected_lead_id = f"sld-branch-{branch_id}-{'from' if end == 'FROM' else 'to'}"
+        connection = self.document.model.get_connection_optional(expected_lead_id)
+        if connection is None:
+            raise ValueError(f"Branch {end} lead {expected_lead_id!r} is missing from the active SLD document.")
+        if (
+            str(connection.properties.get("core_connection_id", "")) != branch_id
+            or str(connection.properties.get("connection_kind", "")).upper() != kind.upper()
+            or connection.source_endpoint is None
+            or connection.target_endpoint is None
+        ):
+            raise ValueError("Branch lead identity or Core association does not match the requested Line/Cable.")
+        branch_node_id = f"sld-branch-{branch_id}"
+        branch_node = self.document.model.get_node_optional(branch_node_id)
+        if branch_node is None or str(getattr(branch_node, "equipment_id", "")) != branch_id:
+            raise ValueError("Branch lead has no matching persistent SLD branch node.")
+        if not isinstance(mapped.get("node_id"), str) or not self.document.model.has_node(mapped["node_id"]):
+            raise ValueError("Replacement external endpoint does not resolve to an existing SLD node.")
+        branch_reference = {
+            "kind": "core_terminal",
+            "node_id": branch_node_id,
+            "equipment_id": branch_id,
+            "semantic_role": end,
+        }
+        if external_reference is not None and (
+            isinstance(source_revision, bool)
+            or not isinstance(source_revision, int)
+            or source_revision < 0
+        ):
+            raise ValueError("Bound branch lead requires a non-negative Core topology generation.")
+        expected_external_reference = (
+            None if external_reference is None
+            else SLDEndpointReference.from_dict(external_reference)
+        )
+        if expected_external_reference is not None and (
+            expected_external_reference.kind != "core_terminal"
+            or expected_external_reference.node_id != str(mapped["node_id"])
+            or expected_external_reference.equipment_id != str(mapped.get("equipment_id") or "")
+            or expected_external_reference.semantic_role != str(mapped.get("terminal_role") or "")
+        ):
+            raise ValueError("Typed external Core terminal reference does not match its SLD endpoint descriptor.")
+        expected_branch_reference = SLDEndpointReference.from_dict(branch_reference)
+        if end == "FROM":
+            if connection.target_node_id != branch_node_id or connection.target_endpoint.node_id != branch_node_id:
+                raise ValueError("Branch FROM lead no longer terminates at its canonical branch FROM node.")
+            expected_source_node_id = str(mapped["node_id"])
+            expected_source_endpoint = SLDEndpoint.from_dict(mapped)
+            expected_source_reference = expected_external_reference
+            expected_target_reference = expected_branch_reference
+            binding_endpoints = (
+                None if expected_external_reference is None else expected_external_reference.to_dict(),
+                expected_branch_reference.to_dict(),
+            )
+        else:
+            if connection.source_node_id != branch_node_id or connection.source_endpoint.node_id != branch_node_id:
+                raise ValueError("Branch TO lead no longer originates at its canonical branch TO node.")
+            expected_target_node_id = str(mapped["node_id"])
+            expected_target_endpoint = SLDEndpoint.from_dict(mapped)
+            expected_source_reference = expected_branch_reference
+            expected_target_reference = expected_external_reference
+            binding_endpoints = (
+                expected_branch_reference.to_dict(),
+                None if expected_external_reference is None else expected_external_reference.to_dict(),
+            )
+
+        is_bound = expected_external_reference is not None
+        expected_intent = SLDConnectionIntent.from_dict({
+            "kind": kind,
+            "state": "bound" if is_bound else "incomplete",
+            "provenance": {
+                "source": "application_core_transaction",
+                "command_id": str(command_id),
+                "connection_id": branch_id,
+                "operation": "branch_endpoint_reconnection",
+                "lead_role": end,
+                "reason": None if is_bound else "external_bus_terminal_point_identity_unavailable",
+            },
+            "validation": {"status": "passed" if is_bound else "pending"},
+        })
+        expected_binding = None if not is_bound else SLDCoreConnectionBinding.from_dict({
+            "record_type": kind,
+            "connection_id": branch_id,
+            "source_revision": source_revision,
+            "source_endpoint": binding_endpoints[0],
+            "target_endpoint": binding_endpoints[1],
+        })
+        snapshot = self._snapshot_connection_state(connection)
+        route_snapshot = snapshot.get("route")
+        original = connection
+
+        def restore() -> None:
+            current = self.document.model.get_connection_optional(expected_lead_id)
+            if current is not original:
+                raise ValueError("Cannot undo branch endpoint reconciliation; lead identity was replaced.")
+            current_route = current.route.to_dict() if current.route is not None else None
+            if current_route != route_snapshot:
+                raise ValueError("Cannot undo branch endpoint reconciliation; route geometry changed independently.")
+            if (
+                current.intent != expected_intent
+                or current.core_binding != expected_binding
+                or current.source_reference != expected_source_reference
+                or current.target_reference != expected_target_reference
+            ):
+                raise ValueError("Cannot undo branch endpoint reconciliation; typed state changed independently.")
+            if end == "FROM":
+                if (
+                    current.source_node_id != expected_source_node_id
+                    or current.source_endpoint is None
+                    or current.source_endpoint.to_dict() != mapped
+                ):
+                    raise ValueError("Cannot undo branch FROM endpoint reconciliation; external endpoint changed.")
+            else:
+                if (
+                    current.target_node_id != expected_target_node_id
+                    or current.target_endpoint is None
+                    or current.target_endpoint.to_dict() != mapped
+                ):
+                    raise ValueError("Cannot undo branch TO endpoint reconciliation; external endpoint changed.")
+            current.source_node_id = snapshot["source_node_id"]
+            current.target_node_id = snapshot["target_node_id"]
+            current.source_endpoint = SLDEndpoint.from_dict(snapshot["source_endpoint"])
+            current.target_endpoint = SLDEndpoint.from_dict(snapshot["target_endpoint"])
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
+            self.document.mark_modified()
+
+        transaction.record_undo(restore)
+        if end == "FROM":
+            connection.source_node_id = expected_source_node_id
+            connection.source_endpoint = expected_source_endpoint
+        else:
+            connection.target_node_id = expected_target_node_id
+            connection.target_endpoint = expected_target_endpoint
+        connection.source_reference = expected_source_reference
+        connection.target_reference = expected_target_reference
+        connection.intent = expected_intent
+        connection.core_binding = expected_binding
+        self.document.mark_modified()
+        return "REBOUND"
+
     def reconcile_simple_wire_endpoint_reconnection(
         self,
         *,
@@ -3269,10 +4486,22 @@ class SLDService:
         endpoint_b: Mapping[str, Any],
         end: str,
         transaction: Transaction,
+        source_reference: Mapping[str, Any] | None = None,
+        target_reference: Mapping[str, Any] | None = None,
+        intent: Mapping[str, Any] | None = None,
+        core_binding: Mapping[str, Any] | None = None,
     ) -> str:
-        """Rebind only the selected SLD endpoint; preserve the opposite anchor and route."""
+        """Atomically rebind one endpoint and its complete typed Core association."""
         if end not in {"source", "target"}:
             raise ValueError("SLD reconnect end must be 'source' or 'target'.")
+        if core_binding is not None and intent is None:
+            raise ValueError("A Core-bound SLD reconnect requires an explicit connection intent.")
+        if core_binding is not None and (source_reference is None or target_reference is None):
+            raise ValueError("A bound SLD reconnect requires both typed endpoint references.")
+        if (source_reference is None) != (target_reference is None):
+            raise ValueError("SLD reconnect endpoint references must be supplied as an ordered pair.")
+        if intent is not None and intent.get("state") == "bound" and core_binding is None:
+            raise ValueError("A bound SLD reconnect intent requires its Core connection binding.")
         matches = tuple(
             item for item in self.document.model.connections
             if str(item.properties.get("core_connection_id", "")) == str(connection_id)
@@ -3291,16 +4520,30 @@ class SLDService:
             raise ValueError(
                 f"Core connection {connection_id!r} maps to a non-Simple-Wire SLD presentation."
             )
-        mapped = self._sld_endpoint_from_mapping(endpoint_a if end == "source" else endpoint_b)
-        snapshot = {
-            "source_node_id": connection.source_node_id,
-            "target_node_id": connection.target_node_id,
-            "source_endpoint": None if connection.source_endpoint is None else connection.source_endpoint.to_dict(),
-            "target_endpoint": None if connection.target_endpoint is None else connection.target_endpoint.to_dict(),
-        }
-        original = connection
-        expected_endpoint = dict(mapped)
+
+        mapped_a = self._sld_endpoint_from_mapping(endpoint_a)
+        mapped_b = self._sld_endpoint_from_mapping(endpoint_b)
+        mapped = mapped_a if end == "source" else mapped_b
         expected_node_id = str(mapped["node_id"])
+        opposite_endpoint = connection.target_endpoint if end == "source" else connection.source_endpoint
+        opposite_node_id = connection.target_node_id if end == "source" else connection.source_node_id
+        expected_opposite = mapped_b if end == "source" else mapped_a
+        if (
+            opposite_node_id != str(expected_opposite["node_id"])
+            or opposite_endpoint is None
+            or opposite_endpoint.to_dict() != expected_opposite
+        ):
+            raise ValueError(
+                "Simple Wire reconnect cannot bind typed state because the unaffected SLD endpoint "
+                "does not match the authoritative Core endpoint."
+            )
+        snapshot = self._snapshot_connection_state(connection)
+        route_snapshot = snapshot.get("route")
+        original = connection
+        expected_source_reference = None if source_reference is None else SLDEndpointReference.from_dict(source_reference)
+        expected_target_reference = None if target_reference is None else SLDEndpointReference.from_dict(target_reference)
+        expected_intent = None if intent is None else SLDConnectionIntent.from_dict(intent)
+        expected_core_binding = None if core_binding is None else SLDCoreConnectionBinding.from_dict(core_binding)
 
         def restore() -> None:
             current = self.document.model.get_connection_optional(connection.connection_id)
@@ -3308,24 +4551,61 @@ class SLDService:
                 raise ValueError(
                     "Cannot undo Simple Wire SLD reconnection; presentation identity was replaced."
                 )
+            current_route = current.route.to_dict() if current.route is not None else None
+            if current_route != route_snapshot:
+                raise ValueError(
+                    "Cannot undo Simple Wire SLD reconnection; route geometry changed independently."
+                )
+            if (
+                current.source_node_id != str(mapped_a["node_id"])
+                or current.target_node_id != str(mapped_b["node_id"])
+                or current.source_endpoint is None
+                or current.target_endpoint is None
+                or current.source_endpoint.to_dict() != mapped_a
+                or current.target_endpoint.to_dict() != mapped_b
+                or current.source_reference != expected_source_reference
+                or current.target_reference != expected_target_reference
+                or current.intent != expected_intent
+                or current.core_binding != expected_core_binding
+            ):
+                raise ValueError(
+                    "Cannot undo Simple Wire SLD reconnection; endpoint or typed binding state changed independently."
+                )
             if end == "source":
                 current_endpoint = None if current.source_endpoint is None else current.source_endpoint.to_dict()
-                if current.source_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                if current.source_node_id != expected_node_id or current_endpoint != mapped:
                     raise ValueError("Cannot undo SLD source reconnection; the selected endpoint changed.")
-                current.source_node_id = snapshot["source_node_id"]
-                current.source_endpoint = (
-                    None if snapshot["source_endpoint"] is None
-                    else SLDEndpoint.from_dict(snapshot["source_endpoint"])
-                )
             else:
                 current_endpoint = None if current.target_endpoint is None else current.target_endpoint.to_dict()
-                if current.target_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                if current.target_node_id != expected_node_id or current_endpoint != mapped:
                     raise ValueError("Cannot undo SLD target reconnection; the selected endpoint changed.")
-                current.target_node_id = snapshot["target_node_id"]
-                current.target_endpoint = (
-                    None if snapshot["target_endpoint"] is None
-                    else SLDEndpoint.from_dict(snapshot["target_endpoint"])
-                )
+
+            current.source_node_id = snapshot["source_node_id"]
+            current.target_node_id = snapshot["target_node_id"]
+            current.source_endpoint = (
+                None if snapshot.get("source_endpoint") is None
+                else SLDEndpoint.from_dict(snapshot["source_endpoint"])
+            )
+            current.target_endpoint = (
+                None if snapshot.get("target_endpoint") is None
+                else SLDEndpoint.from_dict(snapshot["target_endpoint"])
+            )
+            current.source_reference = (
+                None if snapshot.get("source_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+            )
+            current.target_reference = (
+                None if snapshot.get("target_reference") is None
+                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+            )
+            current.intent = (
+                None if snapshot.get("intent") is None
+                else SLDConnectionIntent.from_dict(snapshot["intent"])
+            )
+            current.core_binding = (
+                None if snapshot.get("core_binding") is None
+                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+            )
             self.document.mark_modified()
 
         transaction.record_undo(restore)
@@ -3335,11 +4615,15 @@ class SLDService:
         else:
             connection.target_node_id = expected_node_id
             connection.target_endpoint = SLDEndpoint.from_dict(mapped)
-        # The unaffected endpoint object (including terminal-point anchor),
-        # route geometry, route ownership, layer and Core binding are untouched.
+
+        # The typed association describes the complete ordered Core endpoint
+        # pair, so it is replaced as a unit even though only one visual end moves.
+        connection.source_reference = expected_source_reference
+        connection.target_reference = expected_target_reference
+        connection.intent = expected_intent
+        connection.core_binding = expected_core_binding
         self.document.mark_modified()
         return "REBOUND"
-
     def reconcile_connection_delete(
         self,
         *,
@@ -3372,7 +4656,7 @@ class SLDService:
             outcomes = []
             for branch_connection in candidates:
                 presentation_id = str(branch_connection.connection_id)
-                snapshot = branch_connection.to_dict()
+                snapshot = self._snapshot_connection_state(branch_connection)
                 original_connection = branch_connection
                 if not self.has_engineer_presentation_overrides_for_connection(branch_connection):
                     def restore_branch_connection(
@@ -3414,6 +4698,22 @@ class SLDService:
                             current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
                             current.properties.clear()
                             current.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+                            current.source_reference = (
+                                None if snapshot.get("source_reference") is None
+                                else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                            )
+                            current.target_reference = (
+                                None if snapshot.get("target_reference") is None
+                                else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                            )
+                            current.intent = (
+                                None if snapshot.get("intent") is None
+                                else SLDConnectionIntent.from_dict(snapshot["intent"])
+                            )
+                            current.core_binding = (
+                                None if snapshot.get("core_binding") is None
+                                else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                            )
                         self.document.mark_modified()
 
                     transaction.record_undo(restore_orphaned_branch_connection)
@@ -3443,7 +4743,7 @@ class SLDService:
         if connection is None:
             return "REMOVED"
         presentation_id = connection.connection_id
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
         if not self.has_engineer_presentation_overrides_for_connection(connection):
             # Register an identity-aware inverse before removing the connection.
             def restore_removed_connection(snapshot=snapshot, original=connection) -> None:
@@ -3483,6 +4783,22 @@ class SLDService:
                 )
                 current.properties.clear()
                 current.properties.update(dict(snapshot.get("properties", {})))
+                current.source_reference = (
+                    None if snapshot.get("source_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                )
+                current.target_reference = (
+                    None if snapshot.get("target_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                )
+                current.intent = (
+                    None if snapshot.get("intent") is None
+                    else SLDConnectionIntent.from_dict(snapshot["intent"])
+                )
+                current.core_binding = (
+                    None if snapshot.get("core_binding") is None
+                    else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                )
                 self.document.mark_modified()
 
         # The authored connection remains in the document, so undo must restore
@@ -3505,6 +4821,26 @@ class SLDService:
         self.document.mark_modified()
         return "ORPHANED"
 
+    @staticmethod
+    def _snapshot_node_state(node: Any) -> dict[str, Any]:
+        """Capture legacy presentation data and every typed v5 node contract."""
+        return {
+            **node.to_dict(),
+            "authoring": None if node.authoring is None else node.authoring.to_dict(),
+            "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
+        }
+
+    @staticmethod
+    def _snapshot_connection_state(connection: Any) -> dict[str, Any]:
+        """Capture legacy presentation data and every typed v5 connection contract."""
+        return {
+            **connection.to_dict(),
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+        }
+
     def _restore_node_snapshot(self, snapshot: Mapping[str, Any]) -> None:
         self.document.model.create_node(
             node_id=snapshot["node_id"],
@@ -3513,6 +4849,9 @@ class SLDService:
             y=snapshot.get("y", 0.0),
             presentation=snapshot.get("presentation"),
             properties=snapshot.get("properties", {}),
+            layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+            authoring=snapshot.get("authoring"),
+            core_binding=snapshot.get("core_binding"),
         )
         for item in snapshot.get("connections", ()):
             self._restore_connection_snapshot(item)
@@ -3527,6 +4866,11 @@ class SLDService:
             target_endpoint=snapshot.get("target_endpoint"),
             route=snapshot.get("route"),
             properties=snapshot.get("properties", {}),
+            layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+            source_reference=snapshot.get("source_reference"),
+            target_reference=snapshot.get("target_reference"),
+            intent=snapshot.get("intent"),
+            core_binding=snapshot.get("core_binding"),
         )
         self.document.mark_modified()
 
@@ -3614,7 +4958,11 @@ class SLDService:
         else:
             if node.properties.get("projection_source") != projection_source:
                 raise ValueError("SLD node projection ownership does not match the removal command.")
-        node_snapshot = node.to_dict()
+        node_snapshot = self._snapshot_node_state(node)
+        node_snapshot.update({
+            "authoring": None if node.authoring is None else node.authoring.to_dict(),
+            "core_binding": None if node.core_binding is None else node.core_binding.to_dict(),
+        })
         original_node = node
         original_connections = {
             connection.connection_id: connection
@@ -3622,7 +4970,14 @@ class SLDService:
             if connection.source_node_id == node_id or connection.target_node_id == node_id
         }
         connection_snapshots = tuple(
-            connection.to_dict() for connection in original_connections.values()
+            {
+                **connection.to_dict(),
+                "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+                "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+                "intent": None if connection.intent is None else connection.intent.to_dict(),
+                "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+            }
+            for connection in original_connections.values()
         )
         annotation_snapshot = [
             block.to_dict() for block in self.document.annotation_blocks
@@ -3659,7 +5014,17 @@ class SLDService:
                         f"connection identity reused: {connection_id!r}."
                     )
                     continue
-                if current.to_dict() != snapshot:
+                legacy_snapshot = {
+                    key: value for key, value in snapshot.items()
+                    if key not in {"source_reference", "target_reference", "intent", "core_binding"}
+                }
+                if (
+                    current.to_dict() != legacy_snapshot
+                    or (None if current.source_reference is None else current.source_reference.to_dict()) != snapshot.get("source_reference")
+                    or (None if current.target_reference is None else current.target_reference.to_dict()) != snapshot.get("target_reference")
+                    or (None if current.intent is None else current.intent.to_dict()) != snapshot.get("intent")
+                    or (None if current.core_binding is None else current.core_binding.to_dict()) != snapshot.get("core_binding")
+                ):
                     node_identity_safe = False
                     rollback_errors.append(
                         "Cannot restore removed SLD node atomically; attached "
@@ -3742,6 +5107,8 @@ class SLDService:
                 if (
                     current_node.equipment_id != node_snapshot.get("equipment_id")
                     or current_identity != expected_identity
+                    or (None if current_node.authoring is None else current_node.authoring.to_dict()) != node_snapshot.get("authoring")
+                    or (None if current_node.core_binding is None else current_node.core_binding.to_dict()) != node_snapshot.get("core_binding")
                 ):
                     node_identity_safe = False
                     rollback_errors.append(
@@ -3778,7 +5145,16 @@ class SLDService:
                     rollback_errors.append(
                         f"Cannot restore removed SLD node; connection identity reused: {connection_id!r}."
                     )
-                elif current.to_dict() != snapshot:
+                elif (
+                    current.to_dict() != {
+                        key: value for key, value in snapshot.items()
+                        if key not in {"source_reference", "target_reference", "intent", "core_binding"}
+                    }
+                    or (None if current.source_reference is None else current.source_reference.to_dict()) != snapshot.get("source_reference")
+                    or (None if current.target_reference is None else current.target_reference.to_dict()) != snapshot.get("target_reference")
+                    or (None if current.intent is None else current.intent.to_dict()) != snapshot.get("intent")
+                    or (None if current.core_binding is None else current.core_binding.to_dict()) != snapshot.get("core_binding")
+                ):
                     rollback_errors.append(
                         "Cannot restore removed SLD node; attached connection state "
                         f"changed while removed: {connection_id!r}."
@@ -3832,6 +5208,22 @@ class SLDService:
                         current.route = current.route.__class__.from_dict(route)
                     current.properties.clear()
                     current.properties.update(deepcopy(snapshot_properties))
+                    current.source_reference = (
+                        None if snapshot.get("source_reference") is None
+                        else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                    )
+                    current.target_reference = (
+                        None if snapshot.get("target_reference") is None
+                        else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                    )
+                    current.intent = (
+                        None if snapshot.get("intent") is None
+                        else SLDConnectionIntent.from_dict(snapshot["intent"])
+                    )
+                    current.core_binding = (
+                        None if snapshot.get("core_binding") is None
+                        else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                    )
 
             # Annotation blocks are a separate mutable presentation state.
             # Restore them only if the node/connections were restored safely
@@ -3888,6 +5280,10 @@ class SLDService:
             )
         source_endpoint = p.get("source_endpoint")
         target_endpoint = p.get("target_endpoint")
+        source_reference = p.get("source_reference")
+        target_reference = p.get("target_reference")
+        intent = p.get("intent")
+        core_binding = p.get("core_binding")
         route = p.get("route")
         presentation_owner = str(p.get("presentation_owner", "engineer"))
         projection_source = p.get("projection_source")
@@ -3926,21 +5322,17 @@ class SLDService:
                 return serializer()
             raise TypeError("SLD connection endpoint must be canonical endpoint data.")
 
-        def endpoint_creation_matches(current_endpoint: Any, expected_endpoint: Any) -> bool:
-            current_data = endpoint_signature(current_endpoint)
-            expected_data = endpoint_signature(expected_endpoint)
-            if current_data is None or expected_data is None:
-                return current_data is expected_data
-            current_point_id = current_data.pop("terminal_point_id", None)
-            expected_point_id = expected_data.pop("terminal_point_id", None)
-            # Symbol terminal-point IDs are presentation anchors that may be
-            # resolved after the connection is authored. Preserve an explicit
-            # captured anchor, but permit a previously unresolved anchor to be
-            # enriched without invalidating the connection's electrical identity.
-            return (
-                current_data == expected_data
-                and (expected_point_id is None or current_point_id == expected_point_id)
-            )
+        def endpoint_topology_signature(endpoint: Any) -> dict[str, Any] | None:
+            signature = endpoint_signature(endpoint)
+            if signature is None:
+                return None
+            # Draft→Core commit remaps the equipment/Bus owner ID while retaining
+            # the SLD node identity and terminal/attachment identity. Those owner
+            # IDs are guarded by the corresponding SLD node's undo operation.
+            signature.pop("equipment_id", None)
+            signature.pop("bus_id", None)
+            signature.setdefault("terminal_point_id", None)
+            return signature
 
         if route is None:
             expected_route = {
@@ -3975,38 +5367,29 @@ class SLDService:
             # Object identity alone is insufficient: the same live object may
             # have been rebound or had its route/ownership changed after add.
             # Only remove it when its complete creation signature still matches.
-            if (
-                current.source_node_id != p["source_node_id"]
-                or current.target_node_id != p["target_node_id"]
-                or not endpoint_creation_matches(current.source_endpoint, source_endpoint)
-                or not endpoint_creation_matches(current.target_endpoint, target_endpoint)
-                or current.route.to_dict() != expected_route
-                or dict(current.properties) != properties
-                or current.layer_id != layer_id
-            ):
-                mismatches = []
-                if current.source_node_id != p["source_node_id"]:
-                    mismatches.append("source_node_id")
-                if current.target_node_id != p["target_node_id"]:
-                    mismatches.append("target_node_id")
-                if endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint):
-                    mismatches.append("source_endpoint")
-                if endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint):
-                    mismatches.append("target_endpoint")
-                if current.route.to_dict() != expected_route:
-                    mismatches.append("route")
-                if dict(current.properties) != properties:
-                    mismatches.append(
-                        "properties:" + ",".join(sorted(
-                            key for key in set(current.properties) | set(properties)
-                            if current.properties.get(key) != properties.get(key)
-                        ))
-                    )
-                if current.layer_id != layer_id:
-                    mismatches.append("layer_id")
+            changed_fields = tuple(
+                name for name, changed in (
+                    ("source_node_id", current.source_node_id != p["source_node_id"]),
+                    ("target_node_id", current.target_node_id != p["target_node_id"]),
+                    ("source_endpoint", endpoint_topology_signature(current.source_endpoint) != endpoint_topology_signature(source_endpoint)),
+                    ("target_endpoint", endpoint_topology_signature(current.target_endpoint) != endpoint_topology_signature(target_endpoint)),
+                    ("route", current.route.to_dict() != expected_route),
+                    ("properties", dict(current.properties) != properties),
+                    ("layer_id", current.layer_id != layer_id),
+                    ("source_reference", (None if current.source_reference is None else current.source_reference.to_dict()) != source_reference),
+                    ("target_reference", (None if current.target_reference is None else current.target_reference.to_dict()) != target_reference),
+                    ("intent", (None if current.intent is None else current.intent.to_dict()) != intent),
+                    ("core_binding", (None if current.core_binding is None else current.core_binding.to_dict()) != core_binding),
+                ) if changed
+            )
+            if changed_fields:
                 raise ValueError(
                     "Cannot undo added SLD connection; its structure or ownership "
-                    f"changed after creation: {connection_id!r} ({'; '.join(mismatches)})."
+                    f"changed after creation: {connection_id!r}; fields={changed_fields!r}; "
+                    f"expected_source={endpoint_topology_signature(source_endpoint)!r}; "
+                    f"current_source={endpoint_topology_signature(current.source_endpoint)!r}; "
+                    f"expected_target={endpoint_topology_signature(target_endpoint)!r}; "
+                    f"current_target={endpoint_topology_signature(current.target_endpoint)!r}."
                 )
             self.document.model.remove_connection(connection_id)
             self.document.mark_modified()
@@ -4023,6 +5406,10 @@ class SLDService:
             route=route,
             properties=properties,
             layer_id=layer_id,
+            source_reference=source_reference,
+            target_reference=target_reference,
+            intent=intent,
+            core_binding=core_binding,
         )
         created_connection = self.document.model.get_connection_optional(connection_id)
         self.document.mark_modified()
@@ -4225,6 +5612,53 @@ class SLDService:
             metadata={"presentation_operation": "set_annotation_blocks"},
         )
 
+    def _set_ct_feeder_root(self, command: Command, transaction: Transaction) -> ApplicationResult:
+        """Persist an explicitly authored feeder-root endpoint in SLD project metadata.
+
+        This is an authored root designation, not an electrical graph or a
+        derived direction. Core remains authoritative for validating the
+        endpoint against the current topology when the sequence is resolved.
+        """
+        from core.network import TopologyEndpointReference
+
+        feeder_id = str(command.payload["feeder_id"]).strip()
+        raw_endpoint = command.payload.get("root_endpoint")
+        roots = self.document.get_metadata("ct_feeder_roots", {})
+        if not isinstance(roots, Mapping):
+            raise ValueError("Persisted CT feeder-root registry is malformed.")
+        previous = deepcopy(dict(roots))
+        updated = deepcopy(previous)
+        if raw_endpoint is None:
+            updated.pop(feeder_id, None)
+        else:
+            endpoint = TopologyEndpointReference.from_mapping(raw_endpoint)
+            updated[feeder_id] = dict(endpoint.to_mapping())
+        if updated == previous:
+            return ApplicationResult.success_result(
+                message="CT feeder-root designation is unchanged.",
+                metadata={"presentation_operation": "set_ct_feeder_root", "feeder_id": feeder_id},
+            )
+
+        installed_state: dict[str, Any] | None = None
+
+        def restore_feeder_roots() -> None:
+            current = self.document.get_metadata("ct_feeder_roots", {})
+            if current == previous:
+                return
+            if installed_state is None or current != installed_state:
+                raise ValueError(
+                    "Cannot undo CT feeder-root designation; the persisted feeder-root registry changed."
+                )
+            self.document.set_metadata("ct_feeder_roots", previous)
+
+        transaction.record_undo(restore_feeder_roots)
+        self.document.set_metadata("ct_feeder_roots", updated)
+        installed_state = self.document.get_metadata("ct_feeder_roots", {})
+        return ApplicationResult.success_result(
+            message="CT feeder-root designation updated.",
+            metadata={"presentation_operation": "set_ct_feeder_root", "feeder_id": feeder_id},
+        )
+
     def _set_node_properties(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
@@ -4314,6 +5748,10 @@ class SLDService:
             "core_connection_id": connection.properties.get("core_connection_id"),
             "projection_source": connection.properties.get("projection_source"),
             "connection_kind": connection.properties.get("connection_kind"),
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
         }
         previous = connection.route
         previous_properties = deepcopy(connection.properties)
@@ -4350,6 +5788,10 @@ class SLDService:
                 "core_connection_id": target.properties.get("core_connection_id"),
                 "projection_source": target.properties.get("projection_source"),
                 "connection_kind": target.properties.get("connection_kind"),
+                "source_reference": None if target.source_reference is None else target.source_reference.to_dict(),
+                "target_reference": None if target.target_reference is None else target.target_reference.to_dict(),
+                "intent": None if target.intent is None else target.intent.to_dict(),
+                "core_binding": None if target.core_binding is None else target.core_binding.to_dict(),
                 "presentation_owner": target.properties.get("presentation_owner"),
                 "route_owner": target.properties.get("route_owner"),
             }
@@ -4450,7 +5892,13 @@ class SLDService:
             )
 
         self._require_engineer_owned_connection(connection)
-        snapshot = connection.to_dict()
+        snapshot = self._snapshot_connection_state(connection)
+        snapshot.update({
+            "source_reference": None if connection.source_reference is None else connection.source_reference.to_dict(),
+            "target_reference": None if connection.target_reference is None else connection.target_reference.to_dict(),
+            "intent": None if connection.intent is None else connection.intent.to_dict(),
+            "core_binding": None if connection.core_binding is None else connection.core_binding.to_dict(),
+        })
         original_connection = connection
 
         def restore() -> None:
@@ -4465,6 +5913,11 @@ class SLDService:
                     target_endpoint=snapshot.get("target_endpoint"),
                     route=snapshot.get("route"),
                     properties=deepcopy(snapshot.get("properties", {})),
+                    layer_id=snapshot.get("layer_id", self.document.default_layer_id),
+                    source_reference=snapshot.get("source_reference"),
+                    target_reference=snapshot.get("target_reference"),
+                    intent=snapshot.get("intent"),
+                    core_binding=snapshot.get("core_binding"),
                 )
             elif current is not original_connection:
                 raise ValueError(
@@ -4518,6 +5971,22 @@ class SLDService:
                     current.route = current.route.__class__.from_dict(route)
                 current.properties.clear()
                 current.properties.update(deepcopy(snapshot_properties))
+                current.source_reference = (
+                    None if snapshot.get("source_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["source_reference"])
+                )
+                current.target_reference = (
+                    None if snapshot.get("target_reference") is None
+                    else SLDEndpointReference.from_dict(snapshot["target_reference"])
+                )
+                current.intent = (
+                    None if snapshot.get("intent") is None
+                    else SLDConnectionIntent.from_dict(snapshot["intent"])
+                )
+                current.core_binding = (
+                    None if snapshot.get("core_binding") is None
+                    else SLDCoreConnectionBinding.from_dict(snapshot["core_binding"])
+                )
             self.document.mark_modified()
 
         # Register the inverse before removing the connection. If the removal

@@ -204,6 +204,8 @@ class ToolManager:
         self._interaction_tool: Any | None = None
         self._suspended_creation_by_document: dict[str, tuple[str, Any, Any]] = {}
         self._disposed = False
+        self._dispose_requested = False
+        self._dispose_in_progress = False
 
         bind_controller = getattr(controller, "bind_tool_manager", None)
         if callable(bind_controller):
@@ -244,7 +246,12 @@ class ToolManager:
         self._tool_registry.pop(tool_id, None)
 
     def has_tool(self, tool_id: str) -> bool:
-        return not self._disposed and isinstance(tool_id, str) and tool_id in self._tool_registry
+        return (
+            not self._dispose_requested
+            and not self._disposed
+            and isinstance(tool_id, str)
+            and tool_id in self._tool_registry
+        )
 
     def get_tool_ids(self) -> tuple[str, ...]:
         self._ensure_active()
@@ -846,7 +853,9 @@ class ToolManager:
     def get_state(self) -> dict[str, Any]:
         return {
             "disposed": self._disposed,
-            "tool_ids": self.get_tool_ids() if not self._disposed else (),
+            "dispose_requested": self._dispose_requested,
+            "dispose_in_progress": self._dispose_in_progress,
+            "tool_ids": tuple(self._tool_registry) if not self._dispose_requested else (),
             "active_tool_id": self._active_tool_id,
             "active": self._active_tool is not None,
             "instance_count": len(self._tool_instances),
@@ -856,19 +865,26 @@ class ToolManager:
     def dispose(self) -> None:
         if self._disposed:
             return
-        self._clear_interaction_tool()
-        if self._active_tool is not None:
-            previous_id = self._active_tool_id
-            self._active_tool.deactivate()
-            self._active_tool = None
-            self._active_tool_id = None
-            self._notify_controller_tool_change(previous_id, None)
-        for tool_id, tool in tuple(self._tool_instances.items()):
-            self._dispose_tool(tool)
-            del self._tool_instances[tool_id]
-        self.creation_context.discard()
-        self._tool_registry.clear()
-        self._disposed = True
+        if self._dispose_in_progress:
+            raise RuntimeError("ToolManager.dispose() is already in progress.")
+        self._dispose_requested = True
+        self._dispose_in_progress = True
+        try:
+            self._clear_interaction_tool()
+            if self._active_tool is not None:
+                previous_id = self._active_tool_id
+                self._active_tool.deactivate()
+                self._active_tool = None
+                self._active_tool_id = None
+                self._notify_controller_tool_change(previous_id, None)
+            for tool_id, tool in tuple(self._tool_instances.items()):
+                self._dispose_tool(tool)
+                del self._tool_instances[tool_id]
+            self.creation_context.discard()
+            self._tool_registry.clear()
+            self._disposed = True
+        finally:
+            self._dispose_in_progress = False
 
     def _definition_for_tool(self, tool_id: str) -> Any | None:
         registry = self.equipment_registry
@@ -897,6 +913,8 @@ class ToolManager:
     def _ensure_active(self) -> None:
         if self._disposed:
             raise RuntimeError("ToolManager has been disposed.")
+        if self._dispose_requested:
+            raise RuntimeError("ToolManager is shutting down; tool operations are unavailable.")
 
 
 __all__ = ["ToolFactory", "ToolManager"]

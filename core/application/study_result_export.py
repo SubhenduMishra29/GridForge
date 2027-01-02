@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from core.solver.dynamics.transient_stability import TransientStabilityResult
+
 
 class StudyResultExportService:
     """Export published live or archived Application read models without rerunning studies."""
@@ -95,15 +97,26 @@ class StudyResultExportService:
         if manifest is not None:
             provenance["case_revision"] = getattr(manifest, "case_revision", None)
             provenance["case_fingerprint"] = getattr(manifest, "case_fingerprint", None)
+        result_value = getattr(execution, "value", None)
+        transient_evidence = None
+        if isinstance(result_value, TransientStabilityResult):
+            transient_evidence = {
+                "component_coupling": cls._value(result_value.provenance.get("component_coupling", {})),
+                "event_boundary_component_coupling": cls._value(
+                    result_value.provenance.get("event_boundary_component_coupling", ())
+                ),
+                "accepted_sample_algebraic_quality": cls._value(result_value.algebraic_quality),
+            }
         return {
             "schema": "gridforge.study-result-export",
-            "schema_version": 2,
+            "schema_version": 3,
             "provenance_schema": "gridforge.study-execution-provenance",
             "provenance_schema_version": 1,
             "execution_source": "ARCHIVE" if archived else "LIVE",
             "provenance": provenance,
             "metadata": cls._value(getattr(execution, "metadata", {})),
-            "result": cls._value(getattr(execution, "value", None)),
+            "transient_engineering_evidence": transient_evidence,
+            "result": cls._value(result_value),
         }
 
     @staticmethod
@@ -293,6 +306,7 @@ class StudyResultExportService:
                     yield from flatten(nested, f"{path}[{index}]")
             else:
                 yield ("result", path or "value", json.dumps(value, ensure_ascii=False))
+        yield from flatten(document.get("transient_engineering_evidence") or {}, "transient_engineering_evidence")
         def transformer_earth_return_records(value: Any, path: str = "result"):
             if isinstance(value, dict):
                 fields_value = value.get("fields")

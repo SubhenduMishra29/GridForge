@@ -157,6 +157,7 @@ class PT(ElectricalObject):
         primary_b: Any = None,
         secondary_a: Any = None,
         secondary_b: Any = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Potential Transformer.
@@ -208,6 +209,7 @@ class PT(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

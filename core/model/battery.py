@@ -175,6 +175,7 @@ class Battery(ElectricalObject, Injection):
         soc_min: float = 0.0,
         soc_max: float = 1.0,
         in_service: bool = True,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a Battery.
@@ -235,6 +236,7 @@ class Battery(ElectricalObject, Injection):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

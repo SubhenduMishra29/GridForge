@@ -11,6 +11,12 @@ import inspect
 from collections.abc import Mapping
 from typing import Any
 
+from core.model.conductor import (
+    BranchConductorSystem,
+    PhysicalConductor,
+    ConductorThermalParameters,
+)
+
 from .command import Command
 from .errors import ValidationError
 from .creation_schema import creation_definition_for
@@ -107,6 +113,89 @@ def _complex_value(value: Any, field: str) -> complex:
         return complex(value)
     except (TypeError, ValueError, OverflowError) as exc:
         raise TypeError(f"{field} must be a complex-compatible numeric value.") from exc
+
+
+def _prepare_branch_conductor_system(raw: Any) -> BranchConductorSystem:
+    """Translate editor-neutral data into the canonical Core conductor contract."""
+    if isinstance(raw, BranchConductorSystem):
+        return raw
+    if not isinstance(raw, Mapping):
+        raise TypeError("conductor_system must be a BranchConductorSystem or configuration mapping.")
+    allowed = {
+        "conductors", "length_km", "matrix_conductor_ids",
+        "series_impedance_matrix_ohm_per_km",
+        "shunt_admittance_matrix_siemens_per_km", "source_reference",
+    }
+    unknown = set(raw) - allowed
+    if unknown:
+        raise ValueError(f"Unsupported conductor_system field(s): {sorted(unknown)!r}.")
+    raw_conductors = raw.get("conductors")
+    if not isinstance(raw_conductors, (tuple, list)) or not raw_conductors:
+        raise ValueError("conductor_system requires a non-empty ordered conductors array.")
+    conductors = []
+    conductor_fields = {
+        "conductor_id", "role", "designation", "material",
+        "cross_section_mm2", "rated_current_a", "thermal_parameters",
+    }
+    thermal_fields = {
+        "resistance_20c_ohm_per_km", "resistance_temp_coefficient_per_c",
+        "thermal_capacity_j_per_m_c", "outside_diameter_m", "emissivity",
+        "solar_absorptivity", "initial_temperature_c",
+    }
+    for index, item in enumerate(raw_conductors):
+        if isinstance(item, PhysicalConductor):
+            conductors.append(item)
+            continue
+        if not isinstance(item, Mapping):
+            raise TypeError(f"conductor_system.conductors[{index}] must be a mapping.")
+        extra = set(item) - conductor_fields
+        if extra:
+            raise ValueError(f"Unsupported conductor field(s) at index {index}: {sorted(extra)!r}.")
+        values_for_conductor = dict(item)
+        thermal = values_for_conductor.get("thermal_parameters")
+        if thermal is not None:
+            if isinstance(thermal, Mapping):
+                extra_thermal = set(thermal) - thermal_fields
+                missing_thermal = thermal_fields - set(thermal)
+                if extra_thermal or missing_thermal:
+                    raise ValueError(
+                        f"Thermal parameters at conductor {index} require exactly the declared fields; "
+                        f"missing={sorted(missing_thermal)!r}, extra={sorted(extra_thermal)!r}."
+                    )
+                values_for_conductor["thermal_parameters"] = ConductorThermalParameters(**dict(thermal))
+            elif not isinstance(thermal, ConductorThermalParameters):
+                raise TypeError(f"Thermal parameters at conductor {index} must be a mapping or typed Core value.")
+        conductors.append(PhysicalConductor(**values_for_conductor))
+
+    matrix_ids = raw.get("matrix_conductor_ids")
+    if not isinstance(matrix_ids, (tuple, list)):
+        raise TypeError("matrix_conductor_ids must be an explicit ordered array.")
+
+    def matrix_values(source: Any, field: str) -> Any:
+        if source is None:
+            return None
+        if not isinstance(source, (tuple, list)):
+            raise TypeError(f"{field} must be a two-dimensional array or null.")
+        return tuple(
+            tuple(_complex_value(cell, f"{field}[{row}][{column}]") for column, cell in enumerate(values))
+            for row, values in enumerate(source)
+        )
+
+    series = matrix_values(raw.get("series_impedance_matrix_ohm_per_km"), "series_impedance_matrix_ohm_per_km")
+    if series is None:
+        raise ValueError("A complete series impedance matrix is required.")
+    shunt = matrix_values(
+        raw.get("shunt_admittance_matrix_siemens_per_km"),
+        "shunt_admittance_matrix_siemens_per_km",
+    )
+    return BranchConductorSystem(
+        conductors=tuple(conductors),
+        length_km=raw.get("length_km"),
+        matrix_conductor_ids=tuple(matrix_ids),
+        series_impedance_matrix_ohm_per_km=series,
+        shunt_admittance_matrix_siemens_per_km=shunt,
+        source_reference=raw.get("source_reference"),
+    )
 
 
 def _prepare_transformer_values(values: dict[str, Any]) -> dict[str, Any]:
@@ -331,6 +420,12 @@ class EngineeringUpdatePreparer:
             )
         if element_type in {"transformer", "transformers"}:
             values = _prepare_transformer_values(values)
+        if element_type in {"line", "lines", "cable", "cables"} and "conductor_system" in values:
+            conductor_system = _prepare_branch_conductor_system(values["conductor_system"])
+            values["conductor_system"] = conductor_system
+            if element_type in {"cable", "cables"}:
+                values["length_km"] = conductor_system.length_km
+                values["conductor_count"] = len(conductor_system.conductors)
         if element_type == "generator":
             limit_fields = ("q_min", "q_max")
             supplied_limit_fields = tuple(field for field in limit_fields if field in values)

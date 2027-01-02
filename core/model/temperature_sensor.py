@@ -45,8 +45,9 @@ class RTD(ElectricalObject):
         wiring_configuration: RTDWiringConfiguration | str = RTDWiringConfiguration.THREE_WIRE,
         in_service: bool = True,
         endpoints: dict[str, Any] | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
-        super().__init__(id=id, name=name)
+        super().__init__(id=id, name=name, equipment_incarnation_id=equipment_incarnation_id)
         try:
             configuration = RTDWiringConfiguration(wiring_configuration)
         except (TypeError, ValueError) as exc:
@@ -116,8 +117,9 @@ class Thermocouple(ElectricalObject):
         in_service: bool = True,
         positive_endpoint: Any = None,
         negative_endpoint: Any = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
-        super().__init__(id=id, name=name)
+        super().__init__(id=id, name=name, equipment_incarnation_id=equipment_incarnation_id)
         try:
             kind = ThermocoupleType(thermocouple_type)
         except (TypeError, ValueError) as exc:

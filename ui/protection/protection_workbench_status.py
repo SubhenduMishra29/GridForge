@@ -50,6 +50,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._selection_manager = selection_manager
         self._diagnostic_navigation_router: Any | None = None
         self._diagnostic_sink: Any | None = None
+        self._disposed = False
         self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
         self._summary.setAccessibleName("Protection diagnostic status")
         self._summary.setWordWrap(True)
@@ -67,8 +68,12 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             "Activate a diagnostic to select its exact relay or Protection function in the Inspector."
         )
         self.setAccessibleDescription("Review project-scoped Protection diagnostics and navigate to exact relay or ANSI function targets.")
-        self._targets.itemClicked.connect(self._navigate_diagnostic)
-        self._targets.itemActivated.connect(self._navigate_diagnostic)
+        self._item_clicked_signal = self._targets.itemClicked
+        self._item_activated_signal = self._targets.itemActivated
+        self._item_clicked_callback = self._navigate_diagnostic
+        self._item_activated_callback = self._navigate_diagnostic
+        self._item_clicked_signal.connect(self._item_clicked_callback)
+        self._item_activated_signal.connect(self._item_activated_callback)
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
         layout.addWidget(self._targets)
@@ -76,6 +81,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self.refresh()
 
     def bind_diagnostic_sink(self, sink: Any) -> None:
+        if self._disposed:
+            return
         if not callable(sink):
             raise TypeError("diagnostic sink must be callable.")
         self._diagnostic_sink = sink
@@ -83,23 +90,38 @@ class ProtectionDiagnosticsPanel(QGroupBox):
 
     def navigate_target(self, target: dict[str, Any]) -> bool:
         """Resolve a Messages mirror through the same Protection target preflight."""
-        if not isinstance(target, dict):
+        if self._disposed or not isinstance(target, dict):
             return False
         item = QListWidgetItem(str(target.get("message", "Protection diagnostic")))
         item.setData(Qt.ItemDataRole.UserRole, target)
         return self._navigate_diagnostic_local(item)
 
     def bind_diagnostic_navigation_router(self, router: Any) -> None:
+        if self._disposed:
+            return
         if router is None or not callable(getattr(router, "navigate", None)):
             raise TypeError("diagnostic router must provide navigate().")
         self._diagnostic_navigation_router = router
 
     def dispose(self) -> None:
-        """Release cross-workspace diagnostic services retained by this panel."""
+        """Release owned Qt callbacks and borrowed cross-workspace services."""
+        if self._disposed and self._item_clicked_signal is None and self._item_activated_signal is None:
+            return
+        self._disposed = True
+        if self._item_clicked_signal is not None:
+            self._item_clicked_signal.disconnect(self._item_clicked_callback)
+            self._item_clicked_signal = None
+        if self._item_activated_signal is not None:
+            self._item_activated_signal.disconnect(self._item_activated_callback)
+            self._item_activated_signal = None
         self._diagnostic_sink = None
         self._diagnostic_navigation_router = None
+        self._selection_manager = None
+        self._application = None
 
     def _navigate_diagnostic(self, item: Any) -> None:
+        if self._disposed:
+            return
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, dict):
             self._navigate_diagnostic_local(item)
@@ -116,6 +138,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
             self._summary.setText(message)
 
     def _navigate_diagnostic_local(self, item: Any) -> None:
+        if self._disposed:
+            return False
         target = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         if not isinstance(target, dict):
             return False
@@ -316,6 +340,30 @@ class ProtectionDiagnosticsPanel(QGroupBox):
                 f"Configured relays: {len(configured_relay_ids)}",
                 dependency_status,
             ]
+            transformer_87t_reader = getattr(
+                self._application, "read_transformer_differential_commissioning_schemes", None
+            )
+            if callable(transformer_87t_reader):
+                try:
+                    transformer_87t_statuses = tuple(transformer_87t_reader())
+                except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+                    transformer_87t_statuses = None
+                    lines.append(
+                        f"Transformer 87T commissioning evidence: UNAVAILABLE — {type(exc).__name__}: {exc}"
+                    )
+                if transformer_87t_statuses is not None:
+                    if not transformer_87t_statuses:
+                        lines.append("Transformer 87T commissioning evidence: no transformer differential schemes configured.")
+                    for item in transformer_87t_statuses:
+                        lines.append(
+                            f"Transformer 87T {item.scheme_id}: association {item.association_status}; "
+                            f"live evidence {item.live_evidence_status}; commissioning approval {item.approval_status}; "
+                            "protection execution NOT AUTHORIZED."
+                        )
+                        for diagnostic in tuple(item.association_diagnostics) + tuple(item.live_evidence_diagnostics):
+                            lines.append(f"  87T evidence diagnostic: {diagnostic}")
+            else:
+                lines.append("Transformer 87T commissioning evidence: read contract not exposed.")
             if dependency_registry is not None:
                 for element_id, descriptor in sorted(dependency_registry.descriptors.items()):
                     descriptor_diagnostics = tuple(
@@ -458,27 +506,63 @@ class ProtectionStatusPanel(QGroupBox):
         application: Any,
         selection_manager: Any,
         parent: QWidget | None = None,
+        auto_bind: bool = True,
     ) -> None:
         super().__init__("Protection Status", parent)
+        if not isinstance(auto_bind, bool):
+            raise TypeError("auto_bind must be bool.")
         self._application = application
         self._selection_manager = selection_manager
+        self._selection_changed_signal = selection_manager.selection_changed
+        self._selection_changed_callback = self._on_selection_changed
+        self._selection_bound = False
+        self._disposed = False
         self._summary = QLabel("Protection status has not been refreshed.", self)
+        self._summary.setAccessibleName("Protection workbench status")
+        self._summary.setAccessibleDescription(
+            "Persistent summary of the active project's Protection configuration, relay decisions, trip requests and selection. Technical failures are available in the tooltip."
+        )
+        self._summary.setProperty("statusRole", "protection")
         self._summary.setWordWrap(True)
+        self._zoom = QLabel("Canvas zoom: 100%", self)
+        self._zoom.setObjectName("ProtectionCanvasZoom")
+        self._zoom.setAccessibleName("Protection canvas zoom")
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
-        self._selection_manager.selection_changed.connect(self._on_selection_changed)
+        layout.addWidget(self._zoom)
+        if auto_bind:
+            self.bind_selection_manager()
         self.refresh()
+
+    def bind_selection_manager(self) -> None:
+        if self._disposed or self._selection_bound:
+            return
+        self._selection_changed_signal.connect(self._selection_changed_callback)
+        self._selection_bound = True
+
+    def set_zoom_level(self, level: float) -> None:
+        """Project the canonical Protection canvas scale as a percentage."""
+        self._zoom.setText(f"Canvas zoom: {int(round(float(level) * 100.0))}%")
 
     def _on_selection_changed(self, _selected: Any) -> None:
-        self.refresh()
+        if not self._disposed:
+            self.refresh()
 
     def dispose(self) -> None:
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
-        except (RuntimeError, TypeError):
-            pass
+        """Release the exact borrowed SelectionManager callback; retain failed cleanup for retry."""
+        if self._disposed and not self._selection_bound and self._selection_changed_signal is None:
+            return
+        self._disposed = True
+        if self._selection_bound:
+            self._selection_changed_signal.disconnect(self._selection_changed_callback)
+            self._selection_bound = False
+        self._selection_changed_signal = None
+        self._selection_manager = None
+        self._application = None
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
         scope = _active_project_scope(self._application)
         if scope is None:
             self._summary.setText("No active project · Protection is idle.")
@@ -523,7 +607,10 @@ class ProtectionStatusPanel(QGroupBox):
             self._summary.setText(summary)
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
             if _project_scope_is_current(self._application, scope):
-                self._summary.setText(f"Protection status unavailable: {type(exc).__name__}: {exc}")
+                self._summary.setText(
+                    "Protection status is temporarily unavailable. Review Messages/diagnostics for the technical cause."
+                )
+                self._summary.setToolTip(f"{type(exc).__name__}: {exc}")
 
 
 __all__ = ["ProtectionDiagnosticsPanel", "ProtectionStatusPanel"]

@@ -182,9 +182,13 @@ class ElementListProjection:
     def dispose(self) -> None:
         if self._disposed:
             return
-        self._panel.set_rows(())
+        panel = self._panel
+        if panel is not None:
+            panel.set_rows(())
         self._rows = ()
         self._disposed = True
+        self._panel = None
+        self._application = None
 
 
 __all__ = ["ElementListProjection"]

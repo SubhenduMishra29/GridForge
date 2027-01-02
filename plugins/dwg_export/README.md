@@ -274,30 +274,43 @@ current source. These tests have not been executed.
 Drawing-plan schema version 3 supports one immutable drawing issue with multiple
 explicit paper-space sheets. Each `DrawingSheet` has a stable sheet ID, unique
 sequence and sheet number, title, paper size, scale, and an explicit modelspace
-view center and view height. The plan rejects duplicate sheet identities,
-numbers and sequence values, and canonicalizes sheet order by sequence.
+view center and view height. Schema 3 retains the original landscape-page
+default and declared vertical viewport scale contract.
+
+Schema version 4 adds an explicit `orientation` (`landscape` or `portrait`)
+and per-sheet `model_extents` in world millimetres, ordered as
+`(min_x, min_y, max_x, max_y)`. A schema-4 plan requires extents for every
+sheet. The plan derives the actual viewport width from the declared page
+orientation, title-block reservation, and viewport aspect ratio, then rejects
+a sheet whose declared model extents do not fit the viewport window. This
+validates horizontal and vertical fit before any backend writes.
 
 The ODA backend emits one paper-space layout and one viewport per sheet while
-keeping the engineering entities in the shared modelspace exactly once. Each
-viewport uses the declared view center and height; the exporter does not guess
-page breaks, split engineering objects, infer drawing extents, or create
-additional electrical semantics. Each layout receives a separate title block
-and page setup. Legacy schema 1/2 plans retain the original single-layout
-behavior and deterministic serialization.
+keeping engineering entities in the shared modelspace exactly once. Page setup,
+viewport dimensions and the extent-fit calculation share the same physical
+paper geometry, so portrait/landscape orientation cannot silently diverge
+between validation and output. The exporter still does not guess page breaks,
+split engineering objects, infer sheet extents, or create additional
+electrical semantics. Each layout receives a separate title block and page
+setup. Legacy schema 1/2 plans retain the original single-layout behavior;
+schema 3 remains supported without new extent declarations.
 
-Construct schema 3 through `DrawingPlanFactory.from_snapshot(..., document_metadata=..., sheets=...)`.
-The drawing-level `sheet_size` and `scale` in `DrawingDocumentMetadata` summarize
-the primary sheet and must match it; each `DrawingSheet` carries its own paper
-size and scale. Multi-page layout is presentation metadata over the detached
-plan; it does not mutate Application/Core state. The existing DWG-to-DXF
-round-trip comparison includes all paper-space layout entities, including
-viewport definitions. This remains an ODA same-tool round-trip check, not
-independent AutoCAD/BricsCAD interoperability approval.
+Construct schema 3 through
+`DrawingPlanFactory.from_snapshot(..., document_metadata=..., sheets=...)`
+when no per-sheet extents are supplied. Supply `model_extents` for every
+sheet to select schema 4; mixed extent declarations are rejected. The drawing-level
+`sheet_size` and `scale` in `DrawingDocumentMetadata` summarize the primary
+sheet and must match it; each `DrawingSheet` carries its own paper size, scale
+and orientation. Multi-page layout remains presentation metadata over the
+detached plan; it does not mutate Application/Core state. The existing
+DWG-to-DXF round-trip comparison includes all paper-space layout entities,
+including viewport definitions. This remains an ODA same-tool round-trip
+check, not independent AutoCAD/BricsCAD interoperability approval.
 
 
 ## Multi-page declared-scale enforcement
 
-For schema-v3 multi-page plans, numeric sheet scales use the
+For schema-v3/v4 multi-page plans, numeric sheet scales use the
 `numerator:denominator` form (for example `1:100`). Because the ODA backend
 uses millimetres for both model coordinates and paper dimensions, it verifies
 that `view_height = paper_viewport_height × denominator / numerator` before
@@ -305,12 +318,12 @@ creating the paper-space viewport. A mismatch fails the export before ODA
 conversion or publication. `NTS`, `N.T.S.`, `NOT TO SCALE`, and `AS NOTED`
 are explicit non-numeric labels and do not claim a numeric viewport ratio.
 
-This check validates the vertical viewport ratio; it does not yet prove that
-the selected view extents fit the viewport horizontally, that the page
-orientation matches an engineer's intended sheet, or that the displayed
-geometry has been independently accepted in CAD. Those remain open
-engineering acceptance items.
-
+Schema 3 validates the declared vertical ratio only. Schema 4 additionally
+requires explicit model extents and page orientation, and validates the
+resulting horizontal/vertical viewport window before output. Schema-4 export
+manifests use manifest schema version 2 and preserve each sheet's orientation
+and extents alongside the drawing-plan digest. Independent AutoCAD/BricsCAD
+interoperability and live ODA round-trip acceptance remain open.
 
 ## Explicit application-host activation contract
 
@@ -344,3 +357,100 @@ are approved. Without both arguments the New DWG Export action remains
 disabled. No default ODA path, example registry, guessed coordinate transform,
 or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
 persistence and CAD interoperability acceptance remain outstanding.
+
+
+## Canonical Application host activation
+
+`main.build_application(..., dwg_host_composition_factory=...)` now offers a
+deferred production-composition hook. The callback is invoked only after the
+canonical `ProjectWorkspaceLifecycle.documents` manager and
+`SLDCanvasProjection` have been constructed. It receives the exact
+Application, DocumentManager and SLD projection owned by that shell and
+returns the explicit `DWGExportConfiguration` plus a plan-builder factory.
+The existing Drawing Manager action then receives the configured workflow
+through the established host resource; no second UI action or export pipeline
+is introduced.
+
+Use `ui.cad.dwg_export_host.make_production_dwg_host_composition_factory`
+to bind a reviewed symbol registry, reviewed SLD/Control coordinate transforms
+and explicit Control component-to-symbol mappings. Project and active SLD
+document identities are resolved at export time, so startup and recovery do
+not require an already-open project. The callback is re-invoked with the
+replacement shell's own DocumentManager and projection during Application
+recovery.
+
+The production plan builder exposes an export-scoped begin/end boundary. The
+existing workflow captures SLD and Control plans under one project,
+activation-generation and Application-revision fence, then clears the paired
+snapshot state after plan preparation. Separate single-drawing requests cannot
+reuse a cached snapshot from a prior request.
+
+The readiness gate rejects a missing ODA executable, empty symbol catalogue
+or any unreviewed symbol definition before plugin activation. This remains
+configuration validation, not proof of CAD engineering correctness. No
+default ODA executable, reviewed symbol catalogue, coordinate transform or
+Control symbol map is provided. Production configuration remains an explicit
+deployment responsibility. Source fetch-back only; no tests/imports/
+compilation/startup/runtime/GUI/ODA/persistence/recovery/interoperability
+acceptance was run.
+
+
+### Request-scoped production capture (2027-01-02)
+
+The production host now captures only the drawing types selected for the current
+Drawing Manager export. An SLD-only request does not require a Control program
+or Control symbol mapping; a Control-only request does not require an active SLD
+document or SLD coordinate transform. Combined requests still capture both
+sources under one project, activation and Application revision fence and reject
+revision disagreement. This is a scope correction to the existing host, not a
+second CAD pipeline.
+
+Blender remains a downstream panel-design/visualization consumer. The 2D DWG
+DrawingPlan is not treated as a 3D equipment model and is not converted into
+invented enclosure solids or mounting geometry.
+
+
+## Drawing Manager recovery action
+
+The project-scoped Drawing Manager exposes **Recover DWG Export…**. The engineer selects the output folder containing `.gridforge-export-journal`; the UI performs read-only inspection and offers only recoverable schema-v2 journals belonging to the currently active project. Journals for another project are not opened, and invalid, mismatched, legacy schema-v1, or otherwise non-recoverable records remain untouched for manual reconciliation.
+
+For each eligible journal, the engineer explicitly chooses **complete** or **rollback**. Completion replays the idempotent Application Drawing Register commit callback when the journal requires it. Rollback replays exact Application compensation when a register commit was attempted, then removes only files whose regular-file type, size and SHA-256 still match the journal. The callbacks are supplied by the existing ApplicationDrawingRegisterAdapter; no UI-side register mutation or second persistence path is introduced.
+
+Recovery is scoped to the active project and the Application adapter's captured activation generation. If the active project changes during recovery, processing stops and remaining journals are left untouched. A stale source revision, unavailable register service, ambiguous journal, or callback failure remains fail-closed. This action is source-implemented; operational recovery and authorized acceptance remain pending.
+
+
+## Drawing Manager readiness report
+
+The existing Drawing Manager now exposes **DWG Readiness…** using the same
+non-mutating `inspect_dwg_host_readiness` function used by the production
+composition. It reports missing explicit configuration, ODA executable path,
+reviewed symbol definitions, host plan-builder, SLD/Control coordinate
+transforms and Control symbol mapping. It does not start ODA, execute a
+conversion, change project state or publish a Drawing Register record.
+
+This is a configuration-presence report only. A present executable path does
+not prove ODA launch/conversion, a reviewed catalogue does not prove complete
+equipment coverage, and a supplied Control mapping does not prove coverage of
+every active Control component. Exact export-request validation and independent
+CAD/Blender acceptance remain separate.
+
+
+### Control mapping coverage preflight
+
+Before any Control drawing entities are generated, `ControlDrawingEntityBuilder`
+runs `inspect_control_symbol_mapping()` against the exact immutable
+`ControlProgramReadModel` supplied by the Application snapshot adapter.
+Coverage is computed over every distinct component type in that snapshot and
+the union of all input/output ports used by components of each type. The
+preflight reports missing component-type mappings, symbol definitions that
+are unavailable or unreviewed for the selected profile, and missing named
+terminal anchors. It also reports mapping entries unused by the current
+snapshot without treating them as missing coverage: a project-wide mapping
+may legitimately include types not instantiated in one program.
+
+If any required mapping, definition or port anchor is absent, the builder
+fails before producing drawing entities and reports all detected coverage
+gaps together. The export still uses only the Application read model; it does
+not inspect the Control canvas, infer symbol assignments, or turn logical
+signal links into physical wire routes. Every emitted component INSERT retains
+its resolved symbol definition and registry provenance in the drawing plan.

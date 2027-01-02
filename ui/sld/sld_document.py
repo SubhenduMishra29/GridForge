@@ -34,6 +34,7 @@ class SLDDocument(Document):
 
     DOCUMENT_TYPE = "sld"
     SLD_SCHEMA = SLD_SCHEMA_VERSION
+    SLD_V5_SCHEMA = 5
 
     def __init__(
         self,
@@ -377,16 +378,92 @@ class SLDDocument(Document):
     def to_dict(self) -> Dict[str, Any]:
         """Serialize the SLD document and its structural model."""
         return {
-            "schema": self.SLD_SCHEMA,
+            "schema": self.SLD_V5_SCHEMA,
             "document_id": self.document_id,
             "project_id": self.project_id,
             "document_type": self.document_type,
             "name": self.name,
             "metadata": dict(self.metadata),
-            "model": self.model.to_dict(),
+            "model": self.model.to_v5_dict(),
             "annotation_blocks": [block.to_dict() for block in self._annotation_blocks],
             "layers": [layer.to_dict() for layer in self.layers],
         }
+
+    def to_v5_dict(self) -> Dict[str, Any]:
+        """Serialize the active typed v5 document contract."""
+        return {
+            "schema": self.SLD_V5_SCHEMA,
+            "document_id": self.document_id,
+            "project_id": self.project_id,
+            "document_type": self.document_type,
+            "name": self.name,
+            "metadata": dict(self.metadata),
+            "model": self.model.to_v5_dict(),
+            "annotation_blocks": [block.to_dict() for block in self._annotation_blocks],
+            "layers": [layer.to_dict() for layer in self.layers],
+        }
+
+    @classmethod
+    def _validate_v5_payload(cls, data: Mapping[str, Any]) -> None:
+        """Validate the complete v5 document envelope before constructing any live document."""
+        allowed = {
+            "schema", "document_id", "project_id", "document_type", "name",
+            "metadata", "model", "annotation_blocks", "layers",
+        }
+        if not isinstance(data, Mapping):
+            raise TypeError("SLD v5 document payload must be a mapping.")
+        if any(not isinstance(key, str) for key in data):
+            raise TypeError("SLD v5 document field names must be strings.")
+        if set(data) != allowed:
+            unknown = sorted(set(data) - allowed)
+            missing = sorted(allowed - set(data))
+            details = []
+            if unknown:
+                details.append("unknown fields: " + ", ".join(unknown))
+            if missing:
+                details.append("missing fields: " + ", ".join(missing))
+            raise ValueError("Invalid SLD v5 document envelope (" + "; ".join(details) + ").")
+        schema = data["schema"]
+        if isinstance(schema, bool) or not isinstance(schema, int) or schema != cls.SLD_V5_SCHEMA:
+            raise ValueError("SLD v5 document schema must be the integer 5.")
+        if not isinstance(data["document_id"], str) or not data["document_id"].strip():
+            raise ValueError("SLD v5 document_id must be a non-empty string.")
+        if not isinstance(data["project_id"], str) or not data["project_id"].strip():
+            raise ValueError("SLD v5 project_id must be a non-empty string.")
+        if data["document_type"] != cls.DOCUMENT_TYPE:
+            raise ValueError("SLD v5 document_type must be 'sld'.")
+        if not isinstance(data["name"], str) or not data["name"].strip():
+            raise ValueError("SLD v5 document name must be a non-empty string.")
+        if not isinstance(data["metadata"], Mapping):
+            raise TypeError("SLD v5 document metadata must be a mapping.")
+        if not isinstance(data["model"], Mapping):
+            raise TypeError("SLD v5 document model must be a mapping.")
+        if not isinstance(data["annotation_blocks"], list):
+            raise TypeError("SLD v5 annotation_blocks must be an array.")
+        if not isinstance(data["layers"], list):
+            raise TypeError("SLD v5 layers must be an array.")
+
+    @classmethod
+    def from_v5_dict(
+        cls,
+        data: Mapping[str, Any],
+        *,
+        default_symbol_presentation_factory: Callable[[str], Mapping[str, Any]] | None = None,
+    ) -> "SLDDocument":
+        """Restore a typed v5 document without invoking the active v4 package validator."""
+        cls._validate_v5_payload(data)
+        validate_canonical_sld(data)
+        document = cls(
+            document_id=data["document_id"],
+            name=data["name"],
+            project_id=data["project_id"],
+            metadata=dict(data["metadata"]),
+            model=SLDModel.from_v5_dict(data["model"]),
+            default_symbol_presentation_factory=default_symbol_presentation_factory,
+            annotation_blocks=data["annotation_blocks"],
+            layers=data["layers"],
+        )
+        return document
 
     @classmethod
     def from_dict(
@@ -399,6 +476,11 @@ class SLDDocument(Document):
         if not isinstance(data, Mapping):
             raise TypeError("SLD document payload must be a mapping.")
         validate_canonical_sld(data)
+        if data.get("schema") == cls.SLD_V5_SCHEMA:
+            return cls.from_v5_dict(
+                data,
+                default_symbol_presentation_factory=default_symbol_presentation_factory,
+            )
         document = cls(
             document_id=data["document_id"],
             name=data["name"],

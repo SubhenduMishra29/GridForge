@@ -120,7 +120,13 @@ class LadderInteraction:
         self._rung_move_target = None
         self._state_machine.cancel()
 
-    def clear_project_state(self) -> None:
+    def clear_project_state(self, *, notify: bool = True) -> None:
+        """Clear project identities, optionally notifying live selection views.
+
+        Workspace disposal passes notify=False because Qt may already have
+        destroyed child projections while the parent is unwinding. Normal
+        project transitions retain the callbacks that synchronize live views.
+        """
         self.cancel()
         self._selected_rung_id = None
         self._selected_component_id = None
@@ -128,6 +134,8 @@ class LadderInteraction:
         self._selected_connection = None
         self._selected_connection_instance_ids = None
         self._canvas.clear_graphical_selection()
+        if not notify:
+            return
         if self._on_rung_selected:
             self._on_rung_selected(None)
         if self._on_component_selected:

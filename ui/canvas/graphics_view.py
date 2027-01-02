@@ -518,28 +518,43 @@ class GraphicsView(QGraphicsView):
         return draft_id, equipment, item
 
     def _rotate_selected_draft_equipment(self, operation: str) -> bool:
-        """Persist DraftNetwork symbol rotation through its Application command."""
+        """Persist DraftNetwork symbol rotation or mirroring through Application."""
         resolved = self._selected_draft_equipment()
         if resolved is None:
             return False
         draft_id, equipment, _item = resolved
         raw_presentation = equipment.get("presentation", {})
         if not isinstance(raw_presentation, Mapping):
-            self.controller.show_status_message("Draft equipment rotation rejected: invalid presentation data.")
+            self.controller.show_failure_message("Draft equipment transform rejected: invalid presentation data.")
             return False
         presentation = dict(raw_presentation)
         raw_rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
         if isinstance(raw_rotation, bool) or not isinstance(raw_rotation, (int, float)):
-            self.controller.show_status_message("Draft equipment rotation rejected: invalid current orientation.")
+            self.controller.show_failure_message("Draft equipment transform rejected: invalid current orientation.")
             return False
         rotation = float(raw_rotation)
         if not math.isfinite(rotation):
-            self.controller.show_status_message("Draft equipment rotation rejected: non-finite current orientation.")
+            self.controller.show_failure_message("Draft equipment transform rejected: non-finite current orientation.")
             return False
         if operation == "rotate_ccw":
             rotation = (rotation - 90.0) % 360.0
         elif operation == "rotate_cw":
             rotation = (rotation + 90.0) % 360.0
+        elif operation in {"flip_h", "flip_v"}:
+            # Match committed-symbol composition: local reflection is applied
+            # before rotation, so negate the angle for a canvas-axis mirror.
+            rotation = (-rotation) % 360.0
+            # DraftSLDProjection and SymbolPreviewItem consume mirror flags
+            # directly from the presentation snapshot (unlike committed
+            # SymbolBase, whose flags live in its properties mapping).
+            mirror_key = "mirror_x" if operation == "flip_h" else "mirror_y"
+            current_mirror = presentation.get(mirror_key, False)
+            if not isinstance(current_mirror, bool):
+                self.controller.show_failure_message(
+                    f"Draft equipment transform rejected: {mirror_key} is not a boolean presentation flag."
+                )
+                return False
+            presentation[mirror_key] = not current_mirror
         else:
             return False
         presentation["rotation"] = rotation
@@ -551,15 +566,20 @@ class GraphicsView(QGraphicsView):
                 draft_id=draft_id, changes={"presentation": presentation}, document_id=document_id,
             ))
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(f"Draft equipment rotation rejected: {exc}")
+            self.controller.show_failure_message("Draft equipment transform rejected. The selected equipment remains unchanged.", error=exc)
             return False
         if not getattr(result, "success", False):
-            self.controller.show_status_message(
-                "Draft equipment rotation rejected: "
+            self.controller.show_failure_message(
+                "Draft equipment transform rejected: "
                 + str(getattr(result, "message", "Application command failed."))
             )
             return False
-        self.controller.show_status_message(f"Draft equipment orientation: {rotation:g}°")
+        if operation in {"rotate_ccw", "rotate_cw"}:
+            self.controller.show_status_message(f"Draft equipment orientation: {rotation:g}°")
+        else:
+            self.controller.show_status_message(
+                f"Draft equipment {'horizontal' if operation == 'flip_h' else 'vertical'} mirror applied."
+            )
         self._refresh_contextual_tool_strip()
         return True
 
@@ -678,7 +698,7 @@ class GraphicsView(QGraphicsView):
         group_mode = rotation_mode == "group"
         draft_single_mode = rotation_mode == "draft_single"
         for index, button in enumerate(self._single_symbol_buttons):
-            button.setVisible(not group_mode and (not draft_single_mode or index < 2))
+            button.setVisible(not group_mode)
         for button in self._group_transform_buttons:
             button.setVisible(group_mode)
         self._annotation_quadrant_button.setVisible(not group_mode and not draft_single_mode)
@@ -943,7 +963,7 @@ class GraphicsView(QGraphicsView):
                     values[parameter_id] = value
             errors = definition.validate_values(values)
             if errors:
-                self.controller.show_status_message(
+                self.controller.show_failure_message(
                     "Branch replacement parameters are invalid: " + "; ".join(errors)
                 )
                 return
@@ -955,7 +975,7 @@ class GraphicsView(QGraphicsView):
             )
             self.tool_manager.activate("branch-replacement")
         except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
-            self.controller.show_status_message(f"Branch replacement could not start: {exc}")
+            self.controller.show_failure_message("Branch replacement could not start. The selected wire remains unchanged.", error=exc)
             return
         self.controller.show_status_message(
             f"{equipment_type.title()} branch replacement is armed for the selected wire. Click and release on that wire to continue."
@@ -1015,7 +1035,7 @@ class GraphicsView(QGraphicsView):
         try:
             self.sld_controller.set_annotation_blocks(updated)
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(f"Annotation placement update rejected: {exc}")
+            self.controller.show_failure_message("Annotation placement update rejected. The current SLD annotation state was retained.", error=exc)
             return
         self._refresh_contextual_tool_strip()
 
@@ -1024,14 +1044,11 @@ class GraphicsView(QGraphicsView):
         from ui.equipment.symbol.symbol_base import SymbolBase
 
         if self.sld_controller is None:
-            self.controller.show_status_message("Contextual SLD editing is not bound to the active document.")
+            self.controller.show_failure_message("Contextual SLD editing is not bound to the active document.")
             return False
         if self._selected_draft_equipment() is not None:
-            if operation in {"rotate_ccw", "rotate_cw"}:
+            if operation in {"rotate_ccw", "rotate_cw", "flip_h", "flip_v"}:
                 return self._rotate_selected_draft_equipment(operation)
-            self.controller.show_status_message(
-                "Draft equipment currently supports rotation only; mirror editing is not enabled."
-            )
             return False
         node, item = self._selected_presentation_node()
         if node is None or item is None:
@@ -1060,9 +1077,7 @@ class GraphicsView(QGraphicsView):
                 presentation,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(
-                f"SLD symbol presentation update rejected: {exc}"
-            )
+            self.controller.show_failure_message("SLD symbol presentation update rejected. The current symbol presentation was retained.", error=exc)
             return False
         self._refresh_contextual_tool_strip()
         return True
@@ -1344,7 +1359,7 @@ class GraphicsView(QGraphicsView):
             if insertion_started:
                 self._palette_drag_insertion_started = True
             elif self._palette_drag_insertion_ambiguous:
-                self.controller.show_status_message(
+                self.controller.show_failure_message(
                     "Insertion target is ambiguous. Move away from the crossing or cancel the drop."
                 )
                 event.acceptProposedAction()
@@ -1382,7 +1397,7 @@ class GraphicsView(QGraphicsView):
                 and getattr(insertion_tool, "last_resolution_ambiguous", False)
             )
         if self._palette_drag_insertion_ambiguous:
-            self.controller.show_status_message(
+            self.controller.show_failure_message(
                 "Insertion target is ambiguous. Drop cancelled; move away from the crossing."
             )
             self._finish_palette_drag(restore_previous_tool=True)
@@ -1494,6 +1509,8 @@ class GraphicsView(QGraphicsView):
                     menu = QMenu(self)
                     menu.setTitle("Overlapping electrical terminals — choose endpoint")
                     menu.setAccessibleName("Ambiguous electrical terminal chooser")
+                    menu.setAccessibleDescription("Choose one exact equipment terminal when multiple electrical terminals overlap. Use arrow keys to review candidates and Enter to select; Escape cancels the pointer action.")
+                    menu.setFocusPolicy(Qt.StrongFocus)
                     menu.setToolTipsVisible(True)
                     menu.addSection("Overlapping electrical terminals — choose endpoint")
                     action_candidates = []
@@ -1505,6 +1522,9 @@ class GraphicsView(QGraphicsView):
                         action = menu.addAction(label)
                         action.setToolTip(
                             "Select this canonical equipment terminal as the pointer target."
+                        )
+                        action.setStatusTip(
+                            f"Equipment {candidate.equipment_id}; terminal {candidate.terminal_role}; identity {candidate.terminal_id}."
                         )
                         action.setData(candidate_index)
                         action_candidates.append(candidate)
@@ -1651,6 +1671,9 @@ class GraphicsView(QGraphicsView):
         menu = QMenu(self)
         menu.setObjectName("SLDCanvasContextMenu")
         menu.setTitle("SLD Canvas")
+        menu.setAccessibleName("SLD canvas context menu")
+        menu.setAccessibleDescription("Selection-aware SLD editing actions. Disabled actions are unavailable for the current selection; use the canonical toolbar or Inspector for more context.")
+        menu.setFocusPolicy(Qt.StrongFocus)
         router = self._action_router
         if router is not None:
             # The menu is a projection of the canonical action router. Keep
@@ -1682,7 +1705,13 @@ class GraphicsView(QGraphicsView):
                         continue
                     action = menu.addAction(label)
                     action.setObjectName(f"context.action.{action_id}")
-                    action.setEnabled(bool(router.is_enabled(action_id)))
+                    enabled = bool(router.is_enabled(action_id))
+                    action.setEnabled(enabled)
+                    action.setToolTip(
+                        f"{label} for the current SLD selection."
+                        if enabled else f"{label} is unavailable for the current SLD selection."
+                    )
+                    action.setStatusTip(action.toolTip())
                     action.triggered.connect(
                         lambda _checked=False, selected_id=action_id, bound_router=router:
                             bound_router.dispatch(selected_id)
@@ -1691,6 +1720,8 @@ class GraphicsView(QGraphicsView):
 
         manage_layers = menu.addAction("Manage SLD Layers…")
         manage_layers.setObjectName("context.manage_sld_layers")
+        manage_layers.setToolTip("Open the SLD layer manager to inspect layer visibility and ordering.")
+        manage_layers.setStatusTip(manage_layers.toolTip())
         selected = menu.exec(event.globalPos())
         if selected == manage_layers:
             self.layers_requested.emit()
@@ -1732,6 +1763,17 @@ class GraphicsView(QGraphicsView):
                 event.accept()
                 self._refresh_contextual_tool_strip()
                 return
+        # A palette drag temporarily activates an equipment tool and owns
+        # additional preview/restore state in this viewport. The generic
+        # InteractionManager can cancel the active tool, but it cannot release
+        # this viewport-owned drag session; handle Escape here before dispatch.
+        if (
+            key == Qt.Key.Key_Escape
+            and self._palette_drag_equipment_type is not None
+        ):
+            self._finish_palette_drag(restore_previous_tool=True)
+            event.accept()
+            return
         if self.interaction_manager is not None and self.interaction_manager.key_press(event):
             return
         super().keyPressEvent(event)
@@ -1748,6 +1790,8 @@ class GraphicsView(QGraphicsView):
     def resizeEvent(self, event: Any) -> None:
         super().resizeEvent(event)
         self._refresh_contextual_tool_strip()
+        if self.navigation_controller is not None:
+            self.navigation_controller.notify_viewport_changed()
 
     def _apply_terminal_zoom_level(self, level: float) -> None:
         """Project navigation scale into SLD terminal-marker presentation only."""

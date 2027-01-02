@@ -1,7 +1,7 @@
 # SLD-14/15 — CT primary orientation and rollback-compensation matrix
 
 Date: 2026-12-25
-Baseline: canonical #1696 branch; PR #2009 was based on 8c110f456996ac2c4996071c4a8648bdd7a3a1c0.
+Baseline: current PR #2022 continuation head `6e143b966ccb6250afdafdda4c8c4ea17004a8b4`; original source audit was first reconciled against `fc0d9536c123018fe2bf64e1c93e280bee4ceaa1`.
 
 ## CT orientation contract
 
@@ -23,3 +23,17 @@ The SLD insertion inverse attempts both replacement-wire removals, inserted-node
 ## Verification boundary
 
 Implementation and register reconciliation only. Regression cases were authored in contributor PR #2009 but are not integrated or executed under the current tests-later/source-only restriction. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. Full engineer journey, recovery UI, durable unsaved recovery-artifact policy, undo/redo and save/reopen acceptance remain open. Do not mark SLD-14/15 functionally accepted.
+
+
+## Current source reconciliation — CT primary conductor projection (2026-12-25)
+
+The canonical source now contains the following source-level contracts, beyond the orientation mapping above:
+
+- `ElectricalInsertionService._resolve_series_ct_targets()` admits only CT P1/P2 as stackable instrument endpoints, rejects PT/CVT primary endpoints from series insertion, and accepts a target CT primary terminal only when it is unbound or attached to a canonical Bus that the insertion transaction can release.
+- `_resolve_ct_insertion_terminal_mapping()` applies the four-row orientation matrix before creating the inserted Core equipment. Equal-polarity CT-to-CT lead boundaries fail closed with `INSERTION_CT_PRIMARY_ORIENTATION_CONFLICT`.
+- `build_phase_domain_conductor_network_from_sld()` materializes distinct CT P1/P2 equipment-terminal nodes and one deterministic `INTERMEDIATE_CONDUCTOR` primary segment per CT, joined by two explicit `CONTINUITY` incidences. Each Simple Wire receives its own intermediate segment and endpoint incidences; the CT segment is not conflated with either wire segment.
+- PT/CVT primary terminals are materialized as independent shunt terminal nodes with no implicit continuity between them. Phase-to-earth PT/CVT arrangement remains deliberately disabled until a dedicated earth-domain endpoint contract exists.
+
+**Disposition:** SLD-14 has a source-level intermediate-conductor projection; the older register phrase “current guard remains until implemented” is stale and must not be used as a statement that no intermediate conductor model exists. SLD-14/15 remain open for integrated insertion/projection lifecycle, failure compensation, deletion, undo/redo, persistence and acceptance. The four-row orientation algorithm is source-present; no tests were run and no functional acceptance is claimed.
+
+Source paths inspected: `core/application/services/electrical_insertion_service.py`, `core/network/phase_domain_conductor_network.py`, `core/network/topology_snapshot.py`, and `core/network/network.py`. Source fetch-back only; no tests/imports/compilation/lint/CI/workflows/startup/runtime/GUI/numerical checks.

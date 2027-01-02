@@ -16,6 +16,8 @@ from ui.core.qt import QSettings
 
 from .workspace_defaults import (
     CONTROL_WORKSPACE_ID,
+    INSTRUMENTATION_WORKSPACE_ID,
+    LIBRARY_WORKSPACE_ID,
     PROTECTION_WORKSPACE_ID,
     SLD_WORKSPACE_ID,
     STUDY_WORKSPACE_ID,
@@ -26,10 +28,12 @@ WORKSPACE_PREFERENCE_SCHEMA_VERSION = 1
 
 # Splitter identifiers are stable presentation contracts, not widget names.
 SUPPORTED_SPLITTERS: dict[str, frozenset[str]] = {
-    SLD_WORKSPACE_ID: frozenset({"body", "center", "sidebar"}),
-    CONTROL_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
-    PROTECTION_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
+    SLD_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
+    CONTROL_WORKSPACE_ID: frozenset({"workspace", "body", "left", "center", "sidebar", "bottom"}),
+    PROTECTION_WORKSPACE_ID: frozenset({"workspace", "body", "left", "center", "sidebar", "bottom"}),
     STUDY_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
+    INSTRUMENTATION_WORKSPACE_ID: frozenset({"body", "left", "center", "sidebar", "bottom"}),
+    LIBRARY_WORKSPACE_ID: frozenset({"body"}),
 }
 
 MAX_SPLITTER_EXTENT = 20000
@@ -166,12 +170,7 @@ class WorkspacePreferenceStore:
 def _validate_workspace_id(workspace_id: str) -> None:
     if not isinstance(workspace_id, str) or not workspace_id.strip():
         raise ValueError("workspace_id must be a non-empty string.")
-    if workspace_id not in {
-        SLD_WORKSPACE_ID,
-        CONTROL_WORKSPACE_ID,
-        PROTECTION_WORKSPACE_ID,
-        STUDY_WORKSPACE_ID,
-    }:
+    if workspace_id not in SUPPORTED_SPLITTERS:
         raise ValueError(f"Unsupported workspace identity: {workspace_id!r}")
 
 

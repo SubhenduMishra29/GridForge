@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import math
+from uuid import UUID
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from collections.abc import Mapping
@@ -50,6 +51,7 @@ class ModelDTO:
     state: dict[str, Any]
     terminals: tuple[TerminalDTO, ...]
     transformer_configuration_schema: int | None = None
+    equipment_incarnation_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload = {
@@ -57,6 +59,7 @@ class ModelDTO:
             "id": self.id,
             "state": self.state,
             "terminals": [terminal.to_dict() for terminal in self.terminals],
+            "equipment_incarnation_id": self.equipment_incarnation_id,
         }
         if self.type == "Transformer":
             payload["transformer_configuration_schema"] = (
@@ -92,12 +95,30 @@ class ModelDTO:
             raise ModelSerializationError(
                 "Only Transformer DTOs may declare transformer_configuration_schema."
             )
+        incarnation_present = "equipment_incarnation_id" in data
+        incarnation_id = data.get("equipment_incarnation_id")
+        if incarnation_present and incarnation_id is not None:
+            if not isinstance(incarnation_id, str):
+                raise ModelSerializationError(
+                    "Persisted equipment_incarnation_id must be a canonical UUID string or null."
+                )
+            try:
+                canonical_incarnation_id = str(UUID(incarnation_id))
+            except (ValueError, AttributeError) as exc:
+                raise ModelSerializationError(
+                    "Persisted equipment_incarnation_id must be a canonical UUID string."
+                ) from exc
+            if incarnation_id != canonical_incarnation_id:
+                raise ModelSerializationError(
+                    "Persisted equipment_incarnation_id must use canonical lowercase UUID form."
+                )
         return cls(
             type=model_type,
             id=str(data["id"]),
             state=dict(data.get("state") or {}),
             terminals=tuple(TerminalDTO.from_dict(item) for item in data.get("terminals", ())),
             transformer_configuration_schema=configuration_schema,
+            equipment_incarnation_id=incarnation_id,
         )
 
 
@@ -184,7 +205,7 @@ def model_to_dto(model: Any) -> ModelDTO:
             continue
         # Network membership tokens are runtime-only identity guards. They
         # must never become persisted engineering state.
-        if name == "_gridforge_network_token":
+        if name in {"_gridforge_network_token", "_equipment_incarnation_id"}:
             continue
         # RelayInput/MeasurementChannel binding is a protection runtime concern.
         # The project-scoped protection configuration persists channel IDs; the
@@ -210,6 +231,7 @@ def model_to_dto(model: Any) -> ModelDTO:
             if type(model).__name__ == "Transformer"
             else None
         ),
+        equipment_incarnation_id=model.equipment_incarnation_id,
     )
 
 

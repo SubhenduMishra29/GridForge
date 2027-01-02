@@ -38,6 +38,7 @@ class LineModelService(ModelServiceSupport):
         conductor_system: BranchConductorSystem | None = None,
         name: str | None = None,
         rate_mva: float | None = None,
+        equipment_incarnation_id: str | None | object = ...,
         transaction: Transaction,
     ) -> ApplicationResult[Line]:
         self._require_transaction(transaction)
@@ -56,7 +57,7 @@ class LineModelService(ModelServiceSupport):
             )
         self._ensure_not_exists("line", line_id, "Line")
         line = Line(
-            id=line_id,
+            id=line_id, equipment_incarnation_id=equipment_incarnation_id,
             endpoint_from=endpoint_from,
             endpoint_to=endpoint_to,
             resistance_ohm=resistance_ohm,

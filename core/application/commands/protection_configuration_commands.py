@@ -31,6 +31,10 @@ DELETE_DIFFERENTIAL_SCHEME = "protection.delete_differential_scheme"
 CREATE_PROTECTION_ZONE = "protection.create_zone"
 UPDATE_PROTECTION_ZONE = "protection.update_zone"
 DELETE_PROTECTION_ZONE = "protection.delete_zone"
+RECORD_TRANSFORMER_87T_ASSOCIATIONS = "protection.record_transformer_87t_associations"
+INVALIDATE_TRANSFORMER_87T_ASSOCIATIONS = "protection.invalidate_transformer_87t_associations"
+APPROVE_TRANSFORMER_87T_COMMISSIONING = "protection.approve_transformer_87t_commissioning"
+REVOKE_TRANSFORMER_87T_COMMISSIONING = "protection.revoke_transformer_87t_commissioning"
 
 
 def _command(command_type: str, payload: dict[str, Any], *, command_id: UUID | None = None,
@@ -294,4 +298,6 @@ __all__ = [
     "CreateProtectionConfigurationCommand", "UpdateProtectionConfigurationCommand",
     "DeleteProtectionConfigurationCommand", "BindProtectionMeasurementCommand", "UnbindProtectionMeasurementCommand",
     "SetSynchronismCheckConfigurationCommand",
+    "RECORD_TRANSFORMER_87T_ASSOCIATIONS", "INVALIDATE_TRANSFORMER_87T_ASSOCIATIONS",
+    "APPROVE_TRANSFORMER_87T_COMMISSIONING", "REVOKE_TRANSFORMER_87T_COMMISSIONING",
 ]

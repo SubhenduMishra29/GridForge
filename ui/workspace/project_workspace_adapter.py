@@ -344,6 +344,11 @@ class ProjectWorkspaceApplicationAdapter:
             collection.active_document_id,
         )
 
+    def _observe_project_binding_generations(self) -> None:
+        """Seed SLDService from every registered document before activating one."""
+        documents = tuple(self._lifecycle.documents.documents())
+        self._application.sld_service.observe_document_collection(documents)
+
     def _ensure_restored_sld_views(self, documents: tuple[Document, ...]) -> None:
         """Ensure every restored SLD document has its canonical logical SLD view."""
         for document in documents:
@@ -427,6 +432,7 @@ class ProjectWorkspaceApplicationAdapter:
                     self._ensure_restored_sld_views(ordered)
                     self._lifecycle.documents.activate(presentation.document_id)
 
+                self._observe_project_binding_generations()
                 active_document = self._lifecycle.documents.active_document
                 if active_document is None:
                     raise RuntimeError("Restored active document is not registered.")
@@ -600,6 +606,58 @@ class ProjectWorkspaceApplicationAdapter:
                         f"{type(recovery_error).__name__}: {recovery_error}"
                     )
 
+    def activate_document_for_project(
+        self,
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> ProjectWorkspaceState:
+        """Activate an exact SLD identity only within its captured project generation."""
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("document_id must be a non-empty string.")
+
+        lifecycle = self._application.project_lifecycle
+        context = lifecycle.context
+        workspace_project = self._lifecycle.project
+        if (
+            lifecycle.state != "ACTIVE"
+            or context is None
+            or context.project_id != project_id
+            or lifecycle.activation_generation != activation_generation
+            or workspace_project is None
+            or workspace_project.project_id != project_id
+        ):
+            raise RuntimeError("Document activation rejected because the project identity or generation is stale.")
+
+        document = self._lifecycle.documents.require(document_id.strip())
+        if (
+            not isinstance(document, SLDDocument)
+            or document.document_type != SLDDocument.DOCUMENT_TYPE
+            or document.project_id != project_id
+        ):
+            raise ValueError("The requested identity is not an SLD document belonging to the active project.")
+
+        # Resolve once more at the transition boundary; project replacement
+        # cannot redirect a stale Library selection into a newly active project.
+        context = lifecycle.context
+        if (
+            lifecycle.state != "ACTIVE"
+            or context is None
+            or context.project_id != project_id
+            or lifecycle.activation_generation != activation_generation
+            or self._lifecycle.project is not workspace_project
+        ):
+            raise RuntimeError("Document activation became stale before the workspace transition.")
+        return self.activate_document(document_id.strip())
+
     def activate_document(
         self,
         document_id: str,
@@ -621,6 +679,7 @@ class ProjectWorkspaceApplicationAdapter:
             if _run_transition_guard and self._document_transition_guard is not None:
                 self._document_transition_guard()
             self._lifecycle.activate_document_id(document_id)
+            self._observe_project_binding_generations()
             self._application.activate_presentation(document)
             if self._presentation_activation_bridge is not None:
                 self._presentation_activation_bridge(document)
@@ -665,6 +724,10 @@ class ProjectWorkspaceApplicationAdapter:
             if self._document_transition_guard is not None:
                 self._document_transition_guard()
             self._lifecycle.replace_document(document)
+            # A background replacement may carry a later persisted binding
+            # generation; observe the complete collection even when it does
+            # not become Application.presentation.
+            self._observe_project_binding_generations()
             # Replacing a background document updates the collection only.
             # Application.presentation and the presentation bridge belong to
             # the currently active document and must not be redirected.

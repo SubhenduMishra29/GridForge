@@ -30,11 +30,11 @@ class MotorModelService(ModelServiceSupport):
     def network(self) -> Network:
         return self._network
 
-    def create_motor(self, *, motor_id: str, endpoint: Bus | Terminal | None = None, rated_mva: float = 1.0, rated_kv: float = 1.0, power_factor: float = 0.9, p: float = 0.0, q: float = 0.0, efficiency: float = 1.0, slip: float = 0.0, starting_current_pu: float = 0.0, running: bool = False, in_service: bool = True, name: str = "", transaction: Transaction) -> ApplicationResult[Motor]:
+    def create_motor(self, *, motor_id: str, endpoint: Bus | Terminal | None = None, rated_mva: float = 1.0, rated_kv: float = 1.0, power_factor: float = 0.9, p: float = 0.0, q: float = 0.0, efficiency: float = 1.0, slip: float = 0.0, starting_current_pu: float = 0.0, running: bool = False, in_service: bool = True, name: str = "", equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Motor]:
         self._require_transaction(transaction); self._require_id(motor_id, "motor_id")
         if endpoint is not None: self._validate_endpoint(endpoint, "endpoint")
         self._ensure_not_exists("motor", motor_id, "Motor")
-        motor = Motor(id=motor_id, endpoint=endpoint, rated_mva=rated_mva, rated_kv=rated_kv, power_factor=power_factor, p=p, q=q, efficiency=efficiency, slip=slip, starting_current_pu=starting_current_pu, running=running, in_service=in_service, name=name)
+        motor = Motor(id=motor_id, equipment_incarnation_id=equipment_incarnation_id, endpoint=endpoint, rated_mva=rated_mva, rated_kv=rated_kv, power_factor=power_factor, p=p, q=q, efficiency=efficiency, slip=slip, starting_current_pu=starting_current_pu, running=running, in_service=in_service, name=name)
         self._network.add_motor(motor); transaction.record_undo(lambda motor=motor: self._network.remove_motor(motor)); return self._success(motor, "motor", motor_id, f"Motor created: {motor_id}")
 
     def update_motor(self, *, motor_id: str, rated_mva: float | None = None, rated_kv: float | None = None, power_factor: float | None = None, p: float | None = None, q: float | None = None, efficiency: float | None = None, slip: float | None = None, starting_current_pu: float | None = None, running: bool | None = None, in_service: bool | None = None, name: str | None = None, transaction: Transaction) -> ApplicationResult[Motor]:

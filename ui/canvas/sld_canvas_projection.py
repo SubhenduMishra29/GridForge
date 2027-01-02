@@ -14,12 +14,18 @@ SLD document or the Core network.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from time import perf_counter
 from math import isfinite
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
-from core.application.read_models import ElementReadModel, StudyResultReadModel
+from core.application.read_models import (
+    ElementReadModel,
+    MeasurementChannelConfigurationReadModel,
+    MeasurementChannelReadModel,
+    StudyResultReadModel,
+)
 
 from ui.equipment.symbol.symbol_base import SymbolBase
 from ui.sld.sld_model import SLDAnnotationBlock, SLDConnection, SLDModel, SLDNode, SLDEndpoint, SLDRoute, SLDPresentationLayer
@@ -39,6 +45,16 @@ def _freeze_projection_value(value: Any) -> Any:
         return frozenset(_freeze_projection_value(item) for item in value)
     return value
 
+def format_engineering_display_value(value: Any) -> str:
+    """Format a source value for SLD display without unit conversion or rounding."""
+    if isinstance(value, bool): return str(value)
+    if isinstance(value, int): return f"{value:,}"
+    if isinstance(value, float):
+        if not isfinite(value): return str(value)
+        try: return format(Decimal(str(value)), ",f")
+        except InvalidOperation: return str(value)
+    if isinstance(value, Decimal): return format(value, ",f") if value.is_finite() else str(value)
+    return str(value)
 
 @dataclass(frozen=True, slots=True)
 class SLDCanvasNode:
@@ -130,10 +146,21 @@ class SLDCanvasProjection:
     def __init__(
         self,
         read_model_provider: Callable[[str], ElementReadModel | None] | None = None,
+        *,
+        measurement_configuration_provider: Callable[[], tuple[MeasurementChannelConfigurationReadModel, ...]] | None = None,
+        measurement_read_model_provider: Callable[[str], MeasurementChannelReadModel | None] | None = None,
     ) -> None:
         if read_model_provider is not None and not callable(read_model_provider):
             raise TypeError("read_model_provider must be callable or None.")
+        if measurement_configuration_provider is not None and not callable(measurement_configuration_provider):
+            raise TypeError("measurement_configuration_provider must be callable or None.")
+        if measurement_read_model_provider is not None and not callable(measurement_read_model_provider):
+            raise TypeError("measurement_read_model_provider must be callable or None.")
+        if (measurement_configuration_provider is None) != (measurement_read_model_provider is None):
+            raise ValueError("Measurement configuration and live read-model providers must be supplied together.")
         self._read_model_provider = read_model_provider
+        self._measurement_configuration_provider = measurement_configuration_provider
+        self._measurement_read_model_provider = measurement_read_model_provider
         self._study_result: StudyResultReadModel | None = None
         self._last_project_metrics: dict[str, object] = {}
 
@@ -283,6 +310,8 @@ class SLDCanvasProjection:
         nodes_by_id = {node.node_id: node for node in nodes}
         annotations = tuple(self._project_annotation(block, nodes_by_id, self._require_layer(layer_by_id, block.layer_id)) for block in annotation_blocks)
         annotations += self._project_study_result_annotations(nodes, self._study_result)
+        annotations += self._project_live_measurement_annotations(nodes)
+        annotations += self._project_nameplate_annotations(nodes)
         if instrumentation_wiring is not None:
             occupied_annotation_ids = {item.block_id for item in annotations}
             terminal_annotations = []
@@ -408,11 +437,11 @@ class SLDCanvasProjection:
                     )
                     value = None if parameter is None else parameter.value
                     if parameter is not None and parameter.unit and value is not None:
-                        value = f"{value} {parameter.unit}"
+                        value = f"{format_engineering_display_value(value)} {parameter.unit.strip()}"
                 else:
                     continue
                 if value is not None:
-                    lines.append(f"{label}: {value}")
+                    lines.append(f"{label}: {format_engineering_display_value(value)}")
         return SLDCanvasAnnotation(
             block_id=block.block_id,
             node_id=block.node_id,
@@ -445,30 +474,22 @@ class SLDCanvasProjection:
         nodes: tuple[SLDCanvasNode, ...],
         result: StudyResultReadModel | None,
     ) -> tuple[SLDCanvasAnnotation, ...]:
-        """Overlay current successful power-flow voltages without changing the SLD document."""
+        """Overlay current successful power-flow results without changing the SLD document."""
         if (
             result is None
             or result.status != "completed"
             or not result.current
+            or result.evidence_eligible is not True
             or result.study_type != "power_flow"
         ):
             return ()
-
         value = result.value
         numerical_result = getattr(value, "numerical_result", value)
         if not bool(getattr(numerical_result, "success", False)):
             return ()
-
         engineering_buses = tuple(getattr(value, "buses", ()))
         if engineering_buses:
-            result_rows = tuple(
-                (
-                    getattr(bus, "bus_id", None),
-                    getattr(bus, "voltage_pu", None),
-                    getattr(bus, "angle_deg", None),
-                )
-                for bus in engineering_buses
-            )
+            result_rows = tuple((getattr(bus, "bus_id", None), getattr(bus, "voltage_pu", None), getattr(bus, "angle_deg", None)) for bus in engineering_buses)
         else:
             bus_ids = tuple(getattr(numerical_result, "bus_ids", ()))
             magnitudes = tuple(getattr(numerical_result, "voltage_magnitudes", ()))
@@ -476,36 +497,313 @@ class SLDCanvasProjection:
             if not bus_ids or len(bus_ids) != len(magnitudes) or len(bus_ids) != len(angles):
                 return ()
             result_rows = tuple(zip(bus_ids, magnitudes, angles))
-
         nodes_by_bus_id = {
-            node.equipment_id: node
-            for node in nodes
-            if node.equipment_id
-            and node.read_model is not None
-            and str(node.read_model.element_type).strip().lower() == "bus"
+            node.equipment_id: node for node in nodes
+            if node.equipment_id and node.read_model is not None and str(node.read_model.element_type).strip().lower() == "bus"
         }
         overlays: list[SLDCanvasAnnotation] = []
         for bus_id, magnitude, angle in result_rows:
             if bus_id is None or magnitude is None or angle is None:
                 continue
             try:
-                magnitude_value = float(magnitude)
-                angle_value = float(angle)
+                magnitude_value, angle_value = float(magnitude), float(angle)
             except (TypeError, ValueError):
+                continue
+            if not (isfinite(magnitude_value) and isfinite(angle_value)):
                 continue
             node = nodes_by_bus_id.get(str(bus_id))
             if node is None:
                 continue
+            engineering_bus = next((bus for bus in engineering_buses if str(getattr(bus, "bus_id", "")) == str(bus_id)), None)
+            voltage_kv = getattr(engineering_bus, "voltage_kv", None)
+            voltage_line = (
+                f"Voltage: {float(voltage_kv):.3f} kV / {magnitude_value:.5f} pu"
+                if isinstance(voltage_kv, (int, float)) and not isinstance(voltage_kv, bool) and isfinite(float(voltage_kv))
+                else f"Voltage: {magnitude_value:.5f} pu"
+            )
+            overlays.append(SLDCanvasAnnotation(
+                block_id=f"__study_result__:{result.study_id}:{node.node_id}",
+                node_id=node.node_id, x=node.x + 70.0, y=node.y + 20.0,
+                text=f"Study {voltage_line}\nAngle: {angle_value:.3f} deg",
+                visible=True, layer_id="default", layer_visible=True, layer_opacity=1.0,
+                layer_order=0, layer_locked=False, priority=15,
+            ))
+        nodes_by_equipment_id = {node.equipment_id: node for node in nodes if node.equipment_id and node.read_model is not None}
+        def append_equipment_flow(
+            equipment_id: object, *, from_bus_id: object, to_bus_id: object,
+            p_from_mw: object, q_from_mvar: object, current_from_ka: object,
+            p_to_mw: object, q_to_mvar: object, current_to_ka: object,
+            rating_mva: object, loading_percent: object, kind: str,
+        ) -> None:
+            if equipment_id is None:
+                return
+            node = nodes_by_equipment_id.get(str(equipment_id))
+            if node is None:
+                return
+            values: list[str] = []
+            for label, raw, unit in (
+                ("P from", p_from_mw, "MW"),
+                ("Q from", q_from_mvar, "Mvar"),
+                ("I from", current_from_ka, "kA"),
+                ("P to", p_to_mw, "MW"),
+                ("Q to", q_to_mvar, "Mvar"),
+                ("I to", current_to_ka, "kA"),
+            ):
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                    continue
+                numeric = float(raw)
+                if isfinite(numeric):
+                    values.append(f"{label}: {numeric:.3f} {unit}")
+            if isinstance(rating_mva, (int, float)) and not isinstance(rating_mva, bool) and isfinite(float(rating_mva)) and float(rating_mva) > 0.0:
+                values.append(f"Rating: {float(rating_mva):.3f} MVA")
+            if isinstance(loading_percent, (int, float)) and not isinstance(loading_percent, bool) and isfinite(float(loading_percent)):
+                values.append(f"Loading: {float(loading_percent):.1f}%")
+            if not values:
+                return
+            from_label = str(from_bus_id).strip() if from_bus_id is not None else ""
+            to_label = str(to_bus_id).strip() if to_bus_id is not None else ""
+            terminal_context = f"{from_label} → {to_label}" if from_label and to_label else "from/to terminals"
+            overlays.append(SLDCanvasAnnotation(
+                block_id=f"__study_result__:{result.study_id}:{kind}:{node.node_id}",
+                node_id=node.node_id, x=node.x + 70.0, y=node.y + 20.0,
+                text=f"Study {terminal_context}  " + "  ".join(values), visible=True,
+                layer_id="default", layer_visible=True, layer_opacity=1.0,
+                layer_order=0, layer_locked=False, priority=15,
+            ))
+        for branch in tuple(getattr(value, "branches", ())):
+            if bool(getattr(branch, "in_service", False)):
+                append_equipment_flow(
+                    getattr(branch, "branch_id", None),
+                    from_bus_id=getattr(branch, "from_bus_id", None),
+                    to_bus_id=getattr(branch, "to_bus_id", None),
+                    p_from_mw=getattr(branch, "p_from_mw", None),
+                    q_from_mvar=getattr(branch, "q_from_mvar", None),
+                    current_from_ka=getattr(branch, "current_from_ka", None),
+                    p_to_mw=getattr(branch, "p_to_mw", None),
+                    q_to_mvar=getattr(branch, "q_to_mvar", None),
+                    current_to_ka=getattr(branch, "current_to_ka", None),
+                    rating_mva=getattr(branch, "rating_mva", None),
+                    loading_percent=getattr(branch, "loading_percent", None), kind="branch",
+                )
+        for transformer in tuple(getattr(value, "transformers", ())):
+            if bool(getattr(transformer, "in_service", False)):
+                append_equipment_flow(
+                    getattr(transformer, "transformer_id", None),
+                    from_bus_id=getattr(transformer, "from_bus_id", None),
+                    to_bus_id=getattr(transformer, "to_bus_id", None),
+                    p_from_mw=getattr(transformer, "p_from_mw", None),
+                    q_from_mvar=getattr(transformer, "q_from_mvar", None),
+                    current_from_ka=getattr(transformer, "current_from_ka", None),
+                    p_to_mw=getattr(transformer, "p_to_mw", None),
+                    q_to_mvar=getattr(transformer, "q_to_mvar", None),
+                    current_to_ka=getattr(transformer, "current_to_ka", None),
+                    rating_mva=getattr(transformer, "rating_mva", None),
+                    loading_percent=getattr(transformer, "loading_percent", None), kind="transformer",
+                )
+        return tuple(overlays)
+
+    def _project_live_measurement_annotations(
+        self,
+        nodes: tuple[SLDCanvasNode, ...],
+    ) -> tuple[SLDCanvasAnnotation, ...]:
+        """Project only qualified, current live samples with explicit endpoint mapping."""
+        if self._measurement_configuration_provider is None or self._measurement_read_model_provider is None:
+            return ()
+        try:
+            configurations = tuple(self._measurement_configuration_provider())
+        except Exception:
+            return ()
+        nodes_by_equipment_id = {
+            str(node.equipment_id): node
+            for node in nodes
+            if node.equipment_id is not None
+        }
+        overlays: list[SLDCanvasAnnotation] = []
+        signal_labels = {
+            "FREQUENCY": "Frequency",
+            "VOLTAGE": "Voltage",
+            "CURRENT": "Current",
+            "POWER": "Power",
+            "PHASE_ANGLE": "Phase angle",
+        }
+        for configuration in configurations:
+            if not isinstance(configuration, MeasurementChannelConfigurationReadModel):
+                continue
+            reference = configuration.source_terminal_reference
+            if not isinstance(reference, Mapping):
+                continue
+            endpoint = reference.get("endpoint", reference)
+            if not isinstance(endpoint, Mapping):
+                continue
+            equipment_id = endpoint.get("object_id")
+            if not isinstance(equipment_id, str) or not equipment_id:
+                continue
+            node = nodes_by_equipment_id.get(equipment_id)
+            if node is None:
+                continue
+            try:
+                sample = self._measurement_read_model_provider(configuration.channel_id)
+            except Exception:
+                continue
+            if not isinstance(sample, MeasurementChannelReadModel) or sample.channel_id != configuration.channel_id:
+                continue
+            if (
+                configuration.source_equipment_type is not None
+                and sample.source_equipment_type is not None
+                and configuration.source_equipment_type.strip().casefold() != sample.source_equipment_type.strip().casefold()
+            ):
+                continue
+            if (
+                configuration.timestamp_domain is not None
+                and sample.timestamp_domain is not None
+                and configuration.timestamp_domain != sample.timestamp_domain
+            ):
+                continue
+            if (
+                configuration.producer_id is not None
+                and sample.producer_id is not None
+                and configuration.producer_id != sample.producer_id
+            ):
+                continue
+            if (
+                not sample.available
+                or sample.validity.strip().upper() != "VALID"
+                or sample.quality.strip().upper() != "GOOD"
+                or sample.commissioning_status not in {"QUALIFIED", "NOT_REQUIRED"}
+            ):
+                continue
+            if isinstance(sample.value, bool) or not isinstance(sample.value, (int, float)):
+                continue
+            numeric = float(sample.value)
+            if not isfinite(numeric):
+                continue
+            label = signal_labels.get(str(configuration.signal_type).strip().upper())
+            unit = str(sample.unit).strip() or str(configuration.unit).strip()
+            if label is None or not unit:
+                continue
+            phase = str(sample.phase).strip().upper()
+            phase_text = "" if phase in {"", "NONE", "THREE_PHASE"} else f" {phase}"
+            producer = f" · {sample.producer_id}" if sample.producer_id else ""
+            sequence = f" · seq {sample.sample_sequence}" if sample.sample_sequence is not None else ""
             overlays.append(
                 SLDCanvasAnnotation(
-                    block_id=f"__study_result__:{result.study_id}:{node.node_id}",
+                    block_id=f"__live_measurement__:{sample.channel_id}:{node.node_id}",
                     node_id=node.node_id,
                     x=node.x + 70.0,
-                    y=node.y + 20.0,
-                    text=f"Study V: {magnitude_value:.5f} pu\nAngle: {angle_value:.3f} deg",
+                    y=node.y + 42.0 + (len(overlays) % 3) * 16.0,
+                    text=f"Live {label}{phase_text}: {format_engineering_display_value(sample.value)} {unit} [{sample.channel_id}{producer}{sequence}]",
                     visible=True,
-                    layer_id="default", layer_visible=True, layer_opacity=1.0, layer_order=0, layer_locked=False,
-                    priority=15,
+                    layer_id=node.layer_id,
+                    layer_visible=node.layer_visible,
+                    layer_opacity=node.layer_opacity,
+                    layer_order=node.layer_order,
+                    layer_locked=node.layer_locked,
+                    priority=18,
+                )
+            )
+        return tuple(overlays)
+
+    @staticmethod
+    def _project_nameplate_annotations(
+        nodes: tuple[SLDCanvasNode, ...],
+    ) -> tuple[SLDCanvasAnnotation, ...]:
+        """Project explicit type-specific equipment ratings, never study/live values."""
+        profiles = {
+            "BUS": (("nominal_voltage_kv", "Nominal voltage", "kV"),),
+            "LINE": (("rate_mva", "Rated capacity", "MVA"),),
+            "CABLE": (
+                ("rated_voltage_kv", "Rated voltage", "kV"),
+                ("rated_current_a", "Rated current", "A"),
+                ("thermal_limit_mva", "Thermal limit", "MVA"),
+            ),
+            "TRANSFORMER": (("rate_mva", "Rated power", "MVA"),),
+            "SWITCH": (
+                ("rated_voltage_kv", "Rated voltage", "kV"),
+                ("rated_current_a", "Rated current", "A"),
+            ),
+            "BREAKER": (("interrupting_ka", "Interrupting rating", "kA"),),
+            "DISCONNECTOR": (("rated_current_a", "Rated current", "A"),),
+            "FUSE": (
+                ("rated_voltage_v", "Rated voltage", "V"),
+                ("rated_current_a", "Rated current", "A"),
+                ("interrupting_rating_ka", "Interrupting rating", "kA"),
+            ),
+            "SYNCHRONOUS_MACHINE": (
+                ("rated_power_mva", "Rated power", "MVA"),
+                ("rated_voltage_kv", "Rated voltage", "kV"),
+            ),
+            "MOTOR": (
+                ("rated_mva", "Rated power", "MVA"),
+                ("rated_kv", "Rated voltage", "kV"),
+            ),
+            "CT": (
+                ("primary_rated_current_a", "Primary rated current", "A"),
+                ("secondary_rated_current_a", "Secondary rated current", "A"),
+                ("burden_va", "Burden", "VA"),
+            ),
+            "PT": (
+                ("primary_voltage_kv", "Primary voltage", "kV"),
+                ("secondary_voltage_v", "Secondary voltage", "V"),
+                ("burden_va", "Burden", "VA"),
+            ),
+            "CVT": (
+                ("rated_primary_voltage_kv", "Primary rated voltage", "kV"),
+                ("rated_secondary_voltage_v", "Secondary rated voltage", "V"),
+                ("rated_burden_va", "Burden", "VA"),
+            ),
+            "GRID": (("nominal_voltage_kv", "Nominal voltage", "kV"),),
+            "SOLAR": (("p_max_mw", "Maximum active power", "MW"),),
+            "BATTERY": (
+                ("max_charge_mw", "Maximum charge power", "MW"),
+                ("max_discharge_mw", "Maximum discharge power", "MW"),
+                ("energy_capacity_mwh", "Energy capacity", "MWh"),
+            ),
+        }
+        overlays: list[SLDCanvasAnnotation] = []
+        for node in nodes:
+            read_model = node.read_model
+            if read_model is None:
+                continue
+            profile = profiles.get(str(read_model.element_type).strip().upper(), ())
+            fields: list[str] = []
+            for key, label, unit in profile:
+                raw = read_model.attributes.get(key)
+                if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                    continue
+                numeric = float(raw)
+                if isfinite(numeric) and numeric > 0.0:
+                    fields.append(f"{label}: {format_engineering_display_value(raw)} {unit}")
+            present_profile_fields = {key for key, _, _ in profile if key in read_model.attributes}
+            for parameter in read_model.engineering_parameters:
+                parameter_id = str(parameter.parameter_id).strip()
+                semantic_id = parameter_id.casefold()
+                if parameter.derived or not parameter.unit:
+                    continue
+                if not any(token in semantic_id for token in ("rated", "rating", "nameplate", "interrupting", "burden", "accuracy")):
+                    continue
+                if isinstance(parameter.value, bool) or not isinstance(parameter.value, (int, float)):
+                    continue
+                numeric = float(parameter.value)
+                if not isfinite(numeric) or numeric <= 0.0 or parameter_id in present_profile_fields:
+                    continue
+                label = parameter_id.replace("_", " ").replace("-", " ").title()
+                fields.append(f"{label}: {format_engineering_display_value(parameter.value)} {parameter.unit.strip()}")
+            if not fields:
+                continue
+            overlays.append(
+                SLDCanvasAnnotation(
+                    block_id=f"__nameplate__:{read_model.object_id}:{node.node_id}",
+                    node_id=node.node_id,
+                    x=node.x + 70.0,
+                    y=node.y + 64.0,
+                    text="Nameplate " + "  ".join(fields),
+                    visible=True,
+                    layer_id=node.layer_id,
+                    layer_visible=node.layer_visible,
+                    layer_opacity=node.layer_opacity,
+                    layer_order=node.layer_order,
+                    layer_locked=node.layer_locked,
+                    priority=20,
                 )
             )
         return tuple(overlays)

@@ -297,3 +297,473 @@ Added an assertion that each injected partial SLD creation failure restores the 
 - Asserts transaction rollback failure is surfaced, CommandManager becomes DEGRADED, Application reports read-only and recovery-required, no history entry is created, and later commands are blocked before mutation.
 - Recovery limitation is explicit: no unsaved recovery-artifact writer is configured on this composition. The in-memory failure record is diagnostic only; recovery must use the last canonical saved project package through the existing replacement-Application recovery flow. Unsaved edits are not replayed.
 - Source-only; tests and recovery UI workflow have not been executed/accepted.
+
+
+### SLD-14/15 — 2026-12-27 source contract boundary reconciliation
+- **SLD-14 source contract present:** the phase-domain graph materializes each CT's P1/P2 terminal nodes, a deterministic intermediate series-conductor node/conductor identity, and two stable terminal-specific CONTINUITY incidences. Graph validation enforces exactly two active incidences with consistent conductor roles. Three-CT ordered-incidence source coverage exists.
+- **SLD-14 acceptance deferred:** graph identity stability across topology rebuild and persisted project lifecycle has not been executed/accepted. `InstrumentPrimaryPath` remains an unordered attachment-component summary by design; it must not be mistaken for an ordered conductor path.
+- **SLD-15 source contract partial:** SLD presentation lineage validates root, unique ordered connection ancestry, depth and immediate parent, and propagates those properties to inserted nodes and replacement wires. Three-CT undo/redo and save/reopen source assertions exist.
+- **SLD-15 unresolved:** insertion ancestry is not the physical electrical order of CTs on a feeder. Opposite-side insertion, reversed endpoints and multi-branch topology require a directed Core/topology-derived feeder traversal with explicit CT terminal incidence and deterministic branch/cycle handling.
+- No source code duplicated or changed in this reconciliation. Tests were not executed.
+
+### SLD-15 — root-anchored physical CT feeder sequence (2026-12-27)
+- Added CTFeederStep and CTFeederSequence Core records and TopologySnapshot.resolve_ct_feeder_sequence(root_endpoint).
+- The resolver traverses exact canonical InstrumentPrimaryPath attachment components from an explicit topology endpoint anchor. Each ordered step retains the CT equipment ID, entry/exit P1/P2 roles, and both endpoint-component identities; the sequence retains project, activation-generation and topology-revision provenance.
+- Direction is never inferred from P1/P2 naming or chronological insertion ancestry. Missing or multiply matched root anchors, multi-CT branching at a shared component, and cycles/repeated CTs are rejected.
+- Exported the new records through the core.network package boundary. No alternate graph store or SLD graphics dependency was introduced.
+- Remaining: Application/SLD root-anchor authoring and use, persistence/reconciliation across insertions and history, regression source coverage and live engineer-journey acceptance.
+- Verification: exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks.
+- Added `Application.resolve_ct_feeder_sequence(root_endpoint)` as the SLD-facing read boundary. It checks active-project scope, topology freshness and snapshot provenance before delegating to Core; no UI graph traversal or inferred direction is introduced.
+
+### SLD-15 — explicit feeder-root authoring and persistence (2026-12-27)
+- Added `SetSLDCTFeederRootCommand` (`sld.set_ct_feeder_root`) with canonical topology-endpoint mapping validation and feeder-specific identity.
+- Added the SLDService transactional handler. It stores the authored root in `ct_feeder_roots` document metadata and registers an identity-checked inverse, so the change participates in Application history and rollback rather than mutating the document directly from UI code.
+- Exported the command and added `SLDController.set_ct_feeder_root`, `ct_feeder_root`, and `resolve_ct_feeder_sequence`. The controller persists/reads the explicit root and delegates electrical validation/order to Application/Core.
+- This metadata records an explicit engineer-selected root only; it does not become a second electrical graph or assert P1 is upstream. Core validates the anchor against the active topology when resolving the sequence.
+- Remaining: bind actual SLD terminal/Bus selection to the controller method, operator feedback, save/reopen and undo/redo regression coverage, stale-root handling and live CT engineer journeys.
+- Verification: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-15 — SelectTool feeder-root endpoint picking (2026-12-27)
+- Added a feeder-specific, one-click root-picking mode to the canonical SelectTool. The mode is scoped to the active SLD document and reserves the next click.
+- Reuses existing CanvasHitTarget and exact snap-system resolution for committed equipment terminals and Bus attachments. Converts the resulting canonical EndpointReference to TopologyEndpointReference; draft endpoints, ambiguous hits and presentation-only targets are rejected.
+- Successful selection calls SLDController.set_ct_feeder_root(), preserving Application command/history ownership. Added clear operation, Escape cancellation, document-change cancellation and status feedback.
+- Still open: Inspector/feeder-management entry point to choose the feeder and arm/clear this mode; ordered sequence presentation; test source and execution; undo/redo and save/reopen acceptance; complete CT insertion journeys.
+- Verification: exact source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-15 — Inspector feeder-root workflow and sequence review (2026-12-27)
+- The Properties Inspector now receives the already-composed Canvas ToolManager through CanvasComposition; it does not instantiate or own a second tool runtime.
+- Added editable feeder ID, explicit root display, Pick Root on SLD, Clear Root and Resolve CT Order controls. The order display is sourced from SLDController/Application/Core and shows CT IDs, entry/exit P1/P2 roles and topology revision.
+- SelectTool now routes persistence through UI Controller.get_sld_controller(), correcting the controller ownership boundary. Root picking accepts only exact committed equipment-terminal hits or committed Bus hits, resolved through exact snap methods; equipment bodies, drafts and presentation-only objects are rejected.
+- Still open: stale-root remediation after topology changes, regression source/execution, undo/redo and save/reopen acceptance, and CT first/middle/last insertion journey completion.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
+
+
+### SLD-13 — CT insertion journey coverage reconciliation (2026-12-27)
+- Existing source coverage includes a three-CT stacked insertion lifecycle: successive replacement-lead insertion, Core and SLD wire identity preservation, insertion ancestry, three-step undo/redo and project save/reopen.
+- Separate route-geometry source coverage parameterizes first/middle/last route segments and verifies unselected route prefix/suffix preservation.
+- These are complementary but not yet one integrated feeder journey. The three-CT lifecycle source does not assert root-anchored CTFeederSequence order after each insertion, and the route-geometry matrix does not exercise CT polarity/topology/undo/save together.
+- SLD-13 remains open until the combined root-assigned first/middle/last journey, endpoint-orientation/polarity matrix, route continuity and live rendered acceptance are covered. No tests edited or executed.
+
+
+### SLD — committed insertion topology revision integrity (2026-12-29)
+- SLD insertion reconciliation requires an explicit non-negative Core topology revision; absence is rejected rather than silently represented as revision zero.
+- Application supplies the post-mutation Core Network topology revision through a fail-closed accessor for both replacement connection bindings.
+- Remaining: define equipment binding-generation/incarnation semantics; verify each connection binding against live Core identity/endpoints/revision; complete pair-removal and branch-replacement compensation; audit all mutation, snapshot, undo and redo paths.
+- Verification: source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### SLD — equipment identity lifecycle contract (2026-12-29)
+
+- Verified `ElectricalObject` logical identity is type + visible ID; `NetworkRegistry` enforces a single live registration and exact-object removal; runtime network membership token is not durable.
+- Command undo executes captured inverse operations; redo re-executes the immutable command. Core persistence DTO currently carries type, visible ID, state and terminal references, but no durable equipment-incarnation token. SLD v5 `SLDCoreEquipmentBinding` carries `equipment_id` and `binding_revision` only.
+- Freeze separate identities: logical equipment ID; immutable equipment-incarnation identity retained by the creation command across undo/redo and persisted/restored by Core DTOs; SLD binding generation owned by the SLD binding lifecycle and independent of project model revision.
+- Deletion invalidates active binding; undo restores original object/incarnation and binding snapshot; redo replays same creation identity. Legacy records without incarnation evidence remain legacy-unqualified until controlled recommission/rebind. Never infer incarnation from visible ID or runtime network token.
+- Design-only closeout: no source/schema change. Next: inventory all equipment creation command/service paths and SLD v5 persistence/migration before implementation. Source-only verification; engineering acceptance pending.
+
+### SLD — A3.12 creation and persistence migration inventory (2026-12-29)
+
+- Creation routes are distributed across the central model command handler and multiple command/service families: network, generation/load, rotating/renewable, switching, measurement and battery/capacitor equipment. The immutable original Command is re-executed on redo, enabling a stable command-carried incarnation token, subject to complete propagation through all creation routes.
+- Core `ModelDTO` has no incarnation field; Core serialization schema is 1. Runtime `_gridforge_network_token` is deliberately excluded from persisted state and cannot serve as the durable identity.
+- Internal typed SLDNode v5 representation carries `core_binding`; canonical persisted SLD schema remains 4, whose validator requires `equipment_id` and does not allow `core_binding`. This mismatch blocks safe implementation of persisted incarnation binding until the SLD persistence schema/migration path is coordinated with Core DTO migration.
+- Project schema migrations and SLD schema migrations are independent versioned pipelines. Keep their version ownership separate.
+- No implementation changes. Next: complete direct Core construction and service-constructor inventory; trace SLDDocument serializer/deserializer and binding reconciliation. Source-only audit; engineering acceptance pending.
+
+### SLD — A3.13 direct construction and persistence route audit (2026-12-29)
+
+- Active `.gridforge` SLD persistence uses `ProjectWorkspaceAdapter` collection serializer/deserializer calling `SLDDocument.to_dict()` and `SLDDocument.from_dict()`. These use SLD v4; typed v5 methods are not wired into this route.
+- v4 `SLDNode.to_dict()` persists legacy `equipment_id` and omits `authoring`/`core_binding`; `from_dict()` restores only v4 fields after canonical schema-4 validation. Typed v5 bindings therefore do not round-trip through active project persistence.
+- Core `deserialize_network()` is a separate reconstruction path using `object.__new__`, DTO state/terminal restoration and Network registration. Core DTO persists no incarnation token and excludes runtime `_gridforge_network_token`.
+- Application equipment creation passes from command handlers through ModelService/domain services that instantiate and register concrete Core objects. Lower-level direct construction/network registration also exists for engineering/bootstrap contexts and requires classification.
+- Important correction: original immutable command replay is supported, but existing create-command payloads do not currently contain an equipment incarnation token. `command_id` is not equipment identity.
+- Coordinated Core + SLD schema/persistence + command/service + reconciliation changes are required. No source changes. Next: enumerate all direct construction/import/bootstrap and typed binding creation/reconciliation paths. Source-only audit; engineering acceptance pending.
+
+### SLD — A3.14 final ownership and reconciliation audit (2026-12-29)
+
+- Normal Core equipment creation converges on Application command handlers and domain services, which construct and register Core equipment. Current create commands carry command identity but no durable equipment-incarnation token. deserialize_network() is the separate Core restoration/import path; it reconstructs objects from DTOs and registers them.
+- Active SLD persistence/restoration remains the ProjectWorkspaceAdapter v4 collection serializer/deserializer. Typed v5 SLD node bindings are not currently persisted through this active path.
+- SLDCoreEquipmentBinding is caller-supplied and validated against logical equipment ID; no authoritative incarnation check or SLD binding-generation allocator is established. Application _coordinate_pre_commit orchestrates transactional reconciliation; SLDService mutates the one canonical SLD model and records inverses. Current element update/delete lookup remains logical-ID based.
+- Freeze ownership: Core ElectricalObject owns immutable durable incarnation identity; immutable create command carries one stable token across redo; Core DTO/network serialization persists/restores it; NetworkRegistry owns membership only; SLDService owns binding lifecycle generation; Application pre-commit owns cross-layer transaction orchestration; SLDModel/SLDConnection remain the only node/connection/route owners.
+- Required lifecycle: create binds logical ID + incarnation; update requires same incarnation; delete invalidates; undo restores original object/incarnation and SLD snapshot; redo reuses original creation token; restore loads Core before SLD and then reconciles bindings. Legacy records lacking incarnation proof remain unqualified pending explicit recommission/rebind.
+- Implementation must be coordinated across all create-command families, handlers/services, Core model/DTO/network schema, canonical SLD schema validator/migrations, active workspace persistence adapter, and all SLD mutation/insertion/deletion/branch/undo/redo paths. No source/schema implementation in this audit. Source-only; engineering acceptance pending.
+
+
+### SLD — A3.15.5 Core creation-family and direct-construction matrix (2026-12-29)
+
+- Complete Core model inventory identifies ElectricalObject equipment families: Bus, Grid, Generator, SynchronousMachine, Load, Motor, Shunt, Capacitor, Reactor, Solar, Battery, Branch/Line, Cable, Transformer, Switch, Breaker, Disconnector, Fuse, CT, CVT, PT, RTD and Thermocouple. Terminal and engineering value objects are not equipment incarnation owners. Relay and TemperatureInstrument are separate domain models and need separate identity treatment.
+- Creation commands and service implementations are distributed across model, battery, breaker, capacitor, motor, measurement, PT, reactor, solar and synchronous-machine families. ModelService is only a facade. Token propagation must cover each create command → handler → owning domain service → concrete constructor.
+- BranchModelService replacement construction, Core DTO restoration, bootstrap/import, and direct lower-level construction require explicit route classification. Restoration preserves persisted incarnation; replacement must declare whether it preserves or creates an incarnation; trusted independent creation receives a new token.
+- No source/schema implementation in this audit. Engineering acceptance pending; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks run.
+
+### SLD — A3.16 implementation readiness and change-batch definition (2026-12-29)
+
+- Current source confirms the identity/persistence gap remains: Core logical ID has no incarnation; Core DTO schema v1 has no incarnation; SLD binding has equipment_id + binding_revision only; active SLD v4 persistence omits typed binding; workspace adapter is not wired to v5.
+- Seven batches frozen for planning: Core identity; create-command/factory/handler/service propagation; direct construction and replacement classification; Core DTO/network migration; SLD binding/reconciliation; canonical SLD schema and active adapter migration; lifecycle/rollback/undo-redo integration.
+- Implementation remains blocked on exact legacy-unqualified v5 node representation, binding_revision field naming/semantics, exhaustive indirect creation factory propagation, and preserve/new/restore/legacy classification of direct constructors and replacements.
+- No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.17 identity compatibility blockers resolved (2026-12-29)
+
+- v5 legacy representation: v4 node equipment_id becomes a typed core_binding reference marked qualification="legacy_unqualified" with preserved logical ID and null incarnation/generation. It is not an active binding and cannot authorize Core reconciliation. Authoring-only/no-Core-reference nodes retain core_binding=null.
+- Retain binding_revision name for compatibility; semantically it is SLD binding-lifecycle generation only. Qualified bindings require canonical incarnation UUID and non-negative generation; legacy-unqualified records have null generation.
+- Freeze create-command owners across model, battery, breaker, capacitor, motor, measurement, PT, reactor, solar and synchronous-machine modules. B2 must exhaustively search indirect factories/call sites. Command identity remains separate from equipment incarnation; redo reuses the original command token.
+- Direct construction defaults to trusted new incarnation; command path supplies command token; restore supplies persisted token; legacy import explicitly remains unqualified. Line/Cable conversion preserves incarnation because canonical branch ID and exact endpoint objects remain unchanged. Relay and TemperatureInstrument are separate identity decisions.
+- No source/schema changes. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.18 B1 Core equipment incarnation identity implemented (2026-12-29)
+
+- Added immutable Core equipment incarnation identity to ElectricalObject. Default construction generates a canonical UUID; explicit `None` is legacy-unqualified; Ellipsis preserves the omitted/default distinction through subclass constructors; malformed/non-canonical UUIDs fail closed.
+- Propagated the constructor argument through Bus, Grid, Generator, SynchronousMachine, Load, Motor, Shunt, Capacitor, Reactor, Solar, Battery, Branch/Cable/Transformer, Switch/Breaker/Disconnector/Fuse, CT/CVT/PT, RTD and Thermocouple. Logical ID equality/hash semantics are unchanged.
+- Fetchback confirmed all modified source files and the constructor forwarding markers, including both RTD and Thermocouple paths. B2 command token ownership/propagation and B3–B7 remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.19 B2 command-owned equipment incarnation propagation (2026-12-29)
+
+- Added automatic canonical UUID ownership to the immutable Command payload for all electrical equipment `model.create_*` commands except Relay, plus series-insertion and PT/CVT shunt-attachment commands. The token is separate from `command_id`, frozen with the command, and available through the command envelope. Replay of the same command retains its token.
+- Forwarded the token through domain create services and Core constructors for Bus, Grid, Generator, Load, Shunt, Capacitor, Line, Transformer, Cable, Switch, Breaker, Disconnector, Fuse, Battery, Motor, CT, CVT, PT, Reactor, Solar and SynchronousMachine. ModelService forwards the Breaker token explicitly and other create calls via kwargs.
+- ElectricalInsertionService now forwards the outer command token to nested create commands for series insertion and PT/CVT shunt attachment. PlaceBusCommand and CreationCommitIntent routes use the common command envelope. Compatibility re-export modules are not separate command owners. Relay and measurement-channel commands remain excluded.
+- Fetchback confirmed command token injection, service parameters/forwarding and nested insertion preservation. B3–B7 remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+### SLD — A3.20 B3 direct construction and branch replacement (2026-12-29)
+
+- BranchModelService Line↔Cable replacement now carries forward the original `equipment_incarnation_id`; canonical branch ID and endpoint object identity are retained. Undo restores the original object and redo replacement retains its incarnation.
+- Trusted direct new construction uses base default UUID generation. Command-driven creation supplies its immutable command token. Historical import/restore must explicitly remain legacy-unqualified (`None`); DTO deserialization is a separate `object.__new__` path and will be wired in B4. Application bootstrap composition inspection found no direct Core equipment constructor owner.
+- Branch replacement source fetched back and verified. B4 DTO/network restoration, B5 SLD binding, B6 active v5 adapter and B7 lifecycle/rollback remain. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance pending.
+
+
+### SLD — A3.21 B4 Core equipment-incarnation persistence (2026-12-29)
+- Implemented explicit Core DTO persistence for `equipment_incarnation_id`, including canonical UUID validation and explicit null handling.
+- Historical records without the field restore as legacy-unqualified. Restoration does not mint an identity and occurs before Network registration.
+- The backing identity is excluded from generic mutable state serialization. Core serialization schema remains v1 with additive DTO compatibility.
+- B5 SLD binding/reconciliation, B6 active SLD v5 persistence wiring, and B7 lifecycle/rollback remain open. Source-only fetchback; no runtime or test acceptance.
+
+
+### SLD — A3.22 B5 binding qualification and update reconciliation (2026-12-29)
+- Added explicit qualified/legacy-unqualified SLD Core binding semantics with incarnation UUID and nullable binding generation.
+- New Core-backed projected nodes receive qualified bindings from authoritative transaction-visible Core objects. Update reconciliation checks exact logical ID and incarnation and preserves generation for same-incarnation updates.
+- Older typed binding payloads are treated as legacy-unqualified and cannot authorize reconciliation.
+- Remaining: delete-incarnation fencing, insertion/branch/replacement reconciliation audit, active v5 persistence wiring and undo/redo/rollback coverage. Source-only fetchback; engineering acceptance pending.
+
+
+### 2026-12-29 — #2022 integration base reconciled before SLD continuation
+- Rechecked root and contributor-repository open PR inventory: #2022 is the sole open PR; it remains Draft and is not merged into main. Contributor forks report no open PRs.
+- Reconciled the five-commit main delta into the #2022 working branch with merge commit `1baf24c67e53043d8aa3928ef9149e502db2903e`, preserving the #2022 tree and both histories. Branch compare now reports 1277 commits ahead and zero behind main. The overlapping Drawing Manager and DWG README files retain the more complete #2022 versions (action-error scope invalidation and schema-4 extents/orientation/viewport-fit documentation); the other three paths are byte-identical.
+- Related closed contribution PRs were dispositioned as already integrated, superseded or duplicate rather than merged wholesale. SLD identity lifecycle work remains on the same #2022 branch. Next implementation sequence remains B5.2 deletion-result identity handoff, then B5.3 branch replacement incarnation continuity. B5.2 is not closed until the aggregate child-result boundary is corrected.
+- Source/history comparison only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B5.2 SLD equipment deletion incarnation fencing — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Batch deletion retains each child ApplicationResult with command ID/type; Application validates complete child-result coverage and exact command ownership before any SLD deletion reconciliation.
+- Standalone and batch model deletions pass the authoritative removed Core object. Logical equipment ID is checked against the result object; qualified SLD binding must match the same immutable incarnation UUID.
+- Legacy-unqualified or missing bindings are preserved unresolved and are not mutated or removed. Qualified mismatch aborts the shared transaction. Orphaned nodes clear the active binding; undo snapshot restores the exact original binding.
+- Standalone Line/Cable path no longer reconciles the equipment node twice. Source fetch-back confirmed all three changed source files.
+- Remaining: B5.2 regression and undo/redo acceptance; B5.3 branch replacement continuity; active SLD v5 persistence and full engineer journeys. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B5.3 Line/Cable replacement incarnation continuity — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application supplies the authoritative replacement Core object to SLD reconciliation. Core conversion preserves equipment incarnation, branch ID and exact endpoint objects.
+- SLD requires the exact qualified node binding and expected pre-conversion semantic kind. It updates the branch node kind and paired Core-mapped lead kinds without changing binding generation, route or endpoint identity. Missing/legacy binding, duplicate nodes, orphan/partial leads and stale kind fail closed.
+- Undo restores semantic properties only after verifying exact node/lead object identities and expected current binding/state. New branch projection paths validate branch type and use authoritative Core identity for a fresh qualified binding.
+- Source fetch-back confirmed Application, SLDService and BranchModelService. Undo/redo regression, active SLD v5 persistence and complete engineering journeys remain open. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B6 active SLD v5 persistence — AUDIT COMPLETE, IMPLEMENTATION OPEN
+- Active workspace persistence remains schema v4. Typed v5 serializers exist but are not active.
+- V5 envelope lacks frozen revision counters; live SLD connection creation/projection paths omit explicit intent and/or typed references/binding; the v4 adapter does not yet produce legacy_unqualified node bindings; canonical and association validators remain v4-specific.
+- Do not switch active persistence to v5 until all dependencies are reconciled. Preserve v4 read compatibility, legacy payload/quarantine, and project-package schema independence.
+- Next: complete v5 envelope/revisions/quarantine, typed connection intent/binding propagation, v4→v5 adapter, v5 validators, then active ProjectPersistenceService/ProjectWorkspaceAdapter wiring. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks. Engineering acceptance remains pending.
+
+
+### 2026-12-29 — B6.1 SLDController typed connection forwarding — SOURCE IMPLEMENTED
+- Controller now forwards typed endpoint references, intent and Core connection binding, plus connection kind/ownership/projection metadata. It no longer discards typed fields present on the SLDConnection object.
+- Missing typed fields are not synthesized; branch/Simple Wire projection and v4 migration remain open. Fetchback only; no tests or runtime checks. B6 acceptance remains OPEN.
+
+
+### 2026-12-29 — B6.2 Core terminal identity conflict — DECISION REQUIRED
+- SLD v5 requires terminal_id, but Core Terminal/EndpointReference identity is equipment ID + terminal_role and has no independent persisted terminal ID.
+- No inferred or display-derived terminal IDs will be created. Recommended resolution is to align SLD v5 core_terminal references to equipment_id + semantic_role; alternative is a coordinated Core terminal-ID schema expansion. Await user approval before v5 endpoint implementation. B6 remains OPEN.
+
+### 2026-12-29 — B6.3 Core terminal identity alignment — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- User approved alignment with Core's existing terminal identity: equipment ID + semantic role. No independent durable terminal ID will be introduced.
+- SLD v5 `core_terminal` requires `node_id`, `equipment_id` and `semantic_role`; optional phase/conductor/terminal-block qualifiers are metadata only. `terminal_id` was removed from the strict typed reference contract and serializer.
+- SLDService Simple Wire insertion/replacement projection no longer fabricates `equipment_id:role` as a terminal ID.
+- Source fetch-back confirmed both changes. Core association validation, remaining typed intent/reference propagation, v4 migration and active v5 persistence remain open. No tests or runtime checks; engineering acceptance remains pending.
+
+### 2026-12-29 — B6.4 typed v5 Core association validation — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- ValidationService now has a schema-v5 association path while retaining the v4 path. Qualified equipment bindings are checked against exact Core equipment ID and incarnation; legacy-unqualified bindings remain unresolved.
+- `core_terminal` endpoints must match the SLD node's qualified Core binding and resolve to exactly one actual owned Core Terminal with the requested semantic role.
+- Typed connection endpoint references are checked against connection node IDs and the typed Core connection binding endpoints for bound intents. Incomplete bound connections and active bindings on unbound intents are rejected.
+- Remaining: verify the Core connectivity record and source revision, validate authoring/non-Core endpoint domains, complete v5 structural/envelope validation, v4 migration and active persistence wiring. No tests/runtime checks; engineering acceptance remains pending.
+
+### 2026-12-29 — B6.5 bound Core connectivity record verification — SOURCE IMPLEMENTED, PROVENANCE LIMITATION OPEN
+- Bound v5 association validation now resolves the live Core connectivity record by ID, checks record ID/type, rejects future source revisions and compares the ordered Core endpoint pair against typed SLD endpoint identities.
+- Core ConnectivityStore has no per-record creation revision, so exact historical record identity cannot be proven if a connection ID is reused. Current validation checks the live record and revision upper bound only; stronger provenance requires an explicit Core invariant or durable per-record revision/incarnation evidence.
+- Source fetch-back only. v5 activation and engineering acceptance remain open.
+
+### 2026-12-29 — B6.6 authoring and Bus endpoint validation — SOURCE IMPLEMENTED, DOMAIN INTEGRATION OPEN
+- Authoring terminal endpoints are validated against the SLD node's authoring terminal interface contract and are rejected once that node has a Core equipment binding.
+- Bus attachment endpoints are validated through Core EndpointCompatibility and the authoritative Network.
+- Control, measurement, instrumentation, protection and IEC 61850 endpoint types fail closed in the Core-only validator until their owning aggregate validators are connected. They are not coerced into Core terminal identity.
+- Domain validator integration, full v5 structural envelope, v4 migration and active persistence remain open. No tests/runtime checks; acceptance pending.
+
+### 2026-12-29 — B6.7 per-document revision ownership — DESIGN FROZEN, IMPLEMENTATION OPEN
+- Revision authority belongs to Application/RevisionService; SLDService is active-document scoped and transaction-bound; DocumentManager dirty state is projection only.
+- Common SLD commands currently lack target document identity and expected-revision fencing. Post-handler validation is too late to prevent stale writes.
+- Frozen: per-document monotonic document/engineering/presentation counters; every SLD command carries document_id + expected_document_revision; reject stale writes before handler mutation; advance once per successful outer transaction; undo/redo advance rather than rewind; activation rollback and v5 persistence carry revision state.
+- No partial counter code was introduced. Integration must cover dispatch, outer commit, undo/redo and persistence together. Acceptance pending.
+
+
+### 2026-12-29 — A3.8.1 SLD binding qualification and generation ownership — SOURCE IMPLEMENTED, ACCEPTANCE PENDING
+- `SLDService.execute()` propagates Application command context into equipment-node creation.
+- A qualified binding without a transaction-visible Core object must resolve against the Application Core Network; absent context or identity resolution fails closed.
+- SLDService validates exact equipment incarnation and allocates a fresh monotonic binding generation for every newly created qualified binding. Caller-supplied generations are not reused.
+- Legacy-unqualified records remain unqualified; no incarnation is inferred from equipment ID. Failed creation does not rewind the allocator.
+- Source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks; engineering acceptance remains open.
+
+
+### 2026-12-29 — A3.8.2 SLD binding lifecycle — SOURCE IMPLEMENTED, ACCEPTANCE PENDING
+- Qualified `binding_revision` is now strictly positive; revision zero is rejected at the typed contract boundary.
+- Qualified binding resolution fails closed when the Application Core Network cannot return the exact live object.
+- Explicit legacy-unqualified bindings are not promoted by matching logical IDs or incidental Core evidence.
+- Both Line/Cable creation and committed Simple Wire replacement pass transaction-visible Core objects to SLDService. Undo/rollback restores exact captured historical binding identity and does not rewind the allocator.
+- Static source fetch-back only. Import/activation/persistence boundary audit and final lifecycle acceptance remain open. No tests or runtime checks.
+
+
+### 2026-12-29 — A3.8.3 persistence/activation audit — BLOCKING DEFECT
+- Active SLD schema remains v4; `SLDDocument.to_dict()` uses the v4 model serializer, and `SLDNode.to_dict()` omits typed `authoring`/`core_binding`. Equipment incarnation and binding generation are consequently not retained by the active save serializer.
+- v5 serializers/deserializers are present but dormant; migration registry lacks 4-to-5 SLD migration. v5 connection records require explicit intent and typed endpoint references, so legacy connections must not be silently promoted to Core-bound topology.
+- **Required correction:** implement the explicit v4-to-v5 migration and wire v5 validation/save/load atomically before claiming persistence integrity. Acceptance remains open. Static source inspection only; no tests or runtime checks.
+
+
+### A3.8.4 — Detached v4-to-v5 migration helper added (2026-12-29)
+- `migrate_sld_v4_to_v5()` now creates typed node/connection records while preserving legacy semantics conservatively.
+- Legacy equipment IDs remain `legacy_unqualified`; no incarnation UUID or generation is synthesized.
+- Legacy connection endpoint evidence is retained in intent provenance; any generated connection remains `incomplete` and has no Core binding.
+- `validate_canonical_sld_v5()` checks v5 envelope and principal typed record structure.
+- Active package schema and save/load remain v4. This is not yet integrated into the project persistence pipeline; closeout/acceptance remains blocked.
+
+
+### A3.8.5 — Active SLD v5 persistence integration (2026-12-29)
+- Active SLD schema advanced to v5 and v4-to-v5 migration registered.
+- SLDDocument active save/load now uses typed v5 model contracts; v4 validation remains supported for migration compatibility.
+- Legacy equipment IDs remain unqualified; connections without explicit intent remain incomplete and unbound with source endpoint provenance retained.
+- Project persistence presentation normalization uses the active schema and schema-dispatched validation.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run. Save/reopen, project activation, and engineering acceptance remain open.
+
+
+A3.8.5 validation refinement:
+- Source-level v5 validator now checks layer registry integrity, node/connection layer membership, annotation block identity and fields, route geometry, and typed endpoint/node consistency.
+- Legacy equipment terminal conversion requires exact equipment-ID match with its owning SLD node; ambiguous evidence is retained only in provenance.
+
+
+### A3.8.6 — Project activation/document lifecycle
+- Source trace confirms typed document objects are restored from v5 collection records, selected by persisted active_document_id, adopted into DocumentManager, and switched by reusing the registered document object.
+- Save serializes each document's typed v5 state; SLDService binding does not rewrite saved binding generations.
+- Corrected the null-active-ID/non-empty-collection inconsistency by selecting the first persisted document during canonical collection normalization.
+- Multi-document save/reopen and binding-generation round-trip acceptance remain pending; no tests or runtime checks were run.
+
+
+A3.8.6 allocator refinement:
+- SLDService previously seeded its allocator from only the active document. Added complete registered-document observation so higher qualified binding revisions in inactive SLD documents are not overlooked after reopen.
+- Workspace collection adoption, document switching, and active- and background-document replacement now seed the allocator before rebinding.
+- Observation does not alter saved node binding revisions; runtime verification remains pending.
+
+
+### A3.8.7 — SLD connection lifecycle integrity
+- SLDConnection now rejects a Core binding without a bound intent, a bound intent without a Core binding, and a Core-bound connection without both typed endpoint references.
+- Typed endpoint references must match the corresponding Core binding endpoints and the connection's SLD node identities.
+- Canonical v5 persistence validation enforces the same contract before activation.
+- Source audit covered structural mutation, route edits, series insertion, reconciliation compensation and undo/redo snapshots. No alternate route-geometry owner or Core-topology authority was introduced.
+- Runtime lifecycle acceptance remains pending.
+
+
+A3.8.7 refinement — preserve legacy endpoint evidence with explicit intent
+- Found a serialization loss edge case: SLDConnection.to_v5_dict() preserved legacy source/target endpoint payloads only when intent was absent. A connection with an existing incomplete/ready/invalid intent and still-populated legacy endpoint fields omitted those fields from v5 output.
+- Updated v5 serialization to merge any still-present legacy source/target endpoint payloads into intent provenance without replacing existing provenance values or changing intent state/validation. Typed endpoint references remain the canonical endpoint contract; legacy evidence remains non-authoritative and cannot promote Core topology.
+- No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+A3.8.8 — Core-to-SLD connection reconciliation audit
+- Extended SLDService's non-mutating Core/SLD audit for Simple Wire and paired Line/Cable presentation links.
+- Active Core-bound links now report missing typed SLDCoreConnectionBinding, mismatched Core record identity/type, typed endpoint-reference disagreement, and stale source_revision relative to the authoritative Network.topology_revision. Existing endpoint mapping checks still compare the persisted presentation endpoints with authoritative Core endpoints; branch pairing checks still resolve the authoritative Line/Cable object and its paired SLD links.
+- No automatic repair or Core topology creation was added. Legacy core_connection_id properties are not promoted into typed bindings. Diagnostics are evidence for explicit reconciliation; SLD remains a projection and cannot authoritatively repair Core.
+- Audit invocation from project activation is not yet source-proven; this remains an integration task. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks were run.
+
+
+### A3.8.9 — Binding creation and activation integration audit (2026-12-29)
+- Inspected typed Core connection binding and endpoint-reference contracts. They require exact record identity, source revision and typed endpoints, but do not establish commit provenance on their own.
+- Confirmed NetworkState.topology_revision is incremented by topology invalidation and not by successful rebuild. It represents a network-wide topology generation. A mismatch is a conservative stale-snapshot signal, not an individual connection identity failure.
+- No safe binding construction site was established in the inspected SLDService/application paths. Core object resolution, endpoint conversion, and commit/rollback ordering remain prerequisites; legacy core_connection_id is not sufficient.
+- Project lifecycle provides a read-only post-network activation callback contract, and Application has an SLD activation diagnostics slot. Exact callback registration and publication flow remains to be traced before wiring the audit.
+- No production code changed; no tests or runtime checks were run. Acceptance remains open.
+
+
+### A3.8.10 — Simple Wire typed binding creation (2026-12-29)
+- Core Simple Wire creation and SLD companion projection share one Application transaction. Both Core and SLD inverses are registered before commit; failed pre-commit rolls both back. Undo uses the committed inverse journal and redo re-executes the immutable create command.
+- Application now resolves the exact transaction-visible Core connection, validates exact endpoint equality with the originating command, and supplies typed endpoint references, bound intent and Core binding for terminal-to-terminal Simple Wires. The source revision is captured from the post-Core-mutation Network topology generation.
+- Bus-ended Simple Wires remain without typed Core bindings until a canonical source for the required Bus `terminal_point_id` is established. No attachment_id-to-terminal_point_id inference was introduced. Junction endpoints remain outside this SLD endpoint contract.
+- Typed reconnect state and Line/Cable binding creation remain open. No tests or runtime checks were run; engineering acceptance remains pending.
+
+
+### A3.8.11 — Simple Wire endpoint reconnection (2026-12-29)
+- Reconnect now verifies the exact post-mutation Core record and both ordered endpoint mappings before SLD reconciliation.
+- Terminal-to-terminal links receive a fresh complete typed endpoint pair, bound intent and Core binding at the current Network topology generation. Bus-ended links become explicitly incomplete and unbound until canonical Bus terminal-point identity is available.
+- The selected SLD endpoint is changed without touching route geometry; the unaffected endpoint is checked against Core and left intact.
+- The inverse restores the full legacy and typed state and guards against independent route or binding changes. Core and SLD inverses remain in one transaction.
+- Topology-generation mismatch is now reported as `CORE_TOPOLOGY_GENERATION_DRIFT`, a network-wide provenance signal rather than an individual connection validity verdict.
+- Source fetch-back only. Undo/redo, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### A3.8.12 — Line/Cable typed lead binding (2026-12-29)
+- Confirmed the Core model owns one Line/Cable branch object with canonical FROM and TO terminals. The SLD projection remains one branch node and two persistent lead connections.
+- Application verifies exact Core branch identity, terminal ownership/roles and attached endpoint object identity before creating the SLD projection.
+- Each lead is independently bound to the same Core branch record using its own ordered typed endpoint references. External terminal references and branch FROM/TO references use the canonical Core terminal roles.
+- Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity is available. The opposite lead may still receive a valid binding. The audit now distinguishes intentional incomplete lead state from a missing binding and checks bound intent consistency.
+- No new Core topology records are created for the SLD leads. Existing route geometry and paired-link identities remain the sole SLD route representation.
+- Source fetch-back only. Undo/redo, project activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### 2026-12-29 — A3.8.13 Line/Cable typed bindings during committed Simple Wire replacement — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application replacement reconciliation now validates the exact transaction-visible Core branch object, canonical FROM/TO terminal ownership and roles, and the ordered endpoint snapshots returned by the replacement command.
+- The replacement uses the command's authoritative endpoint mappings to resolve the external SLD endpoints; it does not infer endpoint identity from the removed Simple Wire's legacy properties.
+- Each replacement lead receives its own typed binding to the same Core Line/Cable record: FROM lead = external source to branch FROM; TO lead = branch TO to external target. Each lead receives a matching bound intent when its external terminal identity is authoritative.
+- Bus-ended leads remain explicitly incomplete and unbound, with no fabricated Bus terminal-point identity. The other terminal-ended lead may still be bound independently.
+- The original route split, paired lead identities, branch node identity, layer and route ownership remain unchanged. All SLD changes remain inside the existing Core replacement transaction and its inverse journal.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+### 2026-12-29 — A3.8.14 Line/Cable endpoint reconnection typed projection — SOURCE IMPLEMENTED, ACCEPTANCE OPEN
+- Application pre-commit now handles both single-terminal reconnection on a Line/Cable FROM or TO terminal and atomic paired endpoint replacement. It validates the transaction-visible Core branch, canonical terminal roles, resolved target objects and exact command/result endpoint mappings.
+- Each changed branch end updates only its corresponding persistent SLD lead: FROM changes the external source of the FROM lead; TO changes the external target of the TO lead. The opposite lead is untouched for single-end reconnection; paired replacement updates both leads in the same transaction.
+- Each updated lead receives its ordered typed endpoint references, intent and Core binding when the external endpoint is a terminal. Bus-ended leads remain explicitly incomplete/unbound until the canonical Bus terminal-point identity contract is available.
+- Route geometry, route ownership, paired lead identities and branch-node identity are preserved. Per-lead inverse snapshots restore endpoint descriptors, typed refs, intent and Core binding while guarding against independent route/state changes.
+- Source fetch-back only. Undo/redo, activation audit, save/reopen and engineering acceptance remain pending. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks; no PRs merged.
+
+
+A3.8.14 source integration note: Application now publishes SLDPresentationChanged alongside TopologyChanged and NetworkChanged for Line/Cable terminal reconnection and paired branch endpoint replacement, carrying the presentation operation and atomicity metadata. Runtime event delivery remains unverified.
+
+
+### A3.19/A3.20 — Legacy SLD equipment binding recommission (2026-12-29)
+- [x] Preserve typed `core_binding` on schema-4 SLD node serialization/deserialization and carry existing binding evidence through schema-4-to-v5 migration without manufacturing an incarnation UUID.
+- [x] Preserve node authoring and binding payloads when the SLD controller adds a node through the Application command boundary.
+- [x] Add immutable engineer-confirmed recommission command and SLDService dispatch.
+- [x] Recheck exact selected node, retained logical equipment ID, legacy binding snapshot, live Core incarnation UUID and explicit equipment-type agreement before qualification.
+- [x] Persist a monotonic binding-generation high-water mark in SLD document metadata; guarded inverse refuses to overwrite later node/binding/evidence changes.
+- [x] Add Application-owned detached identity preview and controller forwarding; UI receives no live Core object.
+- [x] Add Properties Inspector confirmation with displayed logical ID/incarnation UUID/type, mandatory engineer note, explicit confirmation and post-dialog project/activation/document/selection/identity revalidation.
+- [ ] Execute schema migration/save-reopen and undo/redo verification when authorized.
+- [ ] Verify Inspector dialog behavior, cancellation, stale-scope refusal, error presentation and audit evidence in the running GUI.
+- [ ] Complete engineer review and acceptance.
+- **Status:** SOURCE IMPLEMENTED — NOT ACCEPTED. Source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks were run.
+- **Contribution:** Madhuri fork branch `sh11/a3-20-reconcile-2026-12-29-r4`, based on canonical PR #2022 head `a22c01f337dd0200fa0c4aeba17d677018e4d253`. No merge/closure performed.
+
+- [x] Include recommission in the existing locked-layer mutation preflight; locked SLD nodes cannot be identity-qualified through this command.
+
+
+### A3.17 — Line/Cable incarnation constructor compatibility (2026-12-29)
+- [x] Add and forward `equipment_incarnation_id` through `Line.__init__`.
+- [x] Correct Cable's Branch constructor argument syntax and forward the incarnation field.
+- [x] Preserve known identity across Line↔Cable replacement while retaining legacy-unqualified state through `getattr(..., None)`.
+- [ ] Verify constructor and replacement behavior when authorized; no runtime or engineering acceptance claimed.
+- Source delta selectively integrated from PR #2113; PR #2112 remains superseded.
+
+
+### A3.18 — SLD Line/Cable stale-incarnation fence — integrated (2026-12-29)
+- [x] Require a canonical expected equipment-incarnation UUID on immutable `ReplaceBranchModelCommand`.
+- [x] Reject replacement when the live Line/Cable has no qualified incarnation or differs from the captured token.
+- [x] Resolve the selected SLD branch node and complete canonical FROM/TO lead pair before deriving Core endpoints.
+- [x] Preserve the current canonical typed binding field `incarnation_id`; do not import the superseded `equipment_incarnation_id` payload shape.
+- [x] Audit branch projections for legacy-unqualified and mismatched incarnation bindings.
+- [ ] Verify Line↔Cable replacement, same-ID recreation rejection, undo/redo and multi-document save/reopen when authorized.
+- Source-only; acceptance pending.
+
+
+### 2026-12-29 — SLD integration consolidation checkpoint
+- [x] Integrate A3.19/A3.20 recommission and typed binding persistence via PR #2123 into #2022.
+- [x] Integrate A3.17/A3.18 Line/Cable identity lifecycle and selected SH-11 SLD corrections via PR #2124 into #2022.
+- [x] Preserve canonical `SLDCoreEquipmentBinding.incarnation_id`; stale alternative field schema was not imported.
+- [ ] Complete A3.12 family-wide creation/deletion/undo/redo reconciliation for all equipment families and non-power domain aggregates.
+- [ ] Verify persistence round-trip, recommission undo/redo, branch replacement undo/redo, and complete SLD engineer journeys when authorized.
+- Source integration complete for the merged tranches; acceptance remains pending. #2022 remains Draft/unmerged into `main`.
+
+
+### A3.12 — family-wide creation/deletion lifecycle reconciliation (2026-12-29 source audit)
+- [x] Match the 21 canonical `ElectricalObject` creation types to Core constructor incarnation support and Application service propagation.
+- [x] Confirm Network insertion and exact-object create inverse for the canonical electrical equipment services.
+- [x] Confirm typed delete command coverage for all 21 electrical equipment types and exact-object deletion inverse; deletion capability registry also includes Relay as a separate Protection-owned domain aggregate.
+- [x] Confirm pre-commit SLD projection uses authoritative `ApplicationResult.value`; Line/Cable retain dedicated branch projection. Confirm exact-incarnation delete fence and collision-safe SLD restore inverse.
+- [ ] Inspect all concrete creation handler dispatch bindings to prove every catalogue entry reaches its intended mutation service (source dispatch cross-reference still open).
+- [ ] Verify redo re-executes creates with fresh incarnation/binding generation; verify undo deletion restores the original Core object and SLD projection.
+- [ ] Verify all-family save/reopen and SLD/Control/Protection/Instrumentation terminal availability in an authorized acceptance pass.
+- [ ] Decide and document RTD/Thermocouple/TemperatureInstrument cross-canvas projection ownership without promoting domain inventory records into Core Network equipment by assumption.
+- Status: family source audit substantially reconciled; no implementation patch required by the inspected lifecycle paths. Acceptance pending.
+
+
+### A3.12 dispatch trace completion — 2026-12-29
+- [x] Trace `CreationCommandPreparer` catalogue through `ModelCommandHandlers`, bootstrap's single `model` family registration and `ModelService` specialist services.
+- [x] Confirm all 21 electrical create/delete pairs are represented; CT/CVT/PT use measurement/PT services, Relay is a separate Protection handler family, and TemperatureInstrument inventory uses its own handler/service.
+- [x] Confirm presentation coordinates are separated from Core mutation payloads and returned as Application metadata for pre-commit SLD projection.
+- Source-level A3.12 family inventory and dispatch reconciliation is complete. Runtime/undo-redo/save-reopen/GUI and cross-workspace terminal acceptance remain pending.
+
+
+### A3.12 audit correction — RTD/Thermocouple identity gap (2026-12-29)
+- Source model includes `RTD` and `Thermocouple` as `ElectricalObject` subclasses with incarnation UUID and terminals.
+- They are absent from the 21-type Application creation/deletion command catalogue and inspected Network registration path. TemperatureInstrument inventory records only reference `sensor_equipment_id`; they do not provide sensor Core lifecycle.
+- [ ] Decide authoritative owner and add a complete transactional create/update/delete/undo/redo lifecycle plus terminal projection contract for RTD/Thermocouple. Keep TemperatureInstrument service/inventory ownership distinct.
+- A3.12 is complete for the 21 routed Network equipment families, but overall ElectricalObject lifecycle reconciliation remains open until this gap is resolved.
+
+
+### A3.13 source audit correction — RTD/Thermocouple Network ownership (2026-12-29)
+- [x] Correct the prior claim that RTD/Thermocouple lack Network registration support: NetworkRegistry already includes both types in its canonical identity registry and typed projections, with add/remove operations; Network exposes matching membership methods.
+- [x] Confirm these sensor memberships do not invalidate power topology.
+- [x] Confirm TemperatureInstrumentService resolves sensor equipment IDs through the canonical Network and validates exact Core terminal owner/role.
+- [ ] Add Application-owned transactional create/update/delete commands and typed delete capabilities for RTD/Thermocouple; do not add a parallel identity registry.
+- [ ] Trace persistence serialization/restoration and cross-canvas terminal projections/numbering before implementation.
+- TemperatureInstrument remains a separate inventory aggregate that references Core sensor identities. Source-only; acceptance pending.
+
+
+### A3.13 persistence refinement — RTD/Thermocouple (2026-12-29)
+- [x] Confirm both model types are already in `ModelTypeRegistry`, Network serializer collection inventory and Network adder mapping; deserialize restores their Core state/incarnation and registers them through the existing Network API.
+- [x] Narrow the missing lifecycle to Application authoring/mutation: no creation-schema entry, create/update command dispatch or typed semantic delete capability was found.
+- [ ] Complete the exact UI equipment/symbol catalogue and terminal projection trace; do not infer canvas availability from Core or persistence support.
+- [ ] Implement only the missing Application lifecycle and workspace projections, preserving the existing Core identity and terminal objects.
+
+
+### A3.13 UI boundary — temperature sensor catalogue (2026-12-29)
+- [x] Confirm the built-in EquipmentRegistry and CreationDefinition catalogues do not provide RTD/Thermocouple placement/creation contracts.
+- [x] Confirm the frozen SLD semantic vocabulary excludes RTD/Thermocouple; keep these instrument sensors out of power SLD unless a distinct engineering use case is established.
+- [ ] Trace Instrumentation and Control projections for the existing Core sensor terminal identities; define cross-workspace adapters without duplicate equipment or terminal identities.
+- [ ] Complete Application lifecycle command/undo/redo and typed deletion support.
+
+
+### A3.14 — Application and projection boundary (2026-12-29)
+- [x] Confirm the reversible `SetTemperatureInstrumentInventoryCommand` replaces only the temperature-instrument inventory aggregate.
+- [x] Confirm TemperatureInstrumentService validates sensor Core terminal identity/owner/role, terminal-block point references, receiver/interface terminals, MeasurementChannel source/terminal identity and declared physical continuity.
+- [x] Confirm this aggregate command does not create/update/delete RTD or Thermocouple Core equipment.
+- [x] Confirm RTD/Thermocouple remain absent from canonical CreationDefinition, typed model command set and typed equipment delete capability map.
+- [x] Confirm current SLDInstrumentationWiringAdapter requires exactly one SLD node per equipment endpoint in physical carrier paths; it cannot be treated as a universal Instrumentation canvas projection for instrument-only sensors.
+- [ ] Design one transactional Application lifecycle for RTD/Thermocouple using existing Network/persistence APIs and exact-object inverses.
+- [ ] Define an Instrumentation projection over canonical Core terminal references and physical wiring carrier paths; preserve terminal-block stable point IDs and avoid synthetic SLD nodes.
+- [ ] Define Control consumer bindings separately from physical continuity and MeasurementChannel signal semantics.
+- Status: source audit complete for this tranche; implementation and runtime/GUI acceptance pending.
+
+### 2027-01-02 — A3.14 transactional RTD/Thermocouple deletion source correction
+
+- [x] Add typed Application delete intents for RTD and Thermocouple equipment.
+- [x] Route deletion through the existing TemperatureSensorModelService and canonical Network; preserve exact Core object identity in the transaction undo inverse.
+- [x] Guard deletion against active TemperatureInstrument references, MeasurementChannel source/secondary terminal references, cable-core and panel-wire terminal paths, physical connection hops, and signal endpoint bindings.
+- [x] Add the two sensor families to the shared typed equipment-delete capability map and Application instrumentation revision domain.
+- [ ] Complete the cross-workspace terminal projection/consumer-binding audit; do not create synthetic SLD equipment nodes or conflate physical wiring with Control signal consumption.
+- [ ] Add focused delete/dependency/undo/redo/persistence regressions and perform authorized SLD/Instrumentation/Control engineer acceptance.
+- **Status:** source implementation added; no tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
+
+
+## 2027-01-02 — WB-143 reconnect exact hit-target correction
+
+- `ui/tools/select_tool.py::_reconnect_snap()` now limits general object snapping to an empty-canvas hit. Explicit non-endpoint hits on equipment bodies, connections and wire segments are rejected after the exact terminal and Bus-attachment branches.
+- This prevents an explicit hit on one canvas object from falling through to nearest-object snapping and selecting a different nearby electrical terminal.
+- Existing committed/draft reconnect commands, project/activation/document fences, exact endpoint identity and post-commit read-back remain unchanged.
+- Source status: **CORRECTED IN SOURCE; FULL ENDPOINT-PERMUTATION AND ROUTE-PRESERVATION ACCEPTANCE PENDING.** Do not mark SLD-08/09 accepted until authorized interactive and regression acceptance covers both ends, all supported terminal/Bus combinations, stale/ambiguous/foreign endpoints, route preservation, undo/redo and save/reopen.
+- Contribution reconciliation: #2149–#2152 and #2203 source foundations already exist in current #2022; #2154 remains an evidence-only geometry audit and #2215 is audit-only. No stale branch copied or PR merged/closed.
+- Detailed record: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
+- Verification boundary: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance.

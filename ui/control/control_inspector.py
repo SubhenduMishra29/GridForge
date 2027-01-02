@@ -12,7 +12,7 @@ from typing import Any
 
 from ui.core.qt import (
     QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QPushButton,
-    QVBoxLayout, QWidget, Qt, QLineEdit,
+    QVBoxLayout, QWidget, Qt, QLineEdit, QScrollArea, QTabWidget, QFrame, Signal,
 )
 from core.application.errors import ApplicationError
 from core.control.component_capabilities import control_component_capability
@@ -29,6 +29,22 @@ from core.application.commands.control_commands import (
 from core.application.control_signal_mapping import (
     ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
 )
+from core.application.measurement_channel_qualification import is_instrument_backed_measurement_source_type
+from core.application.events import (
+    AcquisitionAdapterChanged,
+    AcquisitionProfileChanged,
+    ElementCreated,
+    ElementRemoved,
+    ElementUpdated,
+    InstrumentationWiringChanged,
+    MeasurementChannelChanged,
+    NetworkChanged,
+    NetworkCommitted,
+    ProjectClosed,
+    ProjectLoaded,
+    ProjectTransitionFailed,
+    TemperatureInstrumentInventoryChanged,
+)
 
 
 _ACTIONS = {
@@ -41,10 +57,29 @@ _ACTIONS = {
 
 
 class ControlInspector(QWidget):
+    source_catalog_refresh_requested = Signal()
+    _SOURCE_INVALIDATION_EVENTS = (
+        AcquisitionAdapterChanged,
+        AcquisitionProfileChanged,
+        ElementCreated,
+        ElementRemoved,
+        ElementUpdated,
+        InstrumentationWiringChanged,
+        MeasurementChannelChanged,
+        NetworkChanged,
+        NetworkCommitted,
+        ProjectClosed,
+        ProjectLoaded,
+        ProjectTransitionFailed,
+        TemperatureInstrumentInventoryChanged,
+    )
     def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("ControlInspector")
         self._application = application
+        self._disposed = False
+        self._event_subscriptions: list[tuple[type, object]] = []
+        self._editing_enabled = True
         self._selected_id: str | None = None
         self._selected_instance_id: str | None = None
         self._selected_type: str | None = None
@@ -145,45 +180,205 @@ class ControlInspector(QWidget):
         heading.setAccessibleName("Control Inspector heading")
         heading.setAccessibleDescription("Inspector for the currently selected Control component.")
         root.addWidget(heading)
-        root.addWidget(self._component_label)
-        root.addWidget(self._configuration_label)
-        root.addWidget(self._rung_label)
-        root.addWidget(self._mode_label)
-        root.addWidget(self._configuration_editor)
-        root.addWidget(self._apply)
-        root.addWidget(QLabel("Logic output", self))
-        root.addWidget(self._outputs)
-        root.addWidget(QLabel("Action target", self))
-        root.addWidget(self._targets)
-        root.addWidget(QLabel("Action", self))
-        root.addWidget(self._actions)
-        root.addWidget(self._bind_button)
-        root.addWidget(QLabel("Action interlock (optional)", self))
-        root.addWidget(self._interlocks)
-        root.addWidget(self._interlock_button)
-        root.addWidget(self._remove_interlock_button)
-        root.addWidget(QLabel("Engineering signal source", self))
-        root.addWidget(self._signal_sources)
-        root.addWidget(QLabel("Selected Control component input", self))
-        root.addWidget(self._signal_inputs)
-        root.addWidget(QLabel("Control action / interlock destination", self))
-        root.addWidget(self._signal_actions)
-        root.addWidget(self._remove_action_binding_button)
-        root.addWidget(self._update_action_binding_button)
-        root.addWidget(QLabel(
-            "To edit: select an action binding, then choose its output, target, action and optional interlock above.",
+
+        self._sections = QTabWidget(self)
+        self._sections.setObjectName("ControlInspectorSections")
+        self._sections.setAccessibleName("Control Inspector engineering sections")
+        self._sections.setAccessibleDescription(
+            "Organized component configuration, logic, actions, signal mappings and diagnostics."
+        )
+
+        def add_section(title: str, accessible_name: str) -> QVBoxLayout:
+            page = QWidget(self._sections)
+            page.setObjectName(f"ControlInspector{accessible_name}")
+            page_layout = QVBoxLayout(page)
+            page_layout.setContentsMargins(8, 8, 8, 8)
+            page_layout.setSpacing(6)
+            scroll = QScrollArea(self._sections)
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(page)
+            scroll.setAccessibleName(f"{title} section")
+            self._sections.addTab(scroll, title)
+            return page_layout
+
+        component_section = add_section("Component", "ComponentSection")
+        component_section.addWidget(self._component_label)
+        component_section.addWidget(self._configuration_label)
+        component_section.addWidget(self._rung_label)
+        component_section.addWidget(self._mode_label)
+        component_section.addWidget(self._configuration_editor)
+        component_section.addWidget(self._apply)
+        component_section.addStretch(1)
+
+        logic_section = add_section("Logic", "LogicSection")
+        logic_section.addWidget(QLabel("Projected logic outputs", self))
+        logic_section.addWidget(self._outputs)
+        logic_section.addStretch(1)
+
+        actions_section = add_section("Actions", "ActionsSection")
+        actions_section.addWidget(QLabel("Canonical action target", self))
+        actions_section.addWidget(self._targets)
+        actions_section.addWidget(QLabel("Available action", self))
+        actions_section.addWidget(self._actions)
+        actions_section.addWidget(self._bind_button)
+        actions_section.addWidget(QLabel("Action interlocks", self))
+        actions_section.addWidget(self._interlocks)
+        actions_section.addWidget(self._interlock_button)
+        actions_section.addWidget(self._remove_interlock_button)
+        actions_section.addStretch(1)
+
+        signals_section = add_section("Signals", "SignalsSection")
+        signals_section.addWidget(QLabel("Engineering signal source", self))
+        signals_section.addWidget(self._signal_sources)
+        signals_section.addWidget(QLabel("Selected Control component input", self))
+        signals_section.addWidget(self._signal_inputs)
+        signals_section.addWidget(QLabel("Control action / interlock destination", self))
+        signals_section.addWidget(self._signal_actions)
+        signals_section.addWidget(self._remove_action_binding_button)
+        signals_section.addWidget(self._update_action_binding_button)
+        signals_section.addWidget(QLabel(
+            "To edit: select an action binding, then choose its output, target, action and optional interlock.",
             self,
         ))
-        root.addWidget(QLabel("Project engineering signal bindings", self))
-        root.addWidget(self._signal_bindings)
-        root.addWidget(self._add_signal_binding_button)
-        root.addWidget(self._remove_signal_binding_button)
-        root.addWidget(self._signal_status)
-        root.addWidget(QLabel("Selected component physical wiring provenance", self))
-        root.addWidget(self._wiring_provenance)
-        root.addWidget(self._locate_wiring_button)
-        root.addWidget(self._locate_wiring_status)
+        signals_section.addWidget(QLabel("Project engineering signal bindings", self))
+        signals_section.addWidget(self._signal_bindings)
+        signals_section.addWidget(self._add_signal_binding_button)
+        signals_section.addWidget(self._remove_signal_binding_button)
+        signals_section.addWidget(self._signal_status)
+        signals_section.addStretch(1)
+
+        diagnostics_section = add_section("Diagnostics", "DiagnosticsSection")
+        diagnostics_section.addWidget(QLabel("Selected component physical wiring provenance", self))
+        diagnostics_section.addWidget(self._wiring_provenance)
+        diagnostics_section.addWidget(self._locate_wiring_button)
+        diagnostics_section.addWidget(self._locate_wiring_status)
+        diagnostics_section.addStretch(1)
+
+        root.addWidget(self._sections, 1)
+        self.source_catalog_refresh_requested.connect(
+            self._refresh_signal_catalog_after_invalidation
+        )
+        event_bus = getattr(application, "event_bus", None)
+        if event_bus is not None:
+            subscribe = getattr(event_bus, "subscribe", None)
+            if not callable(subscribe):
+                raise TypeError("Application event_bus must expose subscribe().")
+            for event_type in self._SOURCE_INVALIDATION_EVENTS:
+                subscribe(event_type, self._on_source_invalidation_event)
+                self._event_subscriptions.append((event_type, self._on_source_invalidation_event))
         self._set_enabled(False)
+
+    def _on_source_invalidation_event(self, _event: object) -> None:
+        """Queue a fresh qualified-source projection after an owning-domain change."""
+        if not self._disposed:
+            self.source_catalog_refresh_requested.emit()
+
+    def _refresh_signal_catalog_after_invalidation(self) -> None:
+        """Refresh source choices without rebinding a stale Control component incarnation."""
+        if self._disposed:
+            return
+        selected_item = self._signal_sources.currentItem()
+        selected_data = (
+            selected_item.data(Qt.ItemDataRole.UserRole)
+            if selected_item is not None else None
+        )
+        try:
+            read_model = self._application.read_control()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            self.reset_project_context()
+            return
+        component = next(
+            (
+                item for item in read_model.components
+                if self._selected_id is not None
+                and item.component_id == self._selected_id
+            ),
+            None,
+        )
+        if self._selected_id is not None and component is None:
+            self.reset_project_context()
+            self._signal_status.setText(
+                "The selected Control component no longer exists. Select a current component before mapping signals."
+            )
+            return
+        if component is not None and (
+            self._selected_instance_id is None
+            or str(component.component_instance_id) != self._selected_instance_id
+        ):
+            self.reset_project_context()
+            self._signal_status.setText(
+                "Signal source catalogue refreshed; the selected Control component changed. Select it again."
+            )
+            return
+        self._refresh_signal_mapping_lists(read_model, component)
+        if component is not None:
+            self.refresh_wiring_provenance(component.component_id)
+        if selected_data is not None:
+            for row in range(self._signal_sources.count()):
+                item = self._signal_sources.item(row)
+                if item.data(Qt.ItemDataRole.UserRole) == selected_data:
+                    self._signal_sources.setCurrentRow(row)
+                    break
+            else:
+                self._signal_status.setText(
+                    "The previously selected signal source is no longer available or qualified. "
+                    "Refresh the mapping and choose a current source."
+                )
+
+    def dispose(self) -> None:
+        """Release exact Application event subscriptions; retain failures for retry."""
+        if self._disposed and not self._event_subscriptions:
+            return
+        event_bus = getattr(self._application, "event_bus", None)
+        unsubscribe = getattr(event_bus, "unsubscribe", None)
+        if not callable(unsubscribe) and self._event_subscriptions:
+            raise RuntimeError("Application event_bus no longer exposes unsubscribe().")
+        remaining: list[tuple[type, object]] = []
+        failures: list[BaseException] = []
+        for event_type, handler in reversed(self._event_subscriptions):
+            try:
+                unsubscribe(event_type, handler)
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((event_type, handler))
+        self._event_subscriptions = list(reversed(remaining))
+        if failures:
+            raise BaseExceptionGroup(
+                "Control Inspector event subscription teardown remains incomplete.",
+                failures,
+            )
+        try:
+            self.source_catalog_refresh_requested.disconnect(
+                self._refresh_signal_catalog_after_invalidation
+            )
+        except (RuntimeError, TypeError):
+            pass
+        self._disposed = True
+
+    def set_editing_enabled(self, enabled: bool) -> None:
+        """Keep Control properties inspectable while gating all base-data editors."""
+        if not isinstance(enabled, bool):
+            raise TypeError("enabled must be bool.")
+        self._editing_enabled = enabled
+        self._configuration_editor.setEnabled(enabled)
+        mutation_controls = (
+            self._apply, self._bind_button, self._interlock_button,
+            self._remove_interlock_button, self._remove_action_binding_button,
+            self._update_action_binding_button, self._add_signal_binding_button,
+            self._remove_signal_binding_button,
+        )
+        if not enabled:
+            for widget in mutation_controls:
+                widget.setEnabled(False)
+            self._mode_label.setText("Study Mode — base Control data is read-only.")
+            return
+        self._mode_label.setText("Edit Mode — Control authoring enabled.")
+        if self._selected_id is not None:
+            try:
+                self.show_read_model(self._application.read_control(), self._selected_id)
+            except (RuntimeError, TypeError, ValueError):
+                self._set_enabled(False)
 
     def reset_project_context(self) -> None:
         """Clear selection-bound Inspector state before a project is rebound."""
@@ -301,6 +496,10 @@ class ControlInspector(QWidget):
         self._targets.clear()
         try:
             network = self._application.read_network()
+            channel_configurations = {
+                str(item.channel_id): item
+                for item in self._application.read_measurement_channel_configurations()
+            }
             for element in network.elements:
                 target_type = str(element.element_type).lower()
                 if target_type in _ACTIONS:
@@ -316,16 +515,19 @@ class ControlInspector(QWidget):
             "Apply Configuration" if self._configuration_fields else "No Editable Configuration"
         )
         self._apply.setEnabled(
-            bool(self._configuration_fields)
+            self._editing_enabled
+            and bool(self._configuration_fields)
             and self._application.supports("control.update_component")
         )
         self._bind_button.setEnabled(
-            bool(self._outputs.currentItem())
+            self._editing_enabled
+            and bool(self._outputs.currentItem())
             and bool(self._targets.count())
             and self._application.supports("control.add_action_binding")
         )
         self._interlock_button.setEnabled(
-            self._application.supports("control.add_interlock")
+            self._editing_enabled
+            and self._application.supports("control.add_interlock")
         )
 
     def show_rung(self, read_model: Any, rung_id: str | None) -> None:
@@ -393,7 +595,8 @@ class ControlInspector(QWidget):
         self._actions.clear()
         self._set_enabled(False)
         self._interlock_button.setEnabled(
-            component is not None and bool(component.inputs)
+            self._editing_enabled
+            and component is not None and bool(component.inputs)
             and self._application.supports("control.add_interlock")
         )
         self._interlocks.setEnabled(True)
@@ -494,7 +697,8 @@ class ControlInspector(QWidget):
             focus_widgets = [editor for _value_type, editor in self._configuration_fields.values()]
             focus_widgets.append(self._apply)
             for previous, current in zip(focus_widgets, focus_widgets[1:]):
-                QWidget.setTabOrder(previous, current)
+                if previous.window() is current.window():
+                    QWidget.setTabOrder(previous, current)
 
     def _configuration_values(self) -> dict[str, Any]:
         values: dict[str, Any] = {}
@@ -664,7 +868,8 @@ class ControlInspector(QWidget):
 
     def _refresh_action_binding_edit_state(self) -> None:
         self._update_action_binding_button.setEnabled(
-            self._selected_id is not None
+            self._editing_enabled
+            and self._selected_id is not None
             and self._signal_actions.currentItem() is not None
             and self._application.supports("control.update_action_binding")
         )
@@ -916,7 +1121,8 @@ class ControlInspector(QWidget):
 
     def _refresh_interlock_remove_state(self) -> None:
         self._remove_interlock_button.setEnabled(
-            self._interlocks.currentItem() is not None
+            self._editing_enabled
+            and self._interlocks.currentItem() is not None
             and self._application.supports("control.remove_interlock")
         )
 
@@ -982,6 +1188,16 @@ class ControlInspector(QWidget):
         self._instrumentation_navigator = navigator
         self._update_locate_wiring_state()
 
+    def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
+        """Bind the host-composed Control-to-SLD navigation service."""
+        if navigator is not None and not callable(
+            getattr(navigator, "locate_control_component", None)
+        ):
+            raise TypeError("navigator must expose locate_control_component().")
+        self._instrumentation_navigator = navigator
+        self._update_locate_wiring_state()
+        self.refresh_wiring_provenance(self._selected_id)
+
     def _update_locate_wiring_state(self) -> None:
         enabled = self._instrumentation_navigator is not None and self._selected_id is not None
         self._locate_wiring_button.setEnabled(enabled)
@@ -1010,6 +1226,23 @@ class ControlInspector(QWidget):
             endpoint_ids=(component_id,),
         ):
             self._wiring_provenance.addItem(line)
+        try:
+            resolutions = tuple(self._application.resolve_instrumentation_signal_endpoints())
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            self._wiring_provenance.addItem(
+                f"Endpoint reconciliation unavailable: {type(exc).__name__}: {exc}"
+            )
+            return
+        for item in resolutions:
+            if item.endpoint_kind != "CONTROL_INPUT" or item.endpoint_id != component_id:
+                continue
+            status = str(item.status).upper()
+            diagnostics = "; ".join(item.diagnostics)
+            self._wiring_provenance.addItem(
+                f"{status} | signal {item.signal_id} | binding {item.binding_id} | "
+                f"input {item.port}"
+                + (f" | {diagnostics}" if diagnostics else "")
+            )
 
     def _refresh_signal_mapping_lists(self, read_model: Any, component: Any | None) -> None:
         selected_action = self._signal_actions.currentItem()
@@ -1026,19 +1259,63 @@ class ControlInspector(QWidget):
         self._signal_actions.clear()
         self._signal_bindings.clear()
         self._remove_action_binding_button.setEnabled(False)
+        withheld_instrument_channels = []
         try:
             network = self._application.read_network()
             for element in network.elements:
+                if is_instrument_backed_measurement_source_type(element.element_type):
+                    continue
                 for signal_name in element.attributes:
                     self._signal_sources.addItem(f"Core {element.element_type}:{element.object_id}.{signal_name}")
                     self._signal_sources.item(self._signal_sources.count() - 1).setData(
                         Qt.ItemDataRole.UserRole,
-                        ("core", str(element.element_type).lower(), str(element.object_id), str(signal_name), (), (), ()),
+                        ("core", str(element.element_type).lower(), str(element.object_id), str(signal_name), (), (), (), None, None, None),
                     )
             for channel in self._application.read_measurement_channels():
+                if (
+                    channel.commissioning_status != "QUALIFIED"
+                    and (
+                        is_instrument_backed_measurement_source_type(channel.source_equipment_type)
+                        or channel.commissioning_status not in {"NOT_REQUIRED", "QUALIFIED"}
+                    )
+                ):
+                    withheld_instrument_channels.append(
+                        (channel.channel_id, channel.commissioning_status, tuple(channel.commissioning_diagnostics))
+                    )
+                    continue
+                configuration = channel_configurations.get(str(channel.channel_id))
+                source_reference = (
+                    getattr(configuration, "source_terminal_reference", None)
+                    if configuration is not None else None
+                )
+                source_equipment_type = (
+                    str(source_reference.get("equipment_type") or "").strip().casefold()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                source_equipment_id = (
+                    str(source_reference.get("object_id") or "").strip()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                source_terminal_role = (
+                    str(source_reference.get("terminal_role") or "").strip()
+                    if isinstance(source_reference, dict) or hasattr(source_reference, "get") else ""
+                )
+                instrument_backed = is_instrument_backed_measurement_source_type(
+                    channel.source_equipment_type
+                )
+                if instrument_backed and not all((source_equipment_type, source_equipment_id, source_terminal_role)):
+                    withheld_instrument_channels.append((
+                        channel.channel_id, "SOURCE TERMINAL UNRESOLVED",
+                        ("Canonical Core source equipment and terminal-role provenance is unavailable.",),
+                    ))
+                    continue
                 availability = "available" if channel.available else "unavailable"
+                source_label = (
+                    f" · {source_equipment_type}:{source_equipment_id}.{source_terminal_role}"
+                    if source_equipment_id else ""
+                )
                 self._signal_sources.addItem(
-                    f"Measurement {channel.channel_id}.{channel.signal_type} "
+                    f"Measurement {channel.channel_id}.{channel.signal_type}{source_label} "
                     f"[{channel.phase}, {channel.unit}, {channel.quality}/{availability}, "
                     f"t={channel.timestamp!r} {channel.timestamp_domain or 'no-domain'}, "
                     f"seq={channel.sample_sequence!r}, stale_after={channel.stale_after!r}]"
@@ -1048,7 +1325,17 @@ class ControlInspector(QWidget):
                     (
                         "measurement", "measurement_channel", channel.channel_id, "value",
                         (channel.signal_type,), (channel.phase,), (channel.unit,),
+                        source_equipment_type, source_equipment_id, source_terminal_role,
                     ),
+                )
+            if withheld_instrument_channels:
+                first_diagnostic = next(
+                    (message for _, _, diagnostics in withheld_instrument_channels for message in diagnostics),
+                    "No explicit commissioning evidence is available.",
+                )
+                self._signal_status.setText(
+                    f"{len(withheld_instrument_channels)} non-qualified MeasurementChannel(s) withheld "
+                    f"until explicitly QUALIFIED. {first_diagnostic}"
                 )
         except RuntimeError as exc:
             self._signal_status.setText(f"Signal mapping unavailable: {exc}")
@@ -1100,7 +1387,8 @@ class ControlInspector(QWidget):
             ):
                 self._signal_actions.setCurrentItem(action_item)
         self._remove_action_binding_button.setEnabled(
-            self._selected_id is not None and self._signal_actions.count() > 0
+            self._editing_enabled
+            and self._selected_id is not None and self._signal_actions.count() > 0
         )
         self._refresh_action_binding_edit_state()
         for index, binding in enumerate(mapping.bindings):
@@ -1113,11 +1401,14 @@ class ControlInspector(QWidget):
                 Qt.ItemDataRole.UserRole, binding
             )
         self._add_signal_binding_button.setEnabled(
-            self._signal_sources.count() > 0
+            self._editing_enabled
+            and self._signal_sources.count() > 0
             and self._signal_inputs.count() > 0
             and self._signal_actions.count() > 0
         )
-        self._remove_signal_binding_button.setEnabled(self._signal_bindings.count() > 0)
+        self._remove_signal_binding_button.setEnabled(
+            self._editing_enabled and self._signal_bindings.count() > 0
+        )
 
     def focus_diagnostic_mapping(
         self,
@@ -1239,6 +1530,8 @@ class ControlInspector(QWidget):
             (
                 source_domain, source_type, source_id, signal_name,
                 expected_signal_types, expected_phases, accepted_units,
+                selected_source_equipment_type, selected_source_equipment_id,
+                selected_source_terminal_role,
             ) = source_item.data(Qt.ItemDataRole.UserRole)
             component_id, input_name, input_type_name = input_item.data(Qt.ItemDataRole.UserRole)
             action_id = str(action_item.data(Qt.ItemDataRole.UserRole))
@@ -1300,6 +1593,30 @@ class ControlInspector(QWidget):
                 )
                 if channel is None:
                     raise ValueError("Selected MeasurementChannel no longer exists.")
+                if is_instrument_backed_measurement_source_type(channel.source_equipment_type):
+                    configurations = {
+                        str(item.channel_id): item
+                        for item in self._application.read_measurement_channel_configurations()
+                    }
+                    current_configuration = configurations.get(str(channel.channel_id))
+                    current_reference = (
+                        getattr(current_configuration, "source_terminal_reference", None)
+                        if current_configuration is not None else None
+                    )
+                    current_identity = (
+                        str(current_reference.get("equipment_type") or "").strip().casefold(),
+                        str(current_reference.get("object_id") or "").strip(),
+                        str(current_reference.get("terminal_role") or "").strip(),
+                    ) if current_reference is not None else ("", "", "")
+                    selected_identity = (
+                        str(selected_source_equipment_type or "").strip().casefold(),
+                        str(selected_source_equipment_id or "").strip(),
+                        str(selected_source_terminal_role or "").strip(),
+                    )
+                    if not all(current_identity) or current_identity != selected_identity:
+                        raise ValueError(
+                            "The instrument-backed MeasurementChannel source equipment/terminal identity changed or is unresolved; refresh and select the exact current Core terminal."
+                        )
                 actual_contract = (
                     str(channel.signal_type).upper(),
                     str(channel.phase).upper(),
@@ -1480,10 +1797,17 @@ class ControlInspector(QWidget):
             self._signal_status.setText(f"Signal mapping error: {type(exc).__name__}: {exc}")
 
     def _set_enabled(self, enabled: bool) -> None:
-        for widget in (
-            self._bind_button, self._interlock_button, self._interlocks,
-        ):
-            widget.setEnabled(bool(enabled))
+        active = bool(enabled)
+        self._bind_button.setEnabled(active and self._editing_enabled)
+        self._interlock_button.setEnabled(active and self._editing_enabled)
+        self._interlocks.setEnabled(active)
+        if not self._editing_enabled:
+            for widget in (
+                self._apply, self._remove_interlock_button,
+                self._remove_action_binding_button, self._update_action_binding_button,
+                self._add_signal_binding_button, self._remove_signal_binding_button,
+            ):
+                widget.setEnabled(False)
 
 
 __all__ = ["ControlInspector"]

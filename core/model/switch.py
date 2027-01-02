@@ -148,6 +148,7 @@ class Switch(ElectricalObject):
         rated_voltage_kv: float | None = None,
         rated_current_a: float | None = None,
         phase_domain_conductor_roles: tuple[str, ...] | None = None,
+        equipment_incarnation_id: str | None | object = ...,
     ) -> None:
         """
         Construct a two-terminal Switch.
@@ -191,6 +192,7 @@ class Switch(ElectricalObject):
         super().__init__(
             id=id,
             name=name,
+            equipment_incarnation_id=equipment_incarnation_id,
         )
 
         # --------------------------------------------------------

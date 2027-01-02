@@ -13,6 +13,7 @@ from typing import Callable, Iterable
 from uuid import UUID
 
 from ui.panels.transient_result_view import TransientResultViewWidget
+from ui.core.feedback import present_operation_failure
 from core.application.read_models import TransientResultPresentationReadModel
 from ui.styling.presentation_style import resolve_style_tokens
 
@@ -40,6 +41,13 @@ class StudyCasesPanelWidget(QWidget):
         tokens = resolve_style_tokens()
         self.setObjectName("GridForgePanel_study_cases")
         self._list = QListWidget(self)
+        self._applicability_provider: Callable[[str, str], object | None] | None = None
+        self._readiness_heading = QLabel("Line / Cable data readiness", self)
+        self._readiness_summary = QLabel("Select Power Flow or Short-Circuit to inspect Line/Cable data coverage.", self)
+        self._readiness_summary.setWordWrap(True)
+        self._readiness_list = QListWidget(self)
+        self._readiness_list.setMinimumHeight(90)
+        self._readiness_list.setMaximumHeight(180)
         self._run_handler: Callable[[UUID], object] | None = None
         self._run_draft_handler: Callable[[UUID], object] | None = None
         self._active_run_button: QPushButton | None = None
@@ -49,6 +57,7 @@ class StudyCasesPanelWidget(QWidget):
         self._create_handler: Callable[..., object] | None = None
         self._read_case_handler: Callable[[UUID], object] | None = None
         self._update_handler: Callable[..., object] | None = None
+        self._delete_handler: Callable[[UUID], object] | None = None
         self._editing_study_id: UUID | None = None
         self._protection_catalog_handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None = None
         self._protection_functions: tuple[object, ...] = ()
@@ -58,10 +67,14 @@ class StudyCasesPanelWidget(QWidget):
         self._case_rows: tuple[object, ...] = ()
         # Preserve an explicit Inspector/Explorer clear across case-list refreshes.
         self._case_selection_explicitly_cleared = False
+        self._study_mode_enabled = False
         self._run_future = None
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
-        self._run_timer.timeout.connect(self._poll_run_future)
+        self._run_timer_callback = self._poll_run_future
+        self._run_timer.timeout.connect(self._run_timer_callback)
+        self._disposed = False
+        self._dispose_pending_steps: list[tuple[str, Callable[[], None]]] | None = None
 
         self._case_name = QLineEdit(self)
         self._case_name.setPlaceholderText("Optional Study Case name")
@@ -119,6 +132,8 @@ class StudyCasesPanelWidget(QWidget):
         for label, value in (("Three-phase (3PH)", "3PH"), ("Single-line-to-ground (LG)", "LG"),
                              ("Line-to-line (LL)", "LL"), ("Double-line-to-ground (LLG)", "LLG")):
             self._fault_type.addItem(label, value)
+        self._study_type.currentIndexChanged.connect(self._refresh_study_applicability)
+        self._fault_type.currentIndexChanged.connect(self._refresh_study_applicability)
         self._fault_r = QLineEdit(self)
         self._fault_r.setPlaceholderText("Fault resistance in ohms (default 0)")
         self._fault_x = QLineEdit(self)
@@ -245,6 +260,9 @@ class StudyCasesPanelWidget(QWidget):
         self._edit_selected = QPushButton("Edit Selected Case", self)
         self._edit_selected.clicked.connect(self._begin_edit_selected_case)
         self._edit_selected.setEnabled(False)
+        self._delete_selected = QPushButton("Delete Selected Case", self)
+        self._delete_selected.clicked.connect(self._delete_selected_case)
+        self._delete_selected.setEnabled(False)
         self._cancel_edit = QPushButton("Cancel Edit", self)
         self._cancel_edit.clicked.connect(self._cancel_case_edit)
         self._cancel_edit.setVisible(False)
@@ -382,6 +400,12 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel = QPushButton("Cancel Study", self)
         self._cancel.setEnabled(False)
         self._cancel.clicked.connect(self._cancel_active_study)
+        self._study_status = QLabel("No Study execution is active.", self)
+        self._study_status.setWordWrap(True)
+        self._study_status.setAccessibleName("Study execution status")
+        self._study_status.setAccessibleDescription(
+            "Persistent status for Study submission, execution and cancellation requests. Detailed failures remain in diagnostics."
+        )
         self._list.currentRowChanged.connect(self._on_case_selected)
 
         self._authoring_widget = QWidget(self)
@@ -400,6 +424,7 @@ class StudyCasesPanelWidget(QWidget):
         self._authoring_feedback.setWordWrap(True)
         authoring_layout.addWidget(self._authoring_feedback)
         authoring_layout.addWidget(self._edit_selected)
+        authoring_layout.addWidget(self._delete_selected)
         authoring_layout.addWidget(self._create)
         authoring_layout.addWidget(self._cancel_edit)
         self._authoring_form = form
@@ -447,6 +472,7 @@ class StudyCasesPanelWidget(QWidget):
         command_layout.addWidget(self._run)
         command_layout.addWidget(self._run_draft)
         command_layout.addWidget(self._cancel)
+        command_layout.addWidget(self._study_status, 1)
 
         # Detailed and specialized result projections are re-homed into the
         # central Reports canvas. StudyProjection continues to populate these
@@ -487,6 +513,9 @@ class StudyCasesPanelWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Study Cases", self))
         layout.addWidget(self._list)
+        layout.addWidget(self._readiness_heading)
+        layout.addWidget(self._readiness_summary)
+        layout.addWidget(self._readiness_list)
         layout.addWidget(self._archive_integrity_status)
         layout.addStretch(1)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
@@ -543,6 +572,7 @@ class StudyCasesPanelWidget(QWidget):
             ("_remove_protection_pair", "Remove selected Protection coordination pair", "Remove the selected coordination pair from the draft Study Case."),
             ("_create", "Create or update Study Case", "Validate and submit the current Study Case definition through the configured Application handler."),
             ("_edit_selected", "Edit selected Study Case", "Load the selected case into the authoring form when editing is supported."),
+            ("_delete_selected", "Delete selected Study Case", "Delete only the runnable Study Case definition. Published live and archived execution history is retained."),
             ("_cancel_edit", "Cancel Study Case editing", "Discard the current authoring edit session and restore the new-case form."),
             ("_authoring_feedback", "Study Case authoring feedback", "Reports validation rejection or successful creation/update of the Study Case."),
             ("_run", "Run selected Study", "Queue execution of the selected Study Case through the Study service."),
@@ -642,6 +672,7 @@ class StudyCasesPanelWidget(QWidget):
             "_protection_coordination_list",
             "_create",
             "_edit_selected",
+            "_delete_selected",
             "_cancel_edit",
             "_run",
             "_run_draft",
@@ -677,6 +708,16 @@ class StudyCasesPanelWidget(QWidget):
     def command_widget(self) -> QWidget:
         """Return the existing controller-bound Run/Run Draft/Cancel commands."""
         return self._command_widget
+
+    def set_workbench_mode(self, mode: str) -> None:
+        """Enable study authoring/execution only in Study Mode; retain result inspection."""
+        normalized = str(mode).strip().lower()
+        if normalized not in {"edit", "study"}:
+            raise ValueError("mode must be 'edit' or 'study'.")
+        self._study_mode_enabled = normalized == "study"
+        self._authoring_widget.setEnabled(self._study_mode_enabled)
+        self._update_edit_enabled()
+        self._update_draft_run_enabled()
 
     def specialized_results_widget(self) -> QWidget:
         """Return detailed result projections for the canonical Reports canvas."""
@@ -744,14 +785,21 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
-                status_label = {"queued": "queued", "started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
+                case_available = bool(getattr(row, "case_available", True))
+                status_label = (
+                    "history only" if not case_available
+                    else {"queued": "queued", "started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
+                )
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
+                if not case_available and not message:
+                    message = "No current Study Case definition; execution history retained."
                 suffix = f" — {message}" if message else ""
                 labels.append(f"{display_name} — {study_type.replace('_', ' ').title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
+                case_available = bool(getattr(row, "case_available", True))
                 details = tuple(getattr(row, "details", ()) or ())
                 message = str(getattr(row, "message", "") or "")
                 tooltip_lines = [
@@ -759,6 +807,7 @@ class StudyCasesPanelWidget(QWidget):
                     f"Type: {getattr(row, 'study_type', 'unknown')}",
                     f"Status: { {'started': 'running', 'ready': 'ready'}.get(str(getattr(row, 'status', 'unknown')), str(getattr(row, 'status', 'unknown'))) }",
                     f"Revision freshness: {'CURRENT' if bool(getattr(row, 'current', True)) else 'STALE'}",
+                    f"Current Study Case definition: {'available' if case_available else 'deleted/not available; execution history retained'}",
                 ]
                 if message:
                     tooltip_lines.append(f"Status detail: {message}")
@@ -774,8 +823,76 @@ class StudyCasesPanelWidget(QWidget):
         finally:
             self._list.blockSignals(previous_signal_state)
         self._on_case_selected(self._list.currentRow())
+        self._refresh_study_applicability()
         if not self._case_rows:
             self.set_result_details("No study results are available.", ())
+
+    def set_applicability_provider(
+        self, provider: Callable[[str, str], object | None] | None
+    ) -> None:
+        """Bind the Application-backed Line/Cable equipment-data report."""
+        self._applicability_provider = provider
+        self._refresh_study_applicability()
+
+    def refresh_study_applicability(self) -> None:
+        """Refresh Line/Cable coverage after a network/equipment projection update."""
+        self._refresh_study_applicability()
+
+    def _refresh_study_applicability(self, *_args: object) -> None:
+        study_type = str(self._study_type.currentData() or "")
+        fault_type = str(self._fault_type.currentData() or "3PH")
+        if study_type not in {"power_flow", "short_circuit"}:
+            self._readiness_summary.setText(
+                "Line/Cable applicability is not assessed for this study type. "
+                "Study preparation remains authoritative."
+            )
+            self._readiness_list.clear()
+            return
+        if self._applicability_provider is None:
+            self._readiness_summary.setText(
+                "Line/Cable diagnostics are not connected to the Application read service."
+            )
+            self._readiness_list.clear()
+            return
+        try:
+            report = self._applicability_provider(study_type, fault_type)
+        except Exception as exc:
+            self._readiness_summary.setText(
+                f"Unable to retrieve Line/Cable data diagnostics: {type(exc).__name__}: {exc}"
+            )
+            self._readiness_list.clear()
+            return
+        if not isinstance(report, Mapping):
+            self._readiness_summary.setText("No Line/Cable applicability report is available.")
+            self._readiness_list.clear()
+            return
+        self._readiness_summary.setText(
+            f"Line/Cable equipment data: {report.get('equipment_data_status', 'NOT_ASSESSED')} — "
+            f"{int(report.get('active_line_cable_count', 0) or 0)}/"
+            f"{int(report.get('total_line_cable_count', 0) or 0)} active; "
+            f"{int(report.get('blocked_equipment_finding_count', 0) or 0)} blocking; "
+            f"{int(report.get('ready_equipment_finding_count', 0) or 0)} ready. "
+            f"Whole-study readiness: {report.get('whole_study_readiness', 'NOT_ASSESSED')}."
+        )
+        self._readiness_list.clear()
+        for finding in report.get("equipment_findings", ()):
+            if not isinstance(finding, Mapping):
+                continue
+            equipment = f"{finding.get('equipment_type', 'branch')} {finding.get('equipment_id', 'unknown')}"
+            missing = finding.get("missing_data", ())
+            missing_text = ", ".join(str(value) for value in missing) if missing else "none reported"
+            message = str(finding.get("message", "")).strip()
+            boundary = str(finding.get("boundary", "")).strip()
+            if boundary:
+                message += " Scope: " + boundary
+            self._readiness_list.addItem(
+                f"[{finding.get('severity', 'INFO')}] {equipment} — "
+                f"{finding.get('status', 'NOT_ASSESSED')} [{finding.get('code', '')}]: "
+                f"{message} (Missing: {missing_text})"
+            )
+        boundary = str(report.get("whole_study_boundary", "")).strip()
+        if boundary:
+            self._readiness_list.addItem("Scope boundary: " + boundary)
 
     def set_create_handler(self, handler: Callable[..., object] | None) -> None:
         self._create_handler = handler
@@ -785,6 +902,7 @@ class StudyCasesPanelWidget(QWidget):
         self._refresh_phase_domain_node_catalog()
         self._read_case_handler = getattr(owner, "read_study_case", None)
         self._update_handler = getattr(owner, "update_study_case", None)
+        self._delete_handler = getattr(owner, "delete_study_case", None)
         if callable(catalog_provider):
             self.set_protection_catalog_handler(catalog_provider)
         self._update_edit_enabled()
@@ -793,14 +911,68 @@ class StudyCasesPanelWidget(QWidget):
         if selected_row is None:
             selected_id = self.selected_case_id()
             selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == selected_id), None)
-        self._edit_selected.setEnabled(
+        case_available = bool(getattr(selected_row, "case_available", True)) if selected_row is not None else False
+        idle = (
             selected_row is not None
-            and str(getattr(selected_row, "status", "")).strip().lower() not in {"started", "running"}
+            and str(getattr(selected_row, "status", "")).strip().lower() not in {"queued", "started", "running", "cancelling", "cancellation_requested"}
+        )
+        self._edit_selected.setEnabled(
+            self._study_mode_enabled
+            and case_available
+            and idle
             and callable(self._read_case_handler)
             and callable(self._update_handler)
         )
+        self._delete_selected.setEnabled(
+            self._study_mode_enabled
+            and case_available
+            and idle
+            and callable(self._delete_handler)
+        )
+
+    def _delete_selected_case(self) -> None:
+        if not self._study_mode_enabled:
+            return
+        study_id = self.selected_case_id()
+        row = self.selected_case()
+        if (
+            study_id is None
+            or row is None
+            or not bool(getattr(row, "case_available", True))
+            or str(getattr(row, "status", "")).strip().lower() in {"queued", "started", "running", "cancelling", "cancellation_requested"}
+            or not callable(self._delete_handler)
+        ):
+            self._authoring_feedback.setText("Select an available, non-running Study Case and ensure the Application deletion service is configured.")
+            return
+        response = QMessageBox.question(
+            self,
+            "Delete Study Case",
+            "Delete this runnable Study Case definition? Published live results and archived execution history will be retained and remain inspectable.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if response != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            deleted = self._delete_handler(study_id)
+        except Exception as exc:
+            present_operation_failure(
+                self._authoring_feedback,
+                "The Study Case could not be deleted. Its definition and execution history remain available.",
+                exc,
+            )
+            return
+        if deleted is None:
+            self._authoring_feedback.setText("Study Case deletion was not accepted. The definition and execution history remain available; review Messages/diagnostics.")
+            return
+        self._cancel_case_edit()
+        self._authoring_feedback.setText(
+            "Study Case definition deleted. Published live results and archived execution history were retained."
+        )
 
     def _begin_edit_selected_case(self) -> None:
+        if not self._study_mode_enabled:
+            return
         study_id = self.selected_case_id()
         if study_id is None or self._read_case_handler is None:
             self._authoring_feedback.setText("Select a Study Case and ensure its Application read service is available.")
@@ -1154,7 +1326,13 @@ class StudyCasesPanelWidget(QWidget):
         try:
             self._export_handler(result, path)
         except Exception as exc:
-            QMessageBox.warning(self, "Study Result Export Failed", str(exc))
+            self._study_status.setText(
+                "Study result export failed. The selected result was retained; check the destination and diagnostics, then retry."
+            )
+            self._study_status.setToolTip(f"{type(exc).__name__}: {exc}")
+        else:
+            self._study_status.setText(f"Study result exported successfully to: {path}")
+            self._study_status.setToolTip(path)
 
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
@@ -1295,7 +1473,14 @@ class StudyCasesPanelWidget(QWidget):
 
     def _compare_selected_archives(self) -> None:
         if self._archive_comparison_handler is not None:
-            self._archive_comparison_handler(self.selected_archived_record_ids())
+            selected = self.selected_archived_record_ids()
+            try:
+                self._archive_comparison_handler(selected)
+            except Exception as exc:
+                self._study_status.setText(
+                    "Archive comparison failed. The selected records were retained; review Messages/diagnostics and retry."
+                )
+                self._study_status.setToolTip(f"{type(exc).__name__}: {exc}")
 
     def selected_archived_record_id(self) -> UUID | None:
         item = self._archive_list.currentItem()
@@ -2064,6 +2249,8 @@ class StudyCasesPanelWidget(QWidget):
 
             samples = tuple(_result_field(scenario, "measurement_samples", ()) or ())
             lines.append(f"Detached measurement samples retained: {len(samples)}")
+            if not samples:
+                lines.append("  Measurement evidence status: no calculated scenario samples recorded.")
             for sample in samples:
                 provenance = _result_field(sample, "provenance", {})
                 lines.append(
@@ -2088,6 +2275,8 @@ class StudyCasesPanelWidget(QWidget):
 
             decisions = tuple(_result_field(execution, "decisions", ()) or ())
             lines.append(f"Relay decisions: {len(decisions)}")
+            if not decisions:
+                lines.append("  Relay evidence status: no relay decisions recorded for this scenario.")
             for decision in decisions:
                 lines.append(
                     f"  {_result_field(decision, 'element_id', 'unknown')} / Relay "
@@ -2201,11 +2390,12 @@ class StudyCasesPanelWidget(QWidget):
         selection_runnable = row is not None and status not in {"queued", "started", "running"}
         idle = self._run_future is None
         self._run.setEnabled(
-            idle and selection_runnable and self._run_handler is not None
+            self._study_mode_enabled and idle and selection_runnable and self._run_handler is not None
         )
         supported_draft = getattr(row, "study_type", None) in {"power_flow", "short_circuit"}
         self._run_draft.setEnabled(
-            idle and selection_runnable and self._run_draft_handler is not None and supported_draft
+            self._study_mode_enabled
+            and idle and selection_runnable and self._run_draft_handler is not None and supported_draft
         )
         self._cancel.setEnabled(
             self._run_future is not None
@@ -2233,7 +2423,7 @@ class StudyCasesPanelWidget(QWidget):
         )
 
     def _create_study_case(self) -> None:
-        if self._create_handler is None:
+        if not self._study_mode_enabled or self._create_handler is None:
             return
         self._authoring_feedback.setText("")
         try:
@@ -2297,10 +2487,31 @@ class StudyCasesPanelWidget(QWidget):
         handler: Callable[[UUID], object] | None,
         button: QPushButton,
     ) -> None:
+        if self._disposed or not self._study_mode_enabled:
+            return
         if study_id is None or handler is None or self._run_future is not None:
             return
-        submitted = handler(study_id)
+        try:
+            submitted = handler(study_id)
+        except Exception as exc:
+            button.setText("Study submission failed")
+            button.setToolTip(f"{type(exc).__name__}: {exc}")
+            self._study_status.setText(
+                "Study could not be queued. Review Messages/diagnostics and retry; the selected Study Case was retained."
+            )
+            if self._run_error_handler is not None:
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Submission: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
+            self._update_draft_run_enabled()
+            return
         if not callable(getattr(submitted, "done", None)):
+            self._study_status.setText(
+                "Study submission returned no trackable execution handle; no running state was assumed."
+            )
             self._update_draft_run_enabled()
             return
         self._run_future = submitted
@@ -2310,6 +2521,7 @@ class StudyCasesPanelWidget(QWidget):
         self._run_draft.setEnabled(False)
         button.setText("Study queued…")
         self._cancel.setEnabled(True)
+        self._study_status.setText("Study queued. Execution status will update when the Study service reports a terminal state.")
         self._run_timer.start()
 
     def _run_selected(self) -> None:
@@ -2323,12 +2535,45 @@ class StudyCasesPanelWidget(QWidget):
         if study_id is None or self._cancel_handler is None:
             return
         self._cancel.setEnabled(False)
-        if self._cancel_handler(study_id):
+        try:
+            accepted = self._cancel_handler(study_id)
+        except Exception as exc:
+            self._cancel.setEnabled(True)
+            self._study_status.setText(
+                "Cancellation request failed. The Study may still be running; retry or inspect Messages/diagnostics."
+            )
+            self._cancel.setToolTip(f"{type(exc).__name__}: {exc}")
+            if self._run_error_handler is not None:
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Cancellation: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
+            return
+        if accepted:
             self._cancel.setText("Cancellation Requested")
+            self._study_status.setText("Cancellation request accepted; waiting for the Study service to confirm its terminal state.")
         else:
             self._cancel.setEnabled(True)
+            self._study_status.setText("Cancellation request was not accepted. The Study may still be running.")
+
+    def _disconnect_run_timer_callback(self) -> None:
+        """Disconnect the exact Study Future poll callback owned by this panel."""
+        callback = self._run_timer_callback
+        if callback is None:
+            return
+        try:
+            self._run_timer.timeout.disconnect(callback)
+        except (RuntimeError, TypeError):
+            # The exact connection may already have been removed by Qt teardown.
+            pass
+        self._run_timer_callback = None
 
     def _poll_run_future(self) -> None:
+        if self._disposed:
+            self._run_timer.stop()
+            return
         future = self._run_future
         if future is None or not future.done():
             return
@@ -2341,9 +2586,15 @@ class StudyCasesPanelWidget(QWidget):
             result = future.result()
         except Exception as exc:
             if self._run_error_handler is not None:
-                self._run_error_handler(exc)
+                try:
+                    self._run_error_handler(exc)
+                except Exception as diagnostic_exc:
+                    self._study_status.setToolTip(
+                        f"Study failure: {type(exc).__name__}: {exc}; diagnostic reporting: {type(diagnostic_exc).__name__}: {diagnostic_exc}"
+                    )
             active_button.setText("Study failed")
-            active_button.setToolTip(str(exc))
+            active_button.setToolTip(f"{type(exc).__name__}: {exc}")
+            self._study_status.setText("Study execution failed. Review Messages/diagnostics for the recorded failure; the result is not treated as successful.")
         else:
             status = str(getattr(result, "status", "")).strip().lower()
             message = str(getattr(result, "message", "") or "").strip()
@@ -2355,10 +2606,68 @@ class StudyCasesPanelWidget(QWidget):
             label = terminal_labels.get(status, "Study finished")
             active_button.setText(label)
             active_button.setToolTip(message or f"StudyService terminal status: {status or 'not reported'}.")
+            self._study_status.setText(message or f"Study service reported terminal state: {status or 'not reported'}.")
         self._cancel.setEnabled(False)
         self._cancel.setText("Cancel Study")
         self._run.setEnabled(True)
         self._update_draft_run_enabled()
+
+    def dispose(self) -> None:
+        """Stop Study polling and release the active run's UI ownership retryably."""
+        if self._disposed and self._dispose_pending_steps == []:
+            return
+        self._disposed = True
+
+        if self._dispose_pending_steps is None:
+            study_id = self._active_study_id
+            cancel_handler = self._cancel_handler
+
+            def request_active_cancellation() -> None:
+                if study_id is not None and callable(cancel_handler):
+                    # Cancellation is a request; the Application-owned StudyService
+                    # remains responsible for draining the worker during shutdown.
+                    cancel_handler(study_id)
+
+            def clear_run_ownership() -> None:
+                self._run_future = None
+                self._active_study_id = None
+                self._active_run_button = None
+                self._run_handler = None
+                self._run_draft_handler = None
+                self._cancel_handler = None
+                self._run_error_handler = None
+                self._delete_handler = None
+                self._selection_changed_handler = None
+                self._export_handler = None
+                self._result_selection_handler = None
+                self._archive_search_handler = None
+                self._archive_selection_handler = None
+                self._archive_comparison_handler = None
+                self._contingency_navigation_handler = None
+
+            self._dispose_pending_steps = [
+                ("Study run polling timer", self._run_timer.stop),
+                ("Study run polling callback", self._disconnect_run_timer_callback),
+                ("transient result playback", self._transient_result_view.dispose),
+                ("active Study cancellation request", request_active_cancellation),
+                ("Study run and callback ownership", clear_run_ownership),
+            ]
+
+        failures: list[BaseException] = []
+        remaining: list[tuple[str, Callable[[], None]]] = []
+        for label, operation in self._dispose_pending_steps:
+            try:
+                operation()
+            except BaseException as exc:
+                failures.append(exc)
+                remaining.append((label, operation))
+        self._dispose_pending_steps = remaining
+
+        if failures:
+            raise BaseExceptionGroup(
+                "Study Cases panel disposal incomplete; failed cleanup steps remain retryable.",
+                failures,
+            )
 
 
 __all__ = ["StudyCasesPanelWidget"]

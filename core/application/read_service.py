@@ -35,12 +35,15 @@ from core.protection.decision import ProtectionDecision
 from core.model.ct import CTPolarity
 from core.model.cvt import CVTPolarity
 
+from .measurement_channel_qualification import is_instrument_backed_measurement_source_type
 from .read_models import (
     ElementReadModel,
     MeasurementChannelReadModel,
     MeasurementChannelConfigurationReadModel,
     EngineeringParameterReadModel,
     NetworkReadModel,
+    InstrumentationEquipmentItemReadModel,
+    InstrumentationTerminalReadModel,
     ProtectionReadModel,
     RelayInputBindingReadModel,
     RelayReadModel,
@@ -179,6 +182,10 @@ _PARAMETER_METADATA: dict[str, dict[str, Any]] = {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
         "validation": {"description": "Read-only inventory and impedance-matrix summary; edit through the typed Cable conductor configuration workflow."},
     },
+    "conductor_system_configuration": {
+        "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
+        "validation": {"description": "Complete declared physical conductor configuration, including ordered series impedance and optional supplied shunt-admittance matrices. Edit through the shared Line/Cable conductor editor."},
+    },
     "transformer_configuration_summary": {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
         "validation": {"description": "Read-only winding, neutral grounding and earth-return, neutral-terminal mapping, phase-role, vector-group, zero-sequence test and multiport evidence summary. Configure through the dedicated Transformer editor in the Properties panel; Application commands and Core validation remain authoritative."},
@@ -293,6 +300,10 @@ class ReadService(ABC):
     @abstractmethod
     def element(self, element_type: str, object_id: str) -> ElementReadModel: raise NotImplementedError
 
+    def instrumentation_equipment(self) -> tuple[InstrumentationEquipmentItemReadModel, ...]:
+        """Return physical RTD/Thermocouple identities when supported by the adapter."""
+        raise NotImplementedError("This read adapter does not expose instrumentation equipment.")
+
 class NetworkReadService(ReadService):
     """Default read adapter over the authoritative Core Network aggregate."""
     def __init__(self, network: Network) -> None:
@@ -319,6 +330,72 @@ class NetworkReadService(ReadService):
             for connection in self._network.connectivity.connections
         )
         return NetworkReadModel(elements=tuple(elements), simple_wires=simple_wires)
+
+    def instrumentation_equipment(self) -> tuple[InstrumentationEquipmentItemReadModel, ...]:
+        """Project the active Network's existing RTD/Thermocouple objects and terminals.
+
+        The returned keys follow the established presentation identity
+        convention: equipment ID plus canonical terminal role. Equipment
+        incarnation remains a separate provenance field. The display_index
+        is a 1-based, equipment-local presentation order over the Core terminal
+        tuple; it is not a manufacturer designation, persisted terminal number,
+        or replacement Core terminal identity.
+        """
+        projected: list[InstrumentationEquipmentItemReadModel] = []
+        for equipment_type, collection, configuration_field in (
+            ("RTD", self._network.rtds, "wiring_configuration"),
+            ("THERMOCOUPLE", self._network.thermocouples, "thermocouple_type"),
+        ):
+            for equipment in collection:
+                equipment_id = str(equipment.id)
+                incarnation_id = getattr(equipment, "equipment_incarnation_id", None)
+                terminals = tuple(
+                    InstrumentationTerminalReadModel(
+                        terminal_key=f"{equipment_id}:{terminal.role}",
+                        equipment_id=equipment_id,
+                        equipment_incarnation_id=incarnation_id,
+                        terminal_role=str(terminal.role),
+                        display_index=terminal_index,
+                        endpoint_id=(
+                            str(getattr(terminal.endpoint, "id"))
+                            if getattr(terminal, "endpoint", None) is not None
+                            and getattr(terminal.endpoint, "id", None) is not None
+                            else None
+                        ),
+                        connected=terminal.endpoint is not None,
+                    )
+                    for terminal_index, terminal in enumerate(equipment.terminals, start=1)
+                )
+                configuration = getattr(equipment, configuration_field, None)
+                configuration_value = getattr(configuration, "value", configuration)
+                projected.append(
+                    InstrumentationEquipmentItemReadModel(
+                        equipment_id=equipment_id,
+                        equipment_incarnation_id=incarnation_id,
+                        equipment_type=equipment_type,
+                        name=str(equipment.name),
+                        configuration=str(configuration_value),
+                        in_service=bool(equipment.in_service),
+                        terminals=terminals,
+                    )
+                )
+        return tuple(sorted(projected, key=lambda item: (item.equipment_type, item.equipment_id)))
+
+    def study_applicability(self, study_id: str) -> Mapping[str, Any]:
+        """Return one immutable, network-wide Line/Cable study-data report."""
+        from core.analysis.network_line_cable_applicability import (
+            assess_network_line_cable_study_applicability,
+        )
+
+        report = assess_network_line_cable_study_applicability(self._network, study_id)
+        findings = tuple(
+            MappingProxyType(dict(item))
+            for item in report.get("equipment_findings", ())
+        )
+        detached = dict(report)
+        detached["equipment_findings"] = findings
+        return MappingProxyType(detached)
+
     def element(self, element_type: str, object_id: str) -> ElementReadModel:
         """Return one NETWORK-domain element read model.
 
@@ -361,10 +438,13 @@ class NetworkReadService(ReadService):
             if isinstance(value, (str, int, float, bool, complex)): attributes[canonical] = value
             elif canonical in _REQUIRED_FIELDS.get(element_type, ()): missing_required.append(canonical)
         if missing_required: raise ValueError(f"Missing required Application field(s) for {element_type}: {', '.join(missing_required)}")
-        if element_type == "cables":
+        if element_type in {"lines", "cables"}:
             conductor_system = getattr(model, "conductor_system", None)
             attributes["conductor_system_summary"] = (
                 conductor_system.summary() if conductor_system is not None else None
+            )
+            attributes["conductor_system_configuration"] = (
+                conductor_system.configuration() if conductor_system is not None else None
             )
         if element_type == "transformers":
             enum_value = lambda value: value.value if hasattr(value, "value") else value
@@ -435,10 +515,20 @@ class NetworkReadService(ReadService):
     def _to_read_model(element_type: str, model: Any) -> ElementReadModel:
         object_id = str(getattr(model, "id")); name = getattr(model, "name", None); labels = {"name": str(name)} if name is not None else {}
         connectivity_refs, terminal_connectivity = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
+        if element_type in {"lines", "cables"}:
+            from core.analysis.branch_conductor_applicability import (
+                assess_line_cable_study_applicability,
+            )
+            attributes["study_applicability_diagnostics"] = (
+                assess_line_cable_study_applicability(model)
+            )
         raw_equipment_type = str(getattr(type(model), "TYPE", "")).strip()
         if not raw_equipment_type or raw_equipment_type.lower() == "electrical_object":
             raw_equipment_type = type(model).__name__
         attributes["canonical_equipment_type"] = raw_equipment_type.lower()
+        equipment_incarnation_id = getattr(model, "equipment_incarnation_id", None)
+        if equipment_incarnation_id is not None:
+            attributes["equipment_incarnation_id"] = str(equipment_incarnation_id)
         terminal_inventory = NetworkReadService._terminal_inventory(model)
         engineering_parameters = NetworkReadService._engineering_parameters(
             element_type,
@@ -467,7 +557,7 @@ class NetworkReadService(ReadService):
                 attributes.setdefault(optional_field, None)
         basis = str(attributes.get("impedance_basis", "")).lower()
         for parameter_id, value in attributes.items():
-            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity", "terminal_inventory", "canonical_equipment_type"}:
+            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity", "terminal_inventory", "canonical_equipment_type", "equipment_incarnation_id"}:
                 continue
             metadata = dict(_PARAMETER_METADATA.get(parameter_id, {}))
             if element_type == "grids" and parameter_id in {
@@ -1802,16 +1892,38 @@ class StudyReadService:
                 if set(sample) != expected_conductor_ids:
                     raise ValueError(f"Transient conductor-temperature identities changed at sample {sample_index}.")
             for conductor_key in conductor_ids:
-                branch_id, conductor_id = conductor_key.split(":", 1)
+                if ":" not in conductor_key:
+                    raise ValueError(
+                        f"Transient conductor-temperature identity {conductor_key!r} "
+                        "must include branch and conductor identities."
+                    )
+                branch_id, conductor_identity = conductor_key.split(":", 1)
+                segment_index = None
+                conductor_id = conductor_identity
+                marker = ":segment:"
+                if marker in conductor_identity:
+                    conductor_id, raw_segment_index = conductor_identity.rsplit(marker, 1)
+                    if not conductor_id or not raw_segment_index.isdecimal():
+                        raise ValueError(
+                            f"Transient distributed conductor-temperature identity {conductor_key!r} "
+                            "has an invalid segment identity."
+                        )
+                    segment_index = int(raw_segment_index)
                 signals.append(TransientSignalReadModel(
                     signal_id=f"conductor_temperature:{conductor_key}",
-                    label=f"{branch_id} — Conductor {conductor_id} temperature",
+                    label=(
+                        f"{branch_id} — Conductor {conductor_id} segment {segment_index + 1} temperature"
+                        if segment_index is not None
+                        else f"{branch_id} — Conductor {conductor_id} temperature"
+                    ),
                     quantity="conductor_temperature",
                     unit="degC",
                     values=tuple(float(sample[conductor_key]) for sample in conductor_temperature_samples),
                     source_indices=source_indices,
                     equipment_id=branch_id,
                     component=conductor_id,
+                    conductor_id=conductor_id,
+                    segment_index=segment_index,
                 ))
 
         event_records = []
@@ -1957,6 +2069,9 @@ class StudyReadService:
                 branch_currents=quality_value("branch_currents", {}),
                 switch_states=quality_value("switch_states", {}),
                 switch_availability_states=quality_value("switch_availability_states", {}),
+                coupling_iterations=quality_value("coupling_iterations"),
+                coupling_residual=quality_value("coupling_residual"),
+                coupling_tolerance=quality_value("coupling_tolerance"),
             ))
         algebraic_quality = tuple(quality_records)
         discontinuity_records = []
@@ -2048,6 +2163,8 @@ class StudyReadService:
             source_time_end_s=source_time_end,
             display_policy=display_policy,
             provenance=provenance,
+            component_coupling=provenance.get("component_coupling", {}),
+            event_boundary_component_coupling=tuple(provenance.get("event_boundary_component_coupling", ())),
             algebraic_quality=algebraic_quality,
             discontinuities=discontinuities,
         )
@@ -2365,23 +2482,16 @@ class StudyReadService:
             if isinstance(reference, ArchivedStudyResultReadModel):
                 if reference.project_id != project_id:
                     raise KeyError("Archived Study Result belongs to another project.")
-                if (
-                    activation_generation is not None
-                    and reference.activation_generation != activation_generation
-                ):
-                    raise KeyError("Archived Study Result belongs to another activation generation.")
-                # Never trust a caller-supplied detached archive row as proof
-                # of integrity. Re-resolve its immutable record identity from
-                # the configured archive so status, payload and verification
-                # evidence all come from the authoritative persistence boundary.
+                # An archive record's activation is immutable evidence
+                # provenance, not the current UI activation. Re-resolve using
+                # the record's own generation so a historical archive remains
+                # comparable after the project is reopened in a later session.
+                # Project identity is still fenced above, and the archive
+                # repository re-verifies the exact record and its integrity.
                 return self.archived_result(
                     reference.record_id,
                     project_id=project_id,
-                    activation_generation=(
-                        activation_generation
-                        if activation_generation is not None
-                        else reference.activation_generation
-                    ),
+                    activation_generation=reference.activation_generation,
                 )
             if isinstance(reference, StudyResultReadModel):
                 if reference.project_id != project_id:
@@ -2389,10 +2499,13 @@ class StudyReadService:
                 if activation_generation is not None and reference.activation_generation != activation_generation:
                     raise KeyError("Live Study Result belongs to another activation generation.")
                 return reference
+            # A UUID-only archive selection has no caller-supplied
+            # activation to trust. Resolve the exact persisted record under
+            # this project and retain the activation generation stored in it.
             return self.archived_result(
                 reference,
                 project_id=project_id,
-                activation_generation=activation_generation,
+                activation_generation=None,
             )
 
         left = resolve(left_record_id)
@@ -3237,6 +3350,31 @@ class StudyReadService:
                 "diagnostics": ["Record identity was not present in the verifier's valid or invalid record set."],
             }
 
+        def transient_engineering_evidence(record: Any) -> dict[str, Any] | None:
+            value = getattr(record, "value", None)
+            if isinstance(value, TransientStabilityResult):
+                result_provenance = value.provenance
+                quality = value.algebraic_quality
+            elif isinstance(value, Mapping) and value.get("$dataclass") == (
+                f"{TransientStabilityResult.__module__}.{TransientStabilityResult.__qualname__}"
+            ):
+                result_fields = value.get("fields")
+                if not isinstance(result_fields, Mapping):
+                    raise ValueError("Archived transient result export has no canonical fields mapping.")
+                result_provenance = result_fields.get("provenance", {})
+                quality = result_fields.get("algebraic_quality", ())
+            else:
+                return None
+            if not isinstance(result_provenance, Mapping):
+                raise ValueError("Transient engineering evidence provenance must be a mapping.")
+            return {
+                "component_coupling": encode(result_provenance.get("component_coupling", {})),
+                "event_boundary_component_coupling": encode(
+                    result_provenance.get("event_boundary_component_coupling", ())
+                ),
+                "accepted_sample_algebraic_quality": encode(quality),
+            }
+
         def record_payload(record: Any) -> dict[str, Any]:
             return {
                 "source_kind": "archive" if isinstance(record, ArchivedStudyResultReadModel) else "live",
@@ -3256,6 +3394,7 @@ class StudyReadService:
                 "integrity_message": getattr(record, "integrity_message", ""),
                 "metadata": encode(record.metadata),
                 "archive_integrity": archive_integrity(record),
+                "transient_engineering_evidence": transient_engineering_evidence(record),
                 "value": encode(record.value),
             }
 
@@ -3266,7 +3405,7 @@ class StudyReadService:
         )
         payload = {
             "format": "GridForgeTransientComparison",
-            "schema_version": 3,
+            "schema_version": 4,
             "provenance_schema": "gridforge.study-execution-provenance",
             "provenance_schema_version": 1,
             "project_id": project_id,
@@ -3353,24 +3492,40 @@ class MeasurementChannelReadService:
         channel = self._measurement_service.get(normalized)
         if channel is None:
             raise KeyError(f"MeasurementChannel '{normalized}' is not available.")
-        validity = channel.validity()
+        # Presentation consumers must not treat an old retained sample as live.
+        # MeasurementChannelService owns the trusted clock and its timestamp domain;
+        # never substitute wall-clock time or compare unrelated clock domains.
+        trusted_time = getattr(self._measurement_service, "trusted_time", None)
+        try:
+            if not callable(trusted_time):
+                raise PermissionError("Trusted measurement clock authority is unavailable.")
+            current_time, current_domain = trusted_time()
+            sample_timestamp = channel.timestamp
+            sample_domain = channel.timestamp_domain
+            if (
+                sample_timestamp is None
+                or channel.stale_after is None
+                or not isinstance(sample_domain, str)
+                or sample_domain != current_domain
+                or sample_timestamp > current_time
+            ):
+                validity = "UNQUALIFIED"
+            else:
+                validity = channel.validity(current_time=float(current_time))
+        except Exception:
+            # Fail closed for presentation without making bulk channel reads fail.
+            validity = "UNQUALIFIED"
         source_reference = getattr(channel, "source_terminal", None)
         equipment_type = getattr(source_reference, "equipment_type", None)
         equipment_type = getattr(equipment_type, "value", equipment_type)
         source_equipment_type = str(equipment_type).strip().casefold() if equipment_type is not None else None
-        instrument_types = {
-            "ct", "current_transformer", "current_transformers",
-            "pt", "potential_transformer", "potential_transformers",
-            "cvt", "capacitive_voltage_transformer", "capacitive_voltage_transformers",
-        }
-        if source_equipment_type in instrument_types:
-            if self._commissioning_qualification_provider is None:
-                commissioning_status = "NOT COMMISSIONED"
-                commissioning_diagnostics = (
-                    "No Application commissioning-qualification provider is configured for this instrument-backed channel.",
-                )
-            else:
-                commissioning_status, commissioning_diagnostics = self._commissioning_qualification_provider(channel)
+        if self._commissioning_qualification_provider is not None:
+            commissioning_status, commissioning_diagnostics = self._commissioning_qualification_provider(channel)
+        elif is_instrument_backed_measurement_source_type(source_equipment_type):
+            commissioning_status = "NOT COMMISSIONED"
+            commissioning_diagnostics = (
+                "No Application commissioning-qualification provider is configured for this instrument-backed channel.",
+            )
         else:
             commissioning_status = "NOT_REQUIRED"
             commissioning_diagnostics = ()
@@ -3387,7 +3542,7 @@ class MeasurementChannelReadService:
             sample_sequence=channel.sample_sequence,
             stale_after=channel.stale_after,
             producer_id=getattr(channel, "producer_id", None),
-            validity=validity.value,
+            validity=getattr(validity, "value", str(validity)),
             source_equipment_type=source_equipment_type,
             commissioning_status=commissioning_status,
             commissioning_diagnostics=tuple(commissioning_diagnostics),
@@ -3404,6 +3559,12 @@ class MeasurementChannelReadService:
         reference_mapping = (
             reference.to_mapping()
             if reference is not None and callable(getattr(reference, "to_mapping", None))
+            else None
+        )
+        physical_reference = getattr(channel, "source_reference", None)
+        physical_reference_mapping = (
+            physical_reference.to_mapping()
+            if physical_reference is not None and callable(getattr(physical_reference, "to_mapping", None))
             else None
         )
         return MeasurementChannelConfigurationReadModel(
@@ -3423,6 +3584,8 @@ class MeasurementChannelReadService:
             timestamp_domain=channel.timestamp_domain,
             stale_after=channel.stale_after,
             producer_id=getattr(channel, "producer_id", None),
+            source_reference=physical_reference_mapping,
+            source_installation_id=getattr(channel, "source_installation_id", None),
         )
 
     def configurations(self) -> tuple[MeasurementChannelConfigurationReadModel, ...]:

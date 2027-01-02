@@ -40,6 +40,23 @@ GENERIC_TOOL_GLYPHS: Mapping[str, str] = {
 }
 
 
+# Presentation glyphs for routed application actions and shell navigation.
+# Kept separate from GENERIC_TOOL_GLYPHS so these IDs cannot change tool
+# classification in contextual_tool_definitions().
+GENERIC_ACTION_GLYPHS: Mapping[str, str] = {
+    "project": "P", "instrumentation": "I", "studies": "Σ", "sld": "SLD",
+    "control": "CTL", "protection": "PR", "libraries": "LIB", "reports": "RPT",
+    "new": "+", "open": "↗", "save": "▣", "save_as": "▣+", "close": "×", "exit": "⇥",
+    "undo": "↶", "redo": "↷", "undo_project": "↶", "redo_project": "↷", "cut": "✂", "copy": "▢", "paste": "▤",
+    "select_all": "▦", "rotate": "↻", "rotate_ccw": "↺", "mirror_horizontal": "⇋",
+    "mirror_vertical": "⇅", "fit_view": "□", "commit": "✓", "edit": "✎", "merge": "⇄", "clone": "⧉", "fork": "⑂",
+    "explorer": "☷", "tool_shelf": "▤", "elements": "◫", "layers": "▱",
+    "equipment_browser": "⚙", "inspector": "ⓘ", "messages": "☰", "tool_settings": "⚙",
+    "topology": "⌘", "map": "⌖", "maximize": "□", "reset_layout": "↺",
+    "command_palette": "⌕", "getting_started": "▶", "about": "ⓘ", "recovery": "⛨",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class ToolDefinition:
     """Immutable interaction-capability metadata.
@@ -223,4 +240,4 @@ def contextual_tool_definitions(tool_ids: tuple[str, ...] | list[str], *, editor
     return tuple(definitions)
 
 
-__all__ = ["ToolDefinition", "contextual_tool_definitions", "GENERIC_TOOL_GLYPHS", "normalize_tool_id"]
+__all__ = ["ToolDefinition", "contextual_tool_definitions", "GENERIC_TOOL_GLYPHS", "GENERIC_ACTION_GLYPHS", "normalize_tool_id"]

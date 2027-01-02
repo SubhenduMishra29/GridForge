@@ -98,3 +98,57 @@ or hardware validation were run.
 ## Packaging and startup verification
 
 The installed distribution includes the `plugins*` package namespace in addition to `core*` and `ui*`. The startup verification inventory includes engineering plugin source files and passes the composition root's host/dashboard lifecycle handles into teardown. The current PR's last observed workflow run failed during `import main` because the installed package omitted the `plugins` namespace; the packaging correction is committed, but its outcome remains pending the next automatic workflow run.
+
+
+## Isolated worker process — experimental, not a sandbox
+
+`IsolatedPluginContainer` is an explicit, opt-in process supervisor for a
+plugin entry point that implements `initialize(config)`, `handle(payload)`
+and optional `shutdown()`. It is not an implementation of
+`GridForgePlugin.initialize(HostPluginContext)`; a reviewed adapter is
+required before an existing engineering plugin can use it.
+
+The parent/worker boundary carries bounded UTF-8 JSON messages with a protocol
+version and request identity. It does not send live Application, Core, Qt,
+network, event-bus, scheduler, or service objects. Worker configuration is
+detached and recursively frozen in the parent. The supervisor serializes
+requests, applies startup/request deadlines, and terminates workers that time
+out or violate the response protocol. POSIX resource limits are best-effort.
+
+**Security boundary:** this is crash/timeout containment, not a hostile-code
+sandbox. On Windows the current implementation does not enforce Job Object
+limits. It does not deny network access, isolate filesystem paths, change OS
+identity, constrain inherited handles, or prevent native-code escape. A child
+otherwise retains the host user's operating-system permissions. Do not enable
+untrusted third-party plugins with this API. Production use requires an
+external OS/container policy, deployment controls, an approved result schema,
+Application-side authorization, and security acceptance.
+
+The container is not automatically discovered, activated, or wired into
+`EngineeringPluginHost`, `PluginManager`, Application, or StudyService.
+Callers must own its lifecycle explicitly and route validated results through
+canonical Application commands/read models. No plugin startup or runtime
+acceptance is implied by the presence of this API.
+
+## Explicit process-isolated worker API (experimental)
+
+`IsolatedPluginContainer` and `PluginContainerSpec` provide an opt-in worker
+process for a narrowly defined JSON request/reply plugin protocol. The worker
+imports an explicitly configured Python class, calls its optional
+`initialize(config)`, serves `handle(payload)`, and calls optional
+`shutdown()`. Requests and responses are bounded JSON byte messages; live
+Application, Core, Qt, service, event-bus and scheduler objects are not passed
+across the IPC boundary. Configuration is detached and recursively frozen in
+the parent before it is sent to the child. Startup and request deadlines are
+finite and bounded by the supplied specification.
+
+This API is **not wired into the default EngineeringPluginHost or UI
+PluginManager**, and it does not automatically activate any existing plugin.
+It is a process boundary for crash/timeout containment, not an accepted
+security sandbox. POSIX resource limits are best-effort; Windows Job Objects,
+filesystem allowlisting, dedicated OS identity, network egress denial,
+subprocess policy and deployment isolation are not provided here. A worker
+runs with the host user's operating-system permissions unless an external
+sandbox supplies those restrictions. Use only reviewed, trusted plugins until
+OS-level controls and security acceptance are completed. Never describe this
+API as safe for hostile or untrusted Python code.

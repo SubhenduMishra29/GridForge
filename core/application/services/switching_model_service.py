@@ -76,6 +76,7 @@ class SwitchingModelService(ModelServiceSupport):
         normally_closed: bool | None = None,
         rated_voltage_kv: float | None = None,
         rated_current_a: float | None = None,
+        equipment_incarnation_id: str | None | object = ...,
         transaction: Transaction,
     ) -> ApplicationResult[Switch]:
         self._require_transaction(transaction)
@@ -87,7 +88,7 @@ class SwitchingModelService(ModelServiceSupport):
         if endpoint_a is not None and endpoint_b is not None:
             self._require_distinct_endpoints(endpoint_a, endpoint_b, "INVALID_SWITCH_ENDPOINTS", "Switch", switch_id)
         self._ensure_not_exists("switch", switch_id, "Switch")
-        switch = Switch(id=switch_id, name=name, endpoint_from=endpoint_a, endpoint_to=endpoint_b, closed=closed, in_service=in_service, normally_closed=normally_closed, rated_voltage_kv=rated_voltage_kv, rated_current_a=rated_current_a)
+        switch = Switch(id=switch_id, equipment_incarnation_id=equipment_incarnation_id, name=name, endpoint_from=endpoint_a, endpoint_to=endpoint_b, closed=closed, in_service=in_service, normally_closed=normally_closed, rated_voltage_kv=rated_voltage_kv, rated_current_a=rated_current_a)
         self._network.add_switch(switch); transaction.record_undo(lambda switch=switch: self._network.remove_switch(switch)); return self._success(switch, "switch", switch_id, f"Switch created: {switch_id}")
 
     def update_switch(self, *, switch_id: str, name: str | None = None, closed: bool | None = None, in_service: bool | None = None, normally_closed: bool | None = None, rated_voltage_kv: float | None = None, rated_current_a: float | None = None, transaction: Transaction) -> ApplicationResult[Switch]:
@@ -166,13 +167,13 @@ class SwitchingModelService(ModelServiceSupport):
                 self._network.invalidate_topology()
         transaction.record_undo(restore); return self._success(switch, "switch", switch_id, f"Switch {'put in service' if in_service else 'taken out of service'}: {switch_id}")
 
-    def create_breaker(self, *, breaker_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", in_service: bool = True, closed: bool = True, failed: bool = False, voltage_kv: float | None = None, current_a: float | None = None, interrupting_ka: float | None = None, phase_domain_pole_states: Mapping[str, bool] | None = None, transaction: Transaction) -> ApplicationResult[Breaker]:
+    def create_breaker(self, *, breaker_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", in_service: bool = True, closed: bool = True, failed: bool = False, voltage_kv: float | None = None, current_a: float | None = None, interrupting_ka: float | None = None, phase_domain_pole_states: Mapping[str, bool] | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Breaker]:
         self._require_transaction(transaction); self._require_id(breaker_id, "breaker_id")
         if endpoint_from is not None: self._validate_endpoint(endpoint_from, "endpoint_from")
         if endpoint_to is not None: self._validate_endpoint(endpoint_to, "endpoint_to")
         if endpoint_from is not None and endpoint_to is not None: self._require_distinct_endpoints(endpoint_from, endpoint_to, "INVALID_BREAKER_ENDPOINTS", "Breaker", breaker_id)
         self._ensure_not_exists("breaker", breaker_id, "Breaker")
-        breaker = Breaker(id=breaker_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, in_service=in_service, closed=closed, failed=failed, voltage_kv=voltage_kv, current_a=current_a, interrupting_ka=interrupting_ka, phase_domain_pole_states=phase_domain_pole_states)
+        breaker = Breaker(id=breaker_id, equipment_incarnation_id=equipment_incarnation_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, in_service=in_service, closed=closed, failed=failed, voltage_kv=voltage_kv, current_a=current_a, interrupting_ka=interrupting_ka, phase_domain_pole_states=phase_domain_pole_states)
         # Initial project modelling records the engineer-configured state.
         # It is not a live close/re-energization command; operational
         # transitions remain guarded by the ANSI 25 authorizer below.
@@ -287,13 +288,13 @@ class SwitchingModelService(ModelServiceSupport):
         transaction.record_undo(restore)
         return self._success(breaker, "breaker", breaker_id, f"Breaker {'put in service' if in_service else 'taken out of service'}: {breaker_id}")
 
-    def create_disconnector(self, *, disconnector_id: str, voltage_kv: float, rated_current_a: float, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, operating_time: float | None = None, closed: bool = True, in_service: bool = True, normally_closed: bool | None = None, name: str = "", phase_domain_conductor_roles: tuple[str, ...] | None = None, transaction: Transaction) -> ApplicationResult[Disconnector]:
+    def create_disconnector(self, *, disconnector_id: str, voltage_kv: float, rated_current_a: float, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, operating_time: float | None = None, closed: bool = True, in_service: bool = True, normally_closed: bool | None = None, name: str = "", phase_domain_conductor_roles: tuple[str, ...] | None = None, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Disconnector]:
         self._require_transaction(transaction); self._require_id(disconnector_id, "disconnector_id")
         if endpoint_from is not None: self._validate_endpoint(endpoint_from, "endpoint_from")
         if endpoint_to is not None: self._validate_endpoint(endpoint_to, "endpoint_to")
         if endpoint_from is not None and endpoint_to is not None: self._require_distinct_endpoints(endpoint_from, endpoint_to, "INVALID_DISCONNECTOR_ENDPOINTS", "Disconnector", disconnector_id)
         self._ensure_not_exists("disconnector", disconnector_id, "Disconnector")
-        disconnector = Disconnector(id=disconnector_id, voltage_kv=voltage_kv, rated_current_a=rated_current_a, endpoint_from=endpoint_from, endpoint_to=endpoint_to, operating_time=operating_time, closed=closed, in_service=in_service, normally_closed=normally_closed, name=name, phase_domain_conductor_roles=phase_domain_conductor_roles)
+        disconnector = Disconnector(id=disconnector_id, equipment_incarnation_id=equipment_incarnation_id, voltage_kv=voltage_kv, rated_current_a=rated_current_a, endpoint_from=endpoint_from, endpoint_to=endpoint_to, operating_time=operating_time, closed=closed, in_service=in_service, normally_closed=normally_closed, name=name, phase_domain_conductor_roles=phase_domain_conductor_roles)
         self._network.add_disconnector(disconnector); transaction.record_undo(lambda disconnector=disconnector: self._network.remove_disconnector(disconnector)); return self._success(disconnector, "disconnector", disconnector_id, f"Disconnector created: {disconnector_id}")
 
     def update_disconnector(self, *, disconnector_id: str, voltage_kv: float | None = None, rated_current_a: float | None = None, operating_time: float | None = None, closed: bool | None = None, in_service: bool | None = None, normally_closed: bool | None = None, name: str | None = None, transaction: Transaction) -> ApplicationResult[Disconnector]:
@@ -370,13 +371,13 @@ class SwitchingModelService(ModelServiceSupport):
                 self._network.invalidate_topology()
         transaction.record_undo(restore); return self._success(disconnector, "disconnector", disconnector_id, f"Disconnector {'put in service' if in_service else 'taken out of service'}: {disconnector_id}")
 
-    def create_fuse(self, *, fuse_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", rated_current_a: float | None = None, rated_voltage_v: float | None = None, interrupting_rating_ka: float | None = None, in_service: bool = True, blown: bool = False, transaction: Transaction) -> ApplicationResult[Fuse]:
+    def create_fuse(self, *, fuse_id: str, endpoint_from: Bus | Terminal | None = None, endpoint_to: Bus | Terminal | None = None, name: str = "", rated_current_a: float | None = None, rated_voltage_v: float | None = None, interrupting_rating_ka: float | None = None, in_service: bool = True, blown: bool = False, equipment_incarnation_id: str | None | object = ..., transaction: Transaction) -> ApplicationResult[Fuse]:
         self._require_transaction(transaction); self._require_id(fuse_id, "fuse_id")
         if endpoint_from is not None: self._validate_endpoint(endpoint_from, "endpoint_from")
         if endpoint_to is not None: self._validate_endpoint(endpoint_to, "endpoint_to")
         if endpoint_from is not None and endpoint_to is not None: self._require_distinct_endpoints(endpoint_from, endpoint_to, "INVALID_FUSE_ENDPOINTS", "Fuse", fuse_id)
         self._ensure_not_exists("fuse", fuse_id, "Fuse")
-        fuse = Fuse(id=fuse_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, rated_current_a=rated_current_a, rated_voltage_v=rated_voltage_v, interrupting_rating_ka=interrupting_rating_ka, in_service=in_service, blown=blown)
+        fuse = Fuse(id=fuse_id, equipment_incarnation_id=equipment_incarnation_id, endpoint_from=endpoint_from, endpoint_to=endpoint_to, name=name, rated_current_a=rated_current_a, rated_voltage_v=rated_voltage_v, interrupting_rating_ka=interrupting_rating_ka, in_service=in_service, blown=blown)
         self._network.add_fuse(fuse); transaction.record_undo(lambda fuse=fuse: self._network.remove_fuse(fuse)); return self._success(fuse, "fuse", fuse_id, f"Fuse created: {fuse_id}")
 
     def update_fuse(self, *, fuse_id: str, name: str | None = None, rated_current_a: float | None = None, rated_voltage_v: float | None = None, interrupting_rating_ka: float | None = None, in_service: bool | None = None, blown: bool | None = None, transaction: Transaction) -> ApplicationResult[Fuse]:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import cmath
 import hashlib
 import json
 from types import MappingProxyType
@@ -17,7 +18,10 @@ from core.analysis.dynamic_initial_state import (
     DynamicInitialStatePreparation,
     DynamicMachineModelDefinition,
 )
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
+)
 from core.analysis.transformer_model_applicability import TransformerModelApplicabilityManifest
 from core.analysis.power_flow_preparation import (
     PreparedBranch,
@@ -30,7 +34,25 @@ from core.numerical.ybus import YBusBuilder
 from core.model.conductor import ConductorThermalEnvironment
 from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
 from core.solver.dynamics.machine_models import ClassicalSynchronousMachine
+from core.solver.dynamics.component_contract import (
+    DynamicComponentTerminalBinding,
+    DynamicComponentConductorBinding,
+    DynamicStageContext,
+    DynamicComponentEvaluation,
+    DynamicConductorCurrentInjection,
+    DynamicAlgebraicInjectionInput,
+    DynamicComponentStageEvaluation,
+    DynamicControlComponentStageEvaluation,
+    DynamicAlgebraicInjectionResult,
+    build_dynamic_algebraic_injection_input,
+    DynamicInitializationResult,
+    convert_dynamic_terminal_current_to_system_pu,
+    map_positive_sequence_current_to_conductors,
+    resolve_component_terminal_outputs,
+    validate_component_conductor_bindings,
+)
 from core.solver.dynamics.multimachine import MultiMachineSystem
+from core.solver.dynamics.dynamic_component_factory import DynamicComponentModelFactoryRegistry
 from core.solver.power_flow.result import PowerFlowResult
 from core.analysis.transient_scenario import (
     PowerFlowOperatingPointSnapshot,
@@ -87,6 +109,8 @@ class DetachedTransientNetworkState:
     source_revision: tuple[int, int, int, int] | None = None
     active_fault: object | None = None
     topology_revision: int | None = None
+    component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = ()
+    component_conductor_bindings: tuple[DynamicComponentConductorBinding, ...] = ()
 
     def __post_init__(self) -> None:
         bus_ids = tuple(str(bus_id) for bus_id in self.bus_ids)
@@ -118,6 +142,44 @@ class DetachedTransientNetworkState:
                     )
         object.__setattr__(self, "transformer_applicability", manifests)
         object.__setattr__(self, "shunts", tuple(self.shunts))
+        bindings = tuple(self.component_terminal_bindings)
+        if any(not isinstance(item, DynamicComponentTerminalBinding) for item in bindings):
+            raise TypeError("Detached component terminal bindings must use the immutable typed contract.")
+        binding_keys = tuple((item.component_id, item.terminal_role) for item in bindings)
+        if len(binding_keys) != len(set(binding_keys)):
+            raise ValueError("Detached component terminal bindings must have unique component/terminal identities.")
+        binding_source_topology_revision = (
+            self.source_revision[1]
+            if self.source_revision is not None and len(self.source_revision) == 4
+            else self.topology_revision
+        )
+        for binding in bindings:
+            if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
+                raise ValueError("Detached component terminal binding project/activation provenance is stale.")
+            if binding_source_topology_revision is not None and binding.topology_revision != binding_source_topology_revision:
+                raise ValueError("Detached component terminal binding source-topology revision is stale.")
+            if binding.bus_id not in bus_ids:
+                raise ValueError(f"Detached component terminal binding references unknown Bus {binding.bus_id!r}.")
+        object.__setattr__(self, "component_terminal_bindings", bindings)
+        conductor_bindings = tuple(self.component_conductor_bindings)
+        if any(not isinstance(item, DynamicComponentConductorBinding) for item in conductor_bindings):
+            raise TypeError("Detached component conductor bindings must use the immutable typed contract.")
+        conductor_keys = tuple(
+            (item.component_id, item.terminal_role, item.conductor_role)
+            for item in conductor_bindings
+        )
+        if len(conductor_keys) != len(set(conductor_keys)):
+            raise ValueError("Detached component conductor bindings must have unique component/terminal/conductor identities.")
+        if len({item.bus_conductor_node_id for item in conductor_bindings}) != len(conductor_bindings):
+            raise ValueError("Detached component conductor bindings cannot reuse a Bus conductor node.")
+        for binding in conductor_bindings:
+            if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
+                raise ValueError("Detached component conductor binding project/activation provenance is stale.")
+            if binding_source_topology_revision is not None and binding.topology_revision != binding_source_topology_revision:
+                raise ValueError("Detached component conductor binding source-topology revision is stale.")
+            if binding.bus_id not in bus_ids:
+                raise ValueError(f"Detached component conductor binding references unknown Bus {binding.bus_id!r}.")
+        object.__setattr__(self, "component_conductor_bindings", conductor_bindings)
         if any(type(value) is not bool for value in self.breaker_states.values()):
             raise TypeError("Detached transient breaker states must be explicit bool values.")
         if any(type(value) is not bool for value in self.switch_available_states.values()):
@@ -183,6 +245,17 @@ class DetachedTransientNetworkState:
         object.__setattr__(self, "equipment_states", MappingProxyType(equipment_states))
         object.__setattr__(self, "machine_connection_paths", MappingProxyType(paths))
         object.__setattr__(self, "machine_rotor_policies", MappingProxyType(policies))
+        # Component conductor identities belong to the generic dynamic-component
+        # registry, not the synchronous-machine switching-path map. Validate each
+        # complete conductor group below without conflating those two registries.
+        for component_id in sorted({item.component_id for item in self.component_conductor_bindings}):
+            validate_component_conductor_bindings(
+                component_id,
+                tuple(item for item in self.component_conductor_bindings if item.component_id == component_id),
+                project_id=str(self.project_id or ""),
+                activation_generation=int(self.activation_generation or 0),
+                topology_revision=int(binding_source_topology_revision if binding_source_topology_revision is not None else -1),
+            )
         object.__setattr__(self, "machine_base_mva", MappingProxyType(machine_bases))
         nominal_frequency = self.nominal_frequency_hz
         if nominal_frequency is not None:
@@ -242,6 +315,13 @@ class PreparedTransientStability:
     power_flow_operating_point: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     event_scenario: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     thermal_environment: ConductorThermalEnvironment | None = None
+    dynamic_components: tuple[object, ...] = ()
+    dynamic_component_initializations: Mapping[str, DynamicInitializationResult] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    dynamic_component_associations: tuple[object, ...] = ()
+    dynamic_system: MultiMachineSystem = field(init=False, repr=False, compare=False)
+    combined_initial_state: tuple[float, ...] = field(init=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -286,10 +366,85 @@ class PreparedTransientStability:
             raise TypeError("Prepared transient operating-point and event-scenario manifests must be mappings.")
         object.__setattr__(self, "power_flow_operating_point", MappingProxyType(dict(self.power_flow_operating_point)))
         object.__setattr__(self, "event_scenario", MappingProxyType(dict(self.event_scenario)))
+        dynamic_components = tuple(self.dynamic_components)
+        initializations = dict(self.dynamic_component_initializations)
+        component_ids = tuple(
+            str(getattr(getattr(item, "identity", None), "component_id", ""))
+            for item in dynamic_components
+        )
+        if len(component_ids) != len(set(component_ids)) or set(initializations) != set(component_ids):
+            if dynamic_components or initializations:
+                raise ValueError("Prepared dynamic components and initialization records must have identical unique identities.")
+        if not all(isinstance(item, DynamicInitializationResult) for item in initializations.values()):
+            raise TypeError("Prepared dynamic component initializations must use DynamicInitializationResult.")
+        for component in dynamic_components:
+            identity = component.identity
+            descriptors = tuple(component.state_descriptors)
+            if len(initializations[identity.component_id].state) != len(descriptors):
+                raise ValueError("Prepared dynamic component state dimensions must match its declared descriptors.")
+        associations = tuple(self.dynamic_component_associations)
+        association_ids = tuple(str(getattr(item, "component_id", "")) for item in associations)
+        if len(association_ids) != len(set(association_ids)) or set(association_ids) != set(component_ids):
+            if associations or dynamic_components:
+                raise ValueError("Prepared dynamic component associations, instances and initialization records must have identical unique identities.")
+        for association in associations:
+            if (
+                getattr(association, "project_id", None) != self.project_id
+                or getattr(association, "activation_generation", None) != self.activation_generation
+            ):
+                raise ValueError("Prepared dynamic component association project/activation provenance is stale.")
+        object.__setattr__(self, "dynamic_components", dynamic_components)
+        object.__setattr__(self, "dynamic_component_initializations", MappingProxyType(initializations))
+        object.__setattr__(self, "dynamic_component_associations", associations)
         if self.network.project_id != self.project_id:
             raise ValueError("Detached transient Network project identity does not match PreparedTransientStability.")
         if self.network.activation_generation != self.activation_generation:
             raise ValueError("Detached transient Network activation generation does not match PreparedTransientStability.")
+        # Register the already-constructed, equilibrium-validated components
+        # into one deterministic system owned by this exact prepared snapshot.
+        dynamic_system = MultiMachineSystem(
+            self.machines,
+            components=dynamic_components,
+            machine_base_mva=self.network.machine_base_mva,
+        )
+        machine_state_vector = np.asarray(self.initial_state, dtype=float)
+        expected_machine_state_size = sum(
+            entry.size for entry in dynamic_system.state_layout
+        )
+        if machine_state_vector.ndim != 1 or machine_state_vector.size != expected_machine_state_size:
+            raise ValueError(
+                "Prepared synchronous-machine initial state does not match the registered machine layout."
+            )
+        machine_states = {
+            machine.machine_id: machine_state_vector[
+                state_slice.start:state_slice.stop
+            ].copy()
+            for machine, state_slice in zip(
+                dynamic_system.machines,
+                dynamic_system.state_layout,
+            )
+        }
+        component_states = {
+            component_id: tuple(initializations[component_id].state)
+            for component_id in dynamic_system.component_state_layout.component_ids
+        } if dynamic_components else None
+        try:
+            combined_state = dynamic_system.pack_states(
+                machine_states,
+                component_states,
+            )
+        except Exception as exc:
+            raise ValueError(
+                f"Prepared dynamic system rejected its captured initial state: {exc}"
+            ) from exc
+        if combined_state.size != dynamic_system.state_size or not np.all(np.isfinite(combined_state)):
+            raise ValueError("Prepared combined dynamic initial state is dimensionally invalid or non-finite.")
+        object.__setattr__(self, "dynamic_system", dynamic_system)
+        object.__setattr__(
+            self,
+            "combined_initial_state",
+            tuple(float(value) for value in combined_state),
+        )
         if self.network.source_revision != self.source_revision:
             raise ValueError("Detached transient Network source revision does not match PreparedTransientStability.")
         if self.network.topology_revision != self.source_revision[1]:
@@ -325,6 +480,447 @@ class PreparedTransientStability:
                 raise ValueError(
                     "Prepared transient Transformer applicability must bind the exact Power Flow source revision."
                 )
+
+    def component_stage_context(
+        self,
+        component_id: str,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+    ) -> DynamicStageContext:
+        """Build one DAE-stage context from this prepared snapshot's exact Core bindings.
+
+        The complete Bus-voltage map remains the solver-facing voltage channel;
+        exact equipment-terminal-to-Bus identity and its voltage base are carried
+        separately so a component cannot infer a connection from labels or order.
+        """
+        identity = str(component_id).strip()
+        if not identity:
+            raise ValueError("Dynamic component stage context requires an exact component identity.")
+        if identity not in {item.identity.component_id for item in self.dynamic_components}:
+            raise ValueError(f"Dynamic component {identity!r} is not part of this prepared study.")
+        state_vector = self.dynamic_system.validate_global_state(state)
+        if state_vector.ndim != 1 or state_vector.size != self.dynamic_system.state_size or not np.all(np.isfinite(state_vector)):
+            raise ValueError("Dynamic component stage state does not match the prepared global state layout.")
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time):
+            raise ValueError("Dynamic component stage time must be finite.")
+        voltages = {str(bus_id): complex(value) for bus_id, value in bus_voltages_pu.items()}
+        if set(voltages) != set(self.network.bus_ids):
+            raise ValueError("Dynamic component stage voltages must cover the exact detached Network Bus identities.")
+        if any(not np.isfinite(value.real) or not np.isfinite(value.imag) for value in voltages.values()):
+            raise ValueError("Dynamic component stage contains a non-finite Bus voltage.")
+        bindings = tuple(
+            item for item in self.network.component_terminal_bindings
+            if item.component_id == identity
+        )
+        if len(bindings) != 1:
+            raise ValueError(
+                f"Dynamic component {identity!r} requires exactly one captured canonical Core terminal-to-Bus binding; found {len(bindings)}."
+            )
+        binding = bindings[0]
+        if (
+            binding.project_id != self.project_id
+            or binding.activation_generation != self.activation_generation
+            or binding.topology_revision != self.source_revision[1]
+            or binding.bus_id not in self.network.bus_ids
+        ):
+            raise ValueError("Dynamic component terminal binding is stale or outside the prepared project/topology scope.")
+        if binding.bus_id not in voltages:
+            raise ValueError("Dynamic component terminal Bus has no voltage in this DAE stage.")
+        voltage_base = self.bus_voltage_bases_kv.get(binding.bus_id)
+        if voltage_base is None or not np.isfinite(voltage_base) or voltage_base <= 0.0:
+            raise ValueError("Dynamic component terminal Bus has no explicit positive voltage base in the prepared snapshot.")
+        terminal_key = json.dumps(
+            [binding.equipment_id, binding.terminal_role],
+            separators=(",", ":"),
+        )
+        initialization = self.dynamic_component_initializations.get(identity)
+        if initialization is None:
+            raise ValueError(
+                f"Dynamic component {identity!r} has no captured Power Flow initialization provenance."
+            )
+        rated_voltage_text = initialization.provenance.get("equipment_rated_voltage_kv", "")
+        try:
+            equipment_rated_voltage_kv = float(rated_voltage_text)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Dynamic component {identity!r} lacks its exact Core equipment rated-voltage provenance."
+            ) from exc
+        if not np.isfinite(equipment_rated_voltage_kv) or equipment_rated_voltage_kv <= 0.0:
+            raise ValueError(
+                f"Dynamic component {identity!r} has invalid Core equipment rated-voltage provenance."
+            )
+        provenance = {
+            "project_id": self.project_id,
+            "activation_generation": str(self.activation_generation),
+            "topology_revision": str(self.source_revision[1]),
+            "source_revision": json.dumps(self.source_revision, separators=(",", ":")),
+            "component_id": identity,
+            "equipment_id": binding.equipment_id,
+            "equipment_type": binding.equipment_type,
+            "terminal_role": binding.terminal_role,
+            "bus_id": binding.bus_id,
+            "voltage_base_kv": format(voltage_base, ".17g"),
+            "equipment_rated_voltage_kv": format(equipment_rated_voltage_kv, ".17g"),
+        }
+        association = next(
+            (item for item in self.dynamic_component_associations if item.component_id == identity),
+            None,
+        )
+        if association is None:
+            raise ValueError(f"Dynamic component {identity!r} has no persisted model association.")
+        if (
+            association.component_id != identity
+            or association.equipment_id != binding.equipment_id
+            or association.project_id != self.project_id
+            or association.activation_generation != self.activation_generation
+        ):
+            raise ValueError(
+                "Dynamic component association identity, Core equipment, project or activation "
+                "does not match the captured DAE terminal binding."
+            )
+        component = next(
+            (item for item in self.dynamic_components if item.identity.component_id == identity),
+            None,
+        )
+        if component is None or component.identity != association.identity:
+            raise ValueError(
+                "Dynamic component model identity/version does not match its persisted association."
+            )
+        configuration = association.configuration
+        if configuration.get("bus_id") != binding.bus_id:
+            raise ValueError("Dynamic component configured Bus does not match its captured Core terminal binding.")
+        external_inputs = {}
+        if "mechanical_power_pu" in configuration:
+            external_inputs["mechanical_power"] = float(configuration["mechanical_power_pu"])
+        if association.model_id == "PSS_E_GGOV1":
+            machine_states = self.dynamic_system.unpack_states(state_vector)
+            machine = next(
+                (item for item in self.machines if item.machine_id == str(configuration.get("machine_id", ""))),
+                None,
+            )
+            if machine is None or not isinstance(machine, ClassicalSynchronousMachine):
+                raise ValueError("GGOV1 requires its exact registered classical synchronous machine.")
+            machine_state = machine_states[machine.machine_id]
+            if machine_state.size != 2:
+                raise ValueError("GGOV1 requires the canonical classical [delta, omega] machine state.")
+            turbine_rating_mw = float(configuration["turbine_rating_mw"])
+            machine_base_mva = float(initialization.provenance.get("equipment_rated_power_mva", "nan"))
+            if not np.isfinite(machine_base_mva) or machine_base_mva <= 0.0:
+                raise ValueError("GGOV1 requires the exact Core machine nameplate MVA base.")
+            electrical_power_machine_pu = machine.electrical_power(
+                machine_state,
+                voltages[binding.bus_id],
+                time=stage_time,
+            )
+            external_inputs["electrical_power_pu"] = (
+                float(electrical_power_machine_pu) * machine_base_mva / turbine_rating_mw
+            )
+            external_inputs["speed_deviation_pu"] = float(machine_state[1])
+            for input_name in ("power_reference_pu", "supervisory_power_setpoint_pu"):
+                if input_name not in configuration:
+                    raise ValueError(f"GGOV1 configuration requires explicit {input_name}.")
+                external_inputs[input_name] = float(configuration[input_name])
+        # GGOV1's machine and terminal references are explicit persisted
+        # configuration. They are never inferred from display labels or
+        # neighboring equipment; the exact Core association is checked here.
+        if association.model_id == "PSS_E_GGOV1":
+            if configuration.get("machine_id") != binding.equipment_id:
+                raise ValueError("GGOV1 machine_id must equal the exact Core equipment identity owning its bound terminal.")
+            if configuration.get("terminal_role") != binding.terminal_role:
+                raise ValueError("GGOV1 terminal_role must equal the exact canonical Core terminal role.")
+            turbine_rating_mw = configuration.get("turbine_rating_mw")
+            if isinstance(turbine_rating_mw, bool) or not isinstance(turbine_rating_mw, (int, float)) or not np.isfinite(turbine_rating_mw) or float(turbine_rating_mw) <= 0.0:
+                raise ValueError("GGOV1 requires an explicit positive finite turbine_rating_mw.")
+            provenance["terminal_id"] = terminal_key
+            provenance["turbine_rating_mw"] = format(float(turbine_rating_mw), ".17g")
+        if self.base_mva is not None:
+            provenance["system_power_base_mva"] = format(float(self.base_mva), ".17g")
+        provenance["phase_sequence"] = str(configuration.get("phase_sequence", ""))
+        provenance["equipment_rated_power_mva"] = str(configuration.get("power_base_mva", ""))
+        return DynamicStageContext(
+            simulation_time=stage_time,
+            terminal_voltages_pu=voltages,
+            external_inputs_pu=external_inputs,
+            topology_revision=self.source_revision[1],
+            provenance=provenance,
+            terminal_bus_ids={terminal_key: binding.bus_id},
+            terminal_voltage_bases_kv={terminal_key: voltage_base},
+        )
+
+    def component_current_injections(
+        self,
+        component_id: str,
+        evaluation: DynamicComponentEvaluation,
+    ) -> tuple[DynamicConductorCurrentInjection, ...]:
+        """Resolve one component evaluation into exact, base-audited ABC injections.
+
+        The returned records are detached physical-conductor contributions.
+        They must pass through build_algebraic_injection_input() before they can
+        enter the positive-sequence network solver.
+        """
+        identity = str(component_id).strip()
+        if not identity or not isinstance(evaluation, DynamicComponentEvaluation):
+            raise ValueError("An exact component identity and typed DynamicComponentEvaluation are required.")
+        if identity not in {item.identity.component_id for item in self.dynamic_components}:
+            raise ValueError(f"Dynamic component {identity!r} is not part of this prepared study.")
+        if not evaluation.terminal_outputs:
+            raise ValueError(f"Dynamic component {identity!r} produced no terminal-current outputs.")
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Physical conductor current mapping requires the prepared system MVA base.")
+        resolved = resolve_component_terminal_outputs(
+            identity,
+            evaluation.terminal_outputs,
+            self.network.component_terminal_bindings,
+        )
+        injections: list[DynamicConductorCurrentInjection] = []
+        for output, terminal_binding in resolved:
+            if (
+                terminal_binding.project_id != self.project_id
+                or terminal_binding.activation_generation != self.activation_generation
+                or terminal_binding.topology_revision != self.source_revision[1]
+            ):
+                raise ValueError("Dynamic terminal binding is stale or outside the prepared project/topology scope.")
+            system_voltage_base = self.bus_voltage_bases_kv.get(terminal_binding.bus_id)
+            if system_voltage_base is None or not np.isfinite(system_voltage_base) or system_voltage_base <= 0.0:
+                raise ValueError(f"Dynamic terminal Bus {terminal_binding.bus_id!r} has no explicit system voltage base.")
+            conductor_bindings = tuple(
+                item for item in self.network.component_conductor_bindings
+                if item.component_id == identity
+                and item.terminal_identity == terminal_binding.terminal_identity
+            )
+            if any(
+                item.bus_id != terminal_binding.bus_id
+                or item.project_id != self.project_id
+                or item.activation_generation != self.activation_generation
+                or item.topology_revision != self.source_revision[1]
+                for item in conductor_bindings
+            ):
+                raise ValueError("Physical conductor bindings do not match the exact captured terminal Bus and lifecycle provenance.")
+            conversion = convert_dynamic_terminal_current_to_system_pu(
+                output,
+                system_power_base_mva=self.base_mva,
+                system_voltage_base_kv=system_voltage_base,
+            )
+            injections.extend(map_positive_sequence_current_to_conductors(
+                identity,
+                output,
+                conversion,
+                conductor_bindings,
+            ))
+        keys = tuple((item.bus_conductor_node_id, item.bus_attachment_id) for item in injections)
+        if len(keys) != len(set(keys)):
+            raise ValueError("Dynamic component evaluation produced duplicate physical Bus-conductor injections.")
+        return tuple(injections)
+
+    def build_algebraic_injection_input(
+        self,
+        injections: tuple[DynamicConductorCurrentInjection, ...],
+        *,
+        simulation_time: float,
+    ) -> DynamicAlgebraicInjectionInput:
+        """Create a provenance-bound, exact-Bus aggregate for one DAE stage.
+
+        The resulting typed input is consumed by TransientNetworkSolver.solve().
+        The DAE coordinator must still construct it from the component evaluations
+        at the same stage and iterate the voltage/current coupling to convergence.
+        """
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Algebraic injection aggregation requires the prepared system MVA base.")
+        allowed_components = {item.identity.component_id for item in self.dynamic_components}
+        captured = {
+            (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+             item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            for item in self.network.component_conductor_bindings
+        }
+        for item in injections:
+            if not isinstance(item, DynamicConductorCurrentInjection):
+                raise TypeError("Algebraic injection aggregation accepts typed conductor-current records only.")
+            if item.component_id not in allowed_components:
+                raise ValueError(f"Injection component {item.component_id!r} is not part of this prepared study.")
+            if (item.project_id, item.activation_generation, item.topology_revision) != (
+                self.project_id, self.activation_generation, self.source_revision[1]
+            ):
+                raise ValueError("Injection lifecycle provenance does not match the prepared study snapshot.")
+            if item.bus_id not in self.network.bus_ids:
+                raise ValueError(f"Injection references Bus {item.bus_id!r} outside the prepared network.")
+            key = (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+                   item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            if key not in captured:
+                raise ValueError("Injection does not match an exact captured Core physical-conductor binding.")
+            expected_base = self.bus_voltage_bases_kv.get(item.bus_id)
+            if expected_base is None or not np.isclose(item.system_voltage_base_kv, expected_base, rtol=1e-9, atol=1e-12):
+                raise ValueError("Injection voltage base does not match the exact prepared Bus base.")
+        return build_dynamic_algebraic_injection_input(
+            injections,
+            simulation_time=simulation_time,
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.source_revision[1],
+            source_revision=self.source_revision,
+            system_power_base_mva=self.base_mva,
+        )
+
+    def build_component_algebraic_injection_input(
+        self,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+        *,
+        external_inputs_provider: Callable[
+            [str, np.ndarray, float, Mapping[str, complex], DynamicStageContext],
+            Mapping[str, float],
+        ] | None = None,
+    ) -> DynamicComponentStageEvaluation:
+        """Evaluate every prepared component once and retain both DAE equation outputs.
+
+        The exact evaluation objects used to create terminal-current injections
+        are returned alongside their contexts. The DAE reuses these same objects
+        for differential derivative assembly after the network coupling converges.
+        """
+        if not self.dynamic_components:
+            raise ValueError("A component algebraic injection stage requires at least one prepared dynamic component.")
+        state_vector = self.dynamic_system.validate_global_state(np.asarray(state, dtype=float))
+        component_states = self.dynamic_system.unpack_component_states(state_vector)
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time):
+            raise ValueError("Dynamic component algebraic stage time must be finite.")
+        voltage_iterate = MappingProxyType({str(key): complex(value) for key, value in bus_voltages_pu.items()})
+        contexts: dict[str, DynamicStageContext] = {}
+        evaluations: dict[str, DynamicComponentEvaluation] = {}
+        injections: list[DynamicConductorCurrentInjection] = []
+        for component in self.dynamic_components:
+            component_id = component.identity.component_id
+            context = self.component_stage_context(
+                component_id,
+                state_vector,
+                stage_time,
+                voltage_iterate,
+            )
+            if external_inputs_provider is not None:
+                supplied = external_inputs_provider(
+                    component_id, state_vector.copy(), stage_time, voltage_iterate, context
+                )
+                if not isinstance(supplied, Mapping):
+                    raise TypeError("Unified component-stage external input provider must return a mapping.")
+                merged_inputs = dict(context.external_inputs_pu)
+                for key, value in supplied.items():
+                    name = str(key).strip()
+                    number = float(value)
+                    if not name or not np.isfinite(number):
+                        raise ValueError("Unified stage external inputs require exact names and finite values.")
+                    if name in merged_inputs:
+                        raise ValueError(f"Unified stage external input {name!r} was supplied more than once.")
+                    merged_inputs[name] = number
+                context = replace(context, external_inputs_pu=merged_inputs)
+            evaluation = component.evaluate(context, component_states[component_id])
+            if not isinstance(evaluation, DynamicComponentEvaluation):
+                raise TypeError(
+                    f"Dynamic component {component_id!r} returned an invalid stage evaluation."
+                )
+            contexts[component_id] = context
+            evaluations[component_id] = evaluation
+            if evaluation.terminal_outputs:
+                injections.extend(self.component_current_injections(component_id, evaluation))
+        injection_input = self.build_algebraic_injection_input(
+            tuple(injections),
+            simulation_time=stage_time,
+        )
+        state_fingerprint = hashlib.sha256(
+            np.asarray(state_vector, dtype=np.float64).tobytes()
+        ).hexdigest()
+        return DynamicComponentStageEvaluation(
+            injection_input=injection_input,
+            state_fingerprint=state_fingerprint,
+            component_contexts=contexts,
+            component_evaluations=evaluations,
+        )
+
+    def build_component_control_stage_evaluation(
+        self,
+        state: np.ndarray,
+        simulation_time: float,
+        bus_voltages_pu: Mapping[str, complex],
+        *,
+        external_inputs_provider: Callable[
+            [str, np.ndarray, float, Mapping[str, complex], DynamicStageContext],
+            Mapping[str, float],
+        ] | None = None,
+    ) -> DynamicControlComponentStageEvaluation:
+        """Evaluate control-only components from one exact DAE state/network stage.
+
+        No conductor-current records or DynamicAlgebraicInjectionInput are
+        constructed. Optional external signals are supplied by the host from
+        its accepted-step checkpoint and other authoritative study inputs.
+        """
+        if not self.dynamic_components:
+            raise ValueError("A control-only component stage requires at least one prepared dynamic component.")
+        if external_inputs_provider is not None and not callable(external_inputs_provider):
+            raise TypeError("external_inputs_provider must be callable when supplied.")
+        state_vector = self.dynamic_system.validate_global_state(np.asarray(state, dtype=float))
+        component_states = self.dynamic_system.unpack_component_states(state_vector)
+        stage_time = float(simulation_time)
+        if not np.isfinite(stage_time) or stage_time < 0.0:
+            raise ValueError("Control-only component stage time must be finite and non-negative.")
+        voltage_iterate = MappingProxyType({
+            str(key): complex(value) for key, value in bus_voltages_pu.items()
+        })
+        if set(voltage_iterate) != set(self.network.bus_ids) or any(
+            not np.isfinite(value.real) or not np.isfinite(value.imag)
+            for value in voltage_iterate.values()
+        ):
+            raise ValueError("Control-only stage requires the exact finite prepared-network Bus-voltage solution.")
+        contexts: dict[str, DynamicStageContext] = {}
+        evaluations: dict[str, DynamicComponentEvaluation] = {}
+        for component in self.dynamic_components:
+            component_id = component.identity.component_id
+            context = self.component_stage_context(
+                component_id, state_vector, stage_time, voltage_iterate
+            )
+            if external_inputs_provider is not None:
+                supplied = external_inputs_provider(
+                    component_id, state_vector.copy(), stage_time, voltage_iterate, context
+                )
+                if not isinstance(supplied, Mapping):
+                    raise TypeError("Control-stage external input provider must return a mapping.")
+                merged_inputs = dict(context.external_inputs_pu)
+                for key, value in supplied.items():
+                    name = str(key).strip()
+                    number = float(value)
+                    if not name or not np.isfinite(number):
+                        raise ValueError("Control-stage external inputs require exact names and finite values.")
+                    if name in merged_inputs:
+                        raise ValueError(f"Control-stage external input {name!r} was supplied more than once.")
+                    merged_inputs[name] = number
+                context = replace(context, external_inputs_pu=merged_inputs)
+            evaluation = component.evaluate(context, component_states[component_id])
+            if not isinstance(evaluation, DynamicComponentEvaluation):
+                raise TypeError(
+                    f"Control component {component_id!r} returned an invalid DynamicComponentEvaluation."
+                )
+            if evaluation.terminal_outputs:
+                raise ValueError(
+                    f"Control-only component {component_id!r} published electrical terminal outputs; "
+                    "select the electrical-injection stage path instead."
+                )
+            contexts[component_id] = context
+            evaluations[component_id] = evaluation
+        fingerprint = hashlib.sha256(
+            np.asarray(state_vector, dtype=np.float64).tobytes()
+        ).hexdigest()
+        if self.base_mva is None or not np.isfinite(self.base_mva) or self.base_mva <= 0.0:
+            raise ValueError("Control-only mechanical-power stages require the exact prepared system MVA base.")
+        return DynamicControlComponentStageEvaluation(
+            simulation_time=stage_time,
+            project_id=self.project_id,
+            activation_generation=self.activation_generation,
+            topology_revision=self.source_revision[1],
+            system_power_base_mva=self.base_mva,
+            state_fingerprint=fingerprint,
+            component_contexts=contexts,
+            component_evaluations=evaluations,
+        )
 
     @property
     def provenance(self) -> Mapping[str, object]:
@@ -414,14 +1010,68 @@ class PreparedTransientStability:
                 (key, tuple(value)) for key, value in self.network.machine_connection_paths.items()
             )),
             "machine_rotor_policies": tuple(sorted(self.network.machine_rotor_policies.items())),
+            "component_conductor_bindings": tuple(sorted((item.component_id, item.equipment_id, item.terminal_role, item.conductor_id, item.conductor_role, item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id) for item in self.network.component_conductor_bindings)),
         }
         topology_fingerprint = hashlib.sha256(
             json.dumps(topology_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         manifest = {
             "schema_version": 1,
-            "model_family": "synchronous_machine",
+            "model_family": ("multi_machine_with_contract_components" if self.dynamic_components else "synchronous_machine"),
             "machine_models": tuple(machine_models),
+            "dynamic_system_layout": {
+                "machine_count": self.dynamic_system.machine_count,
+                "component_count": self.dynamic_system.component_count,
+                "state_size": self.dynamic_system.state_size,
+                "machine_slices": tuple({
+                    "machine_id": item.machine_id,
+                    "start": item.start,
+                    "stop": item.stop,
+                } for item in self.dynamic_system.state_layout),
+                "component_slices": tuple({
+                    "component_id": item.component_id,
+                    "start": item.start + sum(
+                        entry.size for entry in self.dynamic_system.state_layout
+                    ),
+                    "stop": item.stop + sum(
+                        entry.size for entry in self.dynamic_system.state_layout
+                    ),
+                } for item in (
+                    () if self.dynamic_system.component_state_layout is None
+                    else self.dynamic_system.component_state_layout.slices
+                )),
+                "combined_initial_state": self.combined_initial_state,
+            },
+            "generic_dynamic_components": tuple({
+                "association": self.dynamic_component_associations[index].to_dict(),
+                "component_id": component.identity.component_id,
+                "model_id": component.identity.model_id,
+                "model_version": component.identity.model_version,
+                "state_descriptors": tuple({
+                    "name": item.name,
+                    "unit": item.unit,
+                    "base": item.base,
+                    "initial_value": item.initial_value,
+                    "initial_value_provenance": item.initial_value_provenance,
+                } for item in component.state_descriptors),
+                "initial_state": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].state,
+                "equilibrium_residual_norm": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_residual_norm,
+                "equilibrium_tolerance": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_tolerance,
+                "equilibrium_verified": self.dynamic_component_initializations[
+                    component.identity.component_id
+                ].equilibrium_verified,
+                "initialization_provenance": dict(
+                    self.dynamic_component_initializations[
+                        component.identity.component_id
+                    ].provenance
+                ),
+            } for index, component in enumerate(self.dynamic_components)),
         }
         result: dict[str, object] = {
             "project_id": self.project_id,
@@ -453,6 +1103,21 @@ class PreparedTransientStability:
             ),
             "power_flow_operating_point": self.power_flow_operating_point,
             "event_scenario": self.event_scenario,
+            "component_conductor_bindings": tuple({
+                "component_id": item.component_id,
+                "equipment_id": item.equipment_id,
+                "equipment_type": item.equipment_type,
+                "terminal_role": item.terminal_role,
+                "conductor_id": item.conductor_id,
+                "conductor_role": item.conductor_role,
+                "equipment_conductor_node_id": item.equipment_conductor_node_id,
+                "bus_conductor_node_id": item.bus_conductor_node_id,
+                "bus_attachment_id": item.bus_attachment_id,
+                "bus_id": item.bus_id,
+                "project_id": item.project_id,
+                "activation_generation": item.activation_generation,
+                "topology_revision": item.topology_revision,
+            } for item in self.network.component_conductor_bindings),
             "conductor_thermal_environment": None if self.thermal_environment is None else {
                 "ambient_temperature_c": self.thermal_environment.ambient_temperature_c,
                 "convective_heat_transfer_w_m2_c": self.thermal_environment.convective_heat_transfer_w_m2_c,
@@ -470,12 +1135,16 @@ class PreparedTransientStability:
         power_flow_result: PowerFlowResult,
         dynamic_models: DynamicMachineModelRegistry,
         *,
+        dynamic_component_models: DynamicComponentModelRegistry | None = None,
+        model_factories: DynamicComponentModelFactoryRegistry | None = None,
         project_id: str,
         activation_generation: int,
         source_revision: tuple[int, int, int, int],
         machine_connection_paths: Mapping[str, tuple[str, ...]],
         machine_rotor_policies: Mapping[str, str],
         machine_base_mva: Mapping[str, float] | None = None,
+        component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = (),
+        component_conductor_bindings: tuple[DynamicComponentConductorBinding, ...] = (),
         switch_states: Mapping[str, bool],
         switch_available_states: Mapping[str, bool],
         switch_connections: Mapping[str, tuple[str, str]],
@@ -489,6 +1158,12 @@ class PreparedTransientStability:
             raise TypeError("power_flow_result must be PowerFlowResult.")
         if not isinstance(dynamic_models, DynamicMachineModelRegistry):
             raise TypeError("dynamic_models must be DynamicMachineModelRegistry.")
+        if dynamic_component_models is not None and not isinstance(dynamic_component_models, DynamicComponentModelRegistry):
+            raise TypeError("dynamic_component_models must be DynamicComponentModelRegistry or None.")
+        if model_factories is not None and not isinstance(model_factories, DynamicComponentModelFactoryRegistry):
+            raise TypeError("model_factories must be DynamicComponentModelFactoryRegistry or None.")
+        if dynamic_component_models is not None and dynamic_component_models.all() and model_factories is None:
+            raise ValueError("Generic dynamic component associations require the exact model factory registry.")
         if not isinstance(source_revision, (tuple, list)) or len(source_revision) != 4 or any(
             isinstance(value, bool) or not isinstance(value, int) or value < 0
             for value in source_revision
@@ -577,8 +1252,26 @@ class PreparedTransientStability:
         if set(switch_connections) != set(switch_states):
             raise ValueError("Switch Bus connections, conduction states and availability states must have identical identities.")
 
+        injection_index = {item.equipment_id: item for item in prepared_power_flow.injections}
+        resolved_machine_bases: dict[str, float] = {}
         definitions: list[DynamicMachineModelDefinition] = []
         for association in associations:
+            injection = injection_index.get(association.machine_id)
+            if injection is None or injection.bus_id != association.bus_id:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} requires an exact Core injection on its associated Bus.")
+            if injection.equipment_type not in {"SYNCHRONOUS_MACHINE", "SynchronousMachine"}:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} does not resolve to Core SynchronousMachine equipment.")
+            machine_base = association.machine_base_mva if association.machine_base_mva is not None else injection.rated_power_mva
+            if machine_base is None or injection.rated_power_mva is None or injection.rated_voltage_kv is None:
+                raise ValueError(f"Dynamic machine {association.machine_id!r} requires captured Core rated MVA and rated kV.")
+            if not np.isclose(float(machine_base), float(injection.rated_power_mva), rtol=1e-9, atol=1e-9):
+                raise ValueError(f"Dynamic machine {association.machine_id!r} configured MVA base conflicts with Core nameplate.")
+            if association.mechanical_power_basis != "machine_per_unit":
+                raise ValueError(f"Dynamic machine {association.machine_id!r} must explicitly declare mechanical_power_basis='machine_per_unit'.")
+            configured_base = (machine_base_mva or {}).get(association.machine_id)
+            if configured_base is not None and not np.isclose(float(configured_base), float(machine_base), rtol=1e-9, atol=1e-9):
+                raise ValueError(f"Prepared machine MVA base for {association.machine_id!r} conflicts with the Core nameplate and dynamic association.")
+            resolved_machine_bases[association.machine_id] = float(machine_base)
             definitions.append(
                 DynamicMachineModelDefinition(
                     machine_id=association.machine_id,
@@ -593,15 +1286,246 @@ class PreparedTransientStability:
         initial_states: list[float] = []
         mechanical: dict[str, float] = {}
         for definition in definitions:
-            prepared_initial = DynamicInitialStatePreparation.prepare(
-                power_flow_result,
-                prepared_power_flow.input,
-                definition,
+            injection = injection_index[definition.machine_id]
+            bus_index = prepared_power_flow.bus_ids.index(definition.bus_id)
+            operating_point = {
+                "equipment_id": injection.equipment_id, "equipment_type": injection.equipment_type,
+                "bus_id": injection.bus_id, "p_mw": injection.p_mw, "q_mvar": injection.q_mvar,
+                "rated_power_mva": injection.rated_power_mva, "rated_voltage_kv": injection.rated_voltage_kv,
+                "system_base_mva": prepared_power_flow.base_mva,
+                "terminal_voltage_base_kv": prepared_power_flow.bus_voltage_bases[definition.bus_id],
+                "terminal_voltage_magnitude_pu": power_flow_result.voltage_magnitudes[bus_index],
+                "terminal_voltage_angle_rad": power_flow_result.voltage_angles[bus_index],
+                "power_flow_snapshot_id": power_flow_result.snapshot_id,
+            }
+            association = next(item for item in associations if item.machine_id == definition.machine_id)
+            prepared_initial = DynamicInitialStatePreparation.prepare_equipment_operating_point(
+                power_flow_result, prepared_power_flow.input, definition, operating_point,
+                machine_base_mva=resolved_machine_bases[definition.machine_id],
+                machine_rated_voltage_kv=float(injection.rated_voltage_kv),
+                system_base_mva=float(prepared_power_flow.base_mva),
+                mechanical_power_basis=str(association.mechanical_power_basis),
             )
             machine_factory = _TRANSIENT_MACHINE_MODEL_FACTORIES[definition.model_type]
             machines.append(machine_factory(definition, prepared_initial))
             initial_states.extend(prepared_initial.state_vector)
             mechanical[definition.machine_id] = definition.mechanical_power
+
+        generic_components = ()
+        generic_initializations = {}
+        component_associations = (
+            () if dynamic_component_models is None else dynamic_component_models.all()
+        )
+        if component_associations:
+            if model_factories is None:
+                raise ValueError("Generic dynamic components require the exact Application model factory registry.")
+            component_ids = {item.component_id for item in component_associations}
+            binding_index: dict[str, list[DynamicComponentTerminalBinding]] = {}
+            for binding in component_terminal_bindings:
+                binding_index.setdefault(binding.component_id, []).append(binding)
+            if set(binding_index) != component_ids:
+                raise ValueError(
+                    "Dynamic component terminal bindings must cover exactly the persisted component "
+                    f"identities; missing={sorted(component_ids - set(binding_index))!r}, "
+                    f"orphaned={sorted(set(binding_index) - component_ids)!r}."
+                )
+            conductor_component_ids = {
+                item.component_id for item in component_conductor_bindings
+            }
+            if conductor_component_ids != component_ids:
+                raise ValueError(
+                    "Dynamic component physical-conductor bindings must cover exactly the persisted "
+                    f"component identities; missing={sorted(component_ids - conductor_component_ids)!r}, "
+                    f"orphaned={sorted(conductor_component_ids - component_ids)!r}."
+                )
+            # Resolve and validate every exact model/version and immutable
+            # configuration before invoking any component constructor. A
+            # missing later factory must not leave earlier plugin objects
+            # partially constructed during preparation.
+            for association in component_associations:
+                model_factories.validate_association(association)
+            constructed = []
+            for association in component_associations:
+                matches = binding_index.get(association.component_id, ())
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires exactly one captured Core terminal binding."
+                    )
+                binding = matches[0]
+                component_conductors = tuple(
+                    item for item in component_conductor_bindings
+                    if item.component_id == association.component_id
+                )
+                if any(
+                    item.equipment_id != association.equipment_id
+                    or item.terminal_identity != binding.terminal_identity
+                    or item.bus_id != binding.bus_id
+                    or item.project_id != project_id
+                    or item.activation_generation != activation_generation
+                    or item.topology_revision != prepared_power_flow.topology_revision
+                    for item in component_conductors
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} physical-conductor bindings "
+                        "do not match its exact Core equipment terminal, Bus and lifecycle binding."
+                    )
+                if (
+                    binding.equipment_id != association.equipment_id
+                    or binding.project_id != project_id
+                    or binding.activation_generation != activation_generation
+                    or binding.topology_revision != prepared_power_flow.topology_revision
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} terminal binding provenance is inconsistent."
+                    )
+                try:
+                    bus_index = prepared_power_flow.bus_ids.index(binding.bus_id)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Bus is absent from the exact Power Flow result."
+                    ) from exc
+                magnitude = float(power_flow_result.voltage_magnitudes[bus_index])
+                angle_radians = float(power_flow_result.voltage_angles[bus_index])
+                if not np.isfinite(magnitude) or magnitude <= 0.0 or not np.isfinite(angle_radians):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Power Flow terminal voltage is invalid."
+                    )
+                terminal_key = json.dumps(
+                    [binding.equipment_id, binding.terminal_role],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                equipment_injections = tuple(
+                    item for item in prepared_power_flow.injections
+                    if item.equipment_id == binding.equipment_id
+                )
+                if len(equipment_injections) != 1:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires exactly one "
+                        "captured equipment-level Power Flow injection record."
+                    )
+                equipment_injection = equipment_injections[0]
+                if (
+                    equipment_injection.terminal_role != binding.terminal_role
+                    or equipment_injection.bus_id != binding.bus_id
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} Power Flow injection "
+                        "does not match its exact Core terminal and Bus binding."
+                    )
+                voltage_base_kv = float(prepared_power_flow.bus_voltage_bases[binding.bus_id])
+                context_provenance = {
+                    "component_id": association.component_id,
+                    "project_id": project_id,
+                    "activation_generation": str(activation_generation),
+                    "topology_revision": str(prepared_power_flow.topology_revision),
+                    "power_flow_snapshot_id": str(power_flow_result.snapshot_id),
+                    "source_revision": json.dumps(tuple(source_revision), separators=(",", ":")),
+                    "equipment_id": binding.equipment_id,
+                    "terminal_role": binding.terminal_role,
+                    "bus_id": binding.bus_id,
+                    "bus_voltage_base_kv": repr(voltage_base_kv),
+                    "system_power_base_mva": repr(float(prepared_power_flow.base_mva)),
+                    "equipment_power_p_mw": repr(float(equipment_injection.p_mw)),
+                    "equipment_power_q_mvar": repr(float(equipment_injection.q_mvar)),
+                    "equipment_power_convention": "signed_Core_injection_mw_mvar",
+                    "voltage_convention": "positive_sequence_bus_per_unit; angle_radians",
+                }
+                if equipment_injection.rated_power_mva is not None:
+                    context_provenance["equipment_rated_power_mva"] = repr(
+                        float(equipment_injection.rated_power_mva)
+                    )
+                if equipment_injection.rated_voltage_kv is not None:
+                    context_provenance["equipment_rated_voltage_kv"] = repr(
+                        float(equipment_injection.rated_voltage_kv)
+                    )
+                configuration = association.configuration
+                if configuration.get("bus_id") != binding.bus_id:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} configured Bus does not "
+                        "match its captured Core terminal binding."
+                    )
+                if association.model_id == "PSS_E_GGOV1":
+                    if configuration.get("machine_id") != binding.equipment_id:
+                        raise ValueError("GGOV1 machine_id must equal the exact Core equipment identity owning its terminal.")
+                    if configuration.get("terminal_role") != binding.terminal_role:
+                        raise ValueError("GGOV1 terminal_role must equal the exact canonical Core terminal role.")
+                    turbine_rating_mw = configuration.get("turbine_rating_mw")
+                    if isinstance(turbine_rating_mw, bool) or not isinstance(turbine_rating_mw, (int, float)) or not np.isfinite(turbine_rating_mw) or float(turbine_rating_mw) <= 0.0:
+                        raise ValueError("GGOV1 requires an explicit positive finite turbine_rating_mw.")
+                    context_provenance["terminal_id"] = terminal_key
+                    context_provenance["turbine_rating_mw"] = repr(float(turbine_rating_mw))
+                power_base_mva = configuration.get("power_base_mva")
+                if isinstance(power_base_mva, bool) or not isinstance(power_base_mva, (int, float)) or not np.isfinite(power_base_mva) or float(power_base_mva) <= 0.0:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires an explicit positive power_base_mva."
+                    )
+                if equipment_injection.rated_power_mva is None or not np.isclose(
+                    float(power_base_mva), float(equipment_injection.rated_power_mva), rtol=1e-9, atol=1e-9
+                ):
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} power base must match its captured Core nameplate MVA."
+                    )
+                phase_sequence = configuration.get("phase_sequence")
+                if phase_sequence not in {"ABC", "ACB"}:
+                    raise ValueError(
+                        f"Dynamic component {association.component_id!r} requires explicit ABC/ACB phase sequence."
+                    )
+                context_provenance["phase_sequence"] = phase_sequence
+                external_inputs = {
+                    "mechanical_power": float(configuration["mechanical_power_pu"]),
+                    "electrical_power_p": float(equipment_injection.p_mw) / float(power_base_mva),
+                    "electrical_power_q": float(equipment_injection.q_mvar) / float(power_base_mva),
+                } if "mechanical_power_pu" in configuration else {}
+                if association.model_id == "PSS_E_GGOV1":
+                    turbine_rating_mw = float(configuration["turbine_rating_mw"])
+                    machine_id = str(configuration["machine_id"])
+                    if machine_id != binding.equipment_id:
+                        raise ValueError("GGOV1 machine_id must equal its exact Core equipment identity.")
+                    machine_index = next(
+                        (index for index, machine in enumerate(machines) if machine.machine_id == machine_id),
+                        None,
+                    )
+                    if machine_index is None:
+                        raise ValueError(f"GGOV1 machine {machine_id!r} has no matching prepared synchronous-machine model.")
+                    machine = machines[machine_index]
+                    if not isinstance(machine, ClassicalSynchronousMachine):
+                        raise ValueError("GGOV1 currently requires the canonical classical synchronous-machine state contract.")
+                    state_start = sum(item.state_size for item in machines[:machine_index])
+                    machine_state = np.asarray(
+                        initial_states[state_start:state_start + machine.state_size], dtype=float
+                    )
+                    if machine_state.size != 2:
+                        raise ValueError("GGOV1 requires the exact classical [delta, omega] machine state.")
+                    external_inputs.update({
+                        "electrical_power_pu": float(equipment_injection.p_mw) / turbine_rating_mw,
+                        "speed_deviation_pu": float(machine_state[1]),
+                    })
+                    initial_inputs = configuration.get("initial_inputs")
+                    if not isinstance(initial_inputs, Mapping):
+                        raise ValueError("GGOV1 requires an explicit initial_inputs mapping for its Power Flow equilibrium evaluation.")
+                    for input_name, input_value in initial_inputs.items():
+                        if isinstance(input_value, bool) or not isinstance(input_value, (int, float)) or not np.isfinite(input_value):
+                            raise ValueError(f"GGOV1 initial input {input_name!r} must be finite numeric data.")
+                        if input_name in external_inputs:
+                            raise ValueError(f"GGOV1 initial input {input_name!r} duplicates a derived Power Flow input.")
+                        external_inputs[str(input_name)] = float(input_value)
+                context = DynamicStageContext(
+                    simulation_time=0.0,
+                    terminal_voltages_pu={
+                        terminal_key: cmath.rect(magnitude, angle_radians)
+                    },
+                    external_inputs_pu=external_inputs,
+                    topology_revision=prepared_power_flow.topology_revision,
+                    provenance=context_provenance,
+                )
+                component, initialization = model_factories.create_and_initialize(
+                    association,
+                    context,
+                )
+                constructed.append(component)
+                generic_initializations[association.component_id] = initialization
+            generic_components = tuple(constructed)
 
         transformer_applicability = tuple(
             item.applicability_manifest.bind_source_revision(tuple(prepared_power_flow.source_revision))
@@ -638,7 +1562,7 @@ class PreparedTransientStability:
             switch_connections=switch_connections,
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
-            machine_base_mva=machine_base_mva or {},
+            machine_base_mva=resolved_machine_bases,
             nominal_frequency_hz=float(prepared_power_flow.nominal_frequency_hz),
             project_id=project_id,
             activation_generation=activation_generation,
@@ -652,6 +1576,8 @@ class PreparedTransientStability:
                 for element in prepared_power_flow.shunts
             },
             topology_revision=prepared_power_flow.topology_revision,
+            component_terminal_bindings=component_terminal_bindings,
+            component_conductor_bindings=component_conductor_bindings,
         )
         return cls(
             network,
@@ -669,6 +1595,9 @@ class PreparedTransientStability:
             cls._operating_point_manifest(prepared_power_flow, power_flow_result, project_id, activation_generation, tuple(prepared_power_flow.source_revision)),
             cls._event_scenario_manifest(event_scenario, simulation_window),
             thermal_environment,
+            generic_components,
+            generic_initializations,
+            tuple(component_associations),
         )
 
     @staticmethod
@@ -710,6 +1639,16 @@ class PreparedTransientStability:
                 "id": item.shunt_id, "bus_id": item.bus_id,
                 "g_pu": item.g_pu, "b_pu": item.b_pu, "in_service": item.in_service,
             } for item in prepared.shunts),
+            "injections": tuple({
+                "equipment_id": item.equipment_id,
+                "equipment_type": item.equipment_type,
+                "terminal_role": item.terminal_role,
+                "bus_id": item.bus_id,
+                "p_mw": item.p_mw,
+                "q_mvar": item.q_mvar,
+                "rated_power_mva": item.rated_power_mva,
+                "rated_voltage_kv": item.rated_voltage_kv,
+            } for item in prepared.injections),
         }
         return PowerFlowOperatingPointSnapshot(
             snapshot_id=prepared.input.snapshot_id,
@@ -771,13 +1710,15 @@ class _PreparedTransientPassiveView:
 
 
 class TransientNetworkSolver:
-    """Solve detached passive network plus classical-machine Norton injections."""
+    """Solve detached passive network with machine Norton and typed component-current sources."""
 
     def __init__(
         self,
         network_state: DetachedTransientNetworkState,
         machine_system: MultiMachineSystem,
         *,
+        system_base_mva: float | None = None,
+        bus_voltage_bases_kv: Mapping[str, float] | None = None,
         residual_tolerance: float = 1e-10,
         condition_limit: float = 1e12,
     ) -> None:
@@ -801,14 +1742,29 @@ class TransientNetworkSolver:
             raise ValueError("condition_limit must be finite and greater than one.")
         self.network_state = network_state
         self.machine_system = machine_system
+        self.system_base_mva = None if system_base_mva is None else float(system_base_mva)
+        if self.system_base_mva is not None and (not np.isfinite(self.system_base_mva) or self.system_base_mva <= 0.0):
+            raise ValueError("Transient network system_base_mva must be positive and finite.")
+        self.bus_voltage_bases_kv = {str(key): float(value) for key, value in (bus_voltage_bases_kv or {}).items()}
+        if any(not np.isfinite(value) or value <= 0.0 for value in self.bus_voltage_bases_kv.values()):
+            raise ValueError("Transient network Bus voltage bases must be positive and finite.")
         self.residual_tolerance = float(residual_tolerance)
         self.condition_limit = float(condition_limit)
 
-    def solve(self, state: np.ndarray, time: float) -> AlgebraicNetworkSolution:
+    def solve(
+        self,
+        state: np.ndarray,
+        time: float,
+        component_injection_input: DynamicAlgebraicInjectionInput | None = None,
+    ) -> AlgebraicNetworkSolution:
         evaluation_time = float(time)
         if not np.isfinite(evaluation_time):
             raise ValueError("Transient algebraic evaluation time must be finite.")
         dynamic_state = self.machine_system.validate_global_state(np.asarray(state, dtype=float))
+        if self.machine_system.component_count and component_injection_input is None:
+            raise ValueError("Registered dynamic components require an explicit same-stage algebraic current-injection input; omission is not treated as zero current.")
+        if component_injection_input is not None:
+            self._validate_component_injection_input(component_injection_input, evaluation_time)
         passive = YBusBuilder().build(_PreparedTransientPassiveView(self.network_state))
         matrix = passive.matrix.toarray().astype(np.complex128, copy=True)
         matrix, bus_to_index, reduced_bus_ids = self._contract_closed_switches(
@@ -840,11 +1796,20 @@ class TransientNetworkSolver:
             source[index] += admittance * e_internal
             source_ids.append(str(machine.machine_id))
 
+        if component_injection_input is not None:
+            for node in component_injection_input.nodes:
+                if node.bus_id not in bus_to_index:
+                    raise ValueError(f"Component injection references Bus {node.bus_id!r} outside the contracted algebraic network.")
+                # Positive-into-network per-unit current is the RHS source in Y V = I.
+                source[bus_to_index[node.bus_id]] += node.current_system_pu
+                source_ids.extend(f"component:{item.component_id}:{item.terminal_role}" for item in node.contributions)
+
         # Partition after detached switch contraction. Each supported-source
         # island is solved independently so a singular block cannot hide the
         # result and diagnostics of another island.
         island_partition = self._partition_islands(
-            self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
+            self.network_state, self.machine_system, bus_to_index, reduced_bus_ids,
+            component_injection_input=component_injection_input,
         )
         if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
             raise ValueError(
@@ -903,10 +1868,34 @@ class TransientNetworkSolver:
                     machine.machine_id: float(machine.parameters.H)
                     for machine in self.machine_system.machines
                 },
+                "component_current_injection_input": None if component_injection_input is None else {
+                    "fingerprint": component_injection_input.fingerprint,
+                    "simulation_time": component_injection_input.simulation_time,
+                    "source_revision": component_injection_input.source_revision,
+                    "topology_revision": component_injection_input.topology_revision,
+                    "system_base_mva": component_injection_input.system_power_base_mva,
+                    "bus_ids": tuple(node.bus_id for node in component_injection_input.nodes),
+                    "contributions": tuple({
+                        "bus_id": node.bus_id, "component_id": item.component_id,
+                        "equipment_id": item.equipment_id, "terminal_role": item.terminal_role,
+                        "conductor_ids": item.conductor_ids,
+                        "phase_sequence": item.phase_sequence,
+                        "equipment_conductor_node_ids": item.equipment_conductor_node_ids,
+                        "bus_conductor_node_ids": item.bus_conductor_node_ids,
+                        "bus_attachment_ids": item.bus_attachment_ids,
+                        "sign_convention": item.sign_convention,
+                        "system_power_base_mva": item.system_power_base_mva,
+                        "system_voltage_base_kv": item.system_voltage_base_kv,
+                        "current_system_pu": (item.current_system_pu.real, item.current_system_pu.imag),
+                    } for node in component_injection_input.nodes for item in node.contributions),
+                },
                 "island_partition": {
                     "schema_version": 1,
                     "topology_revision": self.network_state.topology_revision,
-                    "supported_source_types": ("classical_synchronous_machine_norton",),
+                    "supported_source_types": (
+                        "classical_synchronous_machine_norton",
+                        *(("dynamic_component_terminal_current_injection",) if component_injection_input is not None else ()),
+                    ),
                     "aggregate_condition_policy": "maximum_of_island_condition_numbers",
                     "aggregate_residual_policy": "maximum_of_island_normalized_backward_errors",
                     "islands": tuple(island_solve_records),
@@ -916,11 +1905,28 @@ class TransientNetworkSolver:
             "switch_availability_states": dict(self.network_state.switch_available_states),
             "equipment_states": dict(self.network_state.equipment_states),
         }
+        solved_bus_voltages = {
+            bus_id: complex(voltages[bus_to_index[bus_id]])
+            for bus_id in passive.bus_ids
+        }
+        component_injection_result = None
+        if component_injection_input is not None:
+            component_injection_result = DynamicAlgebraicInjectionResult(
+                input_fingerprint=component_injection_input.fingerprint,
+                simulation_time=evaluation_time,
+                topology_revision=component_injection_input.topology_revision,
+                source_revision=component_injection_input.source_revision,
+                accepted=overall_status == "ACCEPTED",
+                status=overall_status,
+                bus_voltages=solved_bus_voltages,
+                normalized_residual=aggregate_normalized_residual,
+                residual_tolerance=self.residual_tolerance,
+                condition_number=aggregate_condition,
+                condition_limit=self.condition_limit,
+                diagnostics=tuple(diagnostics),
+            )
         return AlgebraicNetworkSolution(
-            bus_voltages={
-                bus_id: complex(voltages[bus_to_index[bus_id]])
-                for bus_id in passive.bus_ids
-            },
+            bus_voltages=solved_bus_voltages,
             status=overall_status,
             accepted=overall_status == "ACCEPTED",
             quality_verified=True,
@@ -931,11 +1937,63 @@ class TransientNetworkSolver:
             condition_number=aggregate_condition,
             condition_limit=self.condition_limit,
             diagnostics=tuple(diagnostics),
-            branch_currents=self._calculate_branch_currents({
-                bus_id: complex(voltages[bus_to_index[bus_id]]) for bus_id in passive.bus_ids
-            }),
+            branch_currents=self._calculate_branch_currents(solved_bus_voltages),
+            component_injection_result=component_injection_result,
             **context,
         )
+
+    def _validate_component_injection_input(
+        self,
+        injection_input: DynamicAlgebraicInjectionInput,
+        evaluation_time: float,
+    ) -> None:
+        if not isinstance(injection_input, DynamicAlgebraicInjectionInput):
+            raise TypeError("component_injection_input must be DynamicAlgebraicInjectionInput.")
+        state = self.network_state
+        if state.project_id is None or state.activation_generation is None or state.source_revision is None:
+            raise ValueError("Component current injection requires complete detached project/activation/source provenance.")
+        if (injection_input.project_id != state.project_id
+            or injection_input.activation_generation != state.activation_generation
+            or injection_input.source_revision != state.source_revision
+            or injection_input.topology_revision != state.source_revision[1]):
+            raise ValueError("Component current injection project, activation or source-topology provenance is stale.")
+        if not np.isclose(injection_input.simulation_time, evaluation_time, rtol=0.0, atol=1e-12):
+            raise ValueError("Component current injection time does not match the algebraic DAE stage.")
+        if self.system_base_mva is None or not np.isclose(
+            injection_input.system_power_base_mva, self.system_base_mva, rtol=1e-9, atol=1e-12
+        ):
+            raise ValueError("Component current injection requires an exact matching prepared system MVA base.")
+        if not self.bus_voltage_bases_kv:
+            raise ValueError("Component current injection requires the prepared Bus voltage-base map.")
+        dynamic_component_ids = {item.identity.component_id for item in self.machine_system.components}
+        binding_keys = {
+            (item.component_id, item.equipment_id, item.terminal_role, item.conductor_id,
+             item.equipment_conductor_node_id, item.bus_conductor_node_id, item.bus_attachment_id, item.bus_id)
+            for item in state.component_conductor_bindings
+        }
+        for node in injection_input.nodes:
+            if node.bus_id not in state.bus_ids:
+                raise ValueError(f"Component injection references unknown canonical Bus {node.bus_id!r}.")
+            expected_voltage_base = self.bus_voltage_bases_kv.get(node.bus_id)
+            if expected_voltage_base is None or not np.isclose(
+                node.system_voltage_base_kv, expected_voltage_base, rtol=1e-9, atol=1e-12
+            ):
+                raise ValueError(f"Component injection voltage base does not match canonical Bus {node.bus_id!r}.")
+            for contribution in node.contributions:
+                if contribution.component_id not in dynamic_component_ids:
+                    raise ValueError(f"Component injection references unregistered dynamic component {contribution.component_id!r}.")
+                if contribution.sign_convention != "positive_into_network":
+                    raise ValueError("Component injection current direction must be positive_into_network.")
+                physical_keys = {
+                    (contribution.component_id, contribution.equipment_id, contribution.terminal_role,
+                     conductor_id, equipment_node_id, bus_node_id, attachment_id, node.bus_id)
+                    for conductor_id, equipment_node_id, bus_node_id, attachment_id in zip(
+                        contribution.conductor_ids, contribution.equipment_conductor_node_ids,
+                        contribution.bus_conductor_node_ids, contribution.bus_attachment_ids
+                    )
+                }
+                if not physical_keys.issubset(binding_keys):
+                    raise ValueError("Component injection phase identities do not match the captured Core conductor bindings.")
 
     @staticmethod
     def _solve_island_blocks(
@@ -1092,6 +2150,8 @@ class TransientNetworkSolver:
         machine_system: MultiMachineSystem,
         bus_to_index: Mapping[str, int],
         reduced_bus_ids: tuple[str, ...],
+        *,
+        component_injection_input: DynamicAlgebraicInjectionInput | None = None,
     ) -> tuple[dict[str, object], ...]:
         """Build deterministic components from the effective detached conductive network."""
         parent = {index: index for index in range(len(reduced_bus_ids))}
@@ -1151,6 +2211,14 @@ class TransientNetworkSolver:
                     f"Dynamic machine '{machine.machine_id}' references unknown island Bus '{bus_id}'."
                 )
             sources_by_root[find(bus_to_index[bus_id])].append(str(machine.machine_id))
+        if component_injection_input is not None:
+            for node in component_injection_input.nodes:
+                if node.bus_id not in bus_to_index:
+                    raise ValueError(f"Component current source references unknown island Bus {node.bus_id!r}.")
+                root = find(bus_to_index[node.bus_id])
+                sources_by_root[root].extend(
+                    f"component:{item.component_id}:{item.terminal_role}" for item in node.contributions
+                )
 
         records = []
         ordered_roots = sorted(buses_by_root, key=lambda root: tuple(sorted(buses_by_root[root])))

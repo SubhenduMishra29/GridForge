@@ -12,6 +12,7 @@ from core.model.temperature_instrument import (
     TemperatureReceiverInput, TemperatureReceiverInputKind,
     TemperatureThermocoupleCableClass, TemperatureThermocoupleCableSpec,
     TemperatureCalibrationPoint, TemperatureCalibrationRecord,
+    TemperatureInstrumentCommissioningRecord,
 )
 
 TEMPERATURE_INSTRUMENT_SCHEMA_VERSION = 1
@@ -102,6 +103,18 @@ def serialize_temperature_instruments(inventory: TemperatureInstrumentInventory)
             "supported_sensor_configurations": list(x.supported_sensor_configurations),
             "range_min": x.range_min, "range_max": x.range_max,
         } for x in inventory.receiver_inputs],
+        "commissioning_records": [{
+            "id": x.id, "instrument_id": x.instrument_id,
+            "measurement_channel_id": x.measurement_channel_id,
+            "action": x.action, "revision": x.revision,
+            "evidence_revision": x.evidence_revision,
+            "evidence_snapshot_json": x.evidence_snapshot_json,
+            "evidence_fingerprint": x.evidence_fingerprint,
+            "policy_id": x.policy_id, "actor_id": x.actor_id,
+            "recorded_at": x.recorded_at, "prepared_by": x.prepared_by,
+            "verified_by": x.verified_by, "approved_by": x.approved_by,
+            "reason": x.reason, "authorization_json": x.authorization_json,
+        } for x in inventory.commissioning_records],
         "alarm_trip_bindings": [{
             "id": x.id, "instrument_id": x.instrument_id, "signal_id": x.signal_id,
             "consumer_kind": x.consumer_kind.value, "consumer_id": x.consumer_id,
@@ -115,7 +128,7 @@ def deserialize_temperature_instruments(data: Mapping[str, Any] | None) -> Tempe
     if data is None:
         return TemperatureInstrumentInventory()
     required = {"schema", "instruments", "interfaces", "alarm_trip_bindings"}
-    optional = {"receiver_inputs", "thermocouple_cable_specs", "calibrations"}
+    optional = {"receiver_inputs", "thermocouple_cable_specs", "calibrations", "commissioning_records"}
     if not isinstance(data, Mapping) or not required.issubset(data) or set(data) - required - optional:
         raise TemperatureInstrumentSerializationError("Temperature instrument payload has non-canonical top-level fields.")
     if isinstance(data.get("schema"), bool) or data.get("schema") != TEMPERATURE_INSTRUMENT_SCHEMA_VERSION:
@@ -129,6 +142,8 @@ def deserialize_temperature_instruments(data: Mapping[str, Any] | None) -> Tempe
         raise TemperatureInstrumentSerializationError("thermocouple_cable_specs must be an array.")
     if "calibrations" in data and not isinstance(data["calibrations"], list):
         raise TemperatureInstrumentSerializationError("calibrations must be an array.")
+    if "commissioning_records" in data and not isinstance(data["commissioning_records"], list):
+        raise TemperatureInstrumentSerializationError("commissioning_records must be an array.")
     try:
         instruments = []
         for raw in data["instruments"]:
@@ -216,9 +231,33 @@ def deserialize_temperature_instruments(data: Mapping[str, Any] | None) -> Tempe
                 calibration_standard=x["calibration_standard"], calibrated_at=x["calibrated_at"],
                 valid_until=x.get("valid_until"), expanded_uncertainty=x.get("expanded_uncertainty"),
             ))
+        commissioning_records = []
+        for x in data.get("commissioning_records", []):
+            x = _record(
+                x,
+                {
+                    "id", "instrument_id", "measurement_channel_id", "action",
+                    "revision", "evidence_revision", "evidence_snapshot_json",
+                    "evidence_fingerprint", "policy_id", "actor_id", "recorded_at",
+                },
+                {"prepared_by", "verified_by", "approved_by", "reason", "authorization_json"},
+                "TemperatureInstrumentCommissioningRecord",
+            )
+            commissioning_records.append(TemperatureInstrumentCommissioningRecord(
+                id=x["id"], instrument_id=x["instrument_id"],
+                measurement_channel_id=x["measurement_channel_id"],
+                action=x["action"], revision=x["revision"],
+                evidence_revision=x["evidence_revision"],
+                evidence_snapshot_json=x["evidence_snapshot_json"],
+                evidence_fingerprint=x["evidence_fingerprint"],
+                policy_id=x["policy_id"], actor_id=x["actor_id"],
+                recorded_at=x["recorded_at"], prepared_by=x.get("prepared_by"),
+                verified_by=x.get("verified_by"), approved_by=x.get("approved_by"),
+                reason=x.get("reason"), authorization_json=x.get("authorization_json"),
+            ))
         return TemperatureInstrumentInventory(
             tuple(instruments), tuple(interfaces), tuple(receiver_inputs),
-            tuple(bindings), tuple(cable_specs), tuple(calibrations),
+            tuple(bindings), tuple(cable_specs), tuple(calibrations), tuple(commissioning_records),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise TemperatureInstrumentSerializationError(f"Invalid temperature instrument inventory: {exc}") from exc

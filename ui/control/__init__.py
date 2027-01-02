@@ -5,6 +5,7 @@ from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry, Co
 from .control_inspector import ControlInspector
 from .control_toolbar import ControlToolbar
 from .control_status_bar import ControlStatusBar
+from .fbd import FBDCanvas, FBDWorkspaceView
 
 __all__ = [
     "ControlWorkspace",
@@ -14,4 +15,6 @@ __all__ = [
     "ControlInspector",
     "ControlToolbar",
     "ControlStatusBar",
+    "FBDCanvas",
+    "FBDWorkspaceView",
 ]

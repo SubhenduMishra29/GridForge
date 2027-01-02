@@ -38,6 +38,7 @@ class ProtectionInteractionController:
         self._adapter = adapter
         self._session = InteractionSession()
         self._active_tool = "select"
+        self._disposed = False
 
     @property
     def active_tool(self) -> str:
@@ -48,6 +49,8 @@ class ProtectionInteractionController:
         return self._session
 
     def activate(self, tool_id: str) -> None:
+        if self._disposed:
+            return
         normalized = str(tool_id).strip().lower().replace(" ", "_")
         definitions = {definition.tool_id: definition for definition in self.TOOL_DEFINITIONS}
         if normalized not in definitions:
@@ -58,12 +61,16 @@ class ProtectionInteractionController:
         self._adapter.set_tool(normalized)
 
     def cancel(self) -> None:
+        if self._disposed:
+            return
         self._session.cancel()
         self._session.clear_tool()
         self._active_tool = "select"
         self._adapter.cancel()
 
     def click_node(self, node: Any) -> Any:
+        if self._disposed:
+            return None
         if self._active_tool == "select":
             self._selection_manager.select_single(
                 node.object_id, domain=self._selection_manager.PROTECTION
@@ -144,12 +151,16 @@ class ProtectionInteractionController:
         )
 
     def unbind(self, *, element_id: str, input_name: str) -> Any:
+        if self._disposed:
+            return None
         return self._execute(UnbindProtectionMeasurementCommand(
             element_id=element_id,
             input_name=input_name,
         ))
 
     def _execute(self, command: Command) -> Any:
+        if self._disposed or self._application is None:
+            return None
         try:
             result = self._application.execute(command)
         except Exception as exc:
@@ -163,7 +174,12 @@ class ProtectionInteractionController:
         return result
 
     def dispose(self) -> None:
+        """Close the transient interaction session and release borrowed collaborators."""
+        self._disposed = True
         self._session.close()
+        self._application = None
+        self._selection_manager = None
+        self._adapter = None
 
 
 __all__ = ["ProtectionInteractionController"]

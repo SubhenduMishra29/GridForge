@@ -20,7 +20,10 @@ from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.power_flow_preparation import PreparedPowerFlow
 from core.analysis.short_circuit import ShortCircuitAnalysis
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
-from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.dynamic_model_association import (
+    DynamicMachineModelRegistry,
+    DynamicComponentModelRegistry,
+)
 from core.analysis.transient_event_state import TransientEventState
 from core.analysis.transient_events import (
     schedule_breaker_close,
@@ -36,24 +39,52 @@ from core.analysis.transient_stability import TransientStabilityAnalysis, Transi
 from core.network import Network
 from core.measurement.ct_saturation import CTTransientModelManager
 from core.model.breaker import Breaker
+from core.model import Fuse, Motor, Relay
 from core.persistence import ProjectPersistenceService, StudyResultArchive
 from core.persistence.project_package import normalize_package_path
 from core.protection.project_configuration import ProtectionProjectConfiguration
+from core.protection.tcc_device_configuration import TCCProjectConfiguration
 from core.control.configuration import ControlConfiguration
+from core.application.control_fbd_layout import ControlFBDLayout
+from core.application.control_runtime_state import (
+    ControlRuntimeStateSnapshot,
+    capture_control_runtime_state,
+)
 from core.application.control_signal_mapping import ControlSignalMapping
 from core.protection.runtime import ProtectionRuntime
-from core.solver.dynamics import DAESolver, EventManager, Integrator, MultiMachineSystem, TransientStabilitySolver
+from core.solver.dynamics import (
+    DAESolver, EventManager, Integrator, MultiMachineSystem, TransientStabilitySolver,
+    DynamicComponentModelFactoryRegistry,
+)
 from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
+from .transformer_profiles import (
+    TransformerProfileCollection,
+    TransformerProfileCommandHandlers,
+    TransformerProfileApplicationService,
+)
+from .commissioning_authorization import OrganisationalCommissioningIdentityProvider
 from .ct_transient_commands import CTTransientModelApplicationService, CTTransientModelCommandHandler
 from .ct_commissioning import (
     CTCommissioningEvidenceManager,
     CTCommissioningEvidenceCommandHandler,
     CTCommissioningEvidenceApplicationService,
 )
+from .breaker_timing_commissioning import (
+    BreakerTimingEvidenceManager,
+    BreakerTimingEvidenceCommandHandler,
+    BreakerTimingEvidenceApplicationService,
+)
+from .tcc_coordination import TCCCoordinationApplicationService
+from .tcc_calculation_service import TCCCalculationApplicationService
+from .tcc_device_configuration_service import TCCDeviceConfigurationService
+from .tcc_device_configuration_handlers import TCCDeviceConfigurationCommandHandlers
 from .command import Command
+from .commands.drawing_register_commands import (
+    DrawingRegisterApplicationService, DrawingRegisterCommandHandlers,
+)
 from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
@@ -68,16 +99,37 @@ from .services.phase_domain_conductor_service import PhaseDomainConductorNetwork
 from .services.junction_service import JunctionCommandHandlers
 from .services.electrical_insertion_service import ElectricalInsertionService, ElectricalInsertionCommandHandlers
 from .command_manager import CommandManager
+from .commands.instrumentation_wiring_commands import SET_CONTROL_SIGNAL_ENDPOINT_BINDING
 from .results import ApplicationResult
 from .context import ApplicationContext
 from .project import ProjectContext
+from core.measurement.project_instrumentation import ProjectInstrumentationCollection
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .project_lifecycle import ProjectLifecycleService
-from .protection_configuration_handlers import ProtectionConfigurationHandlers, MeasurementChannelCommandHandlers
+from .protection_configuration_handlers import (
+    ProtectionConfigurationHandlers, MeasurementChannelCommandHandlers,
+    TransformerDifferentialCommissioningHandlers,
+    TransformerDifferentialAssociationLifecycleHandlers,
+)
 from .read_service import NetworkReadService, ProtectionReadService
 from .relay_command_handlers import RelayCommandHandlers
 from .services.control_service import ControlApplicationService
 from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
+from .services.transformer_differential_live_snapshot_provider import (
+    TransformerDifferentialAssociationLifecycleService,
+    TransformerDifferentialCommissioningLiveSnapshotProvider,
+)
+from .services.transformer_differential_commissioning_service import (
+    TransformerDifferentialCommissioningService,
+    TransformerDifferentialCommissioningCommandService,
+)
+from .services.transformer_differential_association_commands import (
+    TransformerDifferentialAssociationCommandService,
+)
+from .services.transformer_differential_commissioning_read_service import (
+    TransformerDifferentialCommissioningReadService,
+)
 from .services.measurement_channel_service import (
     MeasurementChannelService,
     MeasurementSampleAttestation,
@@ -87,7 +139,13 @@ from .services.measurement_channel_service import (
 )
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
+from .events import AcquisitionAdapterChanged, AcquisitionProfileChanged
 from .services.analog_acquisition_service import AnalogAcquisitionService
+from .services.sampled_signal_conditioning_service import SampledSignalConditioningService
+from .services.waveform_producer_adapters import (
+    HardwareWaveformProducerAdapter, SolverWaveformProducerAdapter,
+)
+from core.measurement.sampling_filter import SamplingFilterConfiguration
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
 from .services.instrumentation_receiver_compatibility import validate_inventory_receiver_bindings
@@ -104,7 +162,7 @@ from .services.validation_service import ValidationService
 from .study import StudyRequest, StudyCancellationToken
 from .study_preparation import StudyPreparationService
 from .draft import DraftNetwork, DraftNetworkCollection, DraftCommandHandlers, CommitNetworkHandler
-from .creation_schema import creation_contracts_from_definitions
+from .creation_schema import creation_contracts_from_definitions, instrumentation_creation_definitions
 from .services.motor_dynamics_service import MotorDynamicsComposition
 from .recovery import ApplicationRecoveryComposition
 
@@ -223,18 +281,23 @@ def create_application(
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
     protection_operator_authorization_provider: Any | None = None,
     protection_operator_authorization_audit_sink: Any | None = None,
+    commissioning_identity_provider: OrganisationalCommissioningIdentityProvider | None = None,
+    transformer_revision_provider: Callable[[Any], int] | None = None,
     protection_audit_checkpoint_signer: Any | None = None,
     protection_audit_checkpoint_repository: Any | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
     synchronism_bypass_provider: Callable[[Breaker], BypassAuthorization | None] | None = None,
+    waveform_source_verifier: Callable[[Any, Any, str], bool] | None = None,
 ) -> Application:
     """Construct the fully configured headless GridForge Application facade."""
     if network is None:
         raise ValueError("network is required.")
     if synchronism_bypass_provider is not None and not callable(synchronism_bypass_provider):
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
+    if waveform_source_verifier is not None and not callable(waveform_source_verifier):
+        raise TypeError("waveform_source_verifier must be callable when supplied.")
     if protection_runtime_disposition_verifier is not None and not callable(protection_runtime_disposition_verifier):
         raise TypeError("protection_runtime_disposition_verifier must be callable when supplied.")
     if protection_operator_authorization_provider is not None and any(
@@ -246,6 +309,12 @@ def create_application(
         getattr(protection_operator_authorization_audit_sink, "append_authorization_record", None)
     ):
         raise TypeError("protection_operator_authorization_audit_sink must implement append_authorization_record.")
+    if commissioning_identity_provider is not None and not callable(
+        getattr(commissioning_identity_provider, "authorize_commissioning", None)
+    ):
+        raise TypeError("commissioning_identity_provider must implement authorize_commissioning or be None.")
+    if transformer_revision_provider is not None and not callable(transformer_revision_provider):
+        raise TypeError("transformer_revision_provider must be callable when supplied.")
     if (protection_audit_checkpoint_signer is None) != (protection_audit_checkpoint_repository is None):
         raise ValueError("Protection audit checkpoint signer and repository must be configured together.")
 
@@ -254,6 +323,37 @@ def create_application(
     # Application-scoped configuration checks. Study execution never uses this
     # provider; studies capture an explicit detached ProjectSnapshot.
     lifecycle = None
+
+    def protection_study_result_provider(project_id: str):
+        """Return exactly one current Protection Study from the active project generation."""
+        context = application.project_lifecycle.context
+        if (
+            context is None
+            or not application.project_lifecycle.has_project
+            or application.project_lifecycle.state != "ACTIVE"
+            or context.project_id != project_id
+        ):
+            return None
+        generation = application.project_lifecycle.activation_generation
+        candidates = tuple(
+            row for row in application.read_study_results()
+            if row.project_id == project_id
+            and row.activation_generation == generation
+            and str(row.study_type).strip().casefold() == "protection"
+            and row.current
+            and row.evidence_eligible
+            and row.value is not None
+        )
+        if len(candidates) != 1:
+            return None
+        result = candidates[0].value
+        if (
+            getattr(result, "project_id", None) != project_id
+            or getattr(result, "activation_generation", None) != generation
+        ):
+            return None
+        return result
+
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
         solver_result_verifier=measurement_solver_result_verifier,
@@ -262,11 +362,44 @@ def create_application(
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
     )
-    measurement_channel_service.activate(initial_context, network, (), generation=1)
     protection_configuration_service = ProtectionConfigurationService(
         ProtectionProjectConfiguration(initial_context.project_id),
         network_provider=lambda: lifecycle.network if lifecycle is not None else network,
         measurement_channel_provider=lambda: measurement_channel_service.channels,
+        protection_study_result_provider=protection_study_result_provider,
+    )
+
+    def active_project_scope() -> tuple[str, int] | None:
+        active_lifecycle = lifecycle
+        if active_lifecycle is None or active_lifecycle.context is None:
+            return None
+        return (str(active_lifecycle.context.project_id), int(active_lifecycle.activation_generation))
+
+    def active_network_provider() -> Network:
+        return lifecycle.network if lifecycle is not None else network
+
+    transformer_association_lifecycle_service = TransformerDifferentialAssociationLifecycleService(
+        configuration_provider=lambda: protection_configuration_service.configuration,
+        network_provider=active_network_provider,
+    )
+    transformer_87t_live_snapshot_provider = (
+        TransformerDifferentialCommissioningLiveSnapshotProvider(
+            configuration_provider=lambda: protection_configuration_service.configuration,
+            network_provider=active_network_provider,
+            scope_provider=active_project_scope,
+            transformer_revision_provider=transformer_revision_provider,
+        )
+        if transformer_revision_provider is not None else None
+    )
+    transformer_87t_commissioning_service = (
+        TransformerDifferentialCommissioningService(
+            configuration_provider=lambda: protection_configuration_service.configuration,
+            scope_provider=active_project_scope,
+            live_snapshot_provider=transformer_87t_live_snapshot_provider,
+            authorization_provider=commissioning_identity_provider,
+        )
+        if transformer_87t_live_snapshot_provider is not None and commissioning_identity_provider is not None
+        else None
     )
 
     def register_handlers(target: dict[str, Any], source: Any, family: str) -> None:
@@ -287,6 +420,20 @@ def create_application(
     control_service = ControlApplicationService(ControlConfiguration.empty(initial_context.project_id))
     instrumentation_wiring_service = InstrumentationWiringService()
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
+    project_instrumentation_service = ProjectInstrumentationService()
+    project_instrumentation_service.bind_channel_transition_validator(
+        measurement_channel_service.validate_physical_instrumentation_transition
+    )
+    measurement_channel_service.bind_project_instrumentation_provider(
+        lambda: project_instrumentation_service.collection
+    )
+    initial_instrumentation = ProjectInstrumentationCollection(initial_context.project_id)
+    project_instrumentation_service.activate(
+        initial_context, initial_instrumentation, network=network, generation=1
+    )
+    measurement_channel_service.activate(
+        initial_context, network, (), generation=1, instrumentation=initial_instrumentation
+    )
     measurement_wiring_inventory_provider = lambda: instrumentation_wiring_service.inventory
     measurement_channel_service.bind_instrumentation_wiring_provider(
         measurement_wiring_inventory_provider
@@ -394,11 +541,44 @@ def create_application(
             raise PermissionError("Breaker energization denied by ANSI 25.")
         return True
 
+    # Available before the initial CommandManager is composed; its handler closes over this project registry.
+    acquisition_profile_registry = AcquisitionProfileRegistry()
+
     def build_runtime(active_network: Any) -> tuple[CommandManager, NetworkReadService, ValidationService]:
         context = ApplicationContext(network=active_network)
+
+        def temperature_sensor_is_referenced(sensor_id: str) -> bool:
+            if any(
+                str(getattr(item, "sensor_equipment_id", "")) == sensor_id
+                for item in temperature_instrument_service.inventory.instruments
+            ):
+                return True
+            for channel in tuple(getattr(measurement_channel_service, "channels", ())):
+                if any(
+                    str(getattr(reference, "equipment_id", "")) == sensor_id
+                    for reference in (
+                        getattr(channel, "source_terminal", None),
+                        getattr(channel, "secondary_terminal", None),
+                    )
+                    if reference is not None
+                ):
+                    return True
+            wiring = instrumentation_wiring_service.inventory
+            for carrier in (*wiring.cores, *wiring.panel_wires):
+                if any(reference.equipment_id == sensor_id for reference in carrier.terminal_path):
+                    return True
+            for hop in wiring.connection_hops:
+                if sensor_id in {hop.from_terminal.equipment_id, hop.to_terminal.equipment_id}:
+                    return True
+            for binding in wiring.endpoint_bindings:
+                if binding.physical_terminal.equipment_id == sensor_id:
+                    return True
+            return False
+
         model_service = ModelService(
             network=active_network,
             breaker_close_authorizer=authorize_breaker_close,
+            temperature_sensor_reference_checker=temperature_sensor_is_referenced,
         )
         handlers: dict[str, Any] = {}
         register_handlers(handlers, build_model_command_handlers(model_service), "model")
@@ -406,6 +586,7 @@ def create_application(
         register_handlers(handlers, SimpleWireConnectionCommandHandlers().handlers(), "simple wire connectivity")
         register_handlers(handlers, CommittedSimpleWireBranchReplacementCommandHandlers(model_service).handlers(), "committed Simple Wire branch replacement")
         register_handlers(handlers, InstrumentationWiringCommandHandlers(instrumentation_wiring_service).handlers(), "instrumentation wiring")
+        register_handlers(handlers, project_instrumentation_service.handlers(), "project instrumentation")
         register_handlers(handlers, TemperatureInstrumentCommandHandlers(temperature_instrument_service).handlers(), "temperature instruments")
         register_handlers(handlers, PhaseDomainConductorNetworkCommandHandlers().handlers(), "phase-domain conductor network")
         register_handlers(handlers, JunctionCommandHandlers().handlers(), "junction topology")
@@ -426,7 +607,26 @@ def create_application(
         )
         register_handlers(
             handlers,
-            MeasurementChannelCommandHandlers(measurement_channel_service).handlers(),
+            TransformerDifferentialAssociationLifecycleHandlers(
+                transformer_association_lifecycle_service
+            ).handlers(),
+            "transformer 87T association lifecycle",
+        )
+        if transformer_87t_commissioning_service is not None:
+            register_handlers(
+                handlers,
+                TransformerDifferentialCommissioningHandlers(
+                    transformer_87t_commissioning_service
+                ).handlers(),
+                "transformer 87T commissioning",
+            )
+        register_handlers(
+            handlers,
+            MeasurementChannelCommandHandlers(
+                measurement_channel_service,
+                acquisition_profile_registry=acquisition_profile_registry,
+                network_provider=lambda: application.project_lifecycle.network,
+            ).handlers(),
             "measurement channel",
         )
         # Control editing commands are composed into the same authoritative
@@ -438,8 +638,35 @@ def create_application(
             signal_mapping_validator=lambda mapping: application._validate_control_signal_mapping(
                 mapping, control_service.configuration
             ),
+            fbd_layout_getter=lambda: getattr(application, "_control_fbd_layout", ControlFBDLayout()),
+            fbd_layout_setter=lambda layout: setattr(application, "_control_fbd_layout", layout),
         ).handlers(), "control")
         command_manager = CommandManager(context=context, handlers=handlers)
+
+        def execute_control_signal_endpoint_binding(command: Any, _context: Any, transaction: Any) -> Any:
+            """Commit Control's MeasurementChannel mapping and physical endpoint atomically."""
+            children = tuple(command.payload.get("commands", ()))
+            if len(children) != 2:
+                raise ValueError("Control signal endpoint binding requires exactly two canonical child commands.")
+            mapping_command, endpoint_command = children
+            if mapping_command.command_type != "control.set_signal_mapping":
+                raise ValueError("Atomic endpoint binding must update the Control mapping first.")
+            if endpoint_command.command_type != "instrumentation_wiring.set_inventory":
+                raise ValueError("Atomic endpoint binding must then update the instrumentation inventory.")
+            for child in children:
+                command_manager.execute_in_transaction(child, transaction)
+            return ApplicationResult.success_result(
+                message="Control MeasurementChannel mapping and physical signal endpoint committed atomically.",
+                metadata={
+                    "child_command_ids": tuple(str(child.command_id) for child in children),
+                    "atomic": True,
+                },
+            )
+
+        command_manager.register_handler(
+            SET_CONTROL_SIGNAL_ENDPOINT_BINDING,
+            execute_control_signal_endpoint_binding,
+        )
 
         def execute_selection_delete_batch(command: Any, _context: Any, transaction: Any) -> Any:
             """Execute supported semantic deletes under one shared transaction/history record."""
@@ -758,9 +985,16 @@ def create_application(
                 )
 
             ordered = tuple(sorted(children, key=deletion_rank))
+            child_results = []
             for child in ordered:
-                command_manager.execute_in_transaction(child, transaction)
+                child_result = command_manager.execute_in_transaction(child, transaction)
+                child_results.append((
+                    str(child.command_id),
+                    child.command_type,
+                    child_result,
+                ))
             return ApplicationResult.success_result(
+                value=tuple(child_results),
                 message=f"Atomically deleted {len(ordered)} selected SLD objects.",
                 metadata={
                     "document_id": document_id,
@@ -924,6 +1158,30 @@ def create_application(
         protection_execution_audit_store=protection_execution_audit_store,
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
+        project_instrumentation_service=project_instrumentation_service,
+        commissioning_identity_provider=commissioning_identity_provider,
+    )
+    application.transformer_differential_association_lifecycle = transformer_association_lifecycle_service
+    application.transformer_differential_association = TransformerDifferentialAssociationCommandService(
+        execute=application.execute,
+    )
+    application.transformer_differential_commissioning_read_service = (
+        TransformerDifferentialCommissioningReadService(
+            association_service=transformer_association_lifecycle_service,
+            live_snapshot_provider=transformer_87t_live_snapshot_provider,
+            commissioning_service=transformer_87t_commissioning_service,
+        )
+    )
+    application.transformer_differential_commissioning_service = transformer_87t_commissioning_service
+    if transformer_87t_commissioning_service is not None:
+        application.transformer_differential_commissioning = TransformerDifferentialCommissioningCommandService(
+            execute=application.execute,
+            scope_provider=active_project_scope,
+            live_snapshot_provider=transformer_87t_live_snapshot_provider,
+        )
+
+    application._control_fbd_layout = ControlFBDLayout.from_legacy_control_data(
+        control_service.configuration.to_dict()
     )
     # Retain exact composition-owned callbacks so shutdown can unbind them
     # without disturbing replacement owners on shared service instances.
@@ -975,7 +1233,11 @@ def create_application(
     # Configure trusted creation contracts at the canonical Application
     # composition boundary. The registry validates all definitions against
     # actual command constructor signatures before any draft can be committed.
-    application.configure_creation_contracts(creation_contracts_from_definitions())
+    creation_contracts = dict(creation_contracts_from_definitions())
+    creation_contracts.update(
+        creation_contracts_from_definitions(instrumentation_creation_definitions())
+    )
+    application.configure_creation_contracts(creation_contracts)
     # Optional UI plugin consumes this adapter through PluginContext.services.
     # No motor handlers are registered until that plugin is explicitly loaded.
     application.motor_dynamics_composition = MotorDynamicsComposition(application)
@@ -1025,15 +1287,46 @@ def create_application(
             extension_id: dict(handlers)
             for extension_id, handlers in application._extension_handler_handlers.items()
         }
+        previous_bootstrap_handler_bindings = dict(application._bootstrap_handler_bindings)
+        previous_sld_handler_bindings = dict(application._sld_handler_bindings)
 
-        def restore_previous_manager_ownership() -> None:
-            previous_command_manager.restore_handler_registry(previous_handler_registry)
-            previous_command_manager.set_pre_commit_hook(previous_pre_commit_hook)
-            previous_command_manager.set_history_scope_provider(previous_history_scope_provider)
-            previous_command_manager.configure_recovery(
-                snapshot_provider=previous_recovery_snapshot_provider,
-                recovery_directory=previous_recovery_directory,
-            )
+        def restore_previous_manager_ownership() -> list[tuple[str, BaseException]]:
+            """Restore retired bindings only where no newer owner has replaced them."""
+            errors: list[tuple[str, BaseException]] = []
+            try:
+                current_registry = previous_command_manager.handler_registry_snapshot()
+                restored_registry = dict(current_registry)
+                # The previous manager was made inert during handoff. Restore
+                # its former handlers only into vacant command types; retain
+                # any later registrations or replacements by another owner.
+                for command_type, handler in previous_handler_registry.items():
+                    if command_type not in restored_registry:
+                        restored_registry[command_type] = handler
+                previous_command_manager.restore_handler_registry(restored_registry)
+            except BaseException as error:
+                errors.append(("handler registry", error))
+            try:
+                if previous_command_manager.pre_commit_hook is None:
+                    previous_command_manager.set_pre_commit_hook(previous_pre_commit_hook)
+            except BaseException as error:
+                errors.append(("pre-commit hook", error))
+            try:
+                if previous_command_manager.history_scope_provider is None:
+                    previous_command_manager.set_history_scope_provider(previous_history_scope_provider)
+            except BaseException as error:
+                errors.append(("history-scope provider", error))
+            try:
+                if (
+                    previous_command_manager.recovery_snapshot_provider is None
+                    and previous_command_manager.recovery_directory is None
+                ):
+                    previous_command_manager.configure_recovery(
+                        snapshot_provider=previous_recovery_snapshot_provider,
+                        recovery_directory=previous_recovery_directory,
+                    )
+            except BaseException as error:
+                errors.append(("recovery configuration", error))
+            return errors
 
         def release_previous_manager_ownership() -> None:
             # A superseded manager may remain externally referenced. Make it
@@ -1048,27 +1341,101 @@ def create_application(
                 recovery_directory=None,
             )
 
+        def restore_candidate_manager_ownership() -> list[tuple[str, BaseException]]:
+            """Release only candidate bindings still owned by this Application."""
+            if candidate_command_manager is None or candidate_original_registry is None:
+                return []
+            errors: list[tuple[str, BaseException]] = []
+            try:
+                current_registry = candidate_command_manager.handler_registry_snapshot()
+                application_registry = candidate_application_registry or {}
+                restored_registry = dict(current_registry)
+                # _replace_runtime only adds SLD/extension handlers to the
+                # candidate. Remove an addition only while its exact handler
+                # identity is still installed; retain later third-party
+                # replacements and unrelated registrations.
+                for command_type, handler in application_registry.items():
+                    if (
+                        command_type not in candidate_original_registry
+                        and current_registry.get(command_type) is handler
+                    ):
+                        restored_registry.pop(command_type, None)
+                candidate_command_manager.restore_handler_registry(restored_registry)
+            except BaseException as error:
+                errors.append(("handler registry", error))
+            try:
+                if candidate_command_manager.pre_commit_hook == application._coordinate_pre_commit:
+                    candidate_command_manager.set_pre_commit_hook(candidate_original_pre_commit_hook)
+            except BaseException as error:
+                errors.append(("pre-commit hook", error))
+            try:
+                if candidate_command_manager.history_scope_provider == application._command_history_scope:
+                    candidate_command_manager.set_history_scope_provider(candidate_original_history_scope_provider)
+            except BaseException as error:
+                errors.append(("history-scope provider", error))
+            try:
+                if candidate_command_manager.recovery_snapshot_provider == application._recovery_snapshot:
+                    candidate_command_manager.configure_recovery(
+                        snapshot_provider=candidate_original_recovery_snapshot_provider,
+                        recovery_directory=candidate_original_recovery_directory,
+                    )
+            except BaseException as error:
+                errors.append(("recovery configuration", error))
+            return errors
+
+        candidate_command_manager = None
+        candidate_original_registry = None
+        candidate_application_registry = None
+        candidate_original_pre_commit_hook = None
+        candidate_original_history_scope_provider = None
+        candidate_original_recovery_snapshot_provider = None
+        candidate_original_recovery_directory = None
         try:
             next_command_manager, next_read_service, next_validation_service = build_runtime(active_network)
+            candidate_command_manager = next_command_manager
+            # Preserve the candidate's pre-existing composition. A rejected
+            # activation must release only callbacks installed by this
+            # Application and restore any unrelated candidate owner exactly.
+            candidate_original_registry = next_command_manager.handler_registry_snapshot()
+            candidate_original_pre_commit_hook = next_command_manager.pre_commit_hook
+            candidate_original_history_scope_provider = next_command_manager.history_scope_provider
+            candidate_original_recovery_snapshot_provider = next_command_manager.recovery_snapshot_provider
+            candidate_original_recovery_directory = next_command_manager.recovery_directory
             application._replace_runtime(next_command_manager, next_read_service, next_validation_service)
+            candidate_application_registry = next_command_manager.handler_registry_snapshot()
             application._protection_read_service = ProtectionReadService(
                 active_network,
                 decision_provider=protection_decisions_for_relay,
             )
             release_previous_manager_ownership()
-        except Exception:
-            restore_previous_manager_ownership()
-            application._command_manager = previous_command_manager
-            application._read_service = previous_read_service
-            application._validation_service = previous_validation_service
-            application._protection_read_service = previous_protection_read_service
-            application._control_execution = previous_control_execution
-            application._control_cycle = previous_control_cycle
-            application._extension_handler_command_types = previous_extension_handler_command_types
-            application._extension_handler_handlers = {
-                extension_id: dict(handlers)
-                for extension_id, handlers in previous_extension_handler_handlers.items()
-            }
+        except BaseException as activation_error:
+            # _replace_runtime restores its candidate snapshot for setup
+            # failures. This second restoration also covers failures after a
+            # successful replacement but before this activator returns its
+            # rollback callback. Attempt every compensation even if one fails.
+            try:
+                rollback_errors = restore_candidate_manager_ownership()
+                rollback_errors.extend(restore_previous_manager_ownership())
+            finally:
+                application._command_manager = previous_command_manager
+                application._read_service = previous_read_service
+                application._validation_service = previous_validation_service
+                application._protection_read_service = previous_protection_read_service
+                application._control_execution = previous_control_execution
+                application._control_cycle = previous_control_cycle
+                application._extension_handler_command_types = previous_extension_handler_command_types
+                application._extension_handler_handlers = {
+                    extension_id: dict(handlers)
+                    for extension_id, handlers in previous_extension_handler_handlers.items()
+                }
+                application._bootstrap_handler_bindings = dict(previous_bootstrap_handler_bindings)
+                application._sld_handler_bindings = dict(previous_sld_handler_bindings)
+            if rollback_errors:
+                details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
+                raise RuntimeError(
+                    f"Project runtime activation failed ({activation_error!r}) and "
+                    f"ownership rollback was incomplete: {details}"
+                ) from rollback_errors[0][1]
             raise
 
         def rollback() -> None:
@@ -1076,36 +1443,49 @@ def create_application(
             # Remove its Application-bound callbacks before restoring the prior
             # manager so an externally retained candidate cannot retain this
             # Application or its project runtime.
-            next_command_manager.restore_handler_registry({})
-            next_command_manager.set_pre_commit_hook(None)
-            next_command_manager.set_history_scope_provider(None)
-            next_command_manager.configure_recovery(
-                snapshot_provider=None,
-                recovery_directory=None,
-            )
-            restore_previous_manager_ownership()
-            application._command_manager = previous_command_manager
-            application._read_service = previous_read_service
-            application._validation_service = previous_validation_service
-            application._protection_read_service = previous_protection_read_service
-            application._control_execution = previous_control_execution
-            application._control_cycle = previous_control_cycle
-            application._extension_handler_command_types = previous_extension_handler_command_types
-            application._extension_handler_handlers = {
-                extension_id: dict(handlers)
-                for extension_id, handlers in previous_extension_handler_handlers.items()
-            }
+            try:
+                rollback_errors = restore_candidate_manager_ownership()
+                rollback_errors.extend(restore_previous_manager_ownership())
+            finally:
+                application._command_manager = previous_command_manager
+                application._read_service = previous_read_service
+                application._validation_service = previous_validation_service
+                application._protection_read_service = previous_protection_read_service
+                application._control_execution = previous_control_execution
+                application._control_cycle = previous_control_cycle
+                application._extension_handler_command_types = previous_extension_handler_command_types
+                application._extension_handler_handlers = {
+                    extension_id: dict(handlers)
+                    for extension_id, handlers in previous_extension_handler_handlers.items()
+                }
+                application._bootstrap_handler_bindings = dict(previous_bootstrap_handler_bindings)
+                application._sld_handler_bindings = dict(previous_sld_handler_bindings)
+            if rollback_errors:
+                details = "; ".join(f"{label}: {error!r}" for label, error in rollback_errors)
+                raise RuntimeError(
+                    f"Project runtime rollback could not restore all manager ownership: {details}"
+                ) from rollback_errors[0][1]
 
         return rollback
 
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
-    acquisition_profile_registry = AcquisitionProfileRegistry()
+    dynamic_component_models = DynamicComponentModelRegistry()
+    dynamic_component_model_factories = DynamicComponentModelFactoryRegistry()
+    from core.solver.dynamics.classical_adapter import ClassicalSynchronousMachineFactory
+    dynamic_component_model_factories.register(ClassicalSynchronousMachineFactory())
+    from plugins.generator_dynamics.ggov1_factory import GGOV1DynamicComponentModelFactory
+    dynamic_component_model_factories.register(GGOV1DynamicComponentModelFactory())
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
+    sampled_signal_conditioning_service = SampledSignalConditioningService()
+    sampled_signal_conditioning_service.activate_project(
+        initial_context.project_id, activation_generation=1
+    )
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     ct_transient_model_manager = CTTransientModelManager()
     ct_commissioning_evidence_manager = CTCommissioningEvidenceManager()
+    breaker_timing_evidence_manager = BreakerTimingEvidenceManager()
     active_ct_transient_scope: tuple[str, int] | None = (initial_context.project_id, 1)
     # CT model mutations use the canonical Application command journal. The
     # factory is re-applied whenever ProjectLifecycleService replaces the
@@ -1133,6 +1513,147 @@ def create_application(
             ct_commissioning_evidence_manager, lambda: active_ct_transient_scope
         ).handlers(),
     )
+    application.breaker_timing_evidence_service = BreakerTimingEvidenceApplicationService(
+        breaker_timing_evidence_manager,
+        execute=application.execute,
+        scope_provider=lambda: active_ct_transient_scope,
+    )
+    application.register_extension_handler_factory(
+        "breaker_timing_evidence",
+        lambda _candidate_manager: BreakerTimingEvidenceCommandHandler(
+            breaker_timing_evidence_manager, lambda: active_ct_transient_scope
+        ).handlers(),
+    )
+    application.tcc_coordination_service = TCCCoordinationApplicationService(
+        application.breaker_timing_evidence_service
+    )
+    application.tcc_device_configuration_service = TCCDeviceConfigurationService()
+    application.tcc_device_configuration_service.activate(
+        initial_context.project_id, TCCProjectConfiguration(initial_context.project_id),
+        activation_generation=1,
+    )
+    application._transformer_profile_collection = (
+        TransformerProfileCollection.empty(initial_context.project_id, 1)
+        if initial_context is not None else None
+    )
+    application.transformer_profile_service = TransformerProfileApplicationService(application)
+    application.register_extension_handler_factory(
+        "transformer_profiles",
+        lambda _candidate_manager: TransformerProfileCommandHandlers(application).handlers(),
+    )
+
+    def validate_tcc_configuration_association(configuration):
+        """Validate Protection association against exact live Core equipment identities.
+
+        The Protection aggregate supplies the explicit function/action mapping;
+        the active Core Network must independently resolve every equipment and
+        relay identity to the expected canonical model type. No read-model
+        attributes or display-name matching are accepted.
+        """
+        protection = protection_configuration_service.configuration
+        if protection is None or configuration.project_id != protection.project_id:
+            return False
+        if not configuration.protection_element_id:
+            return False
+        matches = tuple(
+            item for item in protection.elements
+            if item.element_id == configuration.protection_element_id
+        )
+        if len(matches) != 1:
+            return False
+        element = matches[0]
+        active_network = getattr(application.project_lifecycle, "network", None)
+        if not isinstance(active_network, Network):
+            return False
+
+        # A valid action target is not sufficient on its own: the Protection
+        # function must also retain a current-measurement binding whose exact
+        # source equipment and CT primary-side topology still resolve in the
+        # active Core Network. Reuse the canonical Protection validator.
+        current_bindings = tuple(
+            binding
+            for binding in protection.measurement_bindings
+            if binding.protection_element_id == element.element_id
+            and binding.measurement_type.strip().lower() == "current"
+        )
+        if not current_bindings:
+            return False
+        try:
+            for binding in current_bindings:
+                source = active_network.get_by_identity(binding.source_equipment_id)
+                if source is None or getattr(source, "id", None) != binding.source_equipment_id:
+                    return False
+                endpoint = binding.source_endpoint_reference
+                if endpoint.object_id != binding.source_equipment_id:
+                    return False
+            topology_diagnostics = protection_configuration_service.validate_measurement_binding_associations(
+                active_network
+            )
+            for binding in current_bindings:
+                diagnostic_prefix = (
+                    f"binding={binding.binding_id!r}, "
+                    f"element={binding.protection_element_id!r}:"
+                )
+                if any(item.startswith(diagnostic_prefix) for item in topology_diagnostics):
+                    return False
+        except (ApplicationError, TypeError, ValueError, KeyError, AttributeError, RuntimeError):
+            return False
+
+        try:
+            relay = active_network.get_by_identity(element.relay_id)
+            target = active_network.get_by_identity(configuration.equipment_id)
+        except (KeyError, LookupError, ValueError):
+            return False
+        if not isinstance(relay, Relay):
+            return False
+        family = configuration.device_family
+        if family == "overcurrent_relay":
+            return isinstance(target, Relay) and element.relay_id == configuration.equipment_id
+        if family in {"breaker", "trip_unit"}:
+            return (
+                isinstance(target, Breaker)
+                and element.action_target_type == "breaker"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"trip", "open"}
+            )
+        if family == "fuse":
+            return (
+                isinstance(target, Fuse)
+                and element.action_target_type == "fuse"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"trip", "open", "blow"}
+            )
+        if family == "motor_protection":
+            return (
+                isinstance(target, Motor)
+                and element.action_target_type == "motor"
+                and element.action_target_id == target.id == configuration.equipment_id
+                and element.action_type in {"stop", "trip"}
+            )
+        # The current Core/Protection action contract has no exact transformer
+        # protection target or recloser model identity. Keep those families
+        # non-commissionable until their canonical association is modelled.
+        return False
+
+    application.tcc_calculation_service = TCCCalculationApplicationService(
+        configuration_service=application.tcc_device_configuration_service,
+        provider_registry=application.tcc_provider_registry,
+        scope_provider=active_project_scope,
+        association_validator=validate_tcc_configuration_association,
+        breaker_timing_evidence_service=application.breaker_timing_evidence_service,
+    )
+
+    application.register_extension_handler_factory(
+        "tcc_device_configuration",
+        lambda _candidate_manager: TCCDeviceConfigurationCommandHandlers(
+            application.tcc_device_configuration_service,
+            scope_provider=active_project_scope,
+            authorization_provider=commissioning_identity_provider,
+            provider_registry_provider=lambda: application.tcc_provider_registry,
+            association_validator=validate_tcc_configuration_association,
+            workbench_mode_provider=lambda: application.workbench_mode,
+        ).handlers(),
+    )
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
@@ -1140,11 +1661,16 @@ def create_application(
         previous_acquisition_profiles = active_acquisition_profiles
         previous_ct_transient_models = ct_transient_model_manager.export_models()
         previous_ct_commissioning_evidence = ct_commissioning_evidence_manager.export_records()
+        previous_breaker_timing_evidence = breaker_timing_evidence_manager.export_records()
+        previous_tcc_configuration = application.tcc_device_configuration_service.configuration
+        previous_transformer_profiles = getattr(application, "_transformer_profile_collection", None)
         previous_ct_transient_scope = active_ct_transient_scope
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
+        previous_sampled_signal_state = sampled_signal_conditioning_service.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
         previous_measurement_state = measurement_channel_service.snapshot_state()
+        previous_project_instrumentation_state = project_instrumentation_service.snapshot_state()
         previous_wiring_state = instrumentation_wiring_service.snapshot_state()
         previous_temperature_state = temperature_instrument_service.snapshot_state()
         previous_protection_runtime = application.protection_runtime
@@ -1155,9 +1681,12 @@ def create_application(
         # ProjectContext or consulting lifecycle.network during compensation can
         # bind old channel definitions to the candidate network.
         previous_lifecycle_context = application.project_lifecycle.context
+        previous_lifecycle_generation = application.project_lifecycle.activation_generation
         previous_lifecycle_network = application.project_lifecycle.network
         previous_dynamic_models = dynamic_models.snapshot()
+        previous_dynamic_component_models = dynamic_component_models.snapshot()
         previous_control_configuration = control_service.configuration
+        previous_control_fbd_layout = getattr(application, "_control_fbd_layout", ControlFBDLayout())
         previous_control_signal_mapping = application.control_signal_mapping
         previous_control_signal_mapping_project_id = application._control_signal_mapping_project_id
         # Mapping installation rebuilds ControlCycleService. Preserve the exact
@@ -1166,9 +1695,11 @@ def create_application(
         previous_control_cycle = application._control_cycle
         previous_control_generation = application.control_engine.activation_generation
         previous_control_active = application.control_engine.configuration is not None
+        previous_control_retained_values = application.control_engine.fbd_retained_values
         previous_draft_collection = application.draft_network_collection
         previous_draft = application.draft_network
         previous_study_cases = dict(application._study_cases)
+        previous_engineering_report_catalog = application.snapshot_engineering_report_catalog()
 
         def restore_control_runtime() -> None:
             if not previous_control_active:
@@ -1177,6 +1708,9 @@ def create_application(
                 application.control_engine.configure(
                     previous_control_configuration,
                     activation_generation=previous_control_generation,
+                )
+                application.control_engine.restore_fbd_retained_values(
+                    previous_control_retained_values
                 )
             control_service.activate(previous_control_configuration)
             application._restore_control_signal_mapping_snapshot(
@@ -1196,9 +1730,21 @@ def create_application(
                 expected_current=ct_commissioning_evidence_manager.export_records(),
                 replacement=previous_ct_commissioning_evidence,
             )
+            breaker_timing_evidence_manager.restore_records(
+                expected_current=breaker_timing_evidence_manager.export_records(),
+                replacement=previous_breaker_timing_evidence,
+            )
+            application.tcc_device_configuration_service.activate(
+                previous_lifecycle_context.project_id if previous_lifecycle_context is not None else None,
+                previous_tcc_configuration,
+                activation_generation=previous_lifecycle_generation if previous_lifecycle_context is not None else 0,
+            )
+            application._transformer_profile_collection = previous_transformer_profiles
             active_ct_transient_scope = previous_ct_transient_scope
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
+            sampled_signal_conditioning_service.restore_state(previous_sampled_signal_state)
             synchronism_guard = previous_synchronism_guard
+            project_instrumentation_service.restore_state(previous_project_instrumentation_state)
             measurement_channel_service.restore_state(previous_measurement_state)
             instrumentation_wiring_service.restore_state(previous_wiring_state)
             temperature_instrument_service.restore_state(previous_temperature_state)
@@ -1214,10 +1760,15 @@ def create_application(
             if previous_draft_collection is None:
                 application.set_draft_network(previous_draft)
             application._study_cases = dict(previous_study_cases)
+            application.restore_engineering_report_catalog(previous_engineering_report_catalog)
             dynamic_models.replace(previous_dynamic_models)
+            dynamic_component_models.replace(previous_dynamic_component_models)
             restore_control_runtime()
+            application._control_fbd_layout = previous_control_fbd_layout
 
         try:
+            if context is None:
+                application._control_fbd_layout = ControlFBDLayout()
             # CT transient model configurations are project-owned authored data.
             # Replace them atomically inside the same lifecycle compensation scope.
             candidate_ct_models = (
@@ -1236,6 +1787,32 @@ def create_application(
                 expected_current=ct_commissioning_evidence_manager.export_records(),
                 replacement=candidate_commissioning_evidence,
             )
+            candidate_breaker_timing_evidence = (
+                tuple(loaded.breaker_timing_evidence)
+                if context is not None and loaded is not None else ()
+            )
+            breaker_timing_evidence_manager.restore_records(
+                expected_current=breaker_timing_evidence_manager.export_records(),
+                replacement=candidate_breaker_timing_evidence,
+            )
+            candidate_tcc_configuration = (
+                loaded.tcc_configuration
+                if context is not None and loaded is not None and loaded.tcc_configuration is not None
+                else (TCCProjectConfiguration(context.project_id) if context is not None else None)
+            )
+            application.tcc_device_configuration_service.activate(
+                context.project_id if context is not None else None,
+                candidate_tcc_configuration,
+                activation_generation=generation,
+            )
+            if context is None:
+                application._transformer_profile_collection = None
+            elif loaded is not None and loaded.transformer_profiles is not None:
+                application._transformer_profile_collection = loaded.transformer_profiles.rebind(generation)
+            else:
+                application._transformer_profile_collection = TransformerProfileCollection.empty(
+                    context.project_id, generation
+                )
             active_ct_transient_scope = (
                 (context.project_id, generation) if context is not None else None
             )
@@ -1255,13 +1832,46 @@ def create_application(
                 network=network if context is not None else None,
                 generation=generation,
             )
+            candidate_project_instrumentation = (
+                loaded.instrumentation if context is not None and loaded is not None else
+                ProjectInstrumentationCollection(context.project_id) if context is not None else None
+            )
+            if context is not None and candidate_project_instrumentation is None:
+                candidate_project_instrumentation = ProjectInstrumentationCollection(context.project_id)
+            project_instrumentation_service.activate(
+                context,
+                candidate_project_instrumentation,
+                network=network if context is not None else None,
+                generation=generation if context is not None else 0,
+            )
             measurement_channel_service.activate(
                 context,
                 network,
                 loaded.measurement_definitions if context is not None and loaded is not None else (),
                 generation=generation,
+                instrumentation=candidate_project_instrumentation,
             )
+            if context is not None:
+                transformer_profiles = application._transformer_profile_collection
+                if (
+                    transformer_profiles is None
+                    or transformer_profiles.project_id != context.project_id
+                    or transformer_profiles.activation_generation != generation
+                ):
+                    raise RuntimeError("Transformer profiles are not bound to the candidate project activation.")
+                transformer_profiles.validate_bindings(
+                    network, measurement_channel_service.channels, candidate_project_instrumentation
+                )
             temperature_instrument_service.validate_measurement_channels()
+            if context is None:
+                sampled_signal_conditioning_service.deactivate_project()
+            else:
+                sampled_signal_conditioning_service.activate_project(
+                    context.project_id, activation_generation=generation
+                )
+                sampled_signal_conditioning_service.restore_project_configuration(
+                    loaded.sampling_filter_profiles if loaded is not None else ()
+                )
             if context is None:
                 acquisition_profile_registry.deactivate()
             else:
@@ -1270,6 +1880,7 @@ def create_application(
                     profiles=loaded.acquisition_profiles if loaded is not None else (),
                     network=network,
                     channels=measurement_channel_service.channels,
+                    generation=generation,
                 )
             active_acquisition_profiles = (
                 tuple(dict(item) for item in loaded.acquisition_profiles)
@@ -1286,6 +1897,7 @@ def create_application(
                 application.protection_runtime_restore_status = "NO_SAVED_RUNTIME_STATE"
                 application.protection_presentation = None
                 dynamic_models.replace(())
+                dynamic_component_models.replace(())
                 application.set_draft_network(DraftNetwork.empty(context.project_id if context is not None else "closed-project", generation))
                 application._study_cases = {}
             else:
@@ -1329,7 +1941,31 @@ def create_application(
                     control_configuration,
                     activation_generation=generation,
                 )
+                raw_control_runtime_state = (
+                    getattr(loaded, "control_runtime_state", None)
+                    if loaded is not None else None
+                )
+                if raw_control_runtime_state is not None:
+                    control_runtime_snapshot = (
+                        raw_control_runtime_state
+                        if isinstance(raw_control_runtime_state, ControlRuntimeStateSnapshot)
+                        else ControlRuntimeStateSnapshot.from_dict(raw_control_runtime_state)
+                    )
+                    control_runtime_snapshot.validate_for_configuration(
+                        control_configuration, project_id=context.project_id
+                    )
+                    application.control_engine.restore_fbd_retained_values(
+                        control_runtime_snapshot.retained_values
+                    )
                 control_service.activate(control_configuration)
+                raw_fbd_layout = getattr(loaded, "control_fbd_layout", None) if loaded is not None else None
+                candidate_fbd_layout = (
+                    ControlFBDLayout.from_dict(raw_fbd_layout)
+                    if raw_fbd_layout is not None
+                    else ControlFBDLayout.from_legacy_control_data(control_configuration.to_dict())
+                )
+                candidate_fbd_layout.validate_for_control_data(control_configuration.to_dict())
+                application._control_fbd_layout = candidate_fbd_layout
                 application.configure_control_signal_mapping(
                     loaded.control_signal_mapping if loaded is not None else None,
                     project_id=context.project_id,
@@ -1345,6 +1981,15 @@ def create_application(
                         tuple(
                             replace(item, activation_generation=generation)
                             for item in loaded.dynamic_models
+                        )
+                    )
+                if loaded is None:
+                    dynamic_component_models.replace(())
+                else:
+                    dynamic_component_models.replace(
+                        tuple(
+                            replace(item, activation_generation=generation)
+                            for item in loaded.dynamic_component_models
                         )
                     )
                 # Draft authoring state is activated as one document-keyed
@@ -1405,6 +2050,10 @@ def create_application(
                     )
                     for case in (getattr(loaded, "study_cases", ()) if loaded is not None else ())
                 }
+                application.restore_project_engineering_reports(
+                    context.project_id,
+                    tuple(getattr(loaded, "engineering_report_documents", ())) if loaded is not None else (),
+                )
 
         except Exception as transition_error:
             try:
@@ -1443,6 +2092,17 @@ def create_application(
                 if association.activation_generation < 1:
                     raise ValueError(
                         f"Dynamic model association {association.machine_id!r} has invalid persisted "
+                        "activation provenance."
+                    )
+            for association in loaded.dynamic_component_models:
+                if association.project_id != context.project_id:
+                    raise ValueError(
+                        f"Dynamic component association {association.component_id!r} belongs to "
+                        f"project {association.project_id!r}, not {context.project_id!r}."
+                    )
+                if association.activation_generation < 1:
+                    raise ValueError(
+                        f"Dynamic component association {association.component_id!r} has invalid persisted "
                         "activation provenance."
                     )
             configuration = loaded.protection_configuration
@@ -1591,10 +2251,21 @@ def create_application(
         protection_snapshot=None,
         control_snapshot=None,
         protection_runtime_snapshot=None,
+        tcc_configuration_snapshot=None,
+        project_history=None,
+        project_history_archive=None,
+        history_parent_revision_ids=None,
+        drawing_register=None,
+        study_cases=None,
     ):
-        if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 5:
-            raise RuntimeError("Project save requires a captured Control configuration and mapping snapshot.")
-        snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner = control_snapshot
+        if (
+            not isinstance(tcc_configuration_snapshot, TCCProjectConfiguration)
+            or tcc_configuration_snapshot.project_id != context.project_id
+        ):
+            raise RuntimeError("Project save requires a TCC configuration snapshot for the exact active project.")
+        if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 7:
+            raise RuntimeError("Project save requires captured Control configuration, mapping, FBD layout and runtime-state snapshots.")
+        snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner, control_fbd_layout, control_runtime_state = control_snapshot
         if snapshot_project_id != context.project_id:
             raise RuntimeError("Captured Control snapshot belongs to a different project.")
         if control_configuration.project_id != context.project_id:
@@ -1605,26 +2276,75 @@ def create_application(
             raise RuntimeError("CT transient model snapshot does not match the active project activation.")
         if control_signal_mapping is not None and mapping_owner != context.project_id:
             raise RuntimeError("Captured Control signal mapping belongs to a different project and cannot be saved.")
-        persistence.save(
+        transformer_profiles = application._transformer_profile_collection
+        if (
+            transformer_profiles is None
+            or transformer_profiles.project_id != context.project_id
+            or transformer_profiles.activation_generation != lifecycle.activation_generation
+        ):
+            raise RuntimeError("Project save requires transformer profiles from the exact active project activation.")
+        transformer_profiles.validate_bindings(
+            active_network, measurement_channel_service.channels, project_instrumentation_service.collection
+        )
+        if not isinstance(study_cases, tuple):
+            raise RuntimeError("Project save requires the exact detached Study Case snapshot captured at save entry.")
+        study_case_ids = tuple(getattr(item, "study_id", None) for item in study_cases)
+        if any(
+            getattr(item, "project_id", None) != context.project_id
+            or getattr(item, "activation_generation", None) != snapshot_generation
+            for item in study_cases
+        ):
+            raise RuntimeError("Study Case snapshot contains a foreign project or activation identity.")
+        if len(study_case_ids) != len(set(study_case_ids)):
+            raise RuntimeError("Study Case snapshot contains duplicate identities.")
+        panel_service = getattr(application, "panel_design_service", None)
+        if panel_service is None:
+            raise RuntimeError("Project save requires the Application Panel Design service.")
+        panel_state = panel_service.snapshot_state()
+        if (
+            panel_state.project_id != context.project_id
+            or panel_state.activation_generation != snapshot_generation
+            or panel_state.network is not active_network
+        ):
+            raise RuntimeError("Panel Design snapshot does not match the exact active project activation.")
+        panel_designs = panel_state.designs
+        return persistence.save(
             context,
             active_network,
             presentation,
             path,
             dynamic_models=dynamic_models.all(),
+            dynamic_component_models=dynamic_component_models.all(),
             protection_configuration=protection_snapshot,
             measurement_definitions=measurement_channel_service.serialize_definitions(),
             control_configuration=control_configuration,
             control_signal_mapping=control_signal_mapping,
+            control_fbd_layout=control_fbd_layout,
+            control_runtime_state=control_runtime_state,
             draft_network_collection=application.draft_network_collection,
             presentation_collection=presentation_collection,
-            study_cases=application.study_cases,
+            study_cases=study_cases,
             instrumentation_wiring=instrumentation_wiring_service.inventory,
             temperature_instruments=temperature_instrument_service.inventory,
+            instrumentation=project_instrumentation_service.collection,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
+            sampling_filter_profiles=sampled_signal_conditioning_service.snapshot_project_configuration(),
             ct_transient_models=ct_transient_model_manager.export_models(),
             ct_commissioning_evidence=ct_commissioning_evidence_manager.export_records(),
+            breaker_timing_evidence=breaker_timing_evidence_manager.export_records(),
+            tcc_configuration=tcc_configuration_snapshot,
             protection_runtime_state=protection_runtime_snapshot or (),
+            project_history=project_history,
+            project_history_archive=project_history_archive,
+            history_parent_revision_ids=history_parent_revision_ids,
+            drawing_register=drawing_register,
+            transformer_profiles=application._transformer_profile_collection,
+            panel_designs=panel_designs,
+            engineering_report_documents=tuple(
+                item for item in application.read_engineering_report_catalog(include_stale=True)
+                if item.project_id == context.project_id
+            ),
             protection_presentation=(
                 application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
@@ -1636,29 +2356,130 @@ def create_application(
         return Network()
 
     def upsert_acquisition_profile(profile: Mapping[str, Any]):
-        context = application.project_lifecycle.context
-        if context is None or acquisition_profile_registry.project_id != context.project_id:
-            raise RuntimeError("Acquisition profile authoring requires the active project's registry.")
-        return acquisition_profile_registry.upsert_profile(
-            profile, network=application.project_lifecycle.network,
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if (
+            context is None
+            or acquisition_profile_registry.project_id != context.project_id
+            or acquisition_profile_registry.activation_generation != lifecycle.activation_generation
+        ):
+            raise RuntimeError("Acquisition profile authoring requires the active project's current registry.")
+        registered = acquisition_profile_registry.upsert_profile(
+            profile, network=lifecycle.network,
             channels=measurement_channel_service.channels,
         )
+        application._event_bus.publish(AcquisitionProfileChanged(
+            operation="upsert",
+            profile_id=registered.profile_id,
+            source_id=registered.source_id,
+            channel_id=registered.channel_id,
+            project_id=context.project_id,
+            activation_generation=lifecycle.activation_generation,
+        ))
+        return registered
 
     def remove_acquisition_profile(profile_id: str) -> None:
-        context = application.project_lifecycle.context
-        if context is None or acquisition_profile_registry.project_id != context.project_id:
-            raise RuntimeError("Acquisition profile editing requires the active project's registry.")
+        lifecycle = application.project_lifecycle
+        context = lifecycle.context
+        if (
+            context is None
+            or acquisition_profile_registry.project_id != context.project_id
+            or acquisition_profile_registry.activation_generation != lifecycle.activation_generation
+        ):
+            raise RuntimeError("Acquisition profile editing requires the active project's current registry.")
+        registered = acquisition_profile_registry.profiles.get(profile_id)
+        if registered is None:
+            raise KeyError(f"Unknown acquisition profile {profile_id!r}.")
         acquisition_profile_registry.remove_profile(
-            profile_id, network=application.project_lifecycle.network,
+            profile_id, network=lifecycle.network,
             channels=measurement_channel_service.channels,
         )
+        application._event_bus.publish(AcquisitionProfileChanged(
+            operation="remove",
+            profile_id=registered.profile_id,
+            source_id=registered.source_id,
+            channel_id=registered.channel_id,
+            project_id=context.project_id,
+            activation_generation=lifecycle.activation_generation,
+        ))
+
+    def upsert_sampling_filter_profile(binding: Mapping[str, Any]):
+        context = application.project_lifecycle.context
+        if context is None or sampled_signal_conditioning_service.project_id != context.project_id:
+            raise RuntimeError("Sampling-filter profile authoring requires the active project's manager.")
+        if not isinstance(binding, Mapping):
+            raise TypeError("sampling-filter binding must be a mapping.")
+        channel_id = binding.get("channel_id")
+        if not isinstance(channel_id, str) or channel_id not in measurement_channel_service.channels:
+            raise ValueError(f"Sampling-filter binding references unknown MeasurementChannel {channel_id!r}.")
+        profile_data = binding.get("profile")
+        if not isinstance(profile_data, Mapping):
+            raise TypeError("sampling-filter profile data must be a mapping.")
+        profile_id = profile_data.get("profile_id")
+        if not isinstance(profile_id, str) or not profile_id.strip():
+            raise ValueError("profile_id must be a non-empty string.")
+        existing_channels = sampled_signal_conditioning_service.channels_for_profile(profile_id)
+        if any(item != channel_id for item in existing_channels):
+            raise ValueError(
+                f"Profile {profile_id!r} is shared by another channel; use a distinct profile identity."
+            )
+        try:
+            previous = sampled_signal_conditioning_service.binding_for_channel(channel_id)
+            previous_profile = previous["profile"]
+        except KeyError:
+            previous = None
+            previous_profile = None
+        revision = 1
+        if previous_profile is not None and previous_profile.profile_id == profile_id:
+            candidate_values = dict(profile_data)
+            candidate_values["revision"] = previous_profile.revision
+            candidate = SamplingFilterConfiguration(**candidate_values)
+            unchanged = (
+                candidate == previous_profile
+                and float(binding["window_cycles"]) == previous["window_cycles"]
+                and float(binding["nominal_frequency_hz"]) == previous["nominal_frequency_hz"]
+            )
+            revision = previous_profile.revision if unchanged else previous_profile.revision + 1
+        candidate = SamplingFilterConfiguration(
+            profile_id=profile_id,
+            sampling_frequency_hz=profile_data["sampling_frequency_hz"],
+            cutoff_frequency_hz=profile_data["cutoff_frequency_hz"],
+            tap_count=profile_data["tap_count"],
+            decimation_factor=profile_data["decimation_factor"],
+            revision=revision,
+        )
+        sampled_signal_conditioning_service.configure_channel(
+            channel_id=channel_id,
+            profile=candidate,
+            window_cycles=binding["window_cycles"],
+            nominal_frequency_hz=binding["nominal_frequency_hz"],
+        )
+        return sampled_signal_conditioning_service.binding_for_channel(channel_id)
+
+    def remove_sampling_filter_profile(channel_id: str) -> None:
+        context = application.project_lifecycle.context
+        if context is None or sampled_signal_conditioning_service.project_id != context.project_id:
+            raise RuntimeError("Sampling-filter profile editing requires the active project's manager.")
+        sampled_signal_conditioning_service.remove_channel(channel_id)
 
     application.dynamic_models = dynamic_models
+    application.dynamic_component_models = dynamic_component_models
+    application.dynamic_component_model_factories = dynamic_component_model_factories
     # The mutable manager remains private to the composition root; consumers
     # author changes through ct_transient_model_service and its command history.
     application.upsert_acquisition_profile = upsert_acquisition_profile
     application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
+    application.sampled_signal_conditioning_service = sampled_signal_conditioning_service
+    application.solver_waveform_adapter = SolverWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+    )
+    application.hardware_waveform_adapter = HardwareWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+        attestation_verifier=waveform_source_verifier,
+    )
+    application.upsert_sampling_filter_profile = upsert_sampling_filter_profile
+    application.remove_sampling_filter_profile = remove_sampling_filter_profile
     application.analog_acquisition_service = analog_acquisition_service
     application.temperature_acquisition_service = temperature_acquisition_service
     application.acquisition_runtime_service = (
@@ -1671,6 +2492,16 @@ def create_application(
         )
         if application.acquisition_health_service is not None else None
     )
+    if application.acquisition_runtime_service is not None:
+        application.acquisition_runtime_service.bind_event_publisher(
+            lambda payload: application.event_bus.publish(AcquisitionAdapterChanged(
+                operation=payload["operation"],
+                source_id=payload["source_id"],
+                adapter_id=payload["adapter_id"],
+                project_id=payload["project_id"],
+                activation_generation=payload["activation_generation"],
+            ))
+        )
     application.instrumentation_wiring_service = instrumentation_wiring_service
     application.temperature_instrument_service = temperature_instrument_service
 
@@ -1684,6 +2515,70 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+    )
+
+    # Panel Design is a physical Application aggregate referencing existing
+    # Core equipment incarnations. It follows the same project-state activation
+    # and rollback transaction as the rest of the project-scoped services.
+    from core.application.services.panel_design_service import PanelDesignService
+    panel_network_scope = {"network": network}
+
+    def validate_panel_equipment_reference(project_id, reference):
+        candidate = panel_network_scope["network"]
+        if candidate is None:
+            return False
+        try:
+            equipment = candidate.get_by_identity(reference.equipment_id)
+        except (KeyError, LookupError):
+            return False
+        return (
+            getattr(candidate, "project_id", project_id) in (None, project_id)
+            and getattr(equipment, "equipment_incarnation_id", None)
+            == reference.equipment_incarnation_id
+        )
+
+    panel_design_service = PanelDesignService(validate_panel_equipment_reference)
+    application.panel_design_service = panel_design_service
+    application.register_extension_handler_factory(
+        "panel_design", lambda _candidate_manager: panel_design_service.handlers()
+    )
+    panel_design_callback_owner = object()
+
+    def activate_panel_design_state(context, loaded, candidate_network, generation):
+        previous = panel_design_service.snapshot_state()
+        previous_network = panel_network_scope["network"]
+        panel_network_scope["network"] = candidate_network
+        designs = tuple(loaded.panel_designs) if loaded is not None else ()
+        try:
+            panel_design_service.activate(
+                context.project_id if context is not None else None,
+                candidate_network if context is not None else None,
+                generation=generation,
+                designs=designs,
+            )
+        except BaseException:
+            panel_network_scope["network"] = previous_network
+            raise
+
+        def rollback_panel_design_state():
+            panel_design_service.restore_state(previous)
+            panel_network_scope["network"] = previous_network
+
+        return rollback_panel_design_state
+
+    lifecycle.compose_project_state_activator(
+        activate_panel_design_state, owner=panel_design_callback_owner
+    )
+    panel_design_service.activate(
+        initial_context.project_id,
+        network,
+        generation=lifecycle.activation_generation,
+        designs=(),
+    )
+    lifecycle.configure_tcc_configuration_snapshot_provider(
+        lambda project_id, generation: application.tcc_device_configuration_service.snapshot(
+            project_id, generation
+        )
     )
     def protection_snapshot_for_project(project_id: str, generation: int):
         configuration = protection_configuration_service.configuration
@@ -1973,45 +2868,82 @@ def create_application(
     application.discard_incompatible_protection_runtime_state = discard_incompatible_protection_runtime_state
 
     def control_snapshot_for_project(project_id: str, generation: int):
-        context = lifecycle.context
-        if (
-            context is None
-            or context.project_id != project_id
-            or lifecycle.activation_generation != generation
-        ):
-            raise RuntimeError("Control snapshot request does not match the active project activation.")
-        configuration = control_service.configuration
-        if configuration.project_id != project_id:
-            raise RuntimeError("Control configuration project_id does not match the project being saved.")
-        _validate_control_feedback_channels(
-            configuration,
-            measurement_channel_service.serialize_definitions(),
-        )
-        mapping = application.control_signal_mapping
-        mapping_owner = application._control_signal_mapping_project_id
-        if mapping is not None:
-            if mapping_owner != project_id:
-                raise RuntimeError("Control signal mapping belongs to a different project and cannot be saved.")
-            application._validate_control_signal_mapping(mapping, configuration)
-        detached_configuration = ControlConfiguration.from_dict(configuration.to_dict())
-        detached_mapping = (
-            ControlSignalMapping.from_dict(mapping.to_dict())
-            if mapping is not None else None
-        )
-        return (
-            project_id,
-            generation,
-            detached_configuration,
-            detached_mapping,
-            mapping_owner,
-        )
+        # Capture authored and runtime state atomically against Control scans.
+        with application._execution_lock:
+            context = lifecycle.context
+            if (
+                context is None
+                or context.project_id != project_id
+                or lifecycle.activation_generation != generation
+            ):
+                raise RuntimeError("Control snapshot request does not match the active project activation.")
+            configuration = control_service.configuration
+            if configuration.project_id != project_id:
+                raise RuntimeError("Control configuration project_id does not match the project being saved.")
+            _validate_control_feedback_channels(
+                configuration,
+                measurement_channel_service.serialize_definitions(),
+            )
+            mapping = application.control_signal_mapping
+            mapping_owner = application._control_signal_mapping_project_id
+            if mapping is not None:
+                if mapping_owner != project_id:
+                    raise RuntimeError("Control signal mapping belongs to a different project and cannot be saved.")
+                application._validate_control_signal_mapping(mapping, configuration)
+            detached_configuration = ControlConfiguration.from_dict(configuration.to_dict())
+            detached_mapping = (
+                ControlSignalMapping.from_dict(mapping.to_dict())
+                if mapping is not None else None
+            )
+            fbd_layout = getattr(application, "_control_fbd_layout", ControlFBDLayout())
+            if not isinstance(fbd_layout, ControlFBDLayout):
+                raise RuntimeError("Active Control FBD layout is not a validated Application value.")
+            fbd_layout.validate_for_control_data(configuration.to_dict())
+            detached_fbd_layout = fbd_layout.to_dict()
+            control_runtime_state = capture_control_runtime_state(
+                project_id=project_id,
+                activation_generation=generation,
+                configuration=configuration,
+                retained_values=application.control_engine.fbd_retained_values,
+            )
+            return (
+                project_id,
+                generation,
+                detached_configuration,
+                detached_mapping,
+                mapping_owner,
+                detached_fbd_layout,
+                control_runtime_state,
+            )
 
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     lifecycle.configure_protection_runtime_snapshot_provider(protection_runtime_snapshot_for_project)
     lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
+    def study_case_snapshot_for_project(project_id: str, generation: int):
+        cases = tuple(application.study_cases)
+        ordered = tuple(sorted(cases, key=lambda item: str(item.study_id)))
+        if any(
+            item.project_id != project_id or item.activation_generation != generation
+            for item in ordered
+        ):
+            raise RuntimeError("Study Case snapshot contains a foreign project or activation identity.")
+        if len({item.study_id for item in ordered}) != len(ordered):
+            raise RuntimeError("Study Case snapshot contains duplicate identities.")
+        return ordered
+
     application.attach_project_lifecycle(
         lifecycle,
         measurement_activation_managed_by_project_state=True,
+    )
+    lifecycle.configure_study_case_snapshot_provider(study_case_snapshot_for_project)
+    # Drawing Register commands are rebuilt with each candidate CommandManager;
+    # ProjectLifecycleService remains the sole project-state and persistence owner.
+    application.register_extension_handler_factory(
+        "drawing_register",
+        lambda _candidate_manager: DrawingRegisterCommandHandlers(lifecycle).handlers(),
+    )
+    application.drawing_register_service = DrawingRegisterApplicationService(
+        lifecycle, application.execute,
     )
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
@@ -2089,11 +3021,24 @@ def create_application(
         if token.cancelled:
             return None
         configuration = study_configuration(request, ShortCircuitStudyConfiguration)
-        prepared = StudyPreparationService(execution_context).prepare_short_circuit(configuration)
+        try:
+            prepared = StudyPreparationService(execution_context).prepare_short_circuit(
+                configuration,
+                should_cancel=lambda: token.cancelled,
+            )
+        except InterruptedError:
+            if token.cancelled:
+                return None
+            raise
         if token.cancelled:
             return None
         analysis = ShortCircuitAnalysis.from_prepared(prepared)
-        result = analysis.run()
+        try:
+            result = analysis.run(cancellation_token=token)
+        except InterruptedError:
+            if token.cancelled:
+                return None
+            raise
         if token.cancelled:
             return None
         if not result.success:
@@ -2228,10 +3173,12 @@ def create_application(
         prepared = StudyPreparationService(execution_context).prepare_transient_stability(
             configuration, prepared_power_flow, power_flow_result,
             DynamicMachineModelRegistry(execution_context.project_snapshot.dynamic_models),
+            DynamicComponentModelRegistry(execution_context.project_snapshot.dynamic_component_models),
+            dynamic_component_model_factories,
         )
         if token.cancelled:
             return None
-        machine_system = MultiMachineSystem(prepared.machines)
+        machine_system = prepared.dynamic_system
         event_state = TransientEventState.from_snapshot(prepared.network)
         network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
         event_manager = EventManager()
@@ -2278,12 +3225,208 @@ def create_application(
                 event_scenario, simulation_window
             ),
         )
-        dae_solver = DAESolver(machine_system, network_runtime.solve, prepared.mechanical_powers, integrator=Integrator("RK4"))
+        initial_bus_voltages_pu = {
+            str(bus_id): complex(
+                float(magnitude) * math.cos(float(angle)),
+                float(magnitude) * math.sin(float(angle)),
+            )
+            for bus_id, magnitude, angle in zip(
+                power_flow_result.bus_ids,
+                power_flow_result.voltage_magnitudes,
+                power_flow_result.voltage_angles,
+            )
+        }
+        if set(initial_bus_voltages_pu) != set(prepared.network.bus_ids):
+            raise ValueError(
+                "Transient DAE coupling seed must cover the exact prepared network Bus identities "
+                "from the validated initial Power Flow operating point."
+            )
+        # Discrete GGOV1 feedback is owned by the Application's transient
+        # execution scope. Trial RK stages only read this detached checkpoint;
+        # it advances exclusively through the DAE successful-step observer.
+        from plugins.generator_dynamics.ggov1_step_transaction import (
+            GGOV1AcceptedStepCheckpoint, GGOV1TransportDelayHistory,
+            begin_ggov1_step_attempt, ggov1_state_fingerprint,
+        )
+        ggov1_associations = {
+            item.component_id: item for item in prepared.dynamic_component_associations
+            if item.model_id == "PSS_E_GGOV1"
+        }
+        ggov1_components = {
+            item.identity.component_id: item for item in prepared.dynamic_components
+            if item.identity.model_id == "PSS_E_GGOV1"
+        }
+        ggov1_checkpoints = {}
+        ggov1_delay_histories = {}
+        ggov1_delay_constants = {}
+        initial_component_states = prepared.dynamic_system.unpack_component_states(
+            prepared.combined_initial_state
+        )
+        for component_id, association in ggov1_associations.items():
+            inputs = association.configuration["initial_inputs"]
+            if not math.isclose(
+                float(inputs["sample_interval_s"]), float(configuration.dt),
+                rel_tol=1e-9, abs_tol=1e-12,
+            ):
+                raise ValueError(
+                    f"GGOV1 component {component_id!r} initial sample_interval_s must equal "
+                    "the configured nominal transient DAE interval."
+                )
+            ggov1_checkpoints[component_id] = GGOV1AcceptedStepCheckpoint(
+                sample_index=0,
+                simulation_time_s=float(configuration.start_time),
+                selected_fuel_command_pu=float(inputs["previous_selected_fuel_command_pu"]),
+                governor_output_feedback_pu=float(inputs["governor_output_feedback_pu"]),
+                state_fingerprint=ggov1_state_fingerprint(prepared.combined_initial_state),
+            )
+            delay_s = float(association.configuration["parameters"]["engine_transport_time_constant_s"])
+            if delay_s > 0.0:
+                if float(configuration.dt) > delay_s + 1e-12:
+                    raise ValueError(
+                        f"GGOV1 component {component_id!r} requires DAE dt <= Teng "
+                        "so every delayed RK stage reads only previously accepted history."
+                    )
+                initial_context = prepared.component_stage_context(
+                    component_id, prepared.combined_initial_state,
+                    float(configuration.start_time), initial_bus_voltages_pu,
+                )
+                initial_speed = float(initial_context.external_inputs_pu["speed_deviation_pu"])
+                initial_flow = ggov1_components[component_id].transport_delay_input_from_state(
+                    initial_component_states[component_id], initial_speed
+                )
+                ggov1_delay_histories[component_id] = GGOV1TransportDelayHistory((
+                    (float(configuration.start_time), initial_flow),
+                ))
+                ggov1_delay_constants[component_id] = delay_s
+
+        def component_stage_external_inputs(component_id, stage_state, stage_time, _voltages, _context):
+            association = ggov1_associations.get(component_id)
+            if association is None:
+                return {}
+            checkpoint = ggov1_checkpoints[component_id]
+            active_start_state = dae_solver.active_step_start_state
+            if active_start_state is None:
+                if (
+                    not math.isclose(float(stage_time), checkpoint.simulation_time_s, rel_tol=0.0, abs_tol=1e-12)
+                    or ggov1_state_fingerprint(stage_state) != checkpoint.state_fingerprint
+                ):
+                    raise RuntimeError(
+                        f"GGOV1 component {component_id!r} initial stage does not match its accepted checkpoint."
+                    )
+            elif (
+                dae_solver.active_step_start_time_s is None
+                or not math.isclose(
+                    float(dae_solver.active_step_start_time_s),
+                    checkpoint.simulation_time_s,
+                    rel_tol=0.0,
+                    abs_tol=1e-12,
+                )
+                or ggov1_state_fingerprint(active_start_state) != checkpoint.state_fingerprint
+            ):
+                raise RuntimeError(
+                    f"GGOV1 component {component_id!r} DAE step start does not match its accepted checkpoint."
+                )
+            inputs = association.configuration["initial_inputs"]
+            active_interval = dae_solver.active_step_interval_s
+            supplied = {
+                "sample_interval_s": float(active_interval or inputs["sample_interval_s"]),
+                "previous_selected_fuel_command_pu": checkpoint.selected_fuel_command_pu,
+                "governor_output_feedback_pu": checkpoint.governor_output_feedback_pu,
+            }
+            delay_s = ggov1_delay_constants.get(component_id, 0.0)
+            if delay_s > 0.0:
+                if active_interval is not None and active_interval > delay_s + 1e-12:
+                    raise ValueError(
+                        f"GGOV1 component {component_id!r} DAE interval exceeds its Teng transport delay."
+                    )
+                supplied["delayed_fuel_flow_pu"] = ggov1_delay_histories[component_id].value_at(
+                    float(stage_time) - delay_s
+                )
+            return supplied
+
+        def commit_ggov1_accepted_step(solution, stage_evaluation, step_start_time, step_interval):
+            if not ggov1_checkpoints:
+                return
+            if stage_evaluation is None or not hasattr(stage_evaluation, "component_evaluations"):
+                raise RuntimeError("GGOV1 accepted-step boundary has no exact endpoint component-stage evaluation.")
+            if not math.isclose(solution.time, step_start_time + step_interval, rel_tol=0.0, abs_tol=1e-12):
+                raise RuntimeError("GGOV1 accepted-step endpoint time does not match the attempted DAE interval.")
+            candidates = {}
+            delay_candidates = {}
+            accepted_component_states = (
+                prepared.dynamic_system.unpack_component_states(solution.state)
+                if ggov1_delay_histories else {}
+            )
+            for component_id, checkpoint in ggov1_checkpoints.items():
+                evaluation = stage_evaluation.component_evaluations.get(component_id)
+                if evaluation is None:
+                    raise RuntimeError(f"GGOV1 endpoint evaluation is missing component {component_id!r}.")
+                outputs = evaluation.sampled_outputs
+                if not {"selected_fuel_command_pu", "governor_output_feedback_pu"} <= set(outputs):
+                    raise RuntimeError(f"GGOV1 endpoint evaluation lacks accepted FSR/governor feedback for {component_id!r}.")
+                active_start_state = dae_solver.active_step_start_state
+                if active_start_state is None or dae_solver.active_step_start_time_s is None:
+                    raise RuntimeError("GGOV1 commit requires the exact active DAE step-start snapshot.")
+                attempt = begin_ggov1_step_attempt(
+                    checkpoint,
+                    candidate_time_s=float(solution.time),
+                    expected_start_time_s=float(step_start_time),
+                    candidate_selected_fuel_command_pu=float(outputs["selected_fuel_command_pu"]),
+                    candidate_governor_output_feedback_pu=float(outputs["governor_output_feedback_pu"]),
+                    expected_state_fingerprint=ggov1_state_fingerprint(active_start_state),
+                    candidate_state_fingerprint=ggov1_state_fingerprint(solution.state),
+                )
+                candidates[component_id] = attempt.accept()
+                if component_id in ggov1_delay_histories:
+                    context = stage_evaluation.component_contexts[component_id]
+                    speed = float(context.external_inputs_pu["speed_deviation_pu"])
+                    flow = ggov1_components[component_id].transport_delay_input_from_state(
+                        accepted_component_states[component_id], speed
+                    )
+                    delay_candidates[component_id] = ggov1_delay_histories[
+                        component_id
+                    ].append_accepted(
+                        float(solution.time),
+                        flow,
+                        # The next accepted DAE step begins at this endpoint.
+                        # Its earliest RK-stage query is endpoint - Teng; retain
+                        # the predecessor sample needed for exact interpolation.
+                        retain_from_time_s=(
+                            float(solution.time) - ggov1_delay_constants[component_id]
+                        ),
+                    )
+            # Atomic in-memory replacement after every controller and delay
+            # history candidate has passed endpoint/time/value validation.
+            ggov1_checkpoints.update(candidates)
+            ggov1_delay_histories.update(delay_candidates)
+
+        def unified_component_stage_provider(state, simulation_time, bus_voltages):
+            return prepared.build_component_algebraic_injection_input(
+                state, simulation_time, bus_voltages,
+                external_inputs_provider=component_stage_external_inputs,
+            )
+
+        dae_solver = DAESolver(
+            machine_system,
+            network_runtime.solve,
+            prepared.mechanical_powers,
+            integrator=Integrator("RK4"),
+            component_context_provider=(
+                prepared.component_stage_context if machine_system.component_count else None
+            ),
+            component_injection_provider=(
+                unified_component_stage_provider if machine_system.component_count else None
+            ),
+            initial_bus_voltages_pu=(
+                initial_bus_voltages_pu if machine_system.component_count else None
+            ),
+            accepted_step_observer=commit_ggov1_accepted_step if ggov1_checkpoints else None,
+        )
         solver = TransientStabilitySolver(dae_solver, start_time=configuration.start_time, end_time=configuration.end_time, dt=configuration.dt, event_manager=event_manager)
         analysis = TransientStabilityAnalysis(
             solver,
             configuration,
-            prepared.initial_state,
+            prepared.combined_initial_state,
             # PreparedTransientStability is the authoritative source for
             # detached model/state descriptors and execution provenance.
             provenance=prepared.provenance,
@@ -2297,6 +3440,10 @@ def create_application(
     application.study_service.register("contingency", run_contingency)
     application.study_service.register("short_circuit", run_short_circuit)
     application.study_service.register("transient_stability", run_transient_stability)
+    # The initial manager is composed by this bootstrap factory. Retain exact
+    # handler identities so shutdown can detach only these bindings, preserving
+    # handlers that another owner replaces or adds later.
+    application._bootstrap_handler_bindings = command_manager.handler_registry_snapshot()
     return application
 
 
@@ -2310,6 +3457,8 @@ def recover_application(
     protection_runtime_disposition_verifier: Callable[[Any], bool] | None = None,
     protection_operator_authorization_provider: Any | None = None,
     protection_operator_authorization_audit_sink: Any | None = None,
+    commissioning_identity_provider: OrganisationalCommissioningIdentityProvider | None = None,
+    transformer_revision_provider: Callable[[Any], int] | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -2360,6 +3509,8 @@ def recover_application(
         protection_runtime_disposition_verifier=protection_runtime_disposition_verifier,
         protection_operator_authorization_provider=protection_operator_authorization_provider,
         protection_operator_authorization_audit_sink=protection_operator_authorization_audit_sink,
+        commissioning_identity_provider=commissioning_identity_provider,
+        transformer_revision_provider=transformer_revision_provider,
         protection_audit_checkpoint_signer=protection_audit_checkpoint_signer,
         protection_audit_checkpoint_repository=protection_audit_checkpoint_repository,
         measurement_clock=measurement_clock,        measurement_clock_domain=measurement_clock_domain,
