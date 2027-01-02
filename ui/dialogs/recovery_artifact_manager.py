@@ -11,7 +11,7 @@ from typing import Any
 
 from ui.core.qt import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QPlainTextEdit, QPushButton, QFileDialog, QMessageBox,
+    QPlainTextEdit, QPushButton, QFileDialog, QMessageBox, Qt, QWidget,
 )
 
 
@@ -26,19 +26,32 @@ class RecoveryArtifactManagerDialog(QDialog):
         self._entries: dict[str, Any] = {}
         self._retention_preview: tuple[str, ...] | None = None
         self.setWindowTitle("Recovery Artifact Evidence")
+        self.setAccessibleName("Recovery artifact evidence manager")
+        self.setAccessibleDescription("Inspect, export, discard and manage retention of diagnostic recovery artifacts. These artifacts are not project packages and cannot be applied or replayed.")
         self.setMinimumSize(760, 480)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(
+        introduction = QLabel(
             "These files are diagnostic evidence only. They are not project packages "
-            "and cannot be applied or replayed from this window."
-        ))
+            "and cannot be applied or replayed from this window.",
+            self,
+        )
+        introduction.setAccessibleName("Recovery artifact safety boundary")
+        introduction.setAccessibleDescription("Recovery artifacts are diagnostic evidence only and are never applied or replayed by this manager.")
+        layout.addWidget(introduction)
         body = QHBoxLayout()
         self._catalog = QListWidget(self)
+        self._catalog.setObjectName("RecoveryArtifactCatalog")
+        self._catalog.setAccessibleName("Recovery artifact catalogue")
+        self._catalog.setAccessibleDescription("Select a diagnostic recovery artifact to inspect its project identity, verification status, capture time and failure details.")
+        self._catalog.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._catalog.currentItemChanged.connect(self._selection_changed)
         body.addWidget(self._catalog, 1)
         self._details = QPlainTextEdit(self)
         self._details.setReadOnly(True)
+        self._details.setAccessibleName("Recovery artifact details")
+        self._details.setAccessibleDescription("Read-only details for the selected diagnostic recovery artifact or retention preview.")
+        self._details.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         body.addWidget(self._details, 2)
         layout.addLayout(body)
 
@@ -56,7 +69,31 @@ class RecoveryArtifactManagerDialog(QDialog):
             actions.addWidget(button)
         layout.addLayout(actions)
         self._status = QLabel("", self)
+        self._status.setObjectName("RecoveryArtifactOperationStatus")
+        self._status.setAccessibleName("Recovery artifact operation status")
+        self._status.setAccessibleDescription("Reports the result of catalogue, inspection, export, discard and retention operations. Technical details are available in the tooltip.")
+        self._status.setProperty("role", "status")
+        self._status.setWordWrap(True)
         layout.addWidget(self._status)
+        button_metadata = (
+            (self._refresh_button, "Refresh recovery artifact catalogue", "Reload the available diagnostic recovery artifacts."),
+            (self._inspect_button, "Inspect selected recovery artifact", "Inspect the selected artifact without applying it or changing project state."),
+            (self._export_button, "Export selected recovery artifact", "Copy the selected diagnostic artifact to a chosen destination."),
+            (self._discard_button, "Discard selected recovery artifact", "Permanently discard the selected diagnostic artifact after explicit confirmation."),
+            (self._preview_button, "Preview recovery artifact retention", "Show which artifacts are eligible for cleanup without deleting any files."),
+            (self._apply_button, "Apply recovery artifact retention", "Delete only the exact artifact paths from the reviewed retention preview after explicit confirmation."),
+        )
+        for button, name, description in button_metadata:
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        focus_order = (
+            self._catalog, self._details, self._refresh_button, self._inspect_button,
+            self._export_button, self._discard_button, self._preview_button,
+            self._apply_button, self._status,
+        )
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
 
         self._refresh_button.clicked.connect(self.refresh)
         self._inspect_button.clicked.connect(self.inspect_selected)
@@ -76,7 +113,7 @@ class RecoveryArtifactManagerDialog(QDialog):
         try:
             entries = self._store.list_artifacts()
         except Exception as exc:
-            self._status.setText(f"Catalog unavailable: {type(exc).__name__}: {exc}")
+            self._report_failure("Recovery artifact catalogue is unavailable. Retry after checking the evidence store.", exc)
             return
         for entry in entries:
             label = (
@@ -132,7 +169,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             )
             self._status.setText("Inspection completed; no project state was changed.")
         except Exception as exc:
-            self._status.setText(f"Inspection failed: {type(exc).__name__}: {exc}")
+            self._report_failure("The selected recovery artifact could not be inspected. Refresh the catalogue and retry.", exc)
 
     def export_selected(self) -> None:
         path = self._selected_path()
@@ -147,7 +184,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             exported = self._store.export(path, destination)
             self._status.setText(f"Evidence exported to {exported}")
         except Exception as exc:
-            QMessageBox.warning(self, "Export Recovery Evidence", str(exc))
+            self._report_failure("The selected recovery artifact could not be exported. Check the destination and retry.", exc)
 
     def discard_selected(self) -> None:
         path = self._selected_path()
@@ -166,7 +203,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             self._status.setText("Selected diagnostic artifact discarded.")
             self.refresh()
         except Exception as exc:
-            QMessageBox.warning(self, "Discard Recovery Evidence", str(exc))
+            self._report_failure("The selected recovery artifact could not be discarded. The artifact remains available for review.", exc)
 
     def preview_retention(self) -> None:
         try:
@@ -180,7 +217,7 @@ class RecoveryArtifactManagerDialog(QDialog):
             self._apply_button.setEnabled(bool(self._retention_preview))
             self._status.setText(f"{len(self._retention_preview)} artifact(s) eligible for retention cleanup.")
         except Exception as exc:
-            self._status.setText(f"Retention preview failed: {type(exc).__name__}: {exc}")
+            self._report_failure("Recovery artifact retention could not be previewed. No files were deleted.", exc)
 
     def apply_retention(self) -> None:
         if self._retention_preview is None or not self._retention_preview:
@@ -188,7 +225,7 @@ class RecoveryArtifactManagerDialog(QDialog):
         try:
             current_preview = tuple(self._store.prune(dry_run=True).affected_paths)
         except Exception as exc:
-            self._status.setText(f"Retention recheck failed: {type(exc).__name__}: {exc}")
+            self._report_failure("The retention preview could not be revalidated. No files were deleted.", exc)
             return
         if current_preview != self._retention_preview:
             self._retention_preview = current_preview
@@ -212,7 +249,12 @@ class RecoveryArtifactManagerDialog(QDialog):
             self._status.setText(f"Retention cleanup removed {len(result.affected_paths)} artifact(s).")
             self.refresh()
         except Exception as exc:
-            QMessageBox.warning(self, "Apply Recovery Retention", str(exc))
+            self._report_failure("Recovery artifact retention could not be applied. Review the catalogue and retry.", exc)
+
+    def _report_failure(self, summary: str, error: Exception) -> None:
+        """Keep the operator explanation concise and retain technical detail separately."""
+        self._status.setText(summary)
+        self._status.setToolTip(f"{type(error).__name__}: {error}")
 
 
 __all__ = ["RecoveryArtifactManagerDialog"]
