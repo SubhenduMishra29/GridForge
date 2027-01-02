@@ -5796,3 +5796,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 ### CAD-03/CAD-04 contribution lineage
 - CAD-03 request-scoped production DWG host capture (#2281) and CAD-04 Drawing Manager journal recovery (#2279) are selectively integrated. Earlier #2275–#2278 DWG readiness/host drafts overlap or are superseded by the refreshed #2281 composition; preserve contributor PR/branch history without wholesale merge or closure.
 - PANEL-01 #2280 is integrated as a downstream interchange foundation only. Its existence does not imply a canonical GridForge Panel Design engineering model or 3D design acceptance.
+
+
+## 2027-01-02 — CAD-05 Drawing Manager DWG readiness report
+
+- [x] Extend the existing non-mutating readiness inspector to surface missing ODA executable path, empty/unreviewed symbol registry, missing host plan-builder, missing SLD/Control transforms and missing Control symbol mapping.
+- [x] Expose **DWG Readiness…** in the existing Drawing Manager using canonical Application-host configuration; keep it available independently of project activation.
+- [x] Preserve the existing DWG export and recovery workflows; no second CAD pipeline, default engineering mapping or inferred coordinate transform.
+- [ ] Validate actual ODA deployment/launch/conversion and complete reviewed symbol catalogue.
+- [ ] Validate Control mapping coverage against every supported active component type and approved coordinate-frame semantics.
+- [ ] Complete Drawing Register publication/recovery, independent CAD interoperability and Blender downstream acceptance.
+- **Boundary:** the readiness report confirms configuration presence only; it does not prove executable operation, catalogue completeness, CAD interoperability or engineering acceptance. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/ODA/filesystem/persistence/Blender/engineering checks.
