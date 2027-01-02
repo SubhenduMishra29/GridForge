@@ -5718,3 +5718,17 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
 - The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
 - **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+
+
+
+### CAD-01R — DWG host readiness reconciliation — 2027-01-02
+- [x] Re-fetch current #2022 and identify stale-branch divergence before continuing.
+- [x] Preserve the prior #2275 history; do not force-update its diverged branch.
+- [x] Reapply the fail-closed empty/unreviewed symbol-registry activation guard on a clean branch from the current #2022 head.
+- [x] Add non-mutating `inspect_dwg_host_readiness()` structural diagnostics and package exports.
+- [x] Add focused regression source and document diagnostic limits.
+- [ ] Supply production ODA executable, reviewed symbol catalogue, reviewed SLD/Control transforms and explicit component mappings.
+- [ ] Implement/authorize the revision-consistent production plan-builder factory and complete ODA, persistence/recovery and independent CAD interoperability acceptance.
+- **Blender:** downstream panel/cabinet 3D design and visualization; GridForge remains the electrical authority.
+- **Audit:** `audit/CAD-01R_DWG_HOST_READINESS_RECONCILIATION_2027-01-02.md`.
+- **Verification:** source fetch-back only; tests not run.
