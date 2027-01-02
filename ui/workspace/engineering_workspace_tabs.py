@@ -3056,10 +3056,11 @@ class EngineeringWorkspaceTabs(QWidget):
         package_handler: Any | None,
         sld_builder: Any | None = None,
         study_builder: Any | None = None,
+        readiness_handler: Any | None = None,
     ) -> None:
-        """Bind immutable report generation and export through the Application host."""
+        """Bind immutable report generation, export and typed compatibility preflight."""
         self._reports.set_engineering_report_handlers(
-            export_handler, package_handler, sld_builder, study_builder
+            export_handler, package_handler, sld_builder, study_builder, readiness_handler
         )
 
     def focus_engineering_report_catalog(self) -> None:
