@@ -14,7 +14,6 @@ from uuid import UUID
 
 from ui.panels.transient_result_view import TransientResultViewWidget
 from ui.core.feedback import present_operation_failure
-from ui.core.feedback import present_operation_failure
 from core.application.read_models import TransientResultPresentationReadModel
 from ui.styling.presentation_style import resolve_style_tokens
 
