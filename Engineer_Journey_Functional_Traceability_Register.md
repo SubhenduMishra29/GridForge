@@ -4533,3 +4533,10 @@ The allocation does not replace the existing journey order or mark any journey a
 - **Transient Stability:** initial Power Flow, detached dynamic preparation, versioned event manifest and DAE cancellation callback are present. V2 target is electromechanical transient stability; full EMT is V3.
 - StudyService remains the single Application-owned scheduler; no parallel study scheduler is required.
 - **Journey status:** source paths present with acceptance pending; Short-Circuit cooperative cancellation remains partial. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or cancellation-latency checks were run.
+
+
+2027-01-02 | WB-147 TCC service-composition and engineer save-action correction
+- **Supersedes the earlier WB-147 source-fetch-back correction:** `core/application/bootstrap.py` already composes `TCCDeviceConfigurationService`, `TCCCalculationApplicationService`, `TCCCoordinationApplicationService`, the Application-owned TCC provider registry, Breaker timing evidence service, command handlers, project activation/deactivation, and project package save/restore. The earlier statement that TCC calculation service composition was absent was incorrect.
+- Added an accessible Protection Coordination action, **Save commissioned TCC report to Engineering Reports**. It publishes only the exact current, completed, evidence-eligible Protection Study-bound commissioned snapshots already calculated and displayed by the panel, through `Application.build_tcc_coordination_report`; it refuses stale project scopes and reports per-study publication failures.
+- Publication enters the existing immutable Application report catalog. Project save persists catalog documents through the existing project package lifecycle; the UI explicitly instructs the engineer to save the project after publication. No parallel TCC store was introduced.
+- **Remaining:** project save/close/reopen and report package/serialization acceptance; keyboard/screen-reader and full engineer journey acceptance. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical checks.
