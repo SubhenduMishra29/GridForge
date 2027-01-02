@@ -18,7 +18,7 @@ from plugins.dwg_export import (
 )
 
 
-def _registry(*, omit_target_input: bool = False) -> SymbolRegistry:
+def _registry(*, omit_target_input: bool = False, omit_coil_input: bool = False) -> SymbolRegistry:
     primitive = DrawingEntity("body", "LINE", "SYMBOL", {"start": (-8, 0), "end": (8, 0)}, {})
     contact_anchors = {"output:out": (8, 0)}
     if not omit_target_input:
@@ -43,7 +43,7 @@ def _registry(*, omit_target_input: bool = False) -> SymbolRegistry:
         reviewed_on="2026-11-04",
         review_reference="review-record:control-coil",
         standard_reference="standard-reference:control-coil",
-        terminal_anchors={"input:in": (-8, 0)},
+        terminal_anchors={} if omit_coil_input else {"input:in": (-8, 0)},
     )
     return SymbolRegistry((contact, coil))
 
@@ -115,6 +115,45 @@ def test_control_builder_fails_closed_when_symbol_lacks_port_anchor() -> None:
     with pytest.raises(ValueError, match="lacks required port anchors"):
         builder.build(_read_model(), SymbolProfile.ANSI_IEEE)
 
+
+
+def test_control_mapping_coverage_reports_all_missing_and_unused_types() -> None:
+    coverage = inspect_control_symbol_mapping(
+        _read_model(),
+        _registry(),
+        {"coil": "control.coil", "unused_type": "control.coil"},
+        SymbolProfile.ANSI_IEEE,
+    )
+    assert coverage.component_types == ("coil", "normally_open_contact")
+    assert coverage.missing_component_types == ("normally_open_contact",)
+    assert coverage.unused_mapping_types == ("unused_type",)
+    assert coverage.unresolved_symbols == ()
+    assert coverage.missing_port_anchors == ()
+    assert not coverage.complete
+
+
+def test_control_mapping_coverage_checks_ports_for_every_used_component_type() -> None:
+    coverage = inspect_control_symbol_mapping(
+        _read_model(),
+        _registry(omit_coil_input=True),
+        {"normally_open_contact": "control.contact", "coil": "control.coil"},
+        SymbolProfile.ANSI_IEEE,
+    )
+    assert coverage.missing_component_types == ()
+    assert coverage.missing_port_anchors == ("coil -> control.coil: input:in",)
+    assert not coverage.complete
+
+
+def test_control_builder_aggregates_mapping_failures_before_entity_generation() -> None:
+    builder = ControlDrawingEntityBuilder(
+        _registry(omit_coil_input=True),
+        symbol_ids={"coil": "missing.symbol"},
+    )
+    with pytest.raises(ValueError, match="mapping coverage is incomplete") as error:
+        builder.build(_read_model(), SymbolProfile.ANSI_IEEE)
+    message = str(error.value)
+    assert "normally_open_contact" in message
+    assert "missing.symbol" in message
 
 def test_control_layout_rejects_non_positive_or_non_finite_dimensions() -> None:
     with pytest.raises(ValueError, match="component_pitch_mm"):
