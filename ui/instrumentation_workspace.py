@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from ui.core.qt import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
 from core.application.commands.measurement_commands import CreateTemperatureMeasurementChannelCommand
+from plugins.transformer.profile import TransformerProfile, TransformerFamily, InsulationSystem, CoolingMethod
 import math
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
@@ -77,6 +78,16 @@ class InstrumentationWorkspace(QWidget):
         self._author_sensor_selector.currentIndexChanged.connect(self._update_author_terminal_choices)
         self._author_terminal_selector.currentIndexChanged.connect(self._update_authoring_controls)
         self._create_temperature_channel.clicked.connect(self._author_temperature_channel)
+        self._transformer_selector = QComboBox(self)
+        self._transformer_selector.setObjectName("TransformerMonitoringProfileSelector")
+        self._transformer_selector.setAccessibleName("Core transformer for monitoring profile authoring")
+        self._transformer_profile_button = QPushButton("Configure transformer monitoring profile", self)
+        self._transformer_profile_button.setObjectName("ConfigureTransformerMonitoringProfile")
+        self._transformer_profile_button.setAccessibleName("Configure transformer monitoring profile")
+        self._transformer_profile_button.clicked.connect(self._author_transformer_profile)
+        self._transformer_profile_status = QLabel("Select a Core Transformer to author its construction and monitoring profile.", self)
+        self._transformer_profile_status.setObjectName("TransformerMonitoringProfileStatus")
+        self._transformer_profile_status.setWordWrap(True)
         self._instrument_selector = QComboBox(self)
         self._instrument_selector.setObjectName("TemperatureCommissioningInstrumentSelector")
         self._instrument_selector.setAccessibleName("Temperature instrument for commissioning")
@@ -129,6 +140,12 @@ class InstrumentationWorkspace(QWidget):
         authoring_selection.addWidget(self._create_temperature_channel)
         layout.addLayout(authoring_selection)
         layout.addWidget(self._authoring_status)
+        transformer_profile_row = QHBoxLayout()
+        transformer_profile_row.addWidget(QLabel("Transformer", self))
+        transformer_profile_row.addWidget(self._transformer_selector, 2)
+        transformer_profile_row.addWidget(self._transformer_profile_button)
+        layout.addLayout(transformer_profile_row)
+        layout.addWidget(self._transformer_profile_status)
         commissioning_selection = QHBoxLayout()
         commissioning_selection.addWidget(QLabel("Temperature instrument", self))
         commissioning_selection.addWidget(self._instrument_selector, 1)
@@ -167,9 +184,20 @@ class InstrumentationWorkspace(QWidget):
             self._scope_label.setText("No active instrumentation project")
             self._populate_commissioning_instruments(())
             self._populate_authoring_sensors(())
+            self._populate_transformers(())
             self._authoring_status.setText("Temperature channel authoring requires an active project.")
+            self._transformer_profile_status.setText("Transformer profile authoring requires an active project.")
             return
         self._populate_authoring_sensors(snapshot.equipment)
+        try:
+            network_snapshot = self._application.read_network()
+            transformer_items = tuple(
+                item for item in network_snapshot.elements
+                if str(getattr(item, "element_type", "")).strip().casefold() == "transformer"
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            transformer_items = ()
+        self._populate_transformers(transformer_items)
         try:
             acquisition_snapshot = self._application.read_instrumentation_acquisition_status()
             acquisition_by_equipment = {
@@ -430,6 +458,114 @@ class InstrumentationWorkspace(QWidget):
         if not values or any(not math.isfinite(value) for value in values):
             raise ValueError(f"{label} must contain finite numeric coefficients.")
         return values
+
+    def _populate_transformers(self, equipment_items: tuple[Any, ...]) -> None:
+        selected = self._transformer_selector.currentData()
+        self._transformer_selector.blockSignals(True)
+        self._transformer_selector.clear()
+        for item in equipment_items:
+            equipment_id = str(getattr(item, "object_id", "")).strip()
+            if not equipment_id:
+                continue
+            label = str(getattr(item, "name", "") or equipment_id)
+            self._transformer_selector.addItem(f"{label} [{equipment_id}]", equipment_id)
+        if selected:
+            index = self._transformer_selector.findData(selected)
+            if index >= 0:
+                self._transformer_selector.setCurrentIndex(index)
+        self._transformer_selector.blockSignals(False)
+        self._transformer_profile_button.setEnabled(self._transformer_selector.count() > 0)
+        if not equipment_items:
+            self._transformer_profile_status.setText(
+                "No active Core Transformer is available for monitoring-profile authoring."
+            )
+        else:
+            self._transformer_profile_status.setText(
+                f"{self._transformer_selector.count()} Core Transformer(s) available. "
+                "Profile authoring uses exact Core winding identities; it does not create equipment."
+            )
+
+    def _author_transformer_profile(self) -> None:
+        if self._disposed:
+            return
+        transformer_id = self._transformer_selector.currentData()
+        if not isinstance(transformer_id, str) or not transformer_id:
+            self._transformer_profile_status.setText("Select one current Core Transformer.")
+            return
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        network = getattr(lifecycle, "network", None)
+        if lifecycle is None or lifecycle.context is None or network is None:
+            self._transformer_profile_status.setText("Transformer profile authoring requires an active project.")
+            return
+        try:
+            transformer = network.get_by_identity(transformer_id)
+            if transformer is None or getattr(transformer, "id", None) != transformer_id:
+                raise ValueError("Selected transformer no longer resolves to the exact Core equipment identity.")
+            winding_ids = tuple(item.winding_id for item in transformer.windings)
+            if not winding_ids or any(not isinstance(item, str) or not item for item in winding_ids):
+                raise ValueError("Core Transformer has no complete canonical winding identity set.")
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Transformer construction and monitoring profile")
+            dialog.setAccessibleName("Transformer construction and monitoring profile")
+            form = QFormLayout(dialog)
+            family = QComboBox(dialog)
+            family.setAccessibleName("Transformer family")
+            family_values = tuple(item for item in TransformerFamily if item not in {
+                TransformerFamily.PHASE_SHIFTING, TransformerFamily.CONVERTER
+            })
+            for item in family_values:
+                family.addItem(item.value.replace("_", " ").title(), item)
+            insulation = QComboBox(dialog)
+            insulation.setAccessibleName("Transformer insulation system")
+            for item in InsulationSystem:
+                insulation.addItem(item.value.replace("_", " ").title(), item)
+            cooling = QComboBox(dialog)
+            cooling.setAccessibleName("Transformer cooling method")
+            for item in CoolingMethod:
+                cooling.addItem(item.value, item)
+            frequency = QLineEdit(dialog)
+            frequency.setAccessibleName("Rated frequency in hertz")
+            frequency.setPlaceholderText("Enter the nameplate rated frequency")
+            form.addRow("Family", family)
+            form.addRow("Insulation system", insulation)
+            form.addRow("Cooling method", cooling)
+            form.addRow("Rated frequency (Hz)", frequency)
+            form.addRow(QLabel("Core winding IDs: " + ", ".join(winding_ids), dialog))
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                parent=dialog,
+            )
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            raw_frequency = frequency.text().strip()
+            if not raw_frequency:
+                raise ValueError("Rated frequency is required; no default is inferred.")
+            rated_frequency = float(raw_frequency)
+            profile = TransformerProfile(
+                transformer_id=transformer_id,
+                family=family.currentData(),
+                winding_ids=winding_ids,
+                insulation=insulation.currentData(),
+                cooling=cooling.currentData(),
+                rated_frequency_hz=rated_frequency,
+            )
+            collection = self._application.transformer_profile_service.collection
+            current = collection.get(transformer_id) if collection is not None else None
+            result = self._application.transformer_profile_service.put(
+                profile, expected_revision=current.revision if current is not None else None
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Transformer profile command was rejected."))
+            updated = self._application.transformer_profile_service.collection.get(transformer_id)
+            self._transformer_profile_status.setText(
+                f"Transformer profile r{updated.revision} saved for {transformer_id}. "
+                "Measurement bindings must be explicitly authored before telemetry can publish."
+            )
+        except Exception as exc:
+            self._transformer_profile_status.setText(f"Transformer profile was not saved: {exc}")
 
     def _author_temperature_channel(self) -> None:
         """Create a temperature MeasurementChannel and typed profile in one Application command."""
