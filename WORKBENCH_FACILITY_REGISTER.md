@@ -1565,3 +1565,13 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 
 
 [2027-01-02] WB-143 — SLD reconnect, routing and dependency-safe history reconciliation. Re-fetched the canonical #2022 branch and traced existing `ui/tools/select_tool.py`, `core/application/draft/handlers.py`, `core/application/commands/draft_commands.py`, `core/application/services/simple_wire_service.py`, and the SLD-43/44 closeout evidence. The unified SelectTool flow already supports committed and draft Simple Wire selection, R-arm, S/source or T/target endpoint choice, Escape cancellation, exact typed endpoint snapping, transient route preview, project/document/activation fencing, Application command commit, and authoritative read-back. Draft reconnect preserves connection identity, authored route and layer; committed reconnect uses the canonical Core/Application service and SLD projection path. SLD-43 records dependency-closed deletion and reconnect undo/redo/rollback source coverage; SLD-44 records Core/SLD persistence of endpoint identity, transforms, route ownership and bends. The earlier unchecked SLD-08–12 entries were stale: they are now marked SOURCE IMPLEMENTED with operational acceptance explicitly pending. Audit: `audit/WB-143_SLD_RECONNECT_ROUTING_HISTORY_RECONCILIATION_2027-01-02.md`. PR #2152 overlaps already-present symbol mirroring; #2154 is audit evidence, not a missing implementation. No PR merged/closed. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/persistence round-trip/numerical checks.
+ 
+
+## 2027-01-02 — WB-144 status-message arbitration source correction
+
+- `ui/plugins/status_plugin.py` now supports owner-scoped status messages and bounded priority levels: informational, success, warning and error.
+- A lower-priority publication cannot overwrite an active higher-priority message; equal-priority publication is latest-wins. Timed messages release ownership on expiry; persistent messages remain until owner clear or equal/higher-priority replacement.
+- Owner-qualified clearing prevents one operation from clearing another operation's message. The ownerless clear remains only as a documented legacy administrative operation.
+- No parallel message store/event bus was introduced. Durable diagnostics remain in the owning workspace and Messages surfaces.
+- **Status: SOURCE CORRECTION IMPLEMENTED; WB-144 PARTIAL.** Existing publishers still need migration to stable operation owners and explicit priorities; direct QStatusBar calls/local status surfaces and accessible recovery navigation remain to audit. Acceptance pending.
+- Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader checks.
