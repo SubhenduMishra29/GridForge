@@ -800,6 +800,7 @@ class StudyCasesPanelWidget(QWidget):
                 labels.append(f"{display_name} — {study_type.replace('_', ' ').title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
+                case_available = bool(getattr(row, "case_available", True))
                 details = tuple(getattr(row, "details", ()) or ())
                 message = str(getattr(row, "message", "") or "")
                 tooltip_lines = [
