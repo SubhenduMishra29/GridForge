@@ -558,6 +558,16 @@ def create_application(
                     if reference is not None
                 ):
                     return True
+            wiring = instrumentation_wiring_service.inventory
+            for carrier in (*wiring.cores, *wiring.panel_wires):
+                if any(reference.equipment_id == sensor_id for reference in carrier.terminal_path):
+                    return True
+            for hop in wiring.connection_hops:
+                if sensor_id in {hop.from_terminal.equipment_id, hop.to_terminal.equipment_id}:
+                    return True
+            for binding in wiring.endpoint_bindings:
+                if binding.physical_terminal.equipment_id == sensor_id:
+                    return True
             return False
 
         model_service = ModelService(
