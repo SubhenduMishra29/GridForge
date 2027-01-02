@@ -2479,23 +2479,16 @@ class StudyReadService:
             if isinstance(reference, ArchivedStudyResultReadModel):
                 if reference.project_id != project_id:
                     raise KeyError("Archived Study Result belongs to another project.")
-                if (
-                    activation_generation is not None
-                    and reference.activation_generation != activation_generation
-                ):
-                    raise KeyError("Archived Study Result belongs to another activation generation.")
-                # Never trust a caller-supplied detached archive row as proof
-                # of integrity. Re-resolve its immutable record identity from
-                # the configured archive so status, payload and verification
-                # evidence all come from the authoritative persistence boundary.
+                # An archive record's activation is immutable evidence
+                # provenance, not the current UI activation. Re-resolve using
+                # the record's own generation so a historical archive remains
+                # comparable after the project is reopened in a later session.
+                # Project identity is still fenced above, and the archive
+                # repository re-verifies the exact record and its integrity.
                 return self.archived_result(
                     reference.record_id,
                     project_id=project_id,
-                    activation_generation=(
-                        activation_generation
-                        if activation_generation is not None
-                        else reference.activation_generation
-                    ),
+                    activation_generation=reference.activation_generation,
                 )
             if isinstance(reference, StudyResultReadModel):
                 if reference.project_id != project_id:
@@ -2503,10 +2496,13 @@ class StudyReadService:
                 if activation_generation is not None and reference.activation_generation != activation_generation:
                     raise KeyError("Live Study Result belongs to another activation generation.")
                 return reference
+            # A UUID-only archive selection has no caller-supplied
+            # activation to trust. Resolve the exact persisted record under
+            # this project and retain the activation generation stored in it.
             return self.archived_result(
                 reference,
                 project_id=project_id,
-                activation_generation=activation_generation,
+                activation_generation=None,
             )
 
         left = resolve(left_record_id)
