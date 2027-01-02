@@ -78,8 +78,8 @@ from .instrument_wiring import (
 )
 
 from .endpoint_reference import EndpointReference, EndpointReferenceKind, EquipmentType
-from .temperature_instrument import (
 from .panel_design import PanelDimensions, PanelEquipmentReference, PanelPlacement, PanelDesign
+from .temperature_instrument import (
     TemperatureService, TemperatureSensorTechnology, TemperatureInputMode,
     TemperatureConsumerKind, TemperatureInstrument, TemperatureInterfaceDevice,
     TemperatureTerminalMapping, TemperatureReceiverInputKind, TemperatureReceiverInput,
