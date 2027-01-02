@@ -1648,6 +1648,110 @@ class ProtectionConfigurationService:
                         details={"zone_id": zone.zone_id, "project_id": active.project_id,
                                  "topology_revision": current_revision},
                     )
+                # Bind inverse-time zone relationships to the actual,
+                # scenario-specific Protection Study CoordinationGrade. The
+                # ANSI 67 evidence above remains a separate instantaneous
+                # directional decision contract.
+                member_configurations = {
+                    item.element_id: item for item in active.elements
+                    if item.element_id in member_element_ids
+                }
+                inverse_time_members = {
+                    element_id for element_id, item in member_configurations.items()
+                    if str(item.function_code).strip().upper() in {"51", "51N"}
+                }
+                if inverse_time_members and not zone.time_grading:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_TIME_GRADING_MISSING",
+                        message="A Protection Zone containing ANSI 51/51N members requires explicit primary/backup inverse-time grading relationships.",
+                        details={"zone_id": zone.zone_id,
+                                 "inverse_time_element_ids": tuple(sorted(inverse_time_members))},
+                    )
+                if not inverse_time_members and zone.time_grading:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_TIME_GRADING_FUNCTION_INVALID",
+                        message="Inverse-time CTI relationships may only reference configured ANSI 51/51N Protection functions.",
+                        details={"zone_id": zone.zone_id},
+                    )
+                time_grade_keys: set[tuple[str, str, str]] = set()
+                for relationship in zone.time_grading:
+                    key = (relationship.primary_element_id, relationship.backup_element_id, relationship.scenario_id)
+                    if key in time_grade_keys:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_DUPLICATE",
+                            message="Duplicate inverse-time primary/backup/scenario relationship.",
+                            details={"zone_id": zone.zone_id, "relationship": key},
+                        )
+                    time_grade_keys.add(key)
+                    if relationship.primary_element_id not in inverse_time_members or relationship.backup_element_id not in inverse_time_members:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_MEMBER_INVALID",
+                            message="Both primary and backup members of a time-grading relationship must be configured ANSI 51/51N functions in this zone.",
+                            details={"zone_id": zone.zone_id,
+                                     "primary_element_id": relationship.primary_element_id,
+                                     "backup_element_id": relationship.backup_element_id},
+                        )
+                    if (
+                        relationship.study_id != str(study.study_id)
+                        or relationship.project_id != active.project_id
+                        or relationship.activation_generation != study.activation_generation
+                        or relationship.topology_revision != current_revision
+                    ):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_PROVENANCE_STALE",
+                            message="Inverse-time grading evidence must match the active project, activation, Protection Study and topology revision.",
+                            details={"zone_id": zone.zone_id, "evidence_id": relationship.evidence_id},
+                        )
+                    scenario_result = scenarios_by_id.get(relationship.scenario_id)
+                    if scenario_result is None or not scenario_result.relay_evaluation_completed or scenario_result.coordination_report is None:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_SCENARIO_UNAVAILABLE",
+                            message="Inverse-time grading requires a completed coordination report for the exact fault scenario.",
+                            details={"zone_id": zone.zone_id, "scenario_id": relationship.scenario_id},
+                        )
+                    matching_grades = tuple(
+                        grade for grade in scenario_result.coordination_report.grades
+                        if grade.downstream_function_id == relationship.primary_element_id
+                        and grade.upstream_function_id == relationship.backup_element_id
+                        and grade.scenario_id == relationship.scenario_id
+                    )
+                    if len(matching_grades) != 1:
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_STUDY_GRADE_MISSING",
+                            message="The Protection Study must contain exactly one authoritative IEC/IEEE CoordinationGrade for the declared primary/backup pair and scenario.",
+                            details={"zone_id": zone.zone_id, "scenario_id": relationship.scenario_id,
+                                     "primary_element_id": relationship.primary_element_id,
+                                     "backup_element_id": relationship.backup_element_id,
+                                     "matching_grades": len(matching_grades)},
+                        )
+                    grade = matching_grades[0]
+                    expected_evidence_id = (
+                        f"protection-study-cti:{study.study_id}:{relationship.scenario_id}:"
+                        f"{relationship.primary_element_id}:{relationship.backup_element_id}"
+                    )
+                    if (
+                        grade.status != "COORDINATED"
+                        or grade.available_cti_s is None
+                        or grade.downstream_operating_time_s is None
+                        or grade.upstream_operating_time_s is None
+                        or relationship.evidence_id != expected_evidence_id
+                        or abs(grade.required_cti_s - relationship.required_cti_s) > 1e-9
+                        or abs(grade.available_cti_s - relationship.evaluated_cti_s) > 1e-9
+                        or grade.available_cti_s < grade.required_cti_s
+                    ):
+                        raise DomainError(
+                            code="PROTECTION_ZONE_TIME_GRADING_EVIDENCE_MISMATCH",
+                            message="Persisted inverse-time grading must exactly match a coordinated, evaluable Protection Study grade and its required/available CTI.",
+                            details={"zone_id": zone.zone_id, "scenario_id": relationship.scenario_id,
+                                     "evidence_id": relationship.evidence_id,
+                                     "expected_evidence_id": expected_evidence_id,
+                                     "study_grade_status": grade.status,
+                                     "study_available_cti_s": grade.available_cti_s,
+                                     "persisted_available_cti_s": relationship.evaluated_cti_s,
+                                     "study_required_cti_s": grade.required_cti_s,
+                                     "persisted_required_cti_s": relationship.required_cti_s},
+                        )
+
                 # ANSI 67 is an instantaneous directional element in this
                 # contract. Do not pretend the 51/51N inverse-time CTI grader
                 # produced a time margin for two ANSI 67 functions.
