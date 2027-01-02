@@ -333,9 +333,6 @@ class ControlInspector(QWidget):
         for event_type, handler in reversed(self._event_subscriptions):
             try:
                 unsubscribe(event_type, handler)
-            except (RuntimeError, TypeError):
-                # The event bus may already have removed this exact subscription.
-                pass
             except BaseException as exc:
                 failures.append(exc)
                 remaining.append((event_type, handler))
