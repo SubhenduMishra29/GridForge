@@ -923,6 +923,8 @@ class StudyProjection:
                 return
             self._refresh_all_results()
             self._render()
+            if not self._active:
+                self._show_empty_result()
             self._notify_results_changed()
             return
 
