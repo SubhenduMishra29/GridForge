@@ -5760,3 +5760,16 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 
 
 **WB-142 follow-up hardening:** persisted transformer bindings are now revalidated on candidate project activation and before project save against the exact active Core Network, MeasurementChannels and ProjectInstrumentationCollection. Invalid/stale binding references fail closed within lifecycle rollback; telemetry-point and Core-channel identities are unique project-wide.
+
+
+## 2027-01-02 — CAD-03 request-scoped production DWG host capture
+
+- [x] Reconcile the existing Application-host DWG composition and recovery-shell rebinding onto the latest #2022 continuation without copying the older branch history.
+- [x] Pass the requested SLD/Control drawing types into the export-scoped plan builder; capture only requested sources.
+- [x] Remove the accidental cross-dependency: SLD-only no longer requires Control read-model/mapping inputs; Control-only no longer requires an active SLD document or SLD coordinate transform.
+- [x] Preserve common project, activation, Application revision and export identity fences for combined SLD + Control exports.
+- [x] Keep the existing Drawing Manager route, DrawingPlan, reviewed symbol registry, ODA backend and Drawing Register adapter as the single CAD pipeline.
+- [ ] Configure real deployment ODA executable, reviewed symbol catalogue, approved coordinate transforms and complete Control symbol mapping.
+- [ ] Complete ODA conversion, Drawing Register recovery/publication, independent CAD interoperability and Blender downstream panel-design acceptance.
+- **Status:** SOURCE CORRECTION IMPLEMENTED — PRODUCTION INPUTS AND ENGINEERING ACCEPTANCE OPEN. Blender is downstream; no 2D-to-3D geometry inference or second CAD authority is introduced.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/ODA/recovery/persistence/interoperability/Blender/engineering acceptance checks were run.
