@@ -14,7 +14,7 @@ from .transformer_profiles import (
     PutTransformerProfileCommand, RemoveTransformerProfileCommand,
     SetTransformerMeasurementBindingsCommand, TransformerProfileApplicationService,
 )
-from .events import TemperatureInstrumentInventoryChanged
+from .events import EngineeringReportPublished, TemperatureInstrumentInventoryChanged
 from .commissioning_authorization import (
     CommissioningAuthorizationRequest,
     CommissioningAuthorization,
@@ -236,6 +236,7 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "EngineeringReportPublished",
     "TransformerProfileRecord",
     "TransformerProfileCollection",
     "PutTransformerProfileCommand",
