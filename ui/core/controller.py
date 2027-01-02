@@ -138,11 +138,29 @@ class Controller(QObject):
         """Route transient informational tool feedback to the canonical status presentation."""
         self._publish_status_message(message, owner="controller.tool-status", priority=0)
 
-    def show_failure_message(self, message: str) -> None:
-        """Route recoverable tool failures above routine informational status."""
-        self._publish_status_message(message, owner="controller.tool-failure", priority=2)
+    def show_failure_message(
+        self,
+        message: str,
+        *,
+        error: BaseException | None = None,
+    ) -> None:
+        """Route recoverable tool failures above routine status and retain detail."""
+        details = "" if error is None else f"{type(error).__name__}: {error}"
+        self._publish_status_message(
+            message,
+            owner="controller.tool-failure",
+            priority=2,
+            details=details,
+        )
 
-    def _publish_status_message(self, message: str, *, owner: str, priority: int) -> None:
+    def _publish_status_message(
+        self,
+        message: str,
+        *,
+        owner: str,
+        priority: int,
+        details: str = "",
+    ) -> None:
         self._ensure_active()
         if not isinstance(message, str) or not message.strip():
             return
@@ -150,7 +168,7 @@ class Controller(QObject):
         self.status_message_reported.emit(normalized)
         plugin = self._status_plugin
         if plugin is not None:
-            plugin.set_message(normalized, owner=owner, priority=priority)
+            plugin.set_message(normalized, owner=owner, priority=priority, details=details)
 
     def _on_tool_manager_changed(self, tool_id: str | None, previous_tool_id: str | None) -> None:
         """Receive authoritative tool lifecycle changes from ToolManager."""
