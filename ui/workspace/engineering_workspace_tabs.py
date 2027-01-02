@@ -20,6 +20,7 @@ from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
 from core.application.report_document import EngineeringReportDocument
 from core.application.report_package import EngineeringReportPackageReadiness
+from core.application.events import EngineeringReportPublished
 from ui.styling.presentation_style import resolve_style_tokens
 
 from ui.core.qt import (
@@ -40,6 +41,7 @@ from ui.core.qt import (
     QVBoxLayout,
     QWidget,
     Qt,
+    Signal,
 )
 
 
@@ -135,6 +137,8 @@ class MapWorkspaceView(QWidget):
 class ReportsWorkspaceView(QWidget):
     """Project published Study Results and selectable live/archive transient runs."""
 
+    _report_catalog_refresh_requested = Signal(object)
+
     def __init__(self, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         tokens = resolve_style_tokens()
@@ -142,6 +146,28 @@ class ReportsWorkspaceView(QWidget):
 
         self._application = application
         self._study_result_detail_lines = study_result_detail_lines
+        self._report_event_bus = getattr(application, "event_bus", None)
+        self._report_event_disposed = False
+        self._report_event_subscribed = False
+        self._report_event_handler = self._queue_report_catalog_refresh
+        self._report_catalog_refresh_callback = self._refresh_from_report_event
+        self._report_catalog_refresh_requested.connect(
+            self._report_catalog_refresh_callback,
+            Qt.ConnectionType.QueuedConnection,
+        )
+        if self._report_event_bus is not None:
+            subscribe = getattr(self._report_event_bus, "subscribe", None)
+            if callable(subscribe):
+                self._report_event_subscribed = True
+                try:
+                    subscribe(EngineeringReportPublished, self._report_event_handler)
+                except BaseException:
+                    self._report_event_subscribed = False
+                    self._report_event_bus = None
+                    self._report_catalog_refresh_requested.disconnect(
+                        self._report_catalog_refresh_callback
+                    )
+                    raise
         self._transient_result_provider: Any | None = None
         self._results_by_id: dict[Any, Any] = {}
         # Distinguish first-load default selection from an explicit clear sent
@@ -1304,9 +1330,52 @@ class ReportsWorkspaceView(QWidget):
         self._update_transient_export_enabled()
 
 
+    def _queue_report_catalog_refresh(self, event: EngineeringReportPublished) -> None:
+        """Marshal Application report publication to the Reports Qt owner thread."""
+        if self._report_event_disposed:
+            return
+        self._report_catalog_refresh_requested.emit(event)
+
+    def _refresh_from_report_event(self, event: EngineeringReportPublished) -> None:
+        """Refresh only when the publication still belongs to the active project activation."""
+        if self._report_event_disposed or not isinstance(event, EngineeringReportPublished):
+            return
+        payload = event.payload
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        if (
+            getattr(lifecycle, "state", None) != "ACTIVE"
+            or getattr(context, "project_id", None) != payload.get("project_id")
+            or getattr(lifecycle, "activation_generation", None) != payload.get("activation_generation")
+        ):
+            return
+        self._refresh_engineering_report_catalog()
+        discipline = str(payload.get("discipline", "engineering")).upper()
+        self.set_engineering_report_status(
+            f"{discipline} report published; Engineering Reports catalog refreshed."
+        )
+
     def dispose(self) -> None:
-        """Release Reports-owned transient playback and bound callback references."""
+        """Release Reports event subscription, transient playback and bound callback references."""
+        self._report_event_disposed = True
         failures: list[BaseException] = []
+        if self._report_event_subscribed and self._report_event_bus is not None:
+            try:
+                self._report_event_bus.unsubscribe(
+                    EngineeringReportPublished,
+                    self._report_event_handler,
+                )
+            except BaseException as exc:
+                failures.append(exc)
+            else:
+                self._report_event_subscribed = False
+                self._report_event_bus = None
+        try:
+            self._report_catalog_refresh_requested.disconnect(
+                self._report_catalog_refresh_callback
+            )
+        except (RuntimeError, TypeError):
+            pass
         try:
             self._transient_result_view.dispose()
         except BaseException as exc:
@@ -1319,9 +1388,11 @@ class ReportsWorkspaceView(QWidget):
             self._study_cases_panel = None
             self._results_by_id.clear()
             self._archive_records_by_id.clear()
+            self._report_event_handler = None
+            self._report_catalog_refresh_callback = None
         if failures:
             raise BaseExceptionGroup(
-                "Reports workspace disposal incomplete; playback cleanup remains retryable.",
+                "Reports workspace disposal incomplete; event/playback cleanup remains retryable.",
                 failures,
             )
 
