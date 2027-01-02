@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import math
 from threading import Lock, get_ident
 from typing import Any
@@ -1040,7 +1042,7 @@ class ProtectionFunctionAuthoringDialog(QDialog):
                     getattr(result, "message", "Application rejected Protection function configuration.")
                 )
         except (KeyError, RuntimeError, TypeError, ValueError, OverflowError) as exc:
-            self._status.setText(f"Protection function creation rejected: {type(exc).__name__}: {exc}")
+            present_operation_failure(self._status, "The Protection function could not be created. Correct its type, settings and required measurement bindings.", exc)
             return
         self.created_element_id = configuration.element_id
         self.accept()
@@ -1250,9 +1252,7 @@ class ProtectionInspector(QGroupBox):
                 domain=self._selection_manager.PROTECTION,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._editor_status.setText(
-                f"Protection function authoring unavailable: {type(exc).__name__}: {exc}"
-            )
+            present_operation_failure(self._editor_status, "Protection function authoring is unavailable for the active project. Refresh the project context.", exc)
 
     def _navigate_to_element(self, index: int) -> None:
         if self._disposed or self._navigator_refreshing or index < 0:
@@ -1308,9 +1308,7 @@ class ProtectionInspector(QGroupBox):
         try:
             result = navigator(element_id)
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._measurement_binding_navigation_status.setText(
-                f"Measurement binding navigation unavailable: {type(exc).__name__}: {exc}"
-            )
+            present_operation_failure(self._measurement_binding_navigation_status, "The Measurement Bindings Inspector could not be opened. Refresh the active Protection project and retry.", exc)
             return
         self._measurement_binding_navigation_status.setText(str(result or "Measurement Bindings Inspector opened."))
 
@@ -1638,7 +1636,7 @@ class ProtectionInspector(QGroupBox):
                 relay_id=relay_id, **values
             )
         except Exception as exc:
-            self._editor_status.setText(f"Relay configuration update rejected: {exc}")
+            present_operation_failure(self._editor_status, "The relay configuration update was rejected. Review the relay settings and active project scope.", exc)
             return
         if not getattr(result, "success", False):
             self._editor_status.setText(
@@ -1726,7 +1724,7 @@ class ProtectionInspector(QGroupBox):
                 settings=updates,
             )
         except Exception as exc:
-            self._editor_status.setText(f"Settings update rejected: {exc}")
+            present_operation_failure(self._editor_status, "The Protection settings update was rejected. Correct the settings and retry.", exc)
             return
         if not getattr(result, "success", False):
             self._editor_status.setText(
@@ -1749,7 +1747,7 @@ class ProtectionInspector(QGroupBox):
         try:
             self._dependency_baseline_registry = reader()
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            self._dependency_baseline_status.setText(f"Dependency baseline unavailable: {type(exc).__name__}: {exc}")
+            present_operation_failure(self._dependency_baseline_status, "The Protection dependency baseline is unavailable. Refresh the active project before reviewing dependencies.", exc)
             return
         self._dependency_baseline_status.setText(
             f"Baseline captured for project {self._dependency_baseline_registry.project_id}, "
@@ -1861,9 +1859,7 @@ class ProtectionInspector(QGroupBox):
         try:
             records = tuple(reader())
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            self._transformer_87t_status.setText(
-                f"Transformer 87T commissioning evidence unavailable: {type(exc).__name__}: {exc}"
-            )
+            present_operation_failure(self._transformer_87t_status, "Transformer 87T commissioning evidence is unavailable. Review the active transformer and commissioning records.", exc)
             return
         if not records:
             self._transformer_87t_status.setText(
