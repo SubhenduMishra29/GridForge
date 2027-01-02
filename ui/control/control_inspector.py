@@ -296,6 +296,12 @@ class ControlInspector(QWidget):
             ),
             None,
         )
+        if self._selected_id is not None and component is None:
+            self.reset_project_context()
+            self._signal_status.setText(
+                "The selected Control component no longer exists. Select a current component before mapping signals."
+            )
+            return
         if component is not None and (
             self._selected_instance_id is None
             or str(component.component_instance_id) != self._selected_instance_id
