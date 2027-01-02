@@ -5728,3 +5728,32 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - **WB-141 status:** PARTIAL — Control terminal provenance, explicit qualification gate and event-driven source-picker refresh are SOURCE IMPLEMENTED. Remaining: full temperature signal endpoint/physical route coverage, Protection composite-input lifecycle, project-switch/reopen, undo/redo and authorized GUI/keyboard/screen-reader/engineering acceptance.
 - Evidence: `ui/control/control_inspector.py`, `ui/control/control_workspace.py`, `audit/WB-141_CROSS_WORKSPACE_TEMPERATURE_TERMINAL_CONSUMER_BINDING_2027-01-02.md`.
 - Source fetch-back only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks performed.
+
+
+
+## 2027-01-02 — coordinated WB-142 to WB-146 source reconciliation addendum
+
+### WB-142 transformer monitoring
+- **SOURCE IMPLEMENTED:** strict TransformerProfile schema-v1 serialization; Application-owned project/activation-scoped profile aggregate; monotonic profile/binding revisions; transactional profile put/remove and MeasurementChannel binding commands; exact Core Transformer/winding and binding validation; profile-gated telemetry catalogue; persisted binding use at atomic Application telemetry ingress; project schema 14→15 migration and canonical save/load; activation rollback/rebind; and Instrumentation workspace profile/binding authoring.
+- Reuses existing Core physical-source installation inventory and Application acquisition adapter/health runtime. It does not add a duplicate registry or driver framework.
+- **Still PARTIAL:** transformer-specific physical-source/installation creation and commissioning UI, transformer adapter-health projection, alarms/trends/reports, digital Boolean source model and authorized lifecycle/engineering acceptance.
+- Audit: `audit/WB-142_TRANSFORMER_PROFILE_BINDING_PERSISTENCE_2027-01-02.md`.
+
+### WB-143 SLD closeout
+- Current source already contains exact-hit reconnect rejection for explicit non-endpoint canvas hits, with canonical Application reconnect commands and post-commit endpoint read-back.
+- **Still PARTIAL:** insertion combinations and CT first/middle/last feeder positions, PT/CVT shunt/secondary and earth/neutral journeys, complete terminal projection, route preservation, dependency-safe delete/history, undo/redo and save/reopen acceptance. Do not promote the existing reconnect guard to complete SLD closeout.
+
+### WB-144 shared workbench
+- Prior source increments remain present: persistent accessible Study execution feedback, safe cancellation-request semantics, archive/export feedback, Protection status feedback, bounded transient status duration, instrumentation export feedback and transient playback failure visibility.
+- **Still PARTIAL:** cross-workspace diagnostic routing/ownership and priority arbitration, remaining auxiliary surfaces, keyboard-only/screen-reader acceptance and integrated GUI acceptance.
+
+### WB-145 Studies / transient / Reports
+- Reports catalog preview, operation feedback, package lineage/serialization and historical report export source paths are present. Study Case definitions are already serialized in `project.json`, restored into the active activation and passed through the existing project save path; the earlier STD-001 statement that Study Case save/reopen source wiring was absent is superseded by this source trace.
+- **Still PARTIAL:** Study Case deletion/history, archive/comparison and result lifecycle gaps, Short-Circuit cooperative cancellation, transient/report progress/cancel contracts, report pagination/print/PDF and full Breaker-current/Zone/TCC evidence integration/acceptance.
+
+### WB-146 label collision and physical engineering scope
+- The current canonical register already uses **WB-146** for Protection report Zone/Breaker-duty evidence. Do not overwrite or reuse that ID for CAD.
+- The requested CAD/Panel/QTO work remains under canonical facility IDs **CAD-010** (2D Panel Design) and **BOQ-001** (schedule-derived engineering QTO); Electrical CAD Drawing Register/DXF lifecycle remains its existing CAD-01/02/03 workstream. These remain PARTIAL or NOT IMPLEMENTED as complete journeys. Instrumentation wiring schedules are not a substitute for complete electrical equipment/cable/termination schedules or QTO.
+- **Still open:** Drawing Register workspace and bounded DXF lifecycle completion; 2D panel/cubicle GA aggregate/editor/clearance rules/persistence; explicit declared installed cable-run schedule inputs; deterministic, revisioned equipment/cable-core/termination QTO; project persistence/export/acceptance. V3 3D plant/tray routing remains separate.
+
+**Verification boundary:** source fetch-back/static inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical, hardware, accessibility or engineering acceptance checks were run. PR #2022 remains open/Draft/unmerged; no merge/closure performed.
