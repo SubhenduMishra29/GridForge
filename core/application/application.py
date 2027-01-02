@@ -1382,7 +1382,15 @@ class Application:
                             (document.source_identity,),
                         ))
                         continue
-                    identity = document.to_json()
+                    try:
+                        identity = document.to_json()
+                    except (TypeError, ValueError) as exc:
+                        application_issues.append(EngineeringReportPackageIssue(
+                            "REPORT_IDENTITY_UNAVAILABLE",
+                            f"Selected report {index + 1} cannot be canonically identified: {exc}",
+                            (document.source_identity,),
+                        ))
+                        continue
                     if self._engineering_report_documents.get(identity) is not document:
                         application_issues.append(EngineeringReportPackageIssue(
                             "REPORT_NOT_IN_ACTIVE_CATALOG",
