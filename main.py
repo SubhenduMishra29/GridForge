@@ -176,6 +176,22 @@ def _disconnect_owned_ui_signals(resources: dict[str, object]) -> None:
         )
 
 
+def _show_operation_failure(
+    parent: QWidget,
+    title: str,
+    summary: str,
+    technical_details: str,
+) -> None:
+    """Show a concise operation failure with technical details kept expandable."""
+    dialog = QMessageBox(parent)
+    dialog.setIcon(QMessageBox.Icon.Critical)
+    dialog.setWindowTitle(title)
+    dialog.setText(summary)
+    dialog.setDetailedText(str(technical_details))
+    dialog.setStandardButtons(QMessageBox.StandardButton.Ok)
+    dialog.exec()
+
+
 def _append_owned_subscription_cleanup(
     operations: list[tuple[str, Cleanup]],
     resources: dict[str, object],
@@ -1038,7 +1054,7 @@ def _build_application_impl(
         try:
             project_workspace_adapter.activate_document(document_id)
         except Exception as exc:
-            QMessageBox.critical(window, "Open SLD for Editing", str(exc))
+            _show_operation_failure(window, "Open SLD for Editing", "The selected SLD document could not be activated. The current workspace remains active.", f"{type(exc).__name__}: {exc}")
 
     comparison_viewport.set_document_activator(_open_comparison_document_for_editing)
 
@@ -1301,10 +1317,11 @@ def _build_application_impl(
                 name=target.stem,
             )
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            QMessageBox.critical(
+            _show_operation_failure(
                 window,
                 f"{action_label} Project Failed",
-                str(exc),
+                f"The project could not be {action_label.lower()}d. The active project and workspace were not changed.",
+                f"{type(exc).__name__}: {exc}",
             )
             return
         result_label = "Cloned" if mode == "clone" else "Forked"
@@ -1391,7 +1408,7 @@ def _build_application_impl(
                 diagnostic += f"\nCause: {error.cause}"
         else:
             diagnostic = str(error)
-        QMessageBox.critical(window, "Commit Network", diagnostic)
+        _show_operation_failure(window, "Commit Network", "The network commit could not be completed. Review the diagnostic details before retrying.", diagnostic)
 
     def _poll_async_commit() -> None:
         nonlocal commit_future, commit_scope
@@ -3216,7 +3233,7 @@ def _build_application_impl(
             # subscribed handler refreshes tabs, context, canvas and inspector.
             project_workspace_adapter.close_document(document_id, decision=decision)
         except BaseException as exc:
-            QMessageBox.critical(window, "Close SLD Document", str(exc))
+            _show_operation_failure(window, "Close SLD Document", "The SLD document could not be closed. The current document remains available.", f"{type(exc).__name__}: {exc}")
 
     workspace_surface_host.configure_sld_document_lifecycle(
         project_workspace_lifecycle.documents,
@@ -3402,7 +3419,7 @@ def _build_application_impl(
     sld_canvas_render_system.bind_diagnostic_sink(_on_render_diagnostic)
     for diagnostic in sld_canvas_render_system.render_diagnostics:        _on_render_diagnostic(diagnostic)
     def study_case_error_handler(error: BaseException) -> None:
-        QMessageBox.critical(window, "Study Case", str(error))
+        _show_operation_failure(window, "Study Case", "The Study operation could not be completed. Review the operation details and retry when the cause is resolved.", f"{type(error).__name__}: {error}")
 
     study_case_controller = StudyCaseController(
         application=gridforge_application,
@@ -3925,11 +3942,11 @@ def _build_application_impl(
     project_workspace_adapter.configure_save_as_path_provider(_choose_save_as_path)
     def project_close_failure_handler(operation: str, error: Exception) -> None:
         """Expose rejected close transitions instead of silently trapping the window."""
-        QMessageBox.critical(
+        _show_operation_failure(
             window,
             "GridForge Could Not Close the Project",
-            f"GridForge could not complete {operation}. The active project has been "
-            f"kept open to protect unsaved work.\n\nDetails: {error}",
+            f"GridForge could not complete {operation}. The active project has been kept open to protect unsaved work.",
+            f"{type(error).__name__}: {error}",
         )
 
     close_controller = ProjectCloseController(
@@ -3971,13 +3988,11 @@ def _build_application_impl(
                 )
             except BaseException:
                 pass
-            QMessageBox.warning(
+            _show_operation_failure(
                 window,
                 "GridForge Shutdown Incomplete",
-                "GridForge could not finish resolving the project close or releasing every "
-                "application resource. The window will remain open so the operation can be "
-                "retried without accepting a partial shutdown.\n\n"
-                f"Details: {exc}",
+                "GridForge could not finish resolving the project close or releasing every application resource. The window will remain open so the operation can be retried without accepting a partial shutdown.",
+                f"{type(exc).__name__}: {exc}",
             )
             return False
 
