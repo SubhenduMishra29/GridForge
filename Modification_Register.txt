@@ -26730,3 +26730,14 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Corrected inconsistent indentation in the shared-diagnostic composition block while updating the route boundary.
 - WB-144 common workbench source is COMPLETE — ACCEPTANCE PENDING. GUI/keyboard/screen-reader/focus and integrated engineer-journey acceptance remain deferred until all source work is complete.
 - Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
+
+
+[2027-01-02] WB-145 — typed report-package readiness and source freshness
+- Added immutable EngineeringReportPackageIssue and EngineeringReportPackageReadiness contracts, plus a read-only package readiness inspector covering selection size, source validity, project/activation scope, duplicate source identity, required discipline coverage and exact engineering revision basis.
+- Added Application.inspect_engineering_report_package_readiness() to require active-project scope and exact immutable report object membership in the active project's report catalog. Historical provenance is preserved; final package assembly continues to repeat authoritative validation.
+- Exported the readiness types and inspector from core.application.
+- Wired the Application readiness service through ControlSurfaceHost to ReportsWorkspaceView. The package button is enabled only for a typed ready result, and the UI repeats readiness immediately before package export.
+- Replaced duplicated UI tuple/set compatibility checks with typed Application issue messages. Single-report preview labels source freshness as current/stale/unknown. Multi-report preview distinguishes a compatible historical evidence package from one stale relative to the active engineering revision without disabling valid historical packaging.
+- No report calculation, evidence rebinding, package schema bump or parallel catalog/store introduced.
+- Audit: audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md. WB-145 remains PARTIAL for managed progress/cancel, archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC evidence integration.
+- Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
