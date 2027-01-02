@@ -1368,7 +1368,10 @@ def build_study_comparison_report(
     right_source_revision = getattr(right, "source_revision", None)
     common_source_revision = (
         capture_revision
-        if left_source_revision == right_source_revision == capture_revision
+        if (
+            bool(getattr(comparison, "compatible", False))
+            and left_source_revision == right_source_revision == capture_revision
+        )
         else None
     )
 
