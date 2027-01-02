@@ -4446,3 +4446,5 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - All plugin telemetry point → canonical Core MeasurementChannel bindings and producer attestations are resolved before mutation. The snapshot requires one authenticated acquisition frame and is committed through the existing atomic MeasurementChannel multi-sample transaction; commit failure restores all affected channels.
 - The transformer plugin no longer reaches into host Network, instrumentation or channel registry from its active publication entrypoint. Core MeasurementChannel remains the sample authority.
 - Journey status: **PARTIAL — atomic Application ingress SOURCE IMPLEMENTED; full profile/catalogue/source installation/adapter/channel lifecycle NOT IMPLEMENTED; ACCEPTANCE PENDING.** Boolean digital values remain unsupported by Core MeasurementChannel and are not coerced.
+
+- WB-142 follow-up: telemetry publication also requires the snapshot target to resolve to exactly one Core Transformer in the active project Network.
