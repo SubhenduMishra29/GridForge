@@ -2290,7 +2290,21 @@ class Application:
             from plugins.transformer.profile import validate_transformer_profile_windings
             core_transformer = lifecycle.network.get_by_identity(transformer_id)
             validate_transformer_profile_windings(profile_record.profile, core_transformer)
+            from plugins.transformer.telemetry import build_transformer_channel_catalogue_for_core
+            canonical_catalogue = {
+                item.channel_id: item
+                for item in build_transformer_channel_catalogue_for_core(
+                    core_transformer, profile_record.profile
+                )
+            }
             catalogue = tuple(catalogue)
+            if any(
+                canonical_catalogue.get(getattr(item, "channel_id", None)) != item
+                for item in catalogue
+            ):
+                raise ValueError(
+                    "Transformer telemetry catalogue contains points outside the authored capability profile."
+                )
             for point in catalogue:
                 if getattr(point, "equipment_id", None) != transformer_id:
                     raise ValueError("Transformer telemetry catalogue contains a different equipment identity.")
