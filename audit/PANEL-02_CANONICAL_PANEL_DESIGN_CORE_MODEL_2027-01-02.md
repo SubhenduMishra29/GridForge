@@ -34,3 +34,12 @@ Core owns the validated physical arrangement and stable references to existing e
 ## Verification
 
 Source fetch-back and branch comparison only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, Blender, geometry, persistence or engineering acceptance checks were run.
+
+## PANEL-03 — Application lifecycle foundation
+
+- Added `core/application/commands/panel_design_commands.py` with reversible `SetPanelDesignCollectionCommand`.
+- Added `core/application/services/panel_design_service.py` with active-project Network/generation fencing, immutable expected-snapshot checks, exact equipment-incarnation validation through an injected resolver, transaction undo registration, create/revise/retire preparation and lifecycle transition guards.
+- Exported the command and service through the public Application command/service packages.
+- Retired Panel Designs cannot be revised or reactivated; designs cannot be physically removed from the project collection.
+- **Not yet connected:** ProjectLifecycleService activation/open/close/replace hooks, project-package persistence/migrations, Application read model, and PANEL-01 Blender host composition.
+- **Verification:** source fetch-back and branch comparison only. No tests, imports, compilation, lint/type checks, CI, runtime, GUI, Blender or engineering acceptance checks.
