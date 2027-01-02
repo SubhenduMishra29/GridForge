@@ -4600,3 +4600,6 @@ Acceptance for each journey remains pending. Static source review only; no CAD i
 - **Electrical CAD/Panel/QTO:** Drawing Register and instrumentation wiring schedule foundations exist; complete Drawing Register/DXF workspace, 2D Panel Design and deterministic schedule-derived QTO are not implemented as complete journeys. Canonical facility IDs CAD-010 and BOQ-001 remain open. WB-146 remains the already-assigned Protection report evidence task and is not reused.
 
 All save/reopen, clone/fork, undo/redo, GUI, accessibility, numerical, hardware, standards and engineer-journey acceptance remain PENDING. Source fetch-back/static inspection only.
+
+
+**WB-142 follow-up:** profile/binding dependencies are revalidated during project activation and before save; exact active Core Transformer/winding, MeasurementChannel and physical instrumentation installation associations must resolve. Project-wide binding identity collisions and stale profile replacement are rejected. Acceptance remains pending.
