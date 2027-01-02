@@ -1420,3 +1420,10 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Catalog read failure is distinct from empty/populated success; report generation, document export and four-discipline package actions guard handler failures without duplicate modal dialogs.
 - ControlSurfaceHost routes cancellation, atomic publication failure and exact success destination to the Reports status surface. Atomic same-directory file publication is preserved.
 - STD-014 remains PARTIAL. Generation/export remain synchronous with no real progress/cancel contract; stale-source warning, print/PDF/pagination, full archive/comparison and Breaker-current/Zone/TCC evidence projection remain open. GUI/accessibility acceptance pending. Fetch-back only.
+
+
+### WB-142 Transformer profile project integration — 2027-01-02
+- Profile serialization, Application aggregate/revision lineage, command-based authoring, canonical project schema migration/save/load and lifecycle activation fencing implemented in the WB-142 contribution branch.
+- Active telemetry ingress now requires the matching authored profile and exact Core transformer/winding catalogue identity.
+- Status remains PARTIAL pending persistent measurement bindings, adapter health/provider registry, full commissioning/qualification, monitoring UI/reporting and engineering acceptance.
+- Audit: audit/WB-142_TRANSFORMER_PROFILE_PROJECT_INTEGRATION_2027-01-02.md.
