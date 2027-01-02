@@ -5,8 +5,8 @@ Date: 2027-01-02
 ## Baseline
 
 - Re-fetched canonical PR #2022 before implementation.
-- Exact baseline: `5a98e2c94ab8184b92313516c00acab7d92f99a7`.
-- Dedicated Madhuri branch: `protection/wb137-rooted-feeder-reachability-20270102`.
+- Exact baseline: `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`.
+- Dedicated Madhuri branch: `protection/wb137-current-head-20270102`.
 - Target: `balance/engineering-workbench-continuation-2026-12-25`.
 
 ## Existing WB-136 authorities preserved
@@ -29,7 +29,7 @@ Date: 2027-01-02
 
 ## Remaining work
 
-- Actual primary/backup zone selectivity and time-current grading still require dedicated canonical evidence contracts using real Protection Study operating times and breaker clearing times.
+- Manufacturer/test timing-envelope tolerance assessment and broader engineering selectivity acceptance remain pending; nominal CTI grading is now bound to actual Protection Study grades.
 - Focused topology/protection tests and authorized save/reopen, undo/redo, GUI, accessibility, numerical and engineering acceptance remain pending.
 
 ## Verification boundary
