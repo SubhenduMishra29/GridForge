@@ -325,7 +325,13 @@ class DrawingManagerDialog(QDialog):
             from ui.plugins.dwg_export_dialog import DWGExportDialog
             dialog = DWGExportDialog(self._application, self._export_handler, parent=self)
             if dialog.exec():
-                self._status.setText("DWG export workflow completed; refreshing the Drawing Register.")
+                results = dialog.export_results
+                destinations = ", ".join(str(result.destination) for result in results)
+                self._status.setText(
+                    f"DWG export published and Drawing Register refreshed: {destinations}"
+                    if destinations else
+                    "DWG export dialog closed without a confirmed publication result."
+                )
                 self.refresh()
         except Exception as exc:
             self._report_action_error("Could not start DWG export", exc)
