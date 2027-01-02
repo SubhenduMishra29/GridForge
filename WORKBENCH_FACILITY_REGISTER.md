@@ -1413,3 +1413,10 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Instrumentation schedule export now exposes accessible status/action metadata and non-modal success/failure feedback while preserving atomic publication and no-overwrite semantics.
 - Transient playback operation/timer failures now stop safely and retain actionable status plus technical detail without discarding the selected result.
 - Shared workbench remains PARTIAL; report lifecycle, diagnostic routing, message arbitration and GUI/accessibility acceptance remain outstanding. Source fetch-back only.
+
+
+### 2027-01-02 — WB-145 Reports lifecycle source tranche
+- ReportsWorkspaceView now provides accessible persistent operation status and read-only selected-report preview (provenance, section availability, record counts and diagnostics).
+- Catalog read failure is distinct from empty/populated success; report generation, document export and four-discipline package actions guard handler failures without duplicate modal dialogs.
+- ControlSurfaceHost routes cancellation, atomic publication failure and exact success destination to the Reports status surface. Atomic same-directory file publication is preserved.
+- STD-014 remains PARTIAL. Generation/export remain synchronous with no real progress/cancel contract; stale-source warning, print/PDF/pagination, full archive/comparison and Breaker-current/Zone/TCC evidence projection remain open. GUI/accessibility acceptance pending. Fetch-back only.
