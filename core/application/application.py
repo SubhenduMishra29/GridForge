@@ -98,7 +98,7 @@ from .events import (
     CTTransientModelChanged, InstrumentationWiringChanged, TemperatureInstrumentInventoryChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated, StudyCaseDeleted,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
-    JunctionCreated, JunctionRemoved,
+    JunctionCreated, JunctionRemoved, EngineeringReportPublished,
 )
 from .project import ProjectContext, ProjectSnapshot
 from .project_lifecycle import ProjectLifecycleService
@@ -1290,6 +1290,12 @@ class Application:
                 raise RuntimeError("Engineering report belongs to a stale or different project activation.")
             identity = document.to_json()
             self._engineering_report_documents[identity] = document
+            self._event_bus.publish(EngineeringReportPublished(
+                discipline=document.discipline,
+                project_id=document.project_id,
+                activation_generation=document.activation_generation,
+                source_identity=document.source_identity,
+            ))
             return document
 
     def snapshot_engineering_report_catalog(self) -> tuple[EngineeringReportDocument, ...]:
