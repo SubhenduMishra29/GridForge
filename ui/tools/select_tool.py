@@ -758,6 +758,12 @@ class SelectTool(ToolBase):
             # An explicit committed Bus body hit is scoped to that Bus. Do
             # not let an unresolved attachment fall through to global snapping.
             return None
+        if hit.kind is not CanvasHitKind.NONE:
+            # A hit on another equipment body, connection or wire segment is
+            # an explicit non-endpoint target. Global nearest-object snapping
+            # here could silently reconnect to a different nearby terminal.
+            # Only an empty-canvas hit may use the general object snap path.
+            return None
         snap = getattr(snap_system, "snap", None)
         if not callable(snap):
             return None
