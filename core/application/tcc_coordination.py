@@ -255,7 +255,10 @@ class TCCCoordinationEngine:
         grades = tuple(grade for report in reports for grade in report.grades)
         if not grades:
             raise ValueError("Protection Study has no completed coordination grades to project.")
-        curve_functions = {item.function_id for item in curve_items if item.function_id is not None}
+        curve_function_ids = [item.function_id for item in curve_items if item.function_id is not None]
+        if len(curve_function_ids) != len(set(curve_function_ids)):
+            raise ValueError("A Protection function may have only one provider characteristic.")
+        curve_functions = set(curve_function_ids)
         grade_functions = {
             function_id for grade in grades
             for function_id in (grade.downstream_function_id, grade.upstream_function_id)
