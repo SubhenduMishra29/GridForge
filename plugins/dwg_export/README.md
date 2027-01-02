@@ -357,3 +357,16 @@ are approved. Without both arguments the New DWG Export action remains
 disabled. No default ODA path, example registry, guessed coordinate transform,
 or synthetic engineering projection is installed. Runtime, ODA, GUI, recovery,
 persistence and CAD interoperability acceptance remain outstanding.
+
+
+### Production host activation gate
+
+The composition root's explicit production activation boundary now requires the
+supplied SymbolRegistry to be non-empty and every registered definition to
+carry its completed review record before it activates the plugin or constructs
+the ODA backend. This prevents an empty or mixed reviewed/unreviewed catalogue
+from appearing production-ready and failing only when a particular symbol is
+first requested. The check does not authenticate the reviewer or certify a
+standard; review evidence remains an externally governed input. The host must
+still supply the actual ODA executable, reviewed coordinate transforms, and
+revision-consistent SLD/Control plan builder.
