@@ -26771,3 +26771,12 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 [2027-01-02] Startup source indentation correction — `main.py` line 3846
 - Corrected the unexpected extra indentation before the canonical `study_projection = StudyProjection(...)` composition statement, restoring it to the surrounding top-level application-composition block.
 - This addresses the reported `IndentationError` at line 3846. Source fetch-back only; no imports, compilation, startup or runtime checks were run.
+
+[2027-01-02] WB-145 — Reports/Studies source closeout
+- Added `EngineeringReportPublished` Application event for new immutable report catalog snapshots; duplicate identical snapshots do not cause redundant events.
+- ReportsWorkspaceView subscribes through a weak callback, queues refresh on its Qt owner thread, rejects stale/foreign project activations, preserves exact report selection across refresh, and unsubscribes during disposal/destruction.
+- Added immutable report/package HTML projection and A4 multipage PDF/native print using Qt QTextDocument/QPdfWriter/QPrinter; accessible Reports actions and deterministic keyboard focus order are included.
+- ControlSurfaceHost obtains exact report/package JSON through Application, revalidates package readiness, stages PDF in the destination directory, verifies non-empty output and atomically publishes; native print uses the same projection and distinguishes cancellation.
+- Traced Protection report evidence: Zone/ANSI 67/time grading and exact Breaker duty/phase-current/interrupting-rating; TCC tolerance and commissioned Breaker timing are published as a separate Protection report; Short-Circuit Study reports preserve the complete lossless result payload. Existing package builder supports multiple reports per discipline with strict common scope/revision and unique source identity.
+- No artificial progress/cancel UI was added to synchronous report operations without a managed task contract.
+- **WB-145 REPORTS/STUDIES SOURCE COMPLETE — ACCEPTANCE PENDING.** PDF/print/reference parity, GUI, keyboard/screen-reader, package round-trip, save-close-reopen and engineering acceptance deferred. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/PDF/printer/archive mutation/numerical/accessibility/engineering checks.
