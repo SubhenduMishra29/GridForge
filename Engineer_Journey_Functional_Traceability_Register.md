@@ -4420,3 +4420,13 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Source increment selectively integrated from PR #2267; overlapping family-aware TCC routing was already represented from #2260 and was not duplicated.
 - Journey status: SOURCE IMPLEMENTED; GUI, active-workspace, project-switch, multi-document and engineer acceptance remain PENDING.
 - PR #2267 remains OPEN / DRAFT / UNMERGED. Canonical WB-140 remains Instrumentation A3.20; the PR's duplicate WB-140 label is not adopted.
+
+
+## 2027-01-02 — RTD / Thermocouple channel-authoring journey source increment
+
+- Instrumentation now supports selecting an existing Core RTD/Thermocouple and exact terminal role, entering a family-specific acquisition profile, and creating the MeasurementChannel plus profile through one Application command transaction.
+- The journey captures exact producer identity, trusted timestamp domain, freshness, channel scaling/polarity, adapter ID, RTD wiring/CVD/lead correction or Thermocouple type-specific forward/inverse coefficients, temperature limits and optional calibration.
+- Missing/ambiguous/out-of-service sensor or terminal, unsupported family, invalid coefficients, absent adapter identity or invalid clock-domain data fails closed through the existing Application/Core validators.
+- No hardware adapter is started and no live sample/quality is fabricated. Acquisition driver registration, signed producer ingress and commissioning remain separate authorities.
+- Journey status: **SOURCE IMPLEMENTED — CREATE PATH; ACCEPTANCE PENDING**. Undo/redo, persistence round-trip, project-switch, GUI and end-to-end commissioning remain unverified.
+- Contribution recheck: #2226's transformer plugin and Study Cases files are already identical; its stale TCC/dynamics files were not copied. #2256 Protection Zone, #2257 GGOV1 retention and #2258/#2259 feeder-root/topology foundations are already represented in current #2022 source. Tests-only #2218 was not imported.
