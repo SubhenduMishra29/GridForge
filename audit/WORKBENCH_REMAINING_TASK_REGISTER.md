@@ -5539,3 +5539,18 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - SLD reconnect remains PARTIAL / ACCEPTANCE PENDING: source covers both endpoint choices for committed and draft Simple Wires, but all endpoint permutations, route preservation, ambiguous/stale/foreign cases, undo/redo and save/reopen acceptance remain open.
 - SLD-06/07 insertion combinations, CT first/middle/last and PT/CVT/earth-neutral journeys remain separately open for source-gap reconciliation and acceptance.
 - No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance checks performed.
+
+
+## 2027-01-02 — WB-144 shared workbench interaction source correction
+
+**SOURCE IMPLEMENTED — bounded feedback tranche; WB-144 remains PARTIAL**
+- Study Cases now exposes a persistent accessible execution-status surface. Synchronous run-submission failures are caught without losing the selected Study Case; cancellation-handler failures restore the Cancel control and explicitly avoid claiming cancellation; accepted cancellation remains a request until the Study service reports terminal state.
+- Study Future failures and terminal outcomes update persistent status rather than relying only on transient button text. Archive comparison and result-export exceptions now produce recoverable non-modal feedback while retaining the selected records/result; successful export reports its destination.
+- ProtectionStatusPanel now has explicit accessible name/description and a status role; raw exception details are moved to its tooltip while the visible summary gives an actionable diagnostic direction.
+- StatusPlugin transient messages now default to a 5-second timeout; callers may request a persistent message explicitly with duration_ms=0. Durable failures remain owned by workspace/diagnostic surfaces.
+- Source files: `ui/panels/study_cases_panel.py`, `ui/protection/protection_workbench_status.py`, `ui/plugins/status_plugin.py`.
+- Fetch-back confirmed the exact three changed source files and the implemented markers on the #2022 branch.
+- **Still open:** remaining auxiliary interaction findings (including wiring-export accessible status and duplicate modal feedback, report preview/generation/export lifecycle, transient playback failure visibility), status-message priority/ownership arbitration, cross-workspace diagnostic routing, keyboard-only and screen-reader acceptance, and full GUI journeys.
+- **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks performed. No PR merge/closure performed.
+
+**Next:** continue WB-144 against the remaining auxiliary interaction findings; then WB-145 Studies/report lifecycle and evidence integration.
