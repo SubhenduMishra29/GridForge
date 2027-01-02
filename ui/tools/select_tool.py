@@ -1275,8 +1275,8 @@ class SelectTool(ToolBase):
                 mirror_y=mirror_y,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_status_message(
-                f"Group symbol transform rejected: {exc}"
+            self.controller.show_failure_message(
+                "Group symbol transform rejected. The selected symbols remain unchanged."
             )
             return False
         return bool(committed)
