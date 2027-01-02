@@ -433,3 +433,24 @@ not prove ODA launch/conversion, a reviewed catalogue does not prove complete
 equipment coverage, and a supplied Control mapping does not prove coverage of
 every active Control component. Exact export-request validation and independent
 CAD/Blender acceptance remain separate.
+
+
+### Control mapping coverage preflight
+
+Before any Control drawing entities are generated, `ControlDrawingEntityBuilder`
+runs `inspect_control_symbol_mapping()` against the exact immutable
+`ControlProgramReadModel` supplied by the Application snapshot adapter.
+Coverage is computed over every distinct component type in that snapshot and
+the union of all input/output ports used by components of each type. The
+preflight reports missing component-type mappings, symbol definitions that
+are unavailable or unreviewed for the selected profile, and missing named
+terminal anchors. It also reports mapping entries unused by the current
+snapshot without treating them as missing coverage: a project-wide mapping
+may legitimately include types not instantiated in one program.
+
+If any required mapping, definition or port anchor is absent, the builder
+fails before producing drawing entities and reports all detected coverage
+gaps together. The export still uses only the Application read model; it does
+not inspect the Control canvas, infer symbol assignments, or turn logical
+signal links into physical wire routes. Every emitted component INSERT retains
+its resolved symbol definition and registry provenance in the drawing plan.
