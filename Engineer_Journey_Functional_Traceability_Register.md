@@ -4502,3 +4502,9 @@ The allocation does not replace the existing journey order or mark any journey a
 - Protection report journey now projects explicit Zone membership and stored Study-backed Breaker interrupting-duty evidence from a detached Application configuration snapshot.
 - Evidence is kept separate from the live Protection execution cycle and carries project/activation/topology provenance. No inferred feeder/relay/breaker relationship or recalculated fault current is introduced.
 - Source implementation complete; report/export, stale-source comprehension, save/reopen and engineer acceptance remain pending.
+
+
+## WB-147 — TCC tolerance evidence report persistence
+- Added a Study-bound Application report builder for TCC coordination snapshots. It retains provider/version, curve samples, exact operating-time bands, source evidence, tolerance grades, Breaker timing evidence and diagnostics.
+- Report publication requires matching Study/project/model/topology identity and the current active source revision. The immutable report catalog is the persistence boundary; no duplicate result store was added.
+- Provider service composition, explicit engineer save action, package inclusion, save/reopen and engineering acceptance remain pending.
