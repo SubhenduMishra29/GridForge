@@ -1548,6 +1548,16 @@ class ReportsWorkspaceView(QWidget):
     def _refresh_engineering_report_catalog(self) -> None:
         reader = getattr(self._application, "read_engineering_report_catalog", None)
         table = self._engineering_report_table
+        previous_documents = getattr(self, "_engineering_report_documents_by_row", {})
+        selected_keys = {
+            (
+                document.project_id,
+                document.activation_generation,
+                document.source_identity,
+            )
+            for row in {item.row() for item in table.selectedItems()}
+            if (document := previous_documents.get(row)) is not None
+        }
         table.setRowCount(0)
         self._engineering_report_documents_by_row: dict[int, EngineeringReportDocument] = {}
         if not callable(reader):
@@ -1605,6 +1615,14 @@ class ReportsWorkspaceView(QWidget):
                 table.setItem(row, column, cell)
             self._engineering_report_documents_by_row[row] = document
         table.resizeColumnsToContents()
+        for row, document in self._engineering_report_documents_by_row.items():
+            key = (
+                document.project_id,
+                document.activation_generation,
+                document.source_identity,
+            )
+            if key in selected_keys:
+                table.selectRow(row)
         self._apply_engineering_report_filters()
         self._update_engineering_report_actions()
         self.set_engineering_report_status(
