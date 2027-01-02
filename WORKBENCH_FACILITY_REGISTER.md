@@ -1390,3 +1390,13 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`.
 
 - WB-142 follow-up: exact snapshot equipment identity must resolve to one active Core Transformer in the active Network before publication.
+
+## 2027-01-02 — WB-142 transformer profile serialization contract
+
+- [x] Add plugin-owned schema-v1 mapping for `TransformerProfile`, preserving exact Core Transformer ID and ordered winding IDs.
+- [x] Add strict deserialization: exact field set, schema validation, enum validation, numeric/boolean/null type checks and no coercion of winding identities.
+- [x] Keep project identity, revision lineage, Application transactions and project-package persistence outside the plugin profile mapping; this source increment does not claim those integrations complete.
+- [x] Preserve the Core Transformer as equipment identity authority and existing MeasurementChannelService as telemetry publication authority.
+- [ ] Implement the project-scoped Application profile aggregate, revision/dirty-state lifecycle, package save/load integration and migration.
+- [ ] Implement operator catalogue/profile authoring, source installation/RTD commissioning UI, adapter health lifecycle, qualified channel provisioning/update/removal and dependent consumer invalidation.
+- **Verification:** profile source fetch-back and register edits only. No imports, tests, compilation, package save/reopen, runtime, GUI or engineering acceptance checks run.
