@@ -689,6 +689,7 @@ class StatusPlugin(QObject):
         status_bar = self._status_bar
         if status_bar is not None and self._message_owner is not None:
             status_bar.clearMessage()
+            status_bar.setToolTip("")
         self._message_owner = None
         self._message_priority = -1
         self._unbind_authoritative_state()
@@ -1089,6 +1090,7 @@ class StatusPlugin(QObject):
         *,
         owner: str = "legacy",
         priority: int = 0,
+        details: str = "",
     ) -> bool:
         """Publish an owner-scoped status message with priority arbitration.
 
@@ -1112,6 +1114,8 @@ class StatusPlugin(QObject):
             raise TypeError("priority must be an integer.")
         if priority < 0 or priority > 3:
             raise ValueError("priority must be between 0 and 3.")
+        if not isinstance(details, str):
+            raise TypeError("details must be a string.")
 
         status_bar = self._status_bar
         if status_bar is None:
@@ -1122,6 +1126,7 @@ class StatusPlugin(QObject):
         self._message_owner = owner.strip()
         self._message_priority = priority
         self._message_timer.stop()
+        status_bar.setToolTip(details)
         status_bar.showMessage(text, duration_ms)
         if duration_ms > 0:
             self._message_timer.start(duration_ms)
@@ -1134,6 +1139,7 @@ class StatusPlugin(QObject):
         status_bar = self._status_bar
         if status_bar is not None:
             status_bar.clearMessage()
+            status_bar.setToolTip("")
 
     def clear_message(
         self,
@@ -1157,6 +1163,7 @@ class StatusPlugin(QObject):
         if status_bar is None:
             return False
         status_bar.clearMessage()
+        status_bar.setToolTip("")
         return True
 
     # ========================================================
