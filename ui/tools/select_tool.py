@@ -1276,7 +1276,8 @@ class SelectTool(ToolBase):
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
             self.controller.show_failure_message(
-                "Group symbol transform rejected. The selected symbols remain unchanged."
+                "Group symbol transform rejected. The selected symbols remain unchanged.",
+                error=exc,
             )
             return False
         return bool(committed)
