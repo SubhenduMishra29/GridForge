@@ -1432,3 +1432,6 @@ Architecture/product scope reference: `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_
 - **Format decision:** canonical V2 `.gridforge` remains authoritative; SAD `.gfproj` is not adopted as a replacement.
 - **Architecture decision:** existing UI plugin lifecycle and Application StudyService/event/result owners remain distinct; no universal SecondarySignalFrame or duplicate shared infrastructure.
 - This is a scope allocation only. Facility statuses remain governed by source evidence and acceptance criteria; no SAD feature is marked implemented solely because it is described in the SAD.
+
+
+| PRO-014 | Protection report Zone and Breaker interrupting-duty evidence | Application Protection configuration snapshot + immutable report projection | Protection Engineering Reports | IMPLEMENTED IN SOURCE; REPORT/ENGINEERING ACCEPTANCE PENDING | Explicit project/activation-scoped zone membership, feeder-root endpoint, CT sequence, ANSI 67, CTI and Study-derived exact-terminal Breaker duty evidence | Verify current-vs-cycle provenance, report serialization/export and stale topology visibility. | Source fetch-back only; no tests/runtime/GUI/numerical/engineering acceptance. | WB-146 / #2022 |
