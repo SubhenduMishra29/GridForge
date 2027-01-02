@@ -1554,3 +1554,11 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - **Not accepted as operational readiness:** ODA launch/conversion, complete equipment-symbol coverage, complete Control mapping coverage, coordinate-frame approval, Drawing Register publication/recovery, external CAD interoperability and Blender downstream panel-design acceptance remain pending.
 - **Authority:** existing `plugins/dwg_export/composition.py` readiness inspector and canonical Drawing Manager/Application-host composition; no second CAD or register authority.
 - **Evidence:** `audit/CAD-05_DWG_DRAWING_MANAGER_READINESS_2027-01-02.md`. Source-only; no tests or runtime/GUI/engineering acceptance.
+
+
+### CAD / Control DWG mapping coverage — 2027-01-02
+
+- **Source implemented:** per-export preflight checks every component type in the captured Application Control read model against the explicit mapping, selected-profile reviewed symbol registry and union of required port anchors.
+- **Failure behaviour:** all missing type mappings, unresolved/unreviewed definitions and missing anchors are reported together before drawing entities are generated. Unused mapping entries are surfaced separately.
+- **Authority:** existing `ControlProjectionDrawingSnapshotAdapter` and `ControlDrawingEntityBuilder`; no ControlCanvas dependency or inferred electrical mapping.
+- **Evidence:** `audit/CAD-06_CONTROL_DWG_MAPPING_COVERAGE_2027-01-02.md`. Tests added but not run; symbol correctness and engineering acceptance remain pending.
