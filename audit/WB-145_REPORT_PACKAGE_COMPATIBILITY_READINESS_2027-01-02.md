@@ -58,3 +58,17 @@ The public `core.application` package exports the readiness types and pure inspe
 Still open: managed progress/cancel contracts for report and archive operations, broader archive/comparison lineage, print/PDF/pagination, and remaining Breaker-current/Zone/TCC evidence package integration/presentation. GUI, keyboard/screen-reader, save/reopen and engineering acceptance remain pending.
 
 **Verification:** GitHub source fetch-back and static source inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, keyboard, screen-reader, numerical or engineering acceptance checks were run.
+
+
+## WB-145 follow-through — live/archive Study result and comparison export lifecycle (2027-01-02)
+
+**Source corrections applied in `ui/control/control_surface_host.py`:**
+- Single Study result and two-execution comparison exports now report cancellation, success and failure through the persistent Reports operation-status surface instead of duplicate modal success/error dialogs.
+- Save-dialog exceptions, cancellation, invalid selection, unavailable live/archive execution, missing service, activation failure and publication failure have distinct user-facing summaries; technical exception details remain in the status tooltip.
+- Comparison export captures active project ID and activation generation before destination selection, revalidates after the dialog, after Application serialization and immediately before atomic publication. A project transition aborts publication.
+- Same-directory staged output and atomic replacement remain in place; failed staging is cleaned up and no success is reported before replacement completes.
+- The Application remains responsible for resolving exact live/archive execution IDs and constructing the comparison payload; the host does not recalculate or synthesize comparison values.
+
+**Remaining WB-145:** typed package readiness/source freshness is now implemented; broader comparison report-catalog lineage, managed progress/cancel for genuinely long-running operations, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. No artificial progress/cancellation layer was added to synchronous operations without a cancellable execution contract.
+
+**Verification:** exact source fetch-back/static source inspection only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, save/reopen, keyboard/screen-reader, numerical or engineering checks were run.
