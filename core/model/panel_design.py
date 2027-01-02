@@ -150,8 +150,6 @@ class PanelDesign:
         placements = tuple(self.placements)
         if any(not isinstance(item, PanelPlacement) for item in placements):
             raise TypeError("placements must contain PanelPlacement records.")
-        if not placements:
-            raise ValueError("PanelDesign requires at least one explicit placement.")
         placement_ids = [item.placement_id for item in placements]
         if len(placement_ids) != len(set(placement_ids)):
             raise ValueError("PanelDesign contains duplicate placement_id values.")
