@@ -5744,8 +5744,11 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - **Still PARTIAL:** insertion combinations and CT first/middle/last feeder positions, PT/CVT shunt/secondary and earth/neutral journeys, complete terminal projection, route preservation, dependency-safe delete/history, undo/redo and save/reopen acceptance. Do not promote the existing reconnect guard to complete SLD closeout.
 
 ### WB-144 shared workbench
-- Prior source increments remain present: persistent accessible Study execution feedback, safe cancellation-request semantics, archive/export feedback, Protection status feedback, bounded transient status duration, instrumentation export feedback and transient playback failure visibility.
-- **Still PARTIAL:** cross-workspace diagnostic routing/ownership and priority arbitration, remaining auxiliary surfaces, keyboard-only/screen-reader acceptance and integrated GUI acceptance.
+- SOURCE COMPLETE — ACCEPTANCE PENDING (2027-01-02): the common interaction foundation now has owner/priority/severity arbitration, bounded transient lifetime, persistent owner-cleared errors and technical detail separation in the existing StatusPlugin. Canonical Controller and shell publishers use stable owners and explicit priority; shell workspace-reconciliation failure is persistent and owner-cleared. Direct shell QStatusBar publication/clearing was migrated to StatusPlugin.
+- Messages selection is separate from explicit navigation; the project/activation-fenced DiagnosticNavigationRouter and exact SLD/Control/Protection resolvers remain authoritative. Ambiguous project search requires an explicit result choice. SLD ambiguous-terminal, canvas and route context menus expose keyboard/accessibility guidance.
+- Accessible status and concise failure/technical-detail separation were added across Control, Protection, FBD, CT/transformer/phase-domain editors, Protection measurement binding, Recovery Artifact Manager, DWG export, Drawing Manager and project merge dialogs. DWG submission now requires exact published ExportResult provenance; Recovery Artifact Manager and merge dialogs preserve safe confirmation/rollback boundaries.
+- Earlier WB-144 source increments remain present: persistent Study execution feedback and cancellation-request semantics, archive/export feedback, instrumentation export feedback and transient playback failure visibility.
+- Disposition: WB-144 common workbench source is COMPLETE. Remaining GUI, keyboard-only, screen-reader, focus/announcement and integrated engineer-journey checks are ACCEPTANCE PENDING by instruction. Broader AUX-UI-01 project/file-picker lifecycle audit continues outside this source closeout. WB-145 retains Studies/transient/Reports-specific source work.
 
 ### WB-145 Studies / transient / Reports
 - Reports catalog preview, operation feedback, package lineage/serialization and historical report export source paths are present. Study Case definitions are already serialized in `project.json`, restored into the active activation and passed through the existing project save path; the earlier STD-001 statement that Study Case save/reopen source wiring was absent is superseded by this source trace.
@@ -5840,3 +5843,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [ ] Migrate existing publishers to stable operation owners and explicit priorities; inventory direct QStatusBar calls and local discipline status surfaces.
 - [ ] Confirm persistent warning/error messages expose a durable, accessible recovery or diagnostic navigation path.
 - **Disposition:** SOURCE CORRECTION IMPLEMENTED; WB-144 remains PARTIAL. Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader checks.
+
+### 2027-01-02 — WB-144 shared interaction source closeout
+- [x] Implement owner-scoped StatusPlugin message arbitration with validated informational/success/warning/error priorities, timed expiry, persistent-message ownership, owner-qualified clear and technical-detail tooltip.
+- [x] Migrate canonical Controller status publishers and shell workspace-reconciliation publishers to stable owners and explicit priorities; inventory direct shell QStatusBar calls and move them into StatusPlugin.
+- [x] Separate Messages selection from explicit navigation; preserve exact project/activation-fenced SLD/Control/Protection diagnostic routing.
+- [x] Require explicit selection for ambiguous project-search results; add accessible SLD ambiguous-terminal, canvas and route context-menu guidance.
+- [x] Complete accessible status/failure presentation for Control, Protection, FBD, CT/transformer/phase-domain and Protection measurement-binding surfaces.
+- [x] Correct Recovery Artifact Manager, DWG export metadata/result contract, Drawing Manager error feedback, and project revision/merge dialog accessibility and recoverable failures.
+- [ ] GUI, keyboard-only, screen-reader, focus/announcement, and integrated engineer-journey acceptance — deferred until source programme completion as requested.
+- Disposition: WB-144 COMMON INTERACTION SOURCE COMPLETE — ACCEPTANCE PENDING. Broader AUX-UI-01 project/file-picker audit and WB-145 Reports/Studies-specific work remain separately tracked. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical checks were run.
