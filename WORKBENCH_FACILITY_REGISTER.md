@@ -1281,7 +1281,7 @@ WB-121 continuation: the Application TCC configuration service now exposes a tra
 
 ## 2027-01-02 — #2022 current implementation and acceptance correction
 
-This addendum supersedes the stale #1696-era baseline and the earlier #2022 ancestry snapshot recorded below. Current canonical branch: `balance/engineering-workbench-continuation-2026-12-25`; current #2022 head: `c1455e6ff9a46085ea70969fc74ac0bbb2f9fa74`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. Live compare: 3,069 ahead / 0 behind; PR: open, Draft, not merged, GitHub `mergeable=true`; changed files: 493. Mergeability is not source or engineering acceptance.
+This addendum supersedes the stale #1696-era baseline and the earlier #2022 ancestry snapshot recorded below. Current canonical branch: `balance/engineering-workbench-continuation-2026-12-25`; current #2022 head: `c418fa96ad1edd043a20d637109861f9a2e52a45`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. Live compare: 3,074 ahead / 0 behind; PR: open, Draft, not merged, GitHub `mergeable=true`; changed files: 493. Mergeability is not source or engineering acceptance.
 
 **Source corrections in this checkpoint**
 - Protection Zone create/update/delete now advance `protection_configuration_revision`; duplicate Protection Zone entries were removed from Application runtime-recomposition command membership. The semantic event path already included all three commands.
