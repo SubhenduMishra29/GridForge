@@ -5838,14 +5838,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - **Boundary:** coverage applies to the current captured Control program and selected symbol profile. Future program component types require mapping/catalogue review. Tests were added but not run; no runtime/GUI/ODA/CAD/Blender/engineering acceptance checks.
 
 
-### 2027-01-02 — WB-144 status-message arbitration source correction
+### 2027-01-02 — WB-144 status-message arbitration source correction (intermediate checkpoint; superseded)
 - [x] Add owner-scoped StatusPlugin messages and validated informational/success/warning/error priority levels.
 - [x] Reject lower-priority replacement while a higher-priority message is active; define equal-priority latest-wins.
 - [x] Release timed message ownership on expiry; preserve persistent messages until owner clear or equal/higher-priority replacement.
 - [x] Add owner-qualified clear to prevent one operation clearing another operation's message; retain documented ownerless administrative clear for compatibility.
-- [ ] Migrate existing publishers to stable operation owners and explicit priorities; inventory direct QStatusBar calls and local discipline status surfaces.
-- [ ] Confirm persistent warning/error messages expose a durable, accessible recovery or diagnostic navigation path.
-- **Disposition:** SOURCE CORRECTION IMPLEMENTED; WB-144 remains PARTIAL. Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader checks.
+- [x] Migrate canonical Controller and shell workspace-reconciliation publishers to stable owners and explicit priorities; keep direct shell status-bar message publication inside StatusPlugin.
+- [x] Confirm persistent warning/error surfaces have durable workspace/diagnostic ownership; scoped SLD/Control/Protection navigation is recorded in the WB-144 closeout addenda below.
+- **Superseded disposition:** the intermediate PARTIAL status below was replaced by WB-144 COMMON INTERACTION SOURCE COMPLETE — ACCEPTANCE PENDING. GUI, keyboard-only, screen-reader and integrated engineer-journey acceptance remain deferred.
 
 ### 2027-01-02 — WB-144 shared interaction source closeout
 - [x] Implement owner-scoped StatusPlugin message arbitration with validated informational/success/warning/error priorities, timed expiry, persistent-message ownership, owner-qualified clear and technical-detail tooltip.
