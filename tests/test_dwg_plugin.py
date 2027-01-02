@@ -77,3 +77,43 @@ def test_dwg_export_plugin_uses_canonical_host_activation_and_teardown(tmp_path)
     assert host.active_plugin_ids == ()
     with pytest.raises(RuntimeError, match="not active"):
         _ = plugin.export_service
+
+
+
+def test_dwg_host_readiness_reports_missing_inputs_without_activation(tmp_path):
+    from plugins.dwg_export import inspect_dwg_host_readiness
+
+    missing = inspect_dwg_host_readiness(None, None)
+    assert missing.ready is False
+    assert missing.blockers == (
+        "dwg.configuration.missing",
+        "dwg.plan_builder_factory.missing",
+    )
+
+    executable = tmp_path / "oda-file-converter"
+    executable.write_text("test fixture", encoding="utf-8")
+    executable.chmod(0o755)
+    reviewed = SymbolDefinition(
+        symbol_id="test.breaker",
+        profile=SymbolProfile.ANSI_IEEE,
+        primitives=(
+            DrawingEntity(
+                entity_id="test.breaker.line",
+                kind="LINE",
+                layer="SYMBOL",
+                geometry={"start": (0.0, 0.0), "end": (10.0, 0.0)},
+            ),
+        ),
+        review_status="reviewed",
+        reviewer="CAD review fixture",
+        reviewed_on="2027-01-02",
+        review_reference="TEST-CAD-REVIEW-001",
+        standard_reference="Test drawing convention",
+    )
+    configuration = DWGExportConfiguration(
+        executable=executable,
+        symbol_registry=SymbolRegistry((reviewed,)),
+    )
+    ready = inspect_dwg_host_readiness(configuration, lambda _application: lambda *_args: None)
+    assert ready.ready is True
+    assert ready.blockers == ()
