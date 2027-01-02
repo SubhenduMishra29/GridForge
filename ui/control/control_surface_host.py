@@ -442,12 +442,21 @@ class ControlSurfaceHost(QWidget):
         self, execution_refs: tuple[tuple[str, str], ...]
     ) -> None:
         """Export exactly the live/archive identities supplied by the Reports view."""
-        runtime = self._study_runtime
         reports = self._study_reports_view
+
+        def report_status(message: str, *, detail: str = "") -> None:
+            if reports is not None:
+                reports.set_engineering_report_status(message, detail=detail)
+
+        runtime = self._study_runtime
         if runtime is None or reports is None:
-            QMessageBox.information(self, "Study Result Export", "Study result export is not configured.")
+            report_status("Study comparison export is unavailable because the Reports/Study export service is not configured.")
             return
-        execution_refs = tuple(execution_refs)
+        try:
+            execution_refs = tuple(execution_refs)
+        except TypeError:
+            report_status("Study comparison export was not started: the selected execution identities are invalid.")
+            return
         if any(
             not isinstance(reference, tuple)
             or len(reference) != 2
@@ -456,58 +465,104 @@ class ControlSurfaceHost(QWidget):
             or not reference[1].strip()
             for reference in execution_refs
         ):
-            QMessageBox.information(
-                self, "Study Result Export",
-                "The Reports selection contains an invalid execution identity.",
-            )
+            report_status("Study comparison export was not started: the selection contains an invalid execution identity.")
             return
-        activate = getattr(runtime, "activate", None)
-        if callable(activate):
-            activate("export")
-            self.refresh_tool_shelves()
-
         if len(execution_refs) > 2:
-            QMessageBox.information(
-                self, "Study Result Export",
-                "Select exactly one execution to export or exactly two executions to compare.",
+            report_status("Select exactly one execution to export or exactly two executions to export a comparison.")
+            return
+
+        activate = getattr(runtime, "activate", None)
+        try:
+            if callable(activate):
+                activate("export")
+                self.refresh_tool_shelves()
+        except Exception as exc:
+            report_status(
+                "Study export could not activate its Application workflow. The selected executions were retained.",
+                detail=f"{type(exc).__name__}: {exc}",
             )
             return
+
         if len(execution_refs) == 1:
             selected_result = reports.result_for_execution(
                 execution_refs[0][0], execution_refs[0][1]
             )
             if selected_result is not None:
-                self._export_published_study_result(selected_result)
+                try:
+                    self._export_published_study_result(selected_result)
+                except Exception as exc:
+                    report_status(
+                        "Study result export failed. The selected result remains available; review diagnostics and retry.",
+                        detail=f"{type(exc).__name__}: {exc}",
+                    )
                 return
-            QMessageBox.information(
-                self, "Study Result Export",
-                "The selected live/archive execution is no longer available.",
-            )
+            report_status("The selected live/archive execution is no longer available in the active project.")
             return
         if not execution_refs:
-            QMessageBox.information(
-                self, "Study Result Export",
-                "Select a published result or one/two live/archive executions before exporting.",
-            )
+            report_status("Select one published result or exactly two live/archive executions before exporting.")
             return
 
-        filename, _selected_filter = QFileDialog.getSaveFileName(
-            self, "Export Study Comparison", "study-comparison.json",
-            "JSON files (*.json)",
-        )
-        if not filename:
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        if (
+            lifecycle is None
+            or getattr(lifecycle, "state", None) != "ACTIVE"
+            or context is None
+            or not getattr(context, "project_id", None)
+        ):
+            report_status("Study comparison export is unavailable because no project is active.")
             return
+        captured_scope = (
+            context.project_id,
+            getattr(lifecycle, "activation_generation", None),
+        )
+
+        try:
+            filename, _selected_filter = QFileDialog.getSaveFileName(
+                self, "Export Study Comparison", "study-comparison.json",
+                "JSON files (*.json)",
+            )
+        except Exception as exc:
+            report_status(
+                "The Study comparison save dialog could not be opened.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            return
+        if not filename:
+            report_status("Study comparison export cancelled; no file was written.")
+            return
+
         destination = Path(filename)
         if destination.suffix.lower() != ".json":
             destination = destination.with_suffix(".json")
         temporary_path: Path | None = None
         try:
+            current_context = getattr(lifecycle, "context", None)
+            current_scope = (
+                getattr(current_context, "project_id", None),
+                getattr(lifecycle, "activation_generation", None),
+            )
+            if (
+                getattr(lifecycle, "state", None) != "ACTIVE"
+                or current_scope != captured_scope
+            ):
+                raise RuntimeError("Project activation changed while the export destination was being selected.")
             payload = runtime.export_selected_comparison(
                 execution_refs[0][0], execution_refs[0][1],
                 execution_refs[1][0], execution_refs[1][1],
             )
             if not isinstance(payload, str) or not payload:
                 raise RuntimeError("Application returned an empty Study comparison export.")
+            current_context = getattr(lifecycle, "context", None)
+            current_scope = (
+                getattr(current_context, "project_id", None),
+                getattr(lifecycle, "activation_generation", None),
+            )
+            if (
+                getattr(lifecycle, "state", None) != "ACTIVE"
+                or current_scope != captured_scope
+            ):
+                raise RuntimeError("Project activation changed during Study comparison export.")
             with tempfile.NamedTemporaryFile(
                 mode="w", encoding="utf-8", dir=destination.parent,
                 prefix=f".{destination.name}.", suffix=".tmp", delete=False,
@@ -516,10 +571,23 @@ class ControlSurfaceHost(QWidget):
                 temporary_file.write(payload)
                 temporary_file.flush()
                 os.fsync(temporary_file.fileno())
+            current_context = getattr(lifecycle, "context", None)
+            current_scope = (
+                getattr(current_context, "project_id", None),
+                getattr(lifecycle, "activation_generation", None),
+            )
+            if (
+                getattr(lifecycle, "state", None) != "ACTIVE"
+                or current_scope != captured_scope
+            ):
+                raise RuntimeError("Project activation changed before Study comparison publication.")
             os.replace(temporary_path, destination)
             temporary_path = None
         except Exception as exc:
-            QMessageBox.critical(self, "Study Result Export Failed", str(exc))
+            report_status(
+                "Study comparison export failed. The selected executions remain available; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
             return
         finally:
             if temporary_path is not None:
@@ -527,7 +595,7 @@ class ControlSurfaceHost(QWidget):
                     temporary_path.unlink()
                 except OSError:
                     pass
-        QMessageBox.information(self, "Study Result Export", f"Study export saved to {destination}")
+        report_status(f"Study comparison saved successfully to {destination}")
 
     @property
     def surface_ids(self) -> tuple[str, ...]:
