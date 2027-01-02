@@ -139,7 +139,13 @@ class TransformerProfileCollection:
         ):
             raise ValueError("expected_revision must be a positive integer or None.")
         current = self.get(profile.transformer_id)
-        if (current.revision if current is not None else None) != expected_revision:
+        if (current is not None and current.measurement_bindings and current.profile != profile):
+            raise ValueError(
+                "Remove or revalidate persisted MeasurementChannel bindings before changing the transformer profile."
+            )
+        if (current is not None and current.revision != expected_revision):
+            raise RuntimeError("Transformer profile changed since command preparation.")
+        if current is None and expected_revision is not None:
             raise RuntimeError("Transformer profile changed since command preparation.")
         highwater = dict(self.revision_history)
         revision = highwater.get(profile.transformer_id, 0) + 1
