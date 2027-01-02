@@ -5525,3 +5525,13 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 **Next:** complete transformer profile/catalogue and source-installation lifecycle through Application-owned commands/read models, then adapter health and qualified MeasurementChannel provisioning.
 
 - WB-142 follow-up: Application publication rejects a snapshot unless its equipment ID resolves to exactly one active Core Transformer in the active Network.
+
+## 2027-01-02 — A3.27 temperature commissioning command contract repair
+
+- [x] Reconcile the #2022 Application/service imports with the canonical temperature command module.
+- [x] Add the missing typed APPEND_TEMPERATURE_COMMISSIONING_RECORD command and immutable payload contract (expected inventory identity, commissioning record, project ID and activation generation).
+- [x] Keep the append command non-reversible; committed approval/revocation history is never erased or replayed by generic undo/redo. Transaction rollback remains owned by TemperatureInstrumentService before commit.
+- [x] Export the command constant and type consumed by Application and TemperatureInstrumentService.
+- [x] Preserve the existing organisational authorization, evidence fingerprinting, append-only inventory history and A3.26 fail-closed qualification path; no parallel commissioning authority introduced.
+- [ ] Execute authorized import, command lifecycle, persistence, undo/redo, project-switch and Control qualification tests; runtime/GUI/engineer acceptance remains separate.
+- **Verification:** command and register source fetch-back confirmed; branch is based on the current continuation branch head 14ba13f449afc12c6c31431f4a60d05a2e472519 (the refreshed #2022 head plus its latest register-only checkpoint). No tests, imports, compilation, CI, runtime or GUI checks run.
