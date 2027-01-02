@@ -10,6 +10,8 @@ from __future__ import annotations
 from ui.core.qt import QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, Signal
 from core.application.commands.measurement_commands import CreateTemperatureMeasurementChannelCommand
 from plugins.transformer.profile import TransformerProfile, TransformerFamily, InsulationSystem, CoolingMethod
+from plugins.transformer.measurement_binding import TransformerMeasurementBinding
+from plugins.transformer.telemetry import build_transformer_channel_catalogue_for_core
 import math
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
@@ -85,6 +87,14 @@ class InstrumentationWorkspace(QWidget):
         self._transformer_profile_button.setObjectName("ConfigureTransformerMonitoringProfile")
         self._transformer_profile_button.setAccessibleName("Configure transformer monitoring profile")
         self._transformer_profile_button.clicked.connect(self._author_transformer_profile)
+        self._transformer_binding_button = QPushButton("Bind telemetry MeasurementChannel", self)
+        self._transformer_binding_button.setObjectName("BindTransformerTelemetryMeasurementChannel")
+        self._transformer_binding_button.setAccessibleName("Bind transformer telemetry to MeasurementChannel")
+        self._transformer_binding_button.clicked.connect(self._author_transformer_binding)
+        self._transformer_binding_remove_button = QPushButton("Remove telemetry binding", self)
+        self._transformer_binding_remove_button.setObjectName("RemoveTransformerTelemetryMeasurementChannelBinding")
+        self._transformer_binding_remove_button.setAccessibleName("Remove transformer telemetry binding")
+        self._transformer_binding_remove_button.clicked.connect(self._remove_transformer_binding)
         self._transformer_profile_status = QLabel("Select a Core Transformer to author its construction and monitoring profile.", self)
         self._transformer_profile_status.setObjectName("TransformerMonitoringProfileStatus")
         self._transformer_profile_status.setWordWrap(True)
@@ -144,6 +154,8 @@ class InstrumentationWorkspace(QWidget):
         transformer_profile_row.addWidget(QLabel("Transformer", self))
         transformer_profile_row.addWidget(self._transformer_selector, 2)
         transformer_profile_row.addWidget(self._transformer_profile_button)
+        transformer_profile_row.addWidget(self._transformer_binding_button)
+        transformer_profile_row.addWidget(self._transformer_binding_remove_button)
         layout.addLayout(transformer_profile_row)
         layout.addWidget(self._transformer_profile_status)
         commissioning_selection = QHBoxLayout()
@@ -484,6 +496,135 @@ class InstrumentationWorkspace(QWidget):
                 f"{self._transformer_selector.count()} Core Transformer(s) available. "
                 "Profile authoring uses exact Core winding identities; it does not create equipment."
             )
+
+    def _selected_transformer_profile_context(self):
+        transformer_id = self._transformer_selector.currentData()
+        if not isinstance(transformer_id, str) or not transformer_id:
+            raise ValueError("Select one current Core Transformer.")
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        network = getattr(lifecycle, "network", None)
+        if lifecycle is None or lifecycle.context is None or network is None:
+            raise RuntimeError("Transformer binding requires an active project.")
+        transformer = network.get_by_identity(transformer_id)
+        if transformer is None or getattr(transformer, "id", None) != transformer_id:
+            raise ValueError("Selected transformer no longer resolves to its exact Core identity.")
+        collection = self._application.transformer_profile_service.collection
+        record = collection.get(transformer_id) if collection is not None else None
+        if record is None:
+            raise ValueError("Author the transformer construction profile before binding telemetry.")
+        catalogue = build_transformer_channel_catalogue_for_core(transformer, record.profile)
+        return transformer_id, transformer, record, catalogue
+
+    def _author_transformer_binding(self) -> None:
+        if self._disposed:
+            return
+        try:
+            transformer_id, _transformer, record, catalogue = self._selected_transformer_profile_context()
+            eligible_points = tuple(
+                item for item in catalogue
+                if item.quantity.value in {"voltage", "current", "winding_temperature"}
+            )
+            if not eligible_points:
+                raise ValueError("The authored transformer profile exposes no directly bindable measurement points.")
+            channel_snapshots = tuple(self._application.read_measurement_channels())
+            if not channel_snapshots:
+                raise ValueError("No active MeasurementChannel is available to bind.")
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Bind transformer telemetry point")
+            dialog.setAccessibleName("Bind transformer telemetry point to MeasurementChannel")
+            form = QFormLayout(dialog)
+            point_selector = QComboBox(dialog)
+            point_selector.setAccessibleName("Transformer telemetry point")
+            for point in eligible_points:
+                point_selector.addItem(
+                    f"{point.quantity.value} · {point.winding_id or 'common'} · {point.phase or '—'} · {point.unit}",
+                    point.channel_id,
+                )
+            channel_selector = QComboBox(dialog)
+            channel_selector.setAccessibleName("Canonical MeasurementChannel")
+            for channel in channel_snapshots:
+                channel_selector.addItem(
+                    f"{channel.channel_id} · {channel.signal_type} · {channel.unit} · {channel.quality}",
+                    channel.channel_id,
+                )
+            form.addRow("Transformer telemetry point", point_selector)
+            form.addRow("Core MeasurementChannel", channel_selector)
+            form.addRow(QLabel(
+                "The Application validates exact equipment, signal, unit, phase, terminal or installed physical-source identity.",
+                dialog,
+            ))
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                parent=dialog,
+            )
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            binding = TransformerMeasurementBinding(
+                equipment_id=transformer_id,
+                telemetry_channel_id=str(point_selector.currentData()),
+                measurement_channel_id=str(channel_selector.currentData()),
+            )
+            existing = tuple(record.measurement_bindings)
+            if any(item.telemetry_channel_id == binding.telemetry_channel_id for item in existing):
+                raise ValueError("The selected transformer telemetry point is already bound.")
+            if any(item.measurement_channel_id == binding.measurement_channel_id for item in existing):
+                raise ValueError("The selected Core MeasurementChannel is already bound to this transformer.")
+            result = self._application.transformer_profile_service.set_measurement_bindings(
+                transformer_id, existing + (binding,), expected_revision=record.revision
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Transformer binding command was rejected."))
+            updated = self._application.transformer_profile_service.collection.get(transformer_id)
+            self._transformer_profile_status.setText(
+                f"Bound {binding.telemetry_channel_id} to {binding.measurement_channel_id}; "
+                f"transformer profile/binding revision is r{updated.revision}."
+            )
+        except Exception as exc:
+            self._transformer_profile_status.setText(f"Transformer telemetry binding was not saved: {exc}")
+
+    def _remove_transformer_binding(self) -> None:
+        if self._disposed:
+            return
+        try:
+            transformer_id, _transformer, record, _catalogue = self._selected_transformer_profile_context()
+            if not record.measurement_bindings:
+                raise ValueError("The selected transformer has no persisted MeasurementChannel bindings.")
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Remove transformer telemetry binding")
+            dialog.setAccessibleName("Remove transformer telemetry binding")
+            form = QFormLayout(dialog)
+            selector = QComboBox(dialog)
+            selector.setAccessibleName("Persisted transformer telemetry binding")
+            for item in record.measurement_bindings:
+                selector.addItem(
+                    f"{item.telemetry_channel_id} → {item.measurement_channel_id}", item
+                )
+            form.addRow("Binding", selector)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                parent=dialog,
+            )
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            selected = selector.currentData()
+            remaining = tuple(item for item in record.measurement_bindings if item != selected)
+            result = self._application.transformer_profile_service.set_measurement_bindings(
+                transformer_id, remaining, expected_revision=record.revision
+            )
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Transformer binding removal was rejected."))
+            updated = self._application.transformer_profile_service.collection.get(transformer_id)
+            self._transformer_profile_status.setText(
+                f"Transformer telemetry binding removed; profile/binding revision is r{updated.revision}."
+            )
+        except Exception as exc:
+            self._transformer_profile_status.setText(f"Transformer telemetry binding was not removed: {exc}")
 
     def _author_transformer_profile(self) -> None:
         if self._disposed:
