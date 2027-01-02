@@ -4430,3 +4430,11 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - No hardware adapter is started and no live sample/quality is fabricated. Acquisition driver registration, signed producer ingress and commissioning remain separate authorities.
 - Journey status: **SOURCE IMPLEMENTED — CREATE PATH; ACCEPTANCE PENDING**. Undo/redo, persistence round-trip, project-switch, GUI and end-to-end commissioning remain unverified.
 - Contribution recheck: #2226's transformer plugin and Study Cases files are already identical; its stale TCC/dynamics files were not copied. #2256 Protection Zone, #2257 GGOV1 retention and #2258/#2259 feeder-root/topology foundations are already represented in current #2022 source. Tests-only #2218 was not imported.
+
+
+## 2027-01-02 — RTD / Thermocouple cross-workspace consumer binding journey
+
+- Control source selection now displays the exact Core sensor equipment and terminal role associated with each instrument-backed MeasurementChannel. The information comes from the Application configuration read model, not from producer IDs or inferred labels.
+- Only explicitly QUALIFIED channels with complete source-terminal identity are offered. On mapping submission, the current configuration is re-read and compared to the selected terminal identity; stale or changed terminal provenance fails closed.
+- Existing Application-owned Control mapping, commissioning/quality/freshness validation, instrumentation receiver reconciliation, physical wiring endpoint resolution and Protection input mapping remain authoritative.
+- Journey status: **SOURCE IMPLEMENTED — terminal provenance and revalidation; ACCEPTANCE PENDING**. Consumer invalidation on lifecycle changes, project-switch/reopen, undo/redo and full Control/Protection journey acceptance remain open.
