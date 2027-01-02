@@ -1575,3 +1575,10 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - No parallel message store/event bus was introduced. Durable diagnostics remain in the owning workspace and Messages surfaces.
 - **Status: SOURCE CORRECTION IMPLEMENTED; WB-144 PARTIAL.** Existing publishers still need migration to stable operation owners and explicit priorities; direct QStatusBar calls/local status surfaces and accessible recovery navigation remain to audit. Acceptance pending.
 - Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader checks.
+
+
+### Panel Design — Core and Application foundation — 2027-01-02
+
+- Immutable physical Panel Design model and exact Core equipment-incarnation references carried onto current #2022 continuation baseline.
+- Reversible project-scoped command/service carried with stale-state and activation fencing, transaction undo, revision progression and retirement rules.
+- PANEL-04 lifecycle activation/rollback, project package persistence/migration, read model and Blender host composition remain open. Source-only; no tests/runtime/GUI/engineering acceptance.

@@ -5840,3 +5840,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [ ] Migrate existing publishers to stable operation owners and explicit priorities; inventory direct QStatusBar calls and local discipline status surfaces.
 - [ ] Confirm persistent warning/error messages expose a durable, accessible recovery or diagnostic navigation path.
 - **Disposition:** SOURCE CORRECTION IMPLEMENTED; WB-144 remains PARTIAL. Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader checks.
+
+
+## PANEL-02 / PANEL-03 — Panel Design Core and Application foundation — 2027-01-02
+
+- [x] Carry immutable physical Panel Design records onto the current #2022 continuation head; equipment placements reference exact Core equipment and incarnation identities.
+- [x] Carry reversible project-scoped collection command and Application service with project/network/generation fencing, stale snapshot rejection, transaction undo, sequential revisions and retire-only removal.
+- [x] Export Core model, Application command and service APIs.
+- [ ] PANEL-04: integrate activation/rollback with ProjectLifecycleService using owner-scoped callback registration.
+- [ ] Add canonical project-package serialization, migration and save/reopen; then Application read model and PANEL-01 Blender host composition.
+- **Status:** PANEL-02/03 source carried onto current continuation baseline; no runtime/test/engineering acceptance claims.

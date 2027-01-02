@@ -26700,3 +26700,6 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Kept arbitration inside the existing presentation plugin; no second notification store, scheduler or event bus.
 - This is an API/source correction, not publisher migration. Existing callers using the legacy defaults are not claimed as fully owner/severity integrated. Remaining: migrate publishers, inventory direct QStatusBar/local status surfaces, and ensure persistent errors are navigable.
 - Exact source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical checks.
+
+
+[2027-01-02] PANEL-02 / PANEL-03 continuation reconciliation — Reapplied the canonical physical Panel Design Core model, reversible collection command and project-scoped PanelDesignService onto a fresh Madhuri branch based on current #2022 head `47ea76a6926cc330e8fd1599976358dcdc8194f9`. Reconciled public package exports and carried the audit record. PANEL-04 lifecycle activation/rollback and project package persistence remain open. Source fetch-back only; no tests/imports/compilation/runtime/GUI/Blender/engineering acceptance checks.
