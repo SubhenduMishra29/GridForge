@@ -106,3 +106,15 @@ V2 should provide validated, bounded baseline journeys, not claim every advanced
 - Continue to track Study Case save/reopen/deletion under STD-001 and Short-Circuit cancellation under STD-003/STD-006.
 - Do not mark a capability complete from this scope allocation. Do not change PR status, merge or close any PR.
 - Source-only audit; no tests, imports, compilation, CI/workflows, startup, runtime, GUI, numerical, hardware or performance checks are implied or claimed.
+
+
+## 6. Physical Engineering / CAD / Panel Design / BOQ proposal addendum
+
+The separate user-supplied physical engineering proposal was reviewed against the current #2022 source and allocated in `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_BOQ_V2_V3_DISPOSITION.md`.
+
+- **V2:** complete existing CAD-01/02/03 Drawing Register and multi-page lifecycle; bounded DXF import/export with explicit units/transforms/provenance; 2D Panel Design/GA and configurable clearance rules; reproducible schedule-derived engineering QTO. Do not require 3D routing for V2 electrical studies or QTO.
+- **V3:** 3D substation/room and parametric cubicle modelling; constrained cable-tray/trench/gantry routing; per-segment fill and installation-condition thermal coordination; route-derived cable lengths; advanced procurement/tender BOQ.
+- **Architecture:** preserve Core equipment/topology identity, Application commands/transactions/revisions/events/persistence, UI-only geometry/rendering, `.gridforge`, DrawingPlan and Drawing Register. Electrical Cable length for impedance must remain distinct from installed route length. Do not use SLD coordinates as physical plant coordinates or infer connectivity from drawings.
+- **Prototype disposition:** do not port `spatial_boq_engine.py`. Static review found path-cost accumulation, tray-capacity lifecycle, routing-constraint, clearance-envelope, DXF export and BOQ rule defects. Details and corrective requirements are in the linked disposition document.
+
+This addendum changes scope allocation only. No new facility is marked implemented or accepted; no production code, tests, runtime, GUI, ODA, numerical routing or engineering acceptance was performed.
