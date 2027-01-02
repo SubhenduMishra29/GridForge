@@ -167,10 +167,21 @@ class PanelDesign:
         for item in placements:
             if item.x_mm < 0 or item.y_mm < 0:
                 raise ValueError("Placement origins must not be negative.")
-            if item.x_mm + item.width_mm > self.enclosure.width_mm:
-                raise ValueError(f"Placement {item.placement_id!r} exceeds enclosure width.")
-            if item.y_mm + item.height_mm > self.enclosure.height_mm:
-                raise ValueError(f"Placement {item.placement_id!r} exceeds enclosure height.")
+            # Placement x/y identifies the unrotated lower-left origin; rotation
+            # is around the footprint centre. Validate the rotated bounding box
+            # so a quarter-turn cannot silently extend beyond the enclosure.
+            from math import cos, radians, sin
+            angle = radians(item.rotation_deg)
+            half_width = item.width_mm / 2.0
+            half_height = item.height_mm / 2.0
+            rotated_half_width = abs(half_width * cos(angle)) + abs(half_height * sin(angle))
+            rotated_half_height = abs(half_width * sin(angle)) + abs(half_height * cos(angle))
+            centre_x = item.x_mm + half_width
+            centre_y = item.y_mm + half_height
+            if centre_x - rotated_half_width < 0 or centre_x + rotated_half_width > self.enclosure.width_mm:
+                raise ValueError(f"Rotated placement {item.placement_id!r} exceeds enclosure width.")
+            if centre_y - rotated_half_height < 0 or centre_y + rotated_half_height > self.enclosure.height_mm:
+                raise ValueError(f"Rotated placement {item.placement_id!r} exceeds enclosure height.")
         object.__setattr__(self, "placements", placements)
 
     @property
