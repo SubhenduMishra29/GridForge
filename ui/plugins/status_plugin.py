@@ -1069,29 +1069,27 @@ class StatusPlugin(QObject):
     def set_message(
         self,
         text: str,
+        duration_ms: int = 5000,
     ) -> None:
-        """
-        Display a transient status-bar message.
+        """Display a time-bounded status-bar message (5 seconds by default).
 
-        This changes presentation only.
+        A zero duration is reserved for callers that intentionally require a
+        persistent message. This changes presentation only; durable failures
+        belong in the owning workspace and Messages/diagnostics surfaces.
         """
 
-        if not isinstance(
-            text,
-            str,
-        ):
-            raise TypeError(
-                "text must be a string."
-            )
+        if not isinstance(text, str):
+            raise TypeError("text must be a string.")
+        if not isinstance(duration_ms, int) or isinstance(duration_ms, bool):
+            raise TypeError("duration_ms must be an integer.")
+        if duration_ms < 0:
+            raise ValueError("duration_ms cannot be negative.")
 
         status_bar = self._status_bar
-
         if status_bar is None:
             return
 
-        status_bar.showMessage(
-            text
-        )
+        status_bar.showMessage(text, duration_ms)
 
     def clear_message(
         self,
