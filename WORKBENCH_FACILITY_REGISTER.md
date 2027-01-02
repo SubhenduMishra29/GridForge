@@ -1399,3 +1399,12 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Contribution recheck: #2149–#2152 diagnostic/mirroring source and #2203 annotation profile/live/nameplate/density source are already present in current #2022; #2154 remains an evidence-only geometry audit, #2215 audit-only. No duplicate/stale source copied.
 - Status: **SOURCE CORRECTION IMPLEMENTED; SLD RECONNECT PARTIAL; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.** Full endpoint permutations, route preservation, history and save/reopen remain open.
 - Audit: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
+
+
+## 2027-01-02 — WB-144 shared interaction source correction
+
+- Study Cases now has persistent accessible run/cancel/terminal status, guarded synchronous submission and cancellation failures, and inline archive-comparison/result-export feedback.
+- ProtectionStatusPanel has accessible status metadata and actionable visible failure feedback with technical details retained in its tooltip.
+- Global transient status messages now default to a 5-second lifetime; persistent display must be requested explicitly.
+- Shared workbench remains **PARTIAL**. Status ownership/priority arbitration, remaining auxiliary surfaces, diagnostic routing, keyboard-only/screen-reader and GUI acceptance are still open.
+- Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/accessibility acceptance.
