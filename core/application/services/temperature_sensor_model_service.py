@@ -8,7 +8,7 @@ from core.network.network import Network
 
 
 class TemperatureSensorModelService(ModelServiceSupport):
-    """Creates and updates sensor Core identities through the canonical Network."""
+    """Creates, updates and deletes sensor Core identities through the canonical Network."""
 
     def __init__(self, network: Network, *, reference_checker=None) -> None:
         if not isinstance(network, Network):
@@ -73,7 +73,11 @@ class TemperatureSensorModelService(ModelServiceSupport):
         self._require_type(sensor, RTD, rtd_id, "RTD")
         self._require_unreferenced(rtd_id, "RTD")
         self._network.remove_rtd(sensor)
-        transaction.record_undo(lambda sensor=sensor: self._network.add_rtd(sensor))
+        try:
+            transaction.record_undo(lambda sensor=sensor: self._network.add_rtd(sensor))
+        except Exception:
+            self._network.add_rtd(sensor)
+            raise
         return self._success(sensor, "rtd", rtd_id, f"RTD deleted: {rtd_id}")
 
     def create_thermocouple(self, *, thermocouple_id: str, name: str = "",
@@ -99,7 +103,11 @@ class TemperatureSensorModelService(ModelServiceSupport):
         self._require_type(sensor, Thermocouple, thermocouple_id, "Thermocouple")
         self._require_unreferenced(thermocouple_id, "Thermocouple")
         self._network.remove_thermocouple(sensor)
-        transaction.record_undo(lambda sensor=sensor: self._network.add_thermocouple(sensor))
+        try:
+            transaction.record_undo(lambda sensor=sensor: self._network.add_thermocouple(sensor))
+        except Exception:
+            self._network.add_thermocouple(sensor)
+            raise
         return self._success(sensor, "thermocouple", thermocouple_id, f"Thermocouple deleted: {thermocouple_id}")
 
     def update_thermocouple(self, *, thermocouple_id: str, name: str | None = None,
