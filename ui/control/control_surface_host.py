@@ -379,6 +379,7 @@ class ControlSurfaceHost(QWidget):
             self, title, default_filename, "JSON files (*.json)"
         )
         if not filename:
+            self._set_engineering_report_status("Report export cancelled; no file was written.")
             return
         destination = Path(filename)
         if destination.suffix.lower() != ".json":
