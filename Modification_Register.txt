@@ -26572,3 +26572,5 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`. Status: **PARTIAL — Application-owned atomic telemetry ingress SOURCE IMPLEMENTED; complete monitoring lifecycle NOT IMPLEMENTED.** Profile persistence/revision, catalogue authoring, sensor installation/binding UI, adapter lifecycle, channel provisioning/removal/dependency invalidation and acceptance remain open.
 - Core MeasurementChannel rejects bool raw values; digital bool transformer telemetry remains unsupported by the canonical measurement value contract and is not coerced.
 - Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/engineering acceptance checks.
+
+- WB-142 follow-up: Application now also resolves the telemetry snapshot equipment ID against the active Network read model and requires exactly one active Core Transformer before any plugin telemetry validation/publication.
