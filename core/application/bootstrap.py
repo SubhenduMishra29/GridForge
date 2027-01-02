@@ -2297,6 +2297,17 @@ def create_application(
             raise RuntimeError("Study Case snapshot contains a foreign project or activation identity.")
         if len(study_case_ids) != len(set(study_case_ids)):
             raise RuntimeError("Study Case snapshot contains duplicate identities.")
+        panel_service = getattr(application, "panel_design_service", None)
+        if panel_service is None:
+            raise RuntimeError("Project save requires the Application Panel Design service.")
+        panel_state = panel_service.snapshot_state()
+        if (
+            panel_state.project_id != context.project_id
+            or panel_state.activation_generation != snapshot_generation
+            or panel_state.network is not active_network
+        ):
+            raise RuntimeError("Panel Design snapshot does not match the exact active project activation.")
+        panel_designs = panel_state.designs
         return persistence.save(
             context,
             active_network,
@@ -2329,6 +2340,7 @@ def create_application(
             history_parent_revision_ids=history_parent_revision_ids,
             drawing_register=drawing_register,
             transformer_profiles=application._transformer_profile_collection,
+            panel_designs=panel_designs,
             engineering_report_documents=tuple(
                 item for item in application.read_engineering_report_catalog(include_stale=True)
                 if item.project_id == context.project_id
@@ -2503,6 +2515,65 @@ def create_application(
         activate_network=activate_network,
         project_state_activator=activate_project_state,
         project_state_validator=validate_project_candidate,
+    )
+
+    # Panel Design is a physical Application aggregate referencing existing
+    # Core equipment incarnations. It follows the same project-state activation
+    # and rollback transaction as the rest of the project-scoped services.
+    from core.application.services.panel_design_service import PanelDesignService
+    panel_network_scope = {"network": network}
+
+    def validate_panel_equipment_reference(project_id, reference):
+        candidate = panel_network_scope["network"]
+        if candidate is None:
+            return False
+        try:
+            equipment = candidate.get_by_identity(reference.equipment_id)
+        except (KeyError, LookupError):
+            return False
+        return (
+            getattr(candidate, "project_id", project_id) in (None, project_id)
+            and getattr(equipment, "equipment_incarnation_id", None)
+            == reference.equipment_incarnation_id
+        )
+
+    panel_design_service = PanelDesignService(validate_panel_equipment_reference)
+    application.panel_design_service = panel_design_service
+    application.register_extension_handler_factory(
+        "panel_design", lambda _candidate_manager: panel_design_service.handlers()
+    )
+    panel_design_callback_owner = object()
+
+    def activate_panel_design_state(context, loaded, candidate_network, generation):
+        previous = panel_design_service.snapshot_state()
+        previous_network = panel_network_scope["network"]
+        panel_network_scope["network"] = candidate_network
+        designs = tuple(loaded.panel_designs) if loaded is not None else ()
+        try:
+            panel_design_service.activate(
+                context.project_id if context is not None else None,
+                candidate_network if context is not None else None,
+                generation=generation,
+                designs=designs,
+            )
+        except BaseException:
+            panel_network_scope["network"] = previous_network
+            raise
+
+        def rollback_panel_design_state():
+            panel_design_service.restore_state(previous)
+            panel_network_scope["network"] = previous_network
+
+        return rollback_panel_design_state
+
+    lifecycle.compose_project_state_activator(
+        activate_panel_design_state, owner=panel_design_callback_owner
+    )
+    panel_design_service.activate(
+        initial_context.project_id,
+        network,
+        generation=lifecycle.activation_generation,
+        designs=(),
     )
     lifecycle.configure_tcc_configuration_snapshot_provider(
         lambda project_id, generation: application.tcc_device_configuration_service.snapshot(
