@@ -1325,6 +1325,176 @@ def build_study_result_report(
     )
 
 
+def build_study_comparison_report(
+    *,
+    comparison: Any,
+    capture_project_id: str,
+    capture_activation_generation: int,
+    capture_revision: ProjectRevision,
+) -> EngineeringReportDocument:
+    """Capture an exact live/archive comparison as an immutable Studies report.
+
+    The report envelope uses the current capture activation. Original left/right
+    execution generations, archive IDs, saved timestamps, source revisions and
+    integrity evidence remain explicit in its lineage section. A shared source
+    revision is attached only when both inputs match the capture revision;
+    otherwise the report remains exportable but cannot enter a compatible
+    cross-discipline package.
+    """
+    left = getattr(comparison, "left", None)
+    right = getattr(comparison, "right", None)
+    if left is None or right is None:
+        raise ValueError("Study comparison report requires both exact execution records.")
+    if not isinstance(capture_project_id, str) or not capture_project_id.strip():
+        raise ValueError("capture_project_id must be non-empty.")
+    if (
+        isinstance(capture_activation_generation, bool)
+        or not isinstance(capture_activation_generation, int)
+        or capture_activation_generation < 1
+    ):
+        raise ValueError("capture_activation_generation must be positive.")
+    if not isinstance(capture_revision, ProjectRevision):
+        raise TypeError("capture_revision must be a ProjectRevision.")
+    for label, record in (("left", left), ("right", right)):
+        if getattr(record, "project_id", None) != capture_project_id:
+            raise ValueError(f"Study comparison {label} record belongs to another project.")
+        if not isinstance(getattr(record, "study_id", None), UUID):
+            raise ValueError(f"Study comparison {label} record has no exact execution identity.")
+        generation = getattr(record, "activation_generation", None)
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
+            raise ValueError(f"Study comparison {label} record has invalid activation provenance.")
+
+    left_source_revision = getattr(left, "source_revision", None)
+    right_source_revision = getattr(right, "source_revision", None)
+    common_source_revision = (
+        capture_revision
+        if left_source_revision == right_source_revision == capture_revision
+        else None
+    )
+
+    def lineage_record(record: Any) -> Mapping[str, Any]:
+        archived = getattr(record, "record_id", None) is not None
+        return {
+            "source": "archive" if archived else "live",
+            "execution_record_id": str(record.study_id),
+            "record_id": str(record.record_id) if archived else None,
+            "study_id": str(record.study_id),
+            "project_id": record.project_id,
+            "activation_generation": record.activation_generation,
+            "source_revision": _report_data(record.source_revision),
+            "study_type": str(getattr(record, "study_type", "")),
+            "status": str(getattr(record, "status", "")),
+            "message": str(getattr(record, "message", "")),
+            "saved_at": getattr(record, "saved_at", None),
+            "archive_integrity_status": (
+                str(getattr(record, "integrity_status", "unverified"))
+                if archived else "not_applicable"
+            ),
+            "archive_integrity_message": (
+                str(getattr(record, "integrity_message", ""))
+                if archived else "Live execution; archive integrity is not applicable."
+            ),
+            "evidence_eligible": bool(getattr(record, "evidence_eligible", False)),
+            "eligibility_reasons": tuple(getattr(record, "eligibility_reasons", ()) or ()),
+            "draft_document_id": getattr(record, "draft_document_id", None),
+            "draft_snapshot_id": getattr(record, "draft_snapshot_id", None),
+            "draft_revision": getattr(record, "draft_revision", None),
+            "case_revision": getattr(record, "case_revision", None),
+            "case_fingerprint": getattr(record, "case_fingerprint", None),
+        }
+
+    lineage = (lineage_record(left), lineage_record(right))
+    left_source = lineage[0]["source"]
+    right_source = lineage[1]["source"]
+    left_id = lineage[0]["record_id"] or lineage[0]["execution_record_id"]
+    right_id = lineage[1]["record_id"] or lineage[1]["execution_record_id"]
+    source_identity = (
+        f"study-comparison:{capture_project_id}:{capture_activation_generation}:"
+        f"{left_source}:{left_id}:{right_source}:{right_id}"
+    )
+    diagnostics = tuple(
+        str(item) for item in (
+            *tuple(getattr(comparison, "provenance_diagnostics", ()) or ()),
+            *tuple(getattr(comparison, "transient_compatibility_diagnostics", ()) or ()),
+        )
+    )
+    summary = {
+        "comparison_compatible": bool(getattr(comparison, "compatible", False)),
+        "compatibility_message": str(getattr(comparison, "compatibility_message", "")),
+        "comparison_scope": str(getattr(comparison, "comparison_scope", "UNKNOWN")),
+        "same_source_revision": bool(getattr(comparison, "same_source_revision", False)),
+        "same_activation_generation": bool(getattr(comparison, "same_activation_generation", False)),
+        "numeric_comparison_status": str(getattr(comparison, "numeric_comparison_status", "UNKNOWN")),
+        "capture_project_id": capture_project_id,
+        "capture_activation_generation": capture_activation_generation,
+        "capture_revision": _report_data(capture_revision),
+        "package_source_revision_available": common_source_revision is not None,
+    }
+    numeric_deltas = tuple(_report_data(item) for item in (getattr(comparison, "numeric_deltas", ()) or ()))
+    transient_signals = tuple(_report_data(item) for item in (getattr(comparison, "transient_signal_deltas", ()) or ()))
+    transient_events = tuple(_report_data(item) for item in (getattr(comparison, "transient_event_matches", ()) or ()))
+    transient_discontinuities = tuple(_report_data(item) for item in (getattr(comparison, "transient_discontinuity_deltas", ()) or ()))
+    earth_return_deltas = tuple(_report_data(item) for item in (getattr(comparison, "transformer_earth_return_deltas", ()) or ()))
+    return EngineeringReportDocument(
+        discipline="studies",
+        title="Study execution comparison report",
+        project_id=capture_project_id,
+        activation_generation=capture_activation_generation,
+        source_identity=source_identity,
+        source_revision=common_source_revision,
+        sections=(
+            ReportSection(
+                section_id="comparison_summary",
+                title="Comparison compatibility and provenance scope",
+                status="available",
+                records=(summary,),
+            ),
+            ReportSection(
+                section_id="comparison_execution_lineage",
+                title="Exact live/archive execution lineage",
+                status="available",
+                records=lineage,
+            ),
+            ReportSection(
+                section_id="comparison_numeric_deltas",
+                title="Base-compatible numerical deltas",
+                status="available" if numeric_deltas else "empty",
+                records=numeric_deltas,
+            ),
+            ReportSection(
+                section_id="comparison_transient_signals",
+                title="Exact-grid transient signal deltas",
+                status="available" if transient_signals else "empty",
+                records=transient_signals,
+            ),
+            ReportSection(
+                section_id="comparison_transient_events",
+                title="Matched transient semantic events",
+                status="available" if transient_events else "empty",
+                records=transient_events,
+            ),
+            ReportSection(
+                section_id="comparison_transient_discontinuities",
+                title="Pre/post transient discontinuity deltas",
+                status="available" if transient_discontinuities else "empty",
+                records=transient_discontinuities,
+            ),
+            ReportSection(
+                section_id="comparison_transformer_earth_return",
+                title="Transformer earth-return comparison evidence",
+                status="available" if earth_return_deltas else "empty",
+                records=earth_return_deltas,
+            ),
+            ReportSection(
+                section_id="comparison_diagnostics",
+                title="Comparison provenance and compatibility diagnostics",
+                status="available" if diagnostics else "empty",
+                records=tuple({"code": item} for item in diagnostics),
+            ),
+        ),
+    )
+
+
 __all__ = [
     "ReportSection",
     "EngineeringReportDocument",
@@ -1333,4 +1503,5 @@ __all__ = [
     "build_tcc_coordination_report",
     "build_sld_document_report",
     "build_study_result_report",
+    "build_study_comparison_report",
 ]
