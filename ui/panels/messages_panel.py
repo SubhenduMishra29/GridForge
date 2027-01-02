@@ -108,7 +108,8 @@ class MessagesPanelWidget(QWidget):
         self._list.setAlternatingRowColors(True)
         self._list.setUniformItemSizes(False)
         self._list.setSpacing(resolve_style_tokens().space_xs_px)
-        self._list.itemClicked.connect(self._navigate_diagnostic)
+        # Selection only reviews context. Explicit button activation or Enter/double-click
+        # performs navigation, so a single click never changes workspace unexpectedly.
         self._list.itemActivated.connect(self._navigate_diagnostic)
 
         self._navigate_button = QPushButton("Navigate to selected diagnostic", self)
