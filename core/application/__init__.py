@@ -170,6 +170,7 @@ from .project_merge_validation import ProjectMergeCandidateValidator, ValidatedP
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
 from .read_models import (
+    PanelDesignReadModel,
     ConfigurationReviewReadModel,
     InstrumentationWiringReadModel,
     InstrumentationWiringSchedulesReadModel,
@@ -236,6 +237,7 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "PanelDesignReadModel",
     "EngineeringReportPublished",
     "TransformerProfileRecord",
     "TransformerProfileCollection",
