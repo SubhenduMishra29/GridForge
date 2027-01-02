@@ -1257,6 +1257,27 @@ class ProtectionConfigurationService:
         return tuple(components)
 
     @staticmethod
+    def _protection_zone_component_bus_ids(
+        snapshot: Any,
+        component: Any,
+    ) -> tuple[str, ...]:
+        """Project exact topology endpoints onto their canonical attached Buses."""
+        attachment_bus = {
+            (item.equipment_id, item.terminal_role): item.bus_id
+            for item in tuple(getattr(snapshot, "equipment_bus_attachments", ()))
+        }
+        bus_ids: set[str] = set()
+        for endpoint in tuple(component):
+            if endpoint.is_bus:
+                bus_ids.add(str(endpoint.bus_reference.object_id))
+            elif endpoint.is_terminal:
+                terminal = endpoint.terminal_reference
+                bus_id = attachment_bus.get((terminal.object_id, terminal.terminal_role))
+                if isinstance(bus_id, str) and bus_id:
+                    bus_ids.add(bus_id)
+        return tuple(sorted(bus_ids))
+
+    @staticmethod
     def _protection_zone_binding_component(
         resolver: ConnectivityResolver,
         binding: ProtectionMeasurementBinding,
@@ -1511,6 +1532,61 @@ class ProtectionConfigurationService:
                         message="The ordered feeder CT sequence must cover exactly the zone's commissioned CT bindings.",
                         details={"zone_id": zone.zone_id, "sequence_ct_ids": resolved_ct_ids,
                                  "bound_ct_ids": tuple(sorted(bound_ct_ids))},
+                    )
+
+                # Continue from the downstream side of the last root-ordered
+                # CT. A component-overlap check alone cannot establish feeder
+                # direction or prove that declared trip breakers lie on the
+                # actual root-to-protected-object route.
+                downstream_component = feeder_sequence.steps[-1].exit_component
+                downstream_bus_ids = self._protection_zone_component_bus_ids(
+                    snapshot, downstream_component
+                )
+                protected_bus_ids = self._protection_zone_component_bus_ids(
+                    snapshot, protected_endpoints
+                )
+                if len(downstream_bus_ids) != 1 or not protected_bus_ids:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_FEEDER_BUS_BOUNDARY_UNAVAILABLE",
+                        message="The final ordered CT exit and protected object must resolve to explicit canonical Bus boundaries.",
+                        details={"zone_id": zone.zone_id,
+                                 "downstream_bus_ids": downstream_bus_ids,
+                                 "protected_bus_ids": protected_bus_ids},
+                    )
+                try:
+                    feeder_bus_path = snapshot.resolve_unique_bus_path(
+                        downstream_bus_ids[0], protected_bus_ids
+                    )
+                except (TypeError, ValueError) as exc:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_DIRECTIONAL_FEEDER_PATH_INVALID",
+                        message="A unique conducting path from the downstream side of the ordered CT feeder sequence to the protected object could not be proven.",
+                        details={"zone_id": zone.zone_id,
+                                 "downstream_bus_id": downstream_bus_ids[0],
+                                 "protected_bus_ids": protected_bus_ids,
+                                 "reason": str(exc)},
+                    ) from exc
+                feeder_path_pairs = {
+                    frozenset((left, right))
+                    for left, right in zip(feeder_bus_path, feeder_bus_path[1:])
+                }
+                feeder_path_breakers = {
+                    edge.equipment_id
+                    for edge in snapshot.conductive_edges
+                    if edge.equipment_type == "breaker"
+                    and frozenset((edge.from_bus_id, edge.to_bus_id)) in feeder_path_pairs
+                }
+                missing_path_breakers = tuple(sorted(
+                    set(zone.trip_target_ids) - feeder_path_breakers
+                ))
+                if missing_path_breakers:
+                    raise DomainError(
+                        code="PROTECTION_ZONE_TRIP_BREAKER_OUTSIDE_FEEDER_PATH",
+                        message="Every declared Protection Zone trip Breaker must be a conducting edge on the unique feeder-root-to-protected-object path.",
+                        details={"zone_id": zone.zone_id,
+                                 "feeder_bus_path": feeder_bus_path,
+                                 "path_breaker_ids": tuple(sorted(feeder_path_breakers)),
+                                 "missing_trip_breaker_ids": missing_path_breakers},
                     )
 
                 # Directional grading is explicit, pairwise and scenario-bound.
