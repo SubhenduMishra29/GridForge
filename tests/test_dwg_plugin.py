@@ -3,7 +3,10 @@ from types import SimpleNamespace
 import pytest
 
 from core.plugin_sdk import SUPPORTED_PLUGIN_API_VERSION, EngineeringPluginHost
-from plugins.dwg_export import (\n    DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR, SymbolRegistry,\n    DrawingEntity, SymbolDefinition, SymbolProfile, compose_dwg_export_workflow,\n)
+from plugins.dwg_export import (
+    DWGExportConfiguration, DWGExportPlugin, PLUGIN_DESCRIPTOR, SymbolRegistry,
+    DrawingEntity, SymbolDefinition, SymbolProfile, compose_dwg_export_workflow,
+)
 
 
 def test_dwg_export_plugin_has_stable_engineering_plugin_descriptor():
