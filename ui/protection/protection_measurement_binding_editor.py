@@ -1461,9 +1461,6 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         )
 
 
-__all__ = ["ProtectionMeasurementBindingEditor"]
-
-
     def dispose(self) -> None:
         """Fence editor callbacks and release its borrowed Application/read-model references."""
         if self._disposed:
@@ -1481,3 +1478,7 @@ __all__ = ["ProtectionMeasurementBindingEditor"]
         self._create.setEnabled(False)
         self._commission.setEnabled(False)
         self._application = None
+
+
+
+__all__ = ["ProtectionMeasurementBindingEditor"]
