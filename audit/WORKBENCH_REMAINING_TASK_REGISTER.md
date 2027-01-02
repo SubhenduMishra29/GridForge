@@ -5572,3 +5572,12 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - Source files: `ui/workspace/engineering_workspace_tabs.py`, `ui/control/control_surface_host.py`. Exact fetch-back confirmed both.
 - **Still open:** operations remain synchronous; no real progress/cancel job contract exists. Stale-source comparison/warnings, durable progress/queue ownership, report pagination/print/PDF output, complete archive/comparison evidence, Breaker-current/Zone evidence and TCC tolerance persistence/report projection remain open. Keyboard/screen-reader and GUI acceptance remain pending.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard/screen-reader or numerical checks. No merge/closure performed.
+
+
+### WB-142 — transformer profile project integration (2027-01-02)
+- Added Application-owned immutable TransformerProfileRecord/Collection with project identity, activation fencing, optimistic revision checks and monotonic per-transformer revision high-water marks.
+- Added transactional Application put/remove commands and service; exact Core Transformer and ordered winding identities are validated before commit.
+- Added project schema 14-to-15 migration, strict canonical save/load, LoadedProject restoration and project-activation rebind/rollback integration.
+- Transformer telemetry ingress now requires the active authored profile and rejects catalogue equipment/winding identities outside that profile before atomic MeasurementChannel publication.
+- Profile/persistence/authoring source implemented; WB-142 remains PARTIAL. Persisted measurement-binding authoring and invalidation, dedicated adapter/provider health lifecycle, comprehensive sensor commissioning/qualification, monitoring UI/alarms/trends/reports, and end-to-end/save-reopen/undo-redo acceptance remain open.
+- Audit: audit/WB-142_TRANSFORMER_PROFILE_PROJECT_INTEGRATION_2027-01-02.md. Source-only; no tests/imports/compilation/CI/runtime/GUI/numerical/save-reopen checks.
