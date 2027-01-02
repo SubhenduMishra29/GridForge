@@ -5830,3 +5830,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Report unused mapping entries separately without treating project-wide mappings for absent types as missing coverage.
 - [ ] Confirm symbol artwork and electrical terminal semantics through independent engineering review; source mapping coverage is not symbol correctness certification.
 - **Boundary:** coverage applies to the current captured Control program and selected symbol profile. Future program component types require mapping/catalogue review. Tests were added but not run; no runtime/GUI/ODA/CAD/Blender/engineering acceptance checks.
+
+## PANEL-02 — Canonical physical Panel Design Core model — 2027-01-02
+
+- [x] Add immutable Core physical enclosure dimensions and explicit panel-local placements.
+- [x] Require exact Core equipment ID plus equipment-incarnation ID for equipment placements; do not duplicate electrical equipment.
+- [x] Validate finite dimensions/coordinates/rotation, positive sizes, unique placement/equipment/accessory identities and enclosure bounds.
+- [ ] Add Application-owned command handlers and transactional lifecycle/revision progression.
+- [ ] Add canonical project-package serialization, migration and save/reopen.
+- [ ] Add Application read model and host composition consuming the existing PANEL-01 Blender interchange contract.
+- [ ] Add compartment/mounting-interface catalogues, approved asset mapping, governed clearance/collision rules and Panel Design workspace.
+- **Status:** Core value model SOURCE IMPLEMENTED; Application lifecycle, persistence, workspace and Blender host integration remain open. Source fetch-back only; no tests/imports/compilation/runtime/GUI/Blender/engineering acceptance checks.
