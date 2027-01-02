@@ -285,17 +285,25 @@ class ControlSurfaceHost(QWidget):
     def _export_published_study_result(self, result: object) -> None:
         handler = self._study_result_export_handler
         if not callable(handler):
-            QMessageBox.information(
-                self, "Study Result Export",
-                "Published Study Result export is not configured.",
+            self._set_engineering_report_status(
+                "Published Study Result export is not configured."
             )
             return
-        filename, selected_filter = QFileDialog.getSaveFileName(
-            self, "Export Study Result", "study-result.json",
-            "JSON result (*.json);;Engineering CSV (*.csv)",
-        )
+        try:
+            filename, selected_filter = QFileDialog.getSaveFileName(
+                self, "Export Study Result", "study-result.json",
+                "JSON result (*.json);;Engineering CSV (*.csv)",
+            )
+        except Exception as exc:
+            self._set_engineering_report_status(
+                "The Study Result save dialog could not be opened.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            return
         if not filename:
-            self._set_engineering_report_status("Report export cancelled; no file was written.")
+            self._set_engineering_report_status(
+                "Study Result export cancelled; no file was written."
+            )
             return
         destination = Path(filename)
         if destination.suffix.lower() not in {".json", ".csv"}:
@@ -311,10 +319,15 @@ class ControlSurfaceHost(QWidget):
             ) as temporary_file:
                 temporary_path = Path(temporary_file.name)
             handler(result, str(temporary_path))
+            if not temporary_path.is_file():
+                raise RuntimeError("The Study Result exporter did not create its staged output.")
             os.replace(temporary_path, destination)
             temporary_path = None
         except Exception as exc:
-            QMessageBox.critical(self, "Study Result Export Failed", str(exc))
+            self._set_engineering_report_status(
+                "Study Result export failed. The selected result remains available; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
             return
         finally:
             if temporary_path is not None:
@@ -322,9 +335,8 @@ class ControlSurfaceHost(QWidget):
                     temporary_path.unlink()
                 except OSError:
                     pass
-        QMessageBox.information(
-            self, "Study Result Export",
-            f"Study export saved to {destination}",
+        self._set_engineering_report_status(
+            f"Study Result saved successfully to {destination}"
         )
 
     def publish_engineering_report_document(self, document: object) -> object:
@@ -484,9 +496,16 @@ class ControlSurfaceHost(QWidget):
             return
 
         if len(execution_refs) == 1:
-            selected_result = reports.result_for_execution(
-                execution_refs[0][0], execution_refs[0][1]
-            )
+            try:
+                selected_result = reports.result_for_execution(
+                    execution_refs[0][0], execution_refs[0][1]
+                )
+            except Exception as exc:
+                report_status(
+                    "The selected Study execution could not be resolved for export.",
+                    detail=f"{type(exc).__name__}: {exc}",
+                )
+                return
             if selected_result is not None:
                 try:
                     self._export_published_study_result(selected_result)
