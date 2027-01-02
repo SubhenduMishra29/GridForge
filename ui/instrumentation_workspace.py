@@ -17,7 +17,7 @@ from core.application.events import (
     AcquisitionProfileChanged, TemperatureInstrumentInventoryChanged,
     InstrumentationWiringChanged, ProtectionChanged,
     ControlComponentCreated, ControlComponentUpdated, ControlComponentRemoved,
-    ControlConnectionCreated, ControlConnectionRemoved,
+    ControlConnectionCreated, ControlConnectionRemoved, TransformerProfileChanged,
     ControlDependencyCreated, ControlDependencyRemoved, ControlProgramChanged,
 )
 
