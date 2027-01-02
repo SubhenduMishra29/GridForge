@@ -1632,6 +1632,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._application = application
         self._disposed = False
         self._in_progress_study_ids: set[str] = set()
+        self._tcc_report_snapshots: dict[str, tuple[Any, Any]] = {}
         self._provider_envelope_series: list[QAreaSeries] = []
         self._summary = QLabel("No Protection Study coordination results are available.", self)
         self._summary.setWordWrap(True)
@@ -1686,6 +1687,21 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             focusable=False,
         )
         layout.addWidget(self._provider_policy)
+        self._save_tcc_report_button = QPushButton(
+            "Save commissioned TCC report to Engineering Reports", self
+        )
+        self._save_tcc_report_button.setObjectName("SaveProtectionTCCCoordinationReport")
+        self._save_tcc_report_button.setAccessibleName(
+            "Save commissioned TCC coordination reports to Engineering Reports"
+        )
+        self._save_tcc_report_button.setAccessibleDescription(
+            "Publish the exact current, completed Protection Study-bound commissioned TCC snapshots "
+            "to the Application Engineering Reports catalog. Save the project afterward to retain "
+            "the report documents in the project package."
+        )
+        self._save_tcc_report_button.setEnabled(False)
+        self._save_tcc_report_button.clicked.connect(self._save_tcc_reports_to_catalog)
+        layout.addWidget(self._save_tcc_report_button)
         self._analysis_splitter = QSplitter(Qt.Orientation.Vertical, self)
         self._analysis_splitter.setObjectName("ProtectionCoordinationAnalysisSplitter")
         self._analysis_splitter.setChildrenCollapsible(False)
@@ -1744,6 +1760,8 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         if self._disposed:
             return
         self._table.setRowCount(0)
+        self._tcc_report_snapshots.clear()
+        self._save_tcc_report_button.setEnabled(False)
         project_scope = _active_project_scope(self._application)
         if project_scope is None:
             self._summary.setText("No active project; Protection Study coordination results are hidden.")
@@ -1939,6 +1957,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             self._overlay_tcc_provider_curves(
                 snapshot, study_label=str(binding.study_id)[:8]
             )
+            self._tcc_report_snapshots[str(binding.study_id)] = (study, snapshot)
             state = (
                 f"{len(snapshot.curves)} commissioned device curve(s), "
                 f"{len(snapshot.grades)} authoritative coordination grade(s), "
@@ -1956,11 +1975,77 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
             )
 
         if _active_project_scope(self._application) == project_scope:
+            self._save_tcc_report_button.setEnabled(bool(self._tcc_report_snapshots))
             self._tcc_summary.setText(
                 "Commissioned TCC calculation — "
                 + " ".join(summaries)
                 + " Only exact commissioned configurations and their recorded provider/evidence identities were used; "
                 "draft or revoked configurations were not executed."
+            )
+
+    def _save_tcc_reports_to_catalog(self) -> None:
+        """Publish the exact displayed commissioned TCC snapshots to the Application report catalog."""
+        if self._disposed or self._application is None:
+            return
+        project_scope = _active_project_scope(self._application)
+        if project_scope is None or not self._tcc_report_snapshots:
+            self._tcc_summary.setText(
+                "TCC report save refused: no current commissioned Study-bound snapshot is available."
+            )
+            self._save_tcc_report_button.setEnabled(False)
+            return
+        saved: list[str] = []
+        refused: list[str] = []
+        publisher = getattr(self._application, "build_tcc_coordination_report", None)
+        if not callable(publisher):
+            self._tcc_summary.setText(
+                "TCC report save unavailable: Application does not expose the Protection report builder."
+            )
+            return
+        for study_id, (study, snapshot) in tuple(self._tcc_report_snapshots.items()):
+            if _active_project_scope(self._application) != project_scope:
+                self._tcc_summary.setText(
+                    "TCC report save stopped: the active project or activation changed."
+                )
+                self._save_tcc_report_button.setEnabled(False)
+                return
+            try:
+                document = publisher(study, snapshot)
+            except Exception as exc:
+                refused.append(
+                    f"{study_id[:8]}: {type(exc).__name__}: {exc}"
+                )
+                continue
+            if (
+                getattr(document, "project_id", None) != project_scope[0]
+                or getattr(document, "activation_generation", None) != project_scope[1]
+                or getattr(document, "discipline", None) != "protection"
+            ):
+                refused.append(
+                    f"{study_id[:8]}: Application returned a report with mismatched project provenance."
+                )
+                continue
+            saved.append(study_id[:8])
+        if _active_project_scope(self._application) != project_scope:
+            self._tcc_summary.setText(
+                "TCC report publication completed against a changed project scope; refresh before continuing."
+            )
+            self._save_tcc_report_button.setEnabled(False)
+            return
+        if saved and not refused:
+            self._tcc_summary.setText(
+                f"Published {len(saved)} commissioned TCC report(s) to the Application Engineering Reports catalog. "
+                "Save the project to retain these documents in the project package."
+            )
+        elif saved:
+            self._tcc_summary.setText(
+                f"Published {len(saved)} TCC report(s); {len(refused)} report(s) were refused. "
+                + " | ".join(refused)
+                + " Save the project to retain the published reports."
+            )
+        else:
+            self._tcc_summary.setText(
+                "No TCC report was published. " + " | ".join(refused)
             )
 
     def _overlay_tcc_provider_curves(self, snapshot: Any, *, study_label: str) -> None:
