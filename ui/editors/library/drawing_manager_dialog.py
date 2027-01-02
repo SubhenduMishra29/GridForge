@@ -153,7 +153,7 @@ class DrawingManagerDialog(QDialog):
             raise RuntimeError("Drawing Register scope no longer matches the active project.")
         return snapshot
 
-    def _invalidate_scope(self, message: str) -> None:
+    def _invalidate_scope(self, message: str, *, error: BaseException | None = None) -> None:
         """Fail closed when the dialog can no longer prove its captured project scope."""
         self._entries.clear()
         signals_were_blocked = self._table.blockSignals(True)
@@ -170,6 +170,7 @@ class DrawingManagerDialog(QDialog):
         self._readiness_button.setEnabled(True)
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
+        self._status.setToolTip(f"{type(error).__name__}: {error}" if error is not None else "")
 
     def _report_action_error(self, prefix: str, error: Exception) -> None:
         """Show an actionable summary and retain technical details separately."""
@@ -180,7 +181,7 @@ class DrawingManagerDialog(QDialog):
             or "project changed" in message.casefold()
         )
         if scope_failure:
-            self._invalidate_scope("The active project changed. Refresh the Drawing Manager before retrying.")
+            self._invalidate_scope("The active project changed. Refresh the Drawing Manager before retrying.", error=error)
         else:
             self._status.setText(f"{prefix}. Review the technical details and retry after correcting the cause.")
         self._status.setToolTip(f"{type(error).__name__}: {message}")
@@ -189,7 +190,7 @@ class DrawingManagerDialog(QDialog):
         try:
             snapshot = self._read_snapshot()
         except (RuntimeError, TypeError, ValueError) as exc:
-            self._invalidate_scope(str(exc))
+            self._invalidate_scope("The active project scope could not be confirmed. Refresh the Drawing Manager after restoring project context.", error=exc)
             return
         self._scope_label.setText(
             f"Project: {snapshot.project_id}    |    Activation: {snapshot.activation_generation}    |    "
