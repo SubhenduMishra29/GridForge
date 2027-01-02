@@ -574,6 +574,17 @@ class ReportsWorkspaceView(QWidget):
         engineering_report_actions.addWidget(self._engineering_report_export_button)
         engineering_report_actions.addWidget(self._engineering_report_package_button)
         engineering_report_layout.addLayout(engineering_report_actions)
+        self._engineering_report_status = QLabel(
+            "Reports catalog is ready. Select a report to inspect its immutable sections and provenance.",
+            self._engineering_report_page,
+        )
+        self._engineering_report_status.setWordWrap(True)
+        self._engineering_report_status.setAccessibleName("Engineering Reports operation status")
+        self._engineering_report_status.setAccessibleDescription(
+            "Persistent status for report catalog refresh, generation, preview, package assembly and export."
+        )
+        self._engineering_report_status.setProperty("statusRole", "engineering-reports")
+        engineering_report_layout.addWidget(self._engineering_report_status)
         self._engineering_report_open_source_button = QPushButton(
             "Open Study Source", self._engineering_report_page
         )
@@ -643,6 +654,17 @@ class ReportsWorkspaceView(QWidget):
             self._update_engineering_report_actions
         )
         engineering_report_layout.addWidget(self._engineering_report_table)
+        self._engineering_report_preview = QLabel(
+            "Select a report to preview section availability, diagnostics and record counts.",
+            self._engineering_report_page,
+        )
+        self._engineering_report_preview.setWordWrap(True)
+        self._engineering_report_preview.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._engineering_report_preview.setAccessibleName("Engineering report preview")
+        self._engineering_report_preview.setAccessibleDescription(
+            "Read-only preview of the selected immutable report, including provenance and section diagnostics."
+        )
+        engineering_report_layout.addWidget(self._engineering_report_preview)
         self._engineering_report_tab_index = self._tabs.addTab(
             self._engineering_report_page, "Engineering Reports"
         )
@@ -1440,8 +1462,39 @@ class ReportsWorkspaceView(QWidget):
             if row in self._engineering_report_documents_by_row
         )
 
+    def set_engineering_report_status(self, message: str, *, detail: str = "") -> None:
+        """Publish durable, accessible Reports lifecycle feedback without modal duplication."""
+        if not isinstance(message, str) or not message.strip():
+            raise ValueError("Engineering report status message must be non-empty.")
+        self._engineering_report_status.setText(message)
+        self._engineering_report_status.setToolTip(detail or message)
+
     def _update_engineering_report_actions(self) -> None:
         selected = self._selected_engineering_report_documents()
+        if len(selected) == 1:
+            document = selected[0]
+            lines = [
+                f"{document.discipline.upper()} — {document.title}",
+                f"Project: {document.project_id} | Activation: {document.activation_generation}",
+                f"Source: {document.source_identity}",
+                f"Revision: {document.source_revision or 'unavailable'}",
+            ]
+            for section in document.sections:
+                lines.append(
+                    f"{section.title} [{section.status}] — {len(section.records)} record(s)"
+                )
+                lines.extend(f"  Diagnostic: {item}" for item in section.diagnostics)
+            self._engineering_report_preview.setText("\n".join(lines))
+            self._engineering_report_preview.setToolTip("\n".join(lines))
+        elif len(selected) > 1:
+            self._engineering_report_preview.setText(
+                f"{len(selected)} reports selected. Select one report for a detailed preview; "
+                "the package action requires compatible project, activation and engineering revisions."
+            )
+        else:
+            self._engineering_report_preview.setText(
+                "Select a report to preview section availability, diagnostics and record counts."
+            )
         self._engineering_report_export_button.setEnabled(
             callable(getattr(self, "_engineering_report_export_handler", None))
             and len(selected) == 1
@@ -1466,28 +1519,68 @@ class ReportsWorkspaceView(QWidget):
 
     def _request_generate_sld_report(self) -> None:
         handler = getattr(self, "_engineering_report_sld_builder", None)
-        if callable(handler):
+        if not callable(handler):
+            self.set_engineering_report_status("SLD report generation is not configured.")
+            return
+        self.set_engineering_report_status("Generating the current SLD report…")
+        try:
             handler()
-            self._refresh_engineering_report_catalog()
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "SLD report generation failed. The catalog was not marked as refreshed; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            return
+        self._refresh_engineering_report_catalog()
+        self.set_engineering_report_status("SLD report generation completed; the catalog has been refreshed.")
 
     def _request_generate_study_report(self) -> None:
         handler = getattr(self, "_engineering_report_study_builder", None)
         execution_ref = self._selected_catalog_execution_ref()
-        if callable(handler) and execution_ref is not None:
+        if not callable(handler) or execution_ref is None:
+            self.set_engineering_report_status("Select one live or archived Study execution before generating its report.")
+            return
+        self.set_engineering_report_status("Generating a report from the selected Study execution…")
+        try:
             handler(execution_ref)
-            self._refresh_engineering_report_catalog()
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Study report generation failed. The source execution was retained; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            return
+        self._refresh_engineering_report_catalog()
+        self.set_engineering_report_status("Study report generation completed; the catalog has been refreshed.")
 
     def _request_engineering_report_export(self) -> None:
         selected = self._selected_engineering_report_documents()
         handler = getattr(self, "_engineering_report_export_handler", None)
-        if len(selected) == 1 and callable(handler):
+        if len(selected) != 1 or not callable(handler):
+            self.set_engineering_report_status("Select exactly one report and ensure its export service is configured.")
+            return
+        self.set_engineering_report_status(f"Preparing JSON export for {selected[0].title}…")
+        try:
             handler(selected[0])
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Engineering report export failed. The selected report remains in the catalog; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
 
     def _request_engineering_report_package(self) -> None:
         selected = self._selected_engineering_report_documents()
         handler = getattr(self, "_engineering_report_package_handler", None)
-        if len(selected) >= 2 and callable(handler):
+        if len(selected) < 2 or not callable(handler):
+            self.set_engineering_report_status("Select compatible reports from all four disciplines before building a complete package.")
+            return
+        self.set_engineering_report_status(f"Building a package from {len(selected)} selected reports…")
+        try:
             handler(selected)
+        except Exception as exc:
+            self.set_engineering_report_status(
+                "Engineering report package assembly/export failed. Selected source reports were retained; review diagnostics and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
 
     def set_export_handler(self, handler: Any | None) -> None:
         """Bind the host's export workflow; Reports never serializes results itself."""
