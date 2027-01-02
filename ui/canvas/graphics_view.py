@@ -566,7 +566,7 @@ class GraphicsView(QGraphicsView):
                 draft_id=draft_id, changes={"presentation": presentation}, document_id=document_id,
             ))
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_failure_message("Draft equipment transform rejected. The selected equipment remains unchanged.")
+            self.controller.show_failure_message("Draft equipment transform rejected. The selected equipment remains unchanged.", error=exc)
             return False
         if not getattr(result, "success", False):
             self.controller.show_failure_message(
@@ -975,7 +975,7 @@ class GraphicsView(QGraphicsView):
             )
             self.tool_manager.activate("branch-replacement")
         except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
-            self.controller.show_failure_message("Branch replacement could not start. The selected wire remains unchanged.")
+            self.controller.show_failure_message("Branch replacement could not start. The selected wire remains unchanged.", error=exc)
             return
         self.controller.show_status_message(
             f"{equipment_type.title()} branch replacement is armed for the selected wire. Click and release on that wire to continue."
@@ -1035,7 +1035,7 @@ class GraphicsView(QGraphicsView):
         try:
             self.sld_controller.set_annotation_blocks(updated)
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_failure_message("Annotation placement update rejected. The current SLD annotation state was retained.")
+            self.controller.show_failure_message("Annotation placement update rejected. The current SLD annotation state was retained.", error=exc)
             return
         self._refresh_contextual_tool_strip()
 
@@ -1077,7 +1077,7 @@ class GraphicsView(QGraphicsView):
                 presentation,
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self.controller.show_failure_message("SLD symbol presentation update rejected. The current symbol presentation was retained.")
+            self.controller.show_failure_message("SLD symbol presentation update rejected. The current symbol presentation was retained.", error=exc)
             return False
         self._refresh_contextual_tool_strip()
         return True
