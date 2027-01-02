@@ -913,7 +913,7 @@ class PhaseDomainShortCircuitSolver:
             from_nodes = {}
             to_nodes = {}
             check_cancelled()
-        for conductor_id in order:
+            for conductor_id in order:
                 f = [
                     node for node in case.graph.nodes
                     if node.kind is PhaseDomainNodeKind.BRANCH_TERMINAL
@@ -946,7 +946,7 @@ class PhaseDomainShortCircuitSolver:
                 if node.kind is PhaseDomainNodeKind.BRANCH_TERMINAL and node.equipment_id == branch.equipment_id
             }
             check_cancelled()
-        for side, terminal_nodes, vector in (
+            for side, terminal_nodes, vector in (
                 ("FROM", from_nodes, from_current),
                 ("TO", to_nodes, to_current),
             ):
