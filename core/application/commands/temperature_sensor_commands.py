@@ -10,6 +10,8 @@ CREATE_RTD = "model.create_rtd"
 UPDATE_RTD = "model.update_rtd"
 CREATE_THERMOCOUPLE = "model.create_thermocouple"
 UPDATE_THERMOCOUPLE = "model.update_thermocouple"
+DELETE_RTD = "model.delete_rtd"
+DELETE_THERMOCOUPLE = "model.delete_thermocouple"
 
 
 def _build(command_type: str, payload: dict[str, Any], *, command_id=None,
@@ -64,6 +66,24 @@ class UpdateThermocoupleCommand(Command):
         }, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
 
-__all__ = ["CREATE_RTD", "UPDATE_RTD", "CREATE_THERMOCOUPLE", "UPDATE_THERMOCOUPLE",
-           "CreateRTDCommand", "UpdateRTDCommand", "CreateThermocoupleCommand",
-           "UpdateThermocoupleCommand"]
+class DeleteRTDCommand(Command):
+    def __init__(self, *, rtd_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(rtd_id, str) or not rtd_id.strip():
+            raise ValueError("rtd_id must be a non-empty canonical identity.")
+        super().__init__(**_build(DELETE_RTD, {"rtd_id": rtd_id.strip()},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+
+
+class DeleteThermocoupleCommand(Command):
+    def __init__(self, *, thermocouple_id: str, command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(thermocouple_id, str) or not thermocouple_id.strip():
+            raise ValueError("thermocouple_id must be a non-empty canonical identity.")
+        super().__init__(**_build(DELETE_THERMOCOUPLE, {"thermocouple_id": thermocouple_id.strip()},
+            command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+
+
+__all__ = ["CREATE_RTD", "UPDATE_RTD", "DELETE_RTD", "CREATE_THERMOCOUPLE", "UPDATE_THERMOCOUPLE",
+           "DELETE_THERMOCOUPLE", "CreateRTDCommand", "UpdateRTDCommand", "DeleteRTDCommand",
+           "CreateThermocoupleCommand", "UpdateThermocoupleCommand", "DeleteThermocoupleCommand"]
