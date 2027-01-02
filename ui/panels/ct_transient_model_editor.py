@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 from typing import Any
 from weakref import ref
 
@@ -239,9 +241,9 @@ class CTTransientModelEditor(QGroupBox):
             self._refresh_model()
             self._status.setText("CT transient model saved through Application command history.")
         except (TypeError, ValueError, OverflowError) as exc:
-            self._status.setText(f"CT model validation: {exc}")
+            present_operation_failure(self._status, "The CT transient model contains invalid engineering values. Correct the model and retry.", exc)
         except Exception as exc:
-            self._status.setText(f"CT model update failed: {exc}")
+            present_operation_failure(self._status, "The CT transient model could not be saved. The current model remains available for correction.", exc)
 
     def _remove_model(self) -> None:
         if self._application is None or self._ct_id is None or self._model is None:
@@ -260,7 +262,7 @@ class CTTransientModelEditor(QGroupBox):
             self._refresh_model()
             self._status.setText("CT transient model removed through Application command history.")
         except Exception as exc:
-            self._status.setText(f"CT model removal failed: {exc}")
+            present_operation_failure(self._status, "The CT transient model could not be removed. The current model remains available.", exc)
 
     def _set_enabled(self, enabled: bool) -> None:
         for widget in (self._ratio, self._resistance, self._inductance, self._initial_flux, self._curve, self._save):
