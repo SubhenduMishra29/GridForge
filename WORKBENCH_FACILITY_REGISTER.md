@@ -1526,3 +1526,12 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - Restored `APPEND_TEMPERATURE_COMMISSIONING_RECORD` and its typed non-reversible `AppendTemperatureInstrumentCommissioningRecordCommand` in the canonical command module. This repairs the existing Application/TemperatureInstrumentService import and dispatch contract without moving authorization or inventory ownership out of the service.
 - The command carries the exact expected inventory, typed commissioning record, project ID and activation generation. The service continues to enforce Edit Mode, trusted organisational authorization, transaction rollback and append-only history.
 - Source implemented in #2022 commit `833e6577f29e739f625375efb3ca4c21374f0c5a`; acceptance remains pending. No tests/imports/compilation/CI/startup/runtime/GUI/accessibility/engineering checks.
+
+
+## 2027-01-02 — CAD-03 request-scoped production DWG host capture
+
+- Integrated the deferred production host callback into `main.py`; activation waits until the canonical DocumentManager and SLDCanvasProjection exist, and recovery-shell replacement rebinds the callback to the replacement workspace objects.
+- Added `ui/cad/dwg_export_host.py` as an adapter over the existing Application, SLD/Control snapshot adapters, DrawingPlan, reviewed symbol registry, ODA backend and Drawing Register route. No second CAD/export pipeline was introduced.
+- The workflow now captures exactly the requested drawing types. SLD-only export has no Control-state/mapping dependency; Control-only export has no SLD-document/transform dependency; combined export retains shared project, activation, Application revision and export identity checks. Builder state is cleared in `finally`.
+- Production readiness remains conditional on installed ODA, complete reviewed symbol catalogue, approved coordinate transforms, complete Control symbol mapping and deployment callback. Drawing Register recovery/publication, AutoCAD/BricsCAD interoperability and Blender downstream panel-design acceptance remain pending. No 2D-to-3D inference is permitted.
+- Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/ODA/persistence/recovery/interoperability/Blender/engineering acceptance.
