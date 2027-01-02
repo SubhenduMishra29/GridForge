@@ -667,9 +667,22 @@ def _reconcile_transformer_earth_return(
 class PhaseDomainShortCircuitSolver:
     """Solve one phase-domain fault using explicit source and fault primitives."""
 
-    def solve(self, case: PhaseDomainShortCircuitCase) -> PhaseDomainShortCircuitSolution:
+    def solve(
+        self,
+        case: PhaseDomainShortCircuitCase,
+        *,
+        cancellation_token: Any | None = None,
+    ) -> PhaseDomainShortCircuitSolution:
         if not isinstance(case, PhaseDomainShortCircuitCase):
             raise TypeError("case must be PhaseDomainShortCircuitCase.")
+        if cancellation_token is not None and not hasattr(cancellation_token, "cancelled"):
+            raise TypeError("cancellation_token must expose a cancelled state.")
+
+        def check_cancelled() -> None:
+            if cancellation_token is not None and bool(getattr(cancellation_token, "cancelled", False)):
+                raise InterruptedError("Phase-domain Short-Circuit calculation cancellation requested at a solver boundary.")
+
+        check_cancelled()
         snapshot = case.admittance
         ids = snapshot.node_ids
         base_size = len(ids)
@@ -684,6 +697,7 @@ class PhaseDomainShortCircuitSolver:
         constraint_values: list[complex] = []
         ideal_switch_constraint_ids: list[str] = []
 
+        check_cancelled()
         for source in case.sources:
             if isinstance(source, PhaseDomainSourceEquivalent):
                 i = snapshot.source_node_to_index[source.node_id]
@@ -721,6 +735,7 @@ class PhaseDomainShortCircuitSolver:
                         y[global_row, global_column] += source_y[row, column]
 
         # Stamp terminal admittance and explicit internal delta-loop MNA states.
+        check_cancelled()
         for primitive in case.transformer_primitives:
             indices = [snapshot.source_node_to_index[node_id] for node_id in primitive.node_ids]
             if any(index is None for index in indices) or len(set(indices)) != len(indices):
@@ -758,6 +773,7 @@ class PhaseDomainShortCircuitSolver:
             constraint_values.append(0j)
             ideal_switch_constraint_ids.append(connection_id)
 
+        check_cancelled()
         for fault in case.faults:
             i = snapshot.source_node_to_index[fault.from_node_id]
             j = snapshot.source_node_to_index[fault.to_node_id]
@@ -799,7 +815,9 @@ class PhaseDomainShortCircuitSolver:
             multipliers = augmented_solution[solve_size:]
             constraint_reaction = c.conjugate().T @ multipliers
         else:
-            solution = np.linalg.solve(y, rhs)
+            check_cancelled()
+        solution = np.linalg.solve(y, rhs)
+        check_cancelled()
         if (
             not np.all(np.isfinite(solution.real))
             or not np.all(np.isfinite(solution.imag))
@@ -829,6 +847,7 @@ class PhaseDomainShortCircuitSolver:
         }
 
         source_currents = {}
+        check_cancelled()
         for source in case.sources:
             if isinstance(source, PhaseDomainSourceEquivalent):
                 source_currents[source.source_id] = (source.internal_voltage_v - voltage_by_node[source.node_id]) / source.impedance_ohm
@@ -846,6 +865,7 @@ class PhaseDomainShortCircuitSolver:
                 source_current = np.linalg.solve(np.asarray(source.impedance_matrix_ohm, dtype=complex), source_voltage - solved_voltage)
                 source_currents[source.source_id] = tuple(complex(value) for value in source_current.tolist())
         fault_currents: dict[str, complex] = {}
+        check_cancelled()
         for fault in case.faults:
             delta = voltage_by_node[fault.from_node_id] - voltage_by_node[fault.to_node_id]
             if fault.impedance_ohm == 0j:
@@ -870,6 +890,7 @@ class PhaseDomainShortCircuitSolver:
 
         connection_currents: dict[str, complex] = dict(ideal_switch_currents)
         connection_diagnostics: list[str] = []
+        check_cancelled()
         for edge in case.graph.connections:
             if not edge.in_service:
                 continue
@@ -886,11 +907,13 @@ class PhaseDomainShortCircuitSolver:
         source_return_reconciliation = _reconcile_source_returns(case, source_currents, connection_currents)
 
         conductor_records: dict[str, ShortCircuitConductorCurrent] = {}
+        check_cancelled()
         for branch in case.impedances.branches:
             order = branch.matrix_conductor_ids
             from_nodes = {}
             to_nodes = {}
-            for conductor_id in order:
+            check_cancelled()
+        for conductor_id in order:
                 f = [
                     node for node in case.graph.nodes
                     if node.kind is PhaseDomainNodeKind.BRANCH_TERMINAL
@@ -922,7 +945,8 @@ class PhaseDomainShortCircuitSolver:
                 node.conductor_id: node for node in case.graph.nodes
                 if node.kind is PhaseDomainNodeKind.BRANCH_TERMINAL and node.equipment_id == branch.equipment_id
             }
-            for side, terminal_nodes, vector in (
+            check_cancelled()
+        for side, terminal_nodes, vector in (
                 ("FROM", from_nodes, from_current),
                 ("TO", to_nodes, to_current),
             ):
@@ -961,6 +985,7 @@ class PhaseDomainShortCircuitSolver:
         # terminals. Positive current is INTO the Breaker at each terminal;
         # the opposite signs are therefore intentional. No adjacent branch,
         # busbar aggregate or fault current is used as a substitute.
+        check_cancelled()
         for edge in case.graph.connections:
             source = edge.source_reference
             if not isinstance(source, str) or not source.startswith("BREAKER-INTERNAL:"):
@@ -1046,6 +1071,7 @@ class PhaseDomainShortCircuitSolver:
         # as at Line/Cable branch terminals. An equipment-terminal current is
         # defined only when every incident physical path has a finite, known
         # impedance; ideal-bond current division is not fabricated.
+        check_cancelled()
         for node in case.graph.nodes:
             if node.kind is not PhaseDomainNodeKind.EQUIPMENT_TERMINAL:
                 continue
@@ -1118,11 +1144,13 @@ class PhaseDomainShortCircuitSolver:
             )
             conductor_records[record.record_id] = record
 
+        check_cancelled()
         for edge in case.graph.connections:
             if not edge.in_service or edge.impedance_ohm == 0j:
                 continue
             current_a = connection_currents[edge.connection_id]
-            for side, node_id, signed_current in (
+            check_cancelled()
+        for side, node_id, signed_current in (
                 ("FROM", edge.from_node_id, current_a),
                 ("TO", edge.to_node_id, -current_a),
             ):
@@ -1173,6 +1201,7 @@ class PhaseDomainShortCircuitSolver:
         transformer_terminal_currents = {}
         transformer_delta_loop_currents = {}
         transformer_delta_loop_reconciliation = {}
+        check_cancelled()
         for primitive in case.transformer_primitives:
             terminal_voltages = np.asarray([voltage_by_node[node_id] for node_id in primitive.node_ids], dtype=complex)
             terminal_currents = np.asarray(primitive.admittance_siemens, dtype=complex) @ terminal_voltages
@@ -1236,9 +1265,11 @@ class PhaseDomainShortCircuitSolver:
         )
         return_tolerance = 1.0e-8 * max(return_scale, 1.0e-9)
         transformer_earth_return_reconciliation: dict[str, dict[str, Any]] = {}
+        check_cancelled()
         for primitive in case.transformer_primitives:
             terminal_map = transformer_terminal_currents[primitive.transformer_id]
-            for label, terminal_current in terminal_map.items():
+            check_cancelled()
+        for label, terminal_current in terminal_map.items():
                 if not label.endswith(":N"):
                     continue
                 neutral_node = next(
