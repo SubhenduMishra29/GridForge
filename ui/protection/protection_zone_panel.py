@@ -108,8 +108,9 @@ class ProtectionZonePanel(QGroupBox):
         self._commission.setEnabled(False)
         self._commission.setAccessibleName("Commission Protection zone from current Protection Study")
         self._commission.setAccessibleDescription(
-            "Prepare actual ANSI 67 directional operating and polarization evidence, "
-            "exact Breaker terminal current duty evidence, and ordered feeder CT evidence "
+            "Prepare actual ANSI 67 directional operating/polarization evidence, "
+            "ANSI 51/51N scenario-bound inverse-time CTI grading, exact Breaker terminal "
+            "current duty evidence, and ordered feeder CT evidence "
             "from the active project Study, then persist through the Application command manager."
         )
         self._commission.clicked.connect(self._commission_zone)
