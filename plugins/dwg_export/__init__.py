@@ -21,7 +21,7 @@ from .application_adapter import ApplicationDrawingSnapshotAdapter
 from .drawing_register_adapter import ApplicationDrawingRegisterAdapter
 from .sld_projection_adapter import SLDProjectionDrawingSnapshotAdapter
 from .control_projection_adapter import ControlProjectionDrawingSnapshotAdapter
-from .control_entity_builder import ControlDrawingEntityBuilder, ControlDrawingLayout
+from .control_entity_builder import (\n    ControlDrawingEntityBuilder, ControlDrawingLayout,\n    ControlSymbolMappingCoverage, inspect_control_symbol_mapping,\n)
 from .coordinate_transform import SLDCoordinateTransform
 from .control_coordinate_transform import ControlCoordinateTransform
 from .sld_entity_builder import SLDNodeEntityBuilder
@@ -45,7 +45,7 @@ __all__ = [
     "SymbolCatalogueEntry", "assemble_unreviewed_symbol_definitions",
     "SymbolCatalogueCoverage", "symbol_catalogue_coverage",
     "ApplicationDrawingSnapshot", "DrawingPlanFactory",
-    "ApplicationDrawingSnapshotAdapter", "ApplicationDrawingRegisterAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout", "SLDCoordinateTransform", "ControlCoordinateTransform",
+    "ApplicationDrawingSnapshotAdapter", "ApplicationDrawingRegisterAdapter", "SLDProjectionDrawingSnapshotAdapter", "ControlProjectionDrawingSnapshotAdapter", "ControlDrawingEntityBuilder", "ControlDrawingLayout", "ControlSymbolMappingCoverage", "inspect_control_symbol_mapping", "SLDCoordinateTransform", "ControlCoordinateTransform",
     "SLDNodeEntityBuilder", "ODAFileConverterBackend",
     "DWGExportConfiguration", "DWGExportPlugin", "PLUGIN_DESCRIPTOR",
     "DWGHostReadiness", "PlanBuilderFactory", "compose_dwg_export_workflow",
