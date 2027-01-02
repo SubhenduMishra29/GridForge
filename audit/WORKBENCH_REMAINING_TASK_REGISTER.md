@@ -5783,3 +5783,16 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - CAD-03 PR #2281 supersedes the older host-composition proposal #2278 for the same production DWG route and adds exact request-scoped source capture. Integrated #2281 code selectively; original branches/PRs preserved and no issue/PR closure performed.
 - WB-142 PRs #2273/#2274 are already represented by the richer current #2022 profile serialization, Application aggregate/binding revisions, project schema 15 persistence and activation lifecycle; no stale service overlay was applied.
 - A3.27 PR #2270's missing append-only command contract was integrated separately. Source-only; no acceptance promotion.
+
+
+### CAD-04 — Drawing Manager DWG journal recovery
+- **SOURCE IMPLEMENTED:** added explicit recovery action to the existing Drawing Manager. Read-only journal inspection, active-project filtering, per-journal Complete/Rollback/Cancel confirmation, and Application Drawing Register commit/compensation reuse are present. Other-project, legacy, invalid and non-recoverable journals remain untouched; project/activation scope is rechecked before each action.
+- **Still pending:** operational filesystem recovery, Application persistence/recovery acceptance, ODA deployment and CAD interoperability acceptance. Audit: `audit/CAD-04_DWG_DRAWING_MANAGER_RECOVERY_2027-01-02.md`.
+
+### PANEL-01 — governed Blender panel-design interchange foundation
+- **FOUNDATION SOURCE IMPLEMENTED:** immutable project/panel/revision/coordinate-frame snapshot; explicit enclosure and equipment/accessory placements; reviewed GLB asset provenance/origin/review references and SHA-256; deterministic package manifest/writer; Blender importer rechecks package-contained asset paths and hashes and retains GridForge identities/provenance.
+- **Not a complete Panel Design workspace:** canonical Core/Application panel aggregate, commands, transactional lifecycle, read model, persistence/migration, host composition, UI/workspace and approved asset catalogue are not implemented by this tranche. Multi-object asset hierarchy, clearance/collision analysis, Blender runtime/geometry/persistence and engineering acceptance remain open. No inferred geometry from SLD/DWG symbols and no Blender-to-Core writeback. Audit: `audit/PANEL-01_GOVERNED_BLENDER_INTERCHANGE_2027-01-02.md`.
+
+### CAD-03/CAD-04 contribution lineage
+- CAD-03 request-scoped production DWG host capture (#2281) and CAD-04 Drawing Manager journal recovery (#2279) are selectively integrated. Earlier #2275–#2278 DWG readiness/host drafts overlap or are superseded by the refreshed #2281 composition; preserve contributor PR/branch history without wholesale merge or closure.
+- PANEL-01 #2280 is integrated as a downstream interchange foundation only. Its existence does not imply a canonical GridForge Panel Design engineering model or 3D design acceptance.
