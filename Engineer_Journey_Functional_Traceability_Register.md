@@ -4470,3 +4470,10 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Instrumentation schedule export now reports success/failure in its persistent accessible panel, avoids duplicate modal dialogs and preserves atomic all-or-none file publication.
 - Transient playback operation failures retain the selected result, stop the failed playback session and expose actionable status/technical details.
 - Journey acceptance remains PENDING for GUI, keyboard/screen-reader, cross-workspace diagnostic routing and complete Reports lifecycle.
+
+
+## 2027-01-02 — WB-145 Reports lifecycle source tranche
+- Engineering Reports selection now presents a read-only preview of immutable report provenance, section availability, record counts and diagnostics.
+- Catalog refresh failure is distinguished from an empty or populated catalog. SLD/Study report generation, single-document export and four-discipline package actions provide persistent accessible success/failure/cancellation feedback; no duplicate modal error/success dialogs remain in those report-specific host paths.
+- Host JSON publication continues to stage in the destination directory and atomically replace only after complete write; exact destination is reported on success.
+- Source journey remains PARTIAL: operations are synchronous (no progress/cancel contract), stale-source warning, print/PDF/pagination, package compatibility projection, archive/comparison, Breaker-current/Zone and TCC tolerance report evidence remain open. GUI, keyboard and screen-reader acceptance PENDING.
