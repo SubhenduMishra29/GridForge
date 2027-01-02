@@ -1296,3 +1296,20 @@ This addendum supersedes the stale #1696-era baseline and the earlier #2022 ance
 - Studies: WB-129 GGOV1 exact factory, Power Flow equilibrium, unified DAE stage and accepted-step feedback are source-implemented. Numerical, rollback and OEM/plant acceptance remain open.
 
 **Verification boundary:** source fetch-back and static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/field acceptance was performed. No facility is newly marked accepted.
+
+
+## 2027-01-02 — current source status normalization and open contribution delta
+
+The authoritative #2022 continuation branch is `balance/engineering-workbench-continuation-2026-12-25`. Live comparison to `main`: 3,081 ahead / 0 behind; merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains open/Draft/unmerged. Earlier 3,078-ahead checkpoint is superseded.
+
+**Status convention:** source implementation, partial source coverage and absent source capability are separate from acceptance. Do not label a source foundation as complete/accepted when save/reopen, undo/redo, GUI, accessibility, numerical or engineer acceptance is outstanding.
+
+- **SLD — PARTIAL:** Core/SLD identity, placement, insertion, routing/reconnection, typed deletion, earth/neutral and annotation foundations are source-present. Complete all-family and cross-workspace terminal projection, RTD/Thermocouple consumer identity, remaining SH-11 journey gaps and acceptance.
+- **Control/FBD — PARTIAL:** Core commands and separate FBD layout persistence/clone/fork source paths are present. Finish exact sensor/MeasurementChannel consumer authoring and any SH-11 cross-workspace interaction gaps. FBD save/reopen and interaction acceptance remain pending.
+- **Instrumentation — PARTIAL:** wiring, MeasurementChannel binding, A3.21 read-only join, A3.22 invalidation, temperature commissioning and typed sensor deletion foundations are present. A3.20 channel/profile authoring, trusted source commissioning, transformer monitoring host registration/persistence and physical driver integration remain.
+- **Protection — PARTIAL:** TCC and Protection Zone source foundations plus WB-136 evidence are present. #2260/#2264/#2265 are open candidates only, not integrated. Remaining: complete family/provider selection, rooted reachability and Study-backed grading, provider timing-band tolerance, SLD synchronization, persistence/reporting and acceptance. Transformer 87T remains fail-closed where compensation is not implemented.
+- **Studies — PARTIAL:** WB-129 GGOV1 and WB-131 topology snapshot source foundations are present. Focused DAE/rollback/solver evidence, exact Breaker-current/Zone integration, report/archive/comparison and numerical/OEM/plant acceptance remain.
+- **Shared workbench — PARTIAL:** shell/navigation/lifecycle/diagnostics foundation exists; complete uniform interaction, cross-workspace diagnostic navigation, keyboard/screen-reader and auxiliary interaction audit.
+- **Electrical CAD / Panel Design / Administration — NOT IMPLEMENTED as complete workspaces:** keep distinct from current foundation; create bounded implementation tasks rather than marking complete.
+
+**New contribution delta:** #2260 (TCC device-family selector), #2264 (WB-137 rooted feeder reachability and Study-backed zone grading), and #2265 (WB-138 provider timing-band tolerance grading) remain unintegrated draft candidates. Do not count their claimed changes as canonical source until file-level reconciliation and fetch-back on #2022 is complete.
