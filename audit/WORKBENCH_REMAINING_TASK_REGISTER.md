@@ -5572,3 +5572,32 @@ Source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtim
 - Source files: `ui/workspace/engineering_workspace_tabs.py`, `ui/control/control_surface_host.py`. Exact fetch-back confirmed both.
 - **Still open:** operations remain synchronous; no real progress/cancel job contract exists. Stale-source comparison/warnings, durable progress/queue ownership, report pagination/print/PDF output, complete archive/comparison evidence, Breaker-current/Zone evidence and TCC tolerance persistence/report projection remain open. Keyboard/screen-reader and GUI acceptance remain pending.
 - **Verification:** source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard/screen-reader or numerical checks. No merge/closure performed.
+
+
+## 2027-01-02 — SAD V5 V2/V3 scope allocation
+
+**Decision recorded:** `docs/architecture/GRIDFORGE_SAD_V5_V2_V3_SCOPE_RECONCILIATION.md`.
+
+### V2 implementation priority
+- Complete the current V2 workbench and end-to-end SLD, Control, Protection, Instrumentation, Study and Reports journeys; do not replace the existing workbench with SAD's five-zone sketch.
+- Complete existing foundational solver workflows, study lifecycle, result provenance, archive/comparison, export, project persistence and recovery. Audit each solver against actual source before claiming coverage.
+- Preserve Core/Application/UI ownership, Application-controlled transactional mutation, canonical equipment identity and domain-owned projections.
+- Complete CPU-baseline capability reporting, essential IEC 61850/COMTRADE/CAD exchange, diagnostics, accessibility and safe recovery.
+
+### V2 foundation / V3 expansion
+- Keep narrow typed solver/backend capability interfaces, provenance-bearing cross-domain measurement/control/protection contracts, structural fingerprint semantics and versioned exchange adapters.
+- No duplicate event bus, study scheduler, result store, transaction manager or plugin lifecycle.
+
+### V3 carry-forward
+- OPF, continuation PF, N-2, full EMT, portfolio QSTS, Monte Carlo reliability and advanced BESS/microgrid optimization.
+- CUDA-scale solver routing and NPU/AI screening.
+- General sandboxed third-party SDK, signed package distribution and manifest-generated editors.
+- PostgreSQL/TimescaleDB, distributed multi-user concurrency, REST/gRPC/WebGL client-server and enterprise GPU nodes.
+- Broad CIM/DWG interoperability beyond the approved V2 subset.
+
+### Explicit non-adoptions
+- Do not replace `.gridforge` with `.gfproj`.
+- Do not adopt SAD's universal `SecondarySignalFrame` as a competing signal authority.
+- Do not create parallel plugin managers, schedulers, event buses or result stores.
+
+This scope allocation does not mark any existing WB/A3 item complete or accepted and does not change the current execution order. Source-only review; no tests, imports, compilation, CI, startup, runtime, GUI, numerical, hardware or performance verification.
