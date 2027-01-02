@@ -5889,3 +5889,11 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Fence comparison export to the captured project ID and activation generation across destination selection, Application serialization and final publication.
 - [x] Preserve Application-owned live/archive identity resolution and same-directory staged atomic output; remove incomplete staged output on failure.
 - **Disposition:** WB-145 remains PARTIAL. Comparison report-catalog lineage, genuinely managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. No artificial progress/cancel UI was added without a cancellable task contract. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering checks.
+
+
+### 2027-01-02 — WB-145 historical archive comparison scope
+- [x] Allow same-project archived Study results to retain their original activation generation during comparison after project reopen.
+- [x] Keep live Study results fenced to the current activation; re-resolve archived records by exact ID and their persisted original generation.
+- [x] Preserve archive integrity verification as a prerequisite for numerical comparison; unverified/invalid archive records fail closed.
+- [x] Retain explicit same-generation/cross-generation scope and provenance diagnostics; do not relabel historical evidence.
+- **Disposition:** WB-145 remains PARTIAL. Audit: `audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md`. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/archive mutation/save-reopen/keyboard/screen-reader/numerical/engineering checks.
