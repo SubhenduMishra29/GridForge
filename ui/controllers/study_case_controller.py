@@ -68,6 +68,24 @@ class StudyCaseController:
                 raise ValueError("Selected Study Case identity is invalid.") from exc
         return self._application.study_case(study_id)
 
+    def delete_study_case(self, study_id: UUID) -> object | None:
+        """Delete the exact active Study Case definition without deleting execution history."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        with self._scope_lock:
+            if study_id in self._active_scopes:
+                return self._handle_error(RuntimeError("A queued or running Study Case cannot be deleted. Request cancellation and wait for its terminal state first."))
+        try:
+            deleted = self._application.delete_study_case(study_id)
+            if getattr(deleted, "study_id", None) != study_id:
+                raise RuntimeError("Application returned a different Study Case identity after deletion.")
+            return deleted
+        except Exception as exc:
+            return self._handle_error(exc)
+
     def update_study_case(self, study_id: UUID, *args: Any, **kwargs: Any) -> object | None:
         """Rebuild and validate the selected typed configuration before Application update."""
         if not isinstance(study_id, UUID):
