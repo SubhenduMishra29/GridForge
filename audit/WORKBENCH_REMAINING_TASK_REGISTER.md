@@ -5430,3 +5430,33 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 
 **Live PR state correction (fetch-back):** #2260 is now **CLOSED / NOT MERGED**; #2264 and #2265 remain **OPEN / DRAFT / NOT MERGED**. This supersedes the earlier sentence saying all three PRs remained open. No PR merge/close mutation was issued as part of the source integration. The #2260 source remains integrated in #2022. Reopen/close disposition is not required to retain the integrated source.
+
+
+## 2027-01-02 — authoritative live PR and task-ID reconciliation (supersedes stale contribution statements)
+
+**Canonical branch snapshot:** `balance/engineering-workbench-continuation-2026-12-25` compares to `main` at 3,101 ahead / 0 behind; merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains OPEN / DRAFT / UNMERGED. This live comparison supersedes older 3,081/3,078-ahead notes.
+
+**Protection source state — corrected**
+- #2260 family-aware TCC routing, #2264 WB-137 rooted feeder reachability / Study-backed Zone grading, and #2265 WB-138 provider timing-band tolerance grading have been selectively integrated into #2022. Treat these as source-integrated, not as unintegrated candidates.
+- Current PR states: #2260 CLOSED / UNMERGED; #2264 OPEN / DRAFT / UNMERGED; #2265 OPEN / DRAFT / UNMERGED. The source remains in #2022 independently of those PR states.
+- WB-139 source integration is COMPLETE for the above reviewed Protection contributions. Remaining provider coverage, SLD synchronization, reporting/persistence and engineering acceptance remain open.
+
+**New PR #2267 — candidate only**
+- OPEN / DRAFT / UNMERGED; proposed TCC-panel selection of the exact configured SLD trip-device target through the shared SelectionManager, retaining exact identity matching and no fuzzy/name/adjacency fallback.
+- PR description reports its branch is 8 commits ahead / 0 behind the stated refreshed #2022 head `57a51fa7c53c963b30cbfcba26288eaae32d4db4`; it has not changed the canonical #2022 branch.
+- Its family-routing content overlaps the family-aware source already integrated from #2260. Only the new TCC→SLD synchronization delta is a potential additional integration; fetch/compare exact files before copying. Do not duplicate the already integrated family-routing source.
+
+**WB-140 duplicate-ID conflict — do not silently reassign**
+- This register already defines WB-140 as A3.20 Instrumentation Temperature MeasurementChannel and acquisition-profile authoring.
+- PR #2267 also uses WB-140 for TCC family-aware routing. Preserve the existing Instrumentation WB-140 identity. Record the PR's WB-140 label as a duplicate-ID conflict requiring correction/renumbering in the contribution and its register references.
+- The TCC→SLD synchronization delta remains an unnumbered contribution candidate pending canonical task assignment.
+
+### Corrected next task statuses
+1. WB-139 Protection contribution reconciliation: **SOURCE INTEGRATION COMPLETE**; remaining acceptance and broader provider/reporting work remain open.
+2. WB-140 Instrumentation authoring (A3.20): **NOT STARTED**; retain its canonical task identity.
+3. TCC→SLD selection synchronization from #2267: **CANDIDATE / NOT INTEGRATED**; resolve the duplicate WB-140 label before assigning its canonical work-item number.
+4. WB-141 cross-workspace sensor/MeasurementChannel consumer binding: retain prior outstanding status.
+5. WB-142 transformer monitoring lifecycle: retain prior outstanding status.
+6. WB-143 onward: retain prior outstanding status.
+
+**Acceptance boundary:** source and register reconciliation only. Save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical, plugin-security and engineer-journey acceptance remain PENDING. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks were performed.
