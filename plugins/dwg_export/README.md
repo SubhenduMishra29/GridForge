@@ -269,6 +269,32 @@ from Madhuri PR #19 are restored under `tests/`; the NetworkReadModel adapter
 contract and no-overwrite publication expectations were reconciled to the
 current source. These tests have not been executed.
 
+## Drawing Manager recovery action
+
+The project-scoped Drawing Manager now exposes **Recover DWG Export…**.
+The engineer selects the output folder containing
+`.gridforge-export-journal`; the UI performs a read-only inspection and
+offers only recoverable schema-v2 journals belonging to the currently active
+project. Journals for another project are not opened, and invalid, mismatched,
+legacy schema-v1, or otherwise non-recoverable records remain untouched for
+manual reconciliation.
+
+For each eligible journal, the engineer explicitly chooses **complete** or
+**rollback**. Completion replays the idempotent Application Drawing Register
+commit callback when the journal requires it. Rollback replays exact
+Application compensation when a register commit was attempted, then removes
+only files whose regular-file type, size and SHA-256 still match the journal.
+The callbacks are supplied by the existing
+`ApplicationDrawingRegisterAdapter`; no UI-side register mutation or second
+persistence path is introduced.
+
+Recovery is scoped to the active project and the Application adapter's
+captured activation generation. If the active project changes during recovery,
+processing stops and remaining journals are left untouched. A stale source
+revision, unavailable register service, ambiguous journal, or callback failure
+remains fail-closed. The action is source-implemented; no recovery, Qt, file
+system, Application persistence or engineering acceptance has been run.
+
 ## Multi-page drawing plans
 
 Drawing-plan schema version 3 supports one immutable drawing issue with multiple
