@@ -110,3 +110,6 @@ __all__ = [
     "validate_protection_configuration_binding",
     "validate_inventory_receiver_bindings",
 ]
+
+from .panel_design_service import PanelDesignService, PanelDesignServiceState
+__all__ += ["PanelDesignService", "PanelDesignServiceState"]
