@@ -294,6 +294,7 @@ class ControlSurfaceHost(QWidget):
             "JSON result (*.json);;Engineering CSV (*.csv)",
         )
         if not filename:
+            self._set_engineering_report_status("Report export cancelled; no file was written.")
             return
         destination = Path(filename)
         if destination.suffix.lower() not in {".json", ".csv"}:
@@ -335,20 +336,19 @@ class ControlSurfaceHost(QWidget):
             self._study_reports_view.refresh()
         return published
 
+    def _set_engineering_report_status(self, message: str, *, detail: str = "") -> None:
+        """Route report lifecycle feedback to the persistent Reports status surface."""
+        reports = self._study_reports_view
+        setter = getattr(reports, "set_engineering_report_status", None)
+        if callable(setter):
+            setter(message, detail=detail)
+
     def _generate_current_sld_report(self) -> None:
         builder = getattr(self._application, "build_sld_report", None)
         if not callable(builder):
-            QMessageBox.information(
-                self, "SLD Report", "Application SLD report generation is not configured."
-            )
-            return
-        try:
-            builder()
-        except Exception as exc:
-            QMessageBox.critical(self, "SLD Report Generation Failed", str(exc))
-            return
-        if self._study_reports_view is not None:
-            self._study_reports_view.refresh()
+            self._set_engineering_report_status("Application SLD report generation is not configured.")
+            raise RuntimeError("Application SLD report generation is not configured.")
+        builder()
 
     def _generate_selected_study_report(
         self, execution_ref: tuple[str, str]
@@ -359,30 +359,22 @@ class ControlSurfaceHost(QWidget):
             or execution_ref[0] not in {"live", "archive"}
             or not isinstance(execution_ref[1], str)
         ):
-            QMessageBox.information(
-                self, "Study Report", "Select one valid live or archived Study execution."
-            )
-            return
+            self._set_engineering_report_status("Select one valid live or archived Study execution.")
+            raise ValueError("Select one valid live or archived Study execution.")
         builder = getattr(self._application, "build_study_report", None)
         if not callable(builder):
-            QMessageBox.information(
-                self, "Study Report", "Application Study report generation is not configured."
-            )
-            return
-        try:
-            builder(UUID(execution_ref[1]), source=execution_ref[0])
-        except Exception as exc:
-            QMessageBox.critical(self, "Study Report Generation Failed", str(exc))
-            return
-        if self._study_reports_view is not None:
-            self._study_reports_view.refresh()
+            self._set_engineering_report_status("Application Study report generation is not configured.")
+            raise RuntimeError("Application Study report generation is not configured.")
+        builder(UUID(execution_ref[1]), source=execution_ref[0])
 
     def _save_engineering_report_payload(
         self, payload: str, *, title: str, default_filename: str
     ) -> None:
         if not isinstance(payload, str) or not payload:
-            QMessageBox.information(self, title, "Application returned an empty report export.")
-            return
+            self._set_engineering_report_status(
+                "Application returned an empty report export; no file was written."
+            )
+            raise RuntimeError("Application returned an empty report export.")
         filename, _selected_filter = QFileDialog.getSaveFileName(
             self, title, default_filename, "JSON files (*.json)"
         )
@@ -409,29 +401,24 @@ class ControlSurfaceHost(QWidget):
             os.replace(temporary_path, destination)
             temporary_path = None
         except Exception as exc:
-            QMessageBox.critical(self, f"{title} Failed", str(exc))
-            return
+            self._set_engineering_report_status(
+                "Report file could not be published. The destination was not reported as successful; review the technical detail and retry.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+            raise
         finally:
             if temporary_path is not None:
                 try:
                     temporary_path.unlink()
                 except OSError:
                     pass
-        QMessageBox.information(self, title, f"Report saved to {destination}")
+        self._set_engineering_report_status(f"Report saved successfully to {destination}")
 
     def _export_engineering_report_document(self, document: object) -> None:
         exporter = getattr(self._application, "export_engineering_report_document", None)
         if not callable(exporter):
-            QMessageBox.information(
-                self, "Engineering Report Export",
-                "Application engineering report export is not configured.",
-            )
-            return
-        try:
-            payload = exporter(document)
-        except Exception as exc:
-            QMessageBox.critical(self, "Engineering Report Export Failed", str(exc))
-            return
+            raise RuntimeError("Application engineering report export is not configured.")
+        payload = exporter(document)
         self._save_engineering_report_payload(
             payload,
             title="Engineering Report Export",
@@ -441,16 +428,8 @@ class ControlSurfaceHost(QWidget):
     def _export_engineering_report_package(self, documents: tuple[object, ...]) -> None:
         exporter = getattr(self._application, "export_engineering_report_package", None)
         if not callable(exporter):
-            QMessageBox.information(
-                self, "Engineering Report Package",
-                "Application engineering report package export is not configured.",
-            )
-            return
-        try:
-            payload = exporter(tuple(documents))
-        except Exception as exc:
-            QMessageBox.critical(self, "Engineering Report Package Failed", str(exc))
-            return
+            raise RuntimeError("Application engineering report package export is not configured.")
+        payload = exporter(tuple(documents))
         self._save_engineering_report_payload(
             payload,
             title="Engineering Report Package",
