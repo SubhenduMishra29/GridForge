@@ -1369,3 +1369,12 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - #2258/#2259: typed Protection Zone feeder-root and short-circuit topology snapshot source already exists in #2022.
 - #2218 remains a tests-only candidate and was not imported. #2247 documentation-only work was not included in this source-only implementation tranche.
 - No PR merge or closure performed; contribution branches and histories remain preserved.
+
+
+## 2027-01-02 — WB-141 temperature source terminal and consumer binding
+
+- Control Inspector now exposes instrument-backed MeasurementChannel sources with exact Core source equipment type, equipment ID and terminal role from the detached Application configuration read model.
+- Mapping candidates are withheld when instrument commissioning is not explicitly QUALIFIED or the exact terminal identity is unavailable. Submission re-reads and compares the current terminal triple before mapping, rejecting stale selections.
+- The existing Application-owned ControlSignalMapping and SetControlSignalMapping command, MeasurementChannel resolver, receiver reconciliation, physical endpoint resolver and Protection input binding are reused. No duplicate binding authority or inferred producer/equipment identity is introduced.
+- Status: **SOURCE IMPLEMENTED — terminal provenance and selection revalidation; ACCEPTANCE PENDING.** Consumer dependency invalidation on channel/profile/commissioning/source-terminal changes remains open, as do end-to-end, project lifecycle, undo/redo and GUI/engineering journeys.
+- Audit: `audit/WB-141_CROSS_WORKSPACE_TEMPERATURE_TERMINAL_CONSUMER_BINDING_2027-01-02.md`.
