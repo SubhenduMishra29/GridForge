@@ -1520,6 +1520,38 @@ class ReportsWorkspaceView(QWidget):
         self._engineering_report_status.setText(message)
         self._engineering_report_status.setToolTip(detail or message)
 
+    def _engineering_report_source_freshness(
+        self,
+        document: EngineeringReportDocument,
+    ) -> tuple[str, tuple[str, ...]]:
+        """Compare immutable report engineering inputs with the active project revision."""
+        source_revision = document.source_revision
+        current_revision = getattr(self._application, "revision", None)
+        fields = (
+            "model_revision",
+            "topology_revision",
+            "instrumentation_revision",
+            "protection_equipment_revision",
+            "protection_configuration_revision",
+        )
+        if source_revision is None or current_revision is None:
+            return "UNKNOWN — source or active revision provenance is unavailable.", ()
+        changed = tuple(
+            name for name in fields
+            if getattr(source_revision, name, None) != getattr(current_revision, name, None)
+        )
+        if changed:
+            labels = ", ".join(name.replace("_revision", "").replace("_", " ") for name in changed)
+            return (
+                "STALE — active engineering inputs have changed since this immutable report was captured "
+                f"({labels}). Export preserves the original report evidence; regenerate to report current inputs.",
+                changed,
+            )
+        return (
+            "CURRENT ENGINEERING BASIS — model, topology, instrumentation and Protection revisions match the active project.",
+            (),
+        )
+
     def _update_engineering_report_actions(self) -> None:
         selected = self._selected_engineering_report_documents()
         package_readiness = (
@@ -1535,11 +1567,13 @@ class ReportsWorkspaceView(QWidget):
                 if current_generation == document.activation_generation
                 else "historical activation — original provenance preserved"
             )
+            freshness, _changed_fields = self._engineering_report_source_freshness(document)
             lines = [
                 f"{document.discipline.upper()} — {document.title}",
                 f"Project: {document.project_id} | Activation: {document.activation_generation} ({activation_label})",
                 f"Source: {document.source_identity}",
                 f"Revision: {document.source_revision or 'unavailable'}",
+                f"Source freshness: {freshness}",
             ]
             for section in document.sections:
                 lines.append(
