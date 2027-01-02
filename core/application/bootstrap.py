@@ -2925,7 +2925,15 @@ def create_application(
         if token.cancelled:
             return None
         configuration = study_configuration(request, ShortCircuitStudyConfiguration)
-        prepared = StudyPreparationService(execution_context).prepare_short_circuit(configuration)
+        try:
+            prepared = StudyPreparationService(execution_context).prepare_short_circuit(
+                configuration,
+                should_cancel=lambda: token.cancelled,
+            )
+        except InterruptedError:
+            if token.cancelled:
+                return None
+            raise
         if token.cancelled:
             return None
         analysis = ShortCircuitAnalysis.from_prepared(prepared)
