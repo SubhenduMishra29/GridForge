@@ -1546,3 +1546,11 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 
 
 [2027-01-02] PANEL-01 output-path hardening — Blender package writer now rejects symlinked assets directories and asset targets, resolves the assets directory within the selected output root, and rejects symlink manifest/importer staging paths. This is a source-level path-containment guard only; adversarial filesystem and Blender runtime acceptance remain unperformed.
+
+
+### CAD / DWG — production host readiness visibility (2027-01-02)
+
+- **Source implemented:** the existing Drawing Manager exposes a non-mutating DWG readiness report for explicit ODA path, reviewed symbol registry, host factory, SLD/Control transforms and Control mapping presence.
+- **Not accepted as operational readiness:** ODA launch/conversion, complete equipment-symbol coverage, complete Control mapping coverage, coordinate-frame approval, Drawing Register publication/recovery, external CAD interoperability and Blender downstream panel-design acceptance remain pending.
+- **Authority:** existing `plugins/dwg_export/composition.py` readiness inspector and canonical Drawing Manager/Application-host composition; no second CAD or register authority.
+- **Evidence:** `audit/CAD-05_DWG_DRAWING_MANAGER_READINESS_2027-01-02.md`. Source-only; no tests or runtime/GUI/engineering acceptance.
