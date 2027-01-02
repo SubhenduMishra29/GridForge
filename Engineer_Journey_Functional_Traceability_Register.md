@@ -4456,3 +4456,12 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - An explicit hit on a non-endpoint equipment body, connection or wire segment now fails closed; it cannot fall through to nearest-object snapping and accidentally bind a nearby unrelated terminal. Empty-canvas hits may still use the general object snap path.
 - Existing Application reconnect command, project/activation/document fence, endpoint identity and committed read-back paths remain authoritative.
 - Journey status: **SOURCE CORRECTION IMPLEMENTED; END-TO-END ACCEPTANCE PENDING.** Test both source and target replacement across supported terminal/Bus endpoint permutations, stale/ambiguous/foreign targets, route preservation, undo/redo and save/reopen after authorization.
+
+
+## 2027-01-02 — WB-144 shared workbench interaction increment
+
+- Study execution journey now distinguishes submission failure, queued/running state, accepted cancellation request and service-confirmed terminal state in a persistent accessible status surface. Failed submission preserves the selected case.
+- Study archive comparison and export failures retain selected evidence and provide inline recovery feedback; successful export reports its destination.
+- Protection status summary now has accessible metadata and separates actionable user feedback from technical exception detail.
+- Global transient status has a defined default duration rather than indefinite display.
+- Journey status remains PARTIAL; keyboard/screen-reader, GUI, diagnostic navigation, project-switch and end-to-end acceptance remain PENDING.
