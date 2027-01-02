@@ -1643,3 +1643,7 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - No calculation, evidence rebinding, report schema change or parallel catalog was introduced.
 - **Status: WB-145 remains PARTIAL.** Remaining source scope: exact Breaker-current/Zone/TCC evidence presentation where absent, and a real managed progress/cancellation contract if operations are made asynchronous. PDF/print and engineering acceptance pending.
 - Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. No tests/imports/compilation/CI/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks were run.
+
+## 2027-01-02 — main.py StudyProjection indentation correction
+- Corrected the unexpected extra leading space before `study_projection = StudyProjection(...)` at the reported line 3846. The statement now aligns with the surrounding composition block.
+- Source fetch-back only; no imports, compilation, startup or runtime checks were run.
