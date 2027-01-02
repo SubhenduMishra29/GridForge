@@ -506,6 +506,15 @@ class ProtectionZonePanel(QGroupBox):
                 raise ValueError("Select the exact feeder-root terminal and enter the ordered CT sequence before commissioning.")
             if not candidate.directional_grading:
                 raise ValueError("At least one explicit primary/backup directional grading relationship is required.")
+            inverse_time_ids = {
+                item.element_id for item in self._application.read_protection_function_configurations()
+                if item.element_id in candidate.protection_element_ids
+                and str(item.function_code).strip().upper() in {"51", "51N"}
+            }
+            if inverse_time_ids and not candidate.time_grading:
+                raise ValueError(
+                    "ANSI 51/51N zone members require explicit scenario-bound primary/backup CTI grading records."
+                )
             if not candidate.trip_target_ids:
                 raise ValueError("At least one explicit Breaker trip target is required for duty commissioning.")
             if self._active_scope() != self._scope:
@@ -596,6 +605,7 @@ class ProtectionZonePanel(QGroupBox):
                 raise ValueError("Ordered CT sequence contains duplicate equipment identities.")
             zone_id = str(uuid4())
             grading = self._parse_directional_grading(zone_id)
+            time_grading = self._parse_time_grading(zone_id)
             revision = self._application.revision
             topology_revision = revision.topology_revision
             zone = ProtectionZoneConfiguration(
@@ -611,6 +621,7 @@ class ProtectionZonePanel(QGroupBox):
                 feeder_root_endpoint=root_endpoint,
                 expected_ct_sequence_ids=ct_sequence,
                 directional_grading=grading,
+                time_grading=time_grading,
                 enabled=False,
                 commissioned=False,
             )
