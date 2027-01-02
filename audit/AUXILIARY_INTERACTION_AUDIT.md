@@ -4,7 +4,7 @@
 **Date opened:** 2026-12-28  
 **Working branch:** `balance/engineering-workbench-continuation-2026-12-25`  
 **Baseline:** GridForge #2022 continuation  
-**Status:** AUDIT IN PROGRESS — SOURCE INSPECTION ONLY
+**Status:** SOURCE AUDIT CONTINUES — WB-144 COMMON INTERACTION FOUNDATION SOURCE COMPLETE; GUI/ACCESSIBILITY ACCEPTANCE PENDING
 
 ## Purpose and scope
 
@@ -474,3 +474,33 @@ Source findings recorded. No production source changed. No tests, imports, compi
 **Remaining:** migrate status publishers from the legacy default owner/priority to stable operation owners and explicit severity; audit direct QStatusBar.showMessage/clearMessage calls and local discipline status surfaces; ensure persistent warnings/errors have a visible recovery/navigation path. No caller is claimed to have migrated solely because the API now supports ownership.
 
 **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+
+## Pass 12 — WB-144 shared workbench interaction source closeout (2027-01-02)
+
+### Status ownership, severity and lifecycle
+- Completed the StatusPlugin owner/priority contract: informational, success, warning and error levels; lower-priority replacement is rejected; equal-priority replacement is latest-wins; timed expiry releases ownership; persistent messages require owner clear or equal/higher-priority replacement.
+- Owner-qualified clear prevents unrelated operations from clearing another operation's message. Technical failure detail is retained in the status-bar tooltip while the visible message remains concise.
+- Migrated the canonical Controller and shell publishers to stable owners and explicit priorities. Targeted diagnostics and recoverable tool failures publish as warnings; routine tool feedback remains informational. Workspace projection reconciliation uses a persistent error owner and clears only its own message.
+- Removed direct shell QStatusBar publication/clearing from main.py; in the inspected source, QStatusBar message presentation is centralized in StatusPlugin. Timer ownership is stopped and cleared during plugin initialization rollback and shutdown.
+
+### Diagnostics and navigation interaction
+- Messages single-click now selects/reviews context only; explicit Navigate and item activation perform navigation. This prevents unexpected workspace changes during simple review.
+- The existing project/activation-fenced DiagnosticNavigationRouter remains the shared SLD/Control/Protection route boundary; canonical discipline resolvers retain exact target ownership and stale/foreign targets fail closed.
+- Project search no longer selects the first result implicitly. Multiple matches require an explicit accessible result choice; cancellation leaves selection unchanged.
+- Ambiguous-terminal chooser, SLD canvas context menu and SLD route-edit context menu now expose accessible descriptions, keyboard semantics and action guidance.
+
+### Auxiliary interaction and recoverable failure feedback
+- Control status/project state now have accessible metadata; Control operation failures retain technical details separately from concise status. Protection, FBD, CT secondary-channel/transient, transformer configuration, phase-domain and Protection measurement-binding surfaces now use concise actionable failure text with technical detail retained in tooltips or dedicated diagnostic records.
+- Recovery Artifact Manager controls, catalogue/details and status now have accessible names/descriptions, deterministic focus order and inline recoverable failure feedback. Destructive No defaults and exact retention-preview recheck are preserved.
+- DWG export metadata controls now have accessible names/descriptions and focus order. The dialog requires a non-empty existing output directory, accepts only exact ExportResult records matching project, destination and metadata, and does not accept the dialog on a missing/invalid result. Drawing Manager reports the exact published destination; duplicate modal success/failure notices are removed.
+- Project revision selection and detached merge sandbox now expose accessible control/status metadata, explicit focus order, concise recoverable failures and technical detail tooltips. Comparison widget disposal is in a finally boundary.
+- Shell project-close/SLD-close/Study/clone/commit/shutdown failures now show concise operation summaries with expandable technical details rather than raw exception text in the primary dialog.
+- Drawing Manager scope/action failures and local editor failures use concise summaries with technical details retained separately.
+
+### Disposition
+- WB-144 common workbench interaction source: COMPLETE — ACCEPTANCE PENDING.
+- SH-07/SH-08/SH-10 cross-workspace diagnostic, Messages and keyboard/accessibility source foundations remain source-complete as previously recorded. Actual GUI journeys, keyboard-only traversal, screen-reader announcements/reading order, focus restoration and failure-path acceptance remain deferred.
+- The broader AUX-UI-01 audit remains open for project/file-picker lifecycle and other interaction surfaces outside this WB-144 common-foundation closeout. WB-145 retains Studies/transient/Reports-specific source gaps; they are not represented as WB-144 blockers.
+
+Verification: GitHub source fetch-back and static source inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, keyboard, screen-reader, numerical or engineering acceptance checks were run.
