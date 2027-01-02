@@ -397,3 +397,10 @@ Source findings recorded. No production source changed. No tests, imports, compi
 **Still open:** status-message priority/ownership arbitration; instrumentation wiring export duplicate/raw modal feedback and accessible status announcement; Reports preview/generation/progress/cancel/export lifecycle; transient playback failure visibility and Messages routing; cross-workspace diagnostic navigation; keyboard-only and screen-reader acceptance.
 
 **Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
+
+## Pass 9 — Instrumentation export and transient playback feedback (2027-01-02)
+
+- Instrumentation schedule export status and action controls now have explicit accessible metadata. Error feedback is inline and actionable; technical details are in the tooltip. Success is persistent in the panel and no longer repeats a modal information dialog. The all-or-none staged publication and refusal to overwrite remain unchanged.
+- Transient playback failures across start, pause, stop, step, seek, rate change and timer advance now stop the playback session and report an actionable persistent status with technical detail in the tooltip. The selected result is retained; failure does not silently erase result context.
+- Source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/keyboard/screen-reader/numerical checks were run.
+- Still open: status message ownership/priority, Reports preview/generation/progress/cancel/export lifecycle, cross-workspace diagnostic routing, and actual accessibility/GUI acceptance.
