@@ -4523,3 +4523,13 @@ The allocation does not replace the existing journey order or mark any journey a
 - Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
 - The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
 - TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — Foundational Study solver scope and cancellation trace (STD-002–STD-006)
+
+- **Power Flow:** Application prepares from detached revision-bound execution context, applies typed convergence tolerance/iteration limits and propagates cancellation into Newton-Raphson. Numerical and engineering acceptance remains pending.
+- **Short-Circuit:** detached sequence/phase-domain preparation and typed result path are present. The bootstrap handler invokes synchronous `ShortCircuitAnalysis.run()` without a cancellation callback; cancellation is observed only before and after the solver call. Cooperative cancellation is a V2 lifecycle gap unless a bounded non-interruptible contract is explicitly adopted and reflected in UI feedback.
+- **Contingency:** cancellation is propagated into outage-case processing and nested Power Flow. Source supports N-1/N-2/N-3 combinations. V2 target is validated N-1; broad/large N-2/N-3 campaigns are V3 expansion.
+- **Transient Stability:** initial Power Flow, detached dynamic preparation, versioned event manifest and DAE cancellation callback are present. V2 target is electromechanical transient stability; full EMT is V3.
+- StudyService remains the single Application-owned scheduler; no parallel study scheduler is required.
+- **Journey status:** source paths present with acceptance pending; Short-Circuit cooperative cancellation remains partial. No tests, imports, compilation, CI, startup, runtime, GUI, numerical or cancellation-latency checks were run.
