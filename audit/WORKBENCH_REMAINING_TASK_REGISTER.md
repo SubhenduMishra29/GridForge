@@ -5384,14 +5384,15 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 
 ### Explicit source tasks to progress next
 
-1. **WB-139 — Protection contribution reconciliation:** compare #2260, #2264 and #2265 against current #2022; identify exact changed files, overlap, unique source, missing dependencies and register claims. Selectively integrate only source that is newer and compatible. Keep all three PRs open until disposition is evidenced.
-2. **WB-140 — Instrumentation authoring:** implement A3.20 atomic Temperature MeasurementChannel + acquisition-profile authoring, including exact source/interface, producer identity, signal/unit/time domain, freshness, coefficients, calibration, adapter and transactional rollback.
-3. **WB-141 — Cross-workspace signal projection:** finish canonical RTD/Thermocouple Core terminal availability and exact qualified MeasurementChannel consumer binding in Control/Protection without synthetic SLD equipment or duplicate terminal identities.
-4. **WB-142 — Transformer monitoring lifecycle:** register provider with host lifecycle; persist transformer profile and RTD commissioning configuration; add operator configuration and real driver boundary. Keep all source publication through Application MeasurementChannelService.
-5. **WB-143 — SLD closeout source gaps:** reconcile SH-11 matrix and SLD closeout; implement only evidenced missing insertion/reconnection/terminal projection/geometry/history paths. Preserve Core/Application/UI ownership.
-6. **WB-144 — Workbench interaction closeout:** reconcile auxiliary interaction audit, keyboard/accessibility and cross-workspace diagnostics/navigation; implement source gaps before acceptance.
-7. **WB-145 — Study/report integration:** complete authoritative Breaker-current/Zone evidence path, TCC tolerance persistence/report projection, archive/comparison and transient/report lifecycle gaps.
-8. **WB-146 — Product-scope expansion:** separate Electrical CAD, Panel Design and Administration implementation into bounded work packages after the shared workbench/SLD/Control/Protection/Studies foundations are source-complete.
+1. **WB-139 — TCC↔SLD synchronization:** source-level explicit selection action implemented in PR #2267; active-workspace and GUI acceptance remain pending.
+2. **WB-140 — Family-aware TCC integration:** unique #2260 family-routing source selectively reconciled into the combined WB-139/WB-140 branch. PR #2260 remains open pending formal supersession/review; #2264 and #2265 remain separate Protection contributions to reconcile next.
+3. **WB-141 — Instrumentation authoring:** implement A3.20 atomic Temperature MeasurementChannel + acquisition-profile authoring, including exact source/interface, producer identity, signal/unit/time domain, freshness, coefficients, calibration, adapter and transactional rollback.
+4. **WB-142 — Cross-workspace signal projection:** finish canonical RTD/Thermocouple Core terminal availability and exact qualified MeasurementChannel consumer binding in Control/Protection without synthetic SLD equipment or duplicate terminal identities.
+5. **WB-143 — Transformer monitoring lifecycle:** register provider with host lifecycle; persist transformer profile and RTD commissioning configuration; add operator configuration and real driver boundary. Keep all source publication through Application MeasurementChannelService.
+6. **WB-144 — SLD closeout source gaps:** reconcile SH-11 matrix and SLD closeout; implement only evidenced missing insertion/reconnection/terminal projection/geometry/history paths. Preserve Core/Application/UI ownership.
+7. **WB-145 — Workbench interaction closeout:** reconcile auxiliary interaction audit, keyboard/accessibility and cross-workspace diagnostics/navigation; implement source gaps before acceptance.
+8. **WB-146 — Study/report integration:** complete authoritative Breaker-current/Zone evidence path, TCC tolerance persistence/report projection, archive/comparison and transient/report lifecycle gaps.
+9. **WB-147 — Product-scope expansion:** separate Electrical CAD, Panel Design and Administration implementation into bounded work packages after the shared workbench/SLD/Control/Protection/Studies foundations are source-complete.
 
 ### Acceptance tasks — remain separate and blocked pending authorization
 
@@ -5403,6 +5404,6 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - Plugin isolation/security and worker-thread/project-switch lifecycle acceptance.
 - Engineer-journey walkthroughs and product acceptance.
 
-**Contribution status:** #2260, #2264 and #2265 are OPEN DRAFT contribution candidates, not integrated work. #2264/#2265 declare baseline `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; re-fetch and compare before integration. No PR is merged/closed by this register update.
+**Contribution status (2027-01-02 correction):** the unique #2260 family-routing source has been selectively copied/reconciled into the WB-139/WB-140 combined source branch and is not yet canonical in #2022. PR #2260 remains open until its unique contribution is reviewed against the combined branch and formally superseded. #2264/#2265 remain separate open candidates and must be re-fetched against the latest #2022 head before any selective integration. No PR was merged into #2022 or root `main` by this register update.
 
 **Verification boundary:** source fetch-back and register reconciliation only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical, accessibility or engineering acceptance performed.
