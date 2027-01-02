@@ -61,6 +61,7 @@ class ControlInspector(QWidget):
     _SOURCE_INVALIDATION_EVENTS = (
         AcquisitionAdapterChanged,
         AcquisitionProfileChanged,
+        ElementCreated,
         ElementRemoved,
         ElementUpdated,
         InstrumentationWiringChanged,
@@ -78,7 +79,6 @@ class ControlInspector(QWidget):
         self._application = application
         self._disposed = False
         self._event_subscriptions: list[tuple[type, object]] = []
-        self._source_catalog_refresh_pending = False
         self._editing_enabled = True
         self._selected_id: str | None = None
         self._selected_instance_id: str | None = None
