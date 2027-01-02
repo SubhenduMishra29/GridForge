@@ -756,3 +756,14 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete the cross-workspace terminal projection/consumer-binding audit; do not create synthetic SLD equipment nodes or conflate physical wiring with Control signal consumption.
 - [ ] Add focused delete/dependency/undo/redo/persistence regressions and perform authorized SLD/Instrumentation/Control engineer acceptance.
 - **Status:** source implementation added; no tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
+
+
+## 2027-01-02 — WB-143 reconnect exact hit-target correction
+
+- `ui/tools/select_tool.py::_reconnect_snap()` now limits general object snapping to an empty-canvas hit. Explicit non-endpoint hits on equipment bodies, connections and wire segments are rejected after the exact terminal and Bus-attachment branches.
+- This prevents an explicit hit on one canvas object from falling through to nearest-object snapping and selecting a different nearby electrical terminal.
+- Existing committed/draft reconnect commands, project/activation/document fences, exact endpoint identity and post-commit read-back remain unchanged.
+- Source status: **CORRECTED IN SOURCE; FULL ENDPOINT-PERMUTATION AND ROUTE-PRESERVATION ACCEPTANCE PENDING.** Do not mark SLD-08/09 accepted until authorized interactive and regression acceptance covers both ends, all supported terminal/Bus combinations, stale/ambiguous/foreign endpoints, route preservation, undo/redo and save/reopen.
+- Contribution reconciliation: #2149–#2152 and #2203 source foundations already exist in current #2022; #2154 remains an evidence-only geometry audit and #2215 is audit-only. No stale branch copied or PR merged/closed.
+- Detailed record: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
+- Verification boundary: source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility/engineering acceptance.
