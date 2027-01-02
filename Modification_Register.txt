@@ -26518,3 +26518,6 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 
 
 2027-01-02 | WB-137 rooted Protection Zone reachability and Study-backed time grading | Added deterministic unique conducting Bus-path resolution from the downstream side of the final ordered CT to every protected-object Bus boundary; rejects missing/ambiguous/meshed routes and off-path trip Breakers. Added immutable ANSI 51/51N primary/backup CTI evidence and native Protection Zone authoring. Commissioning binds each pair/scenario to the exact current Protection Study CoordinationGrade, validates study/project/activation/topology provenance and actual operating times, required/available CTI, and full pair/scenario coverage. ANSI 67 instantaneous phasor evidence and WB-136 Breaker duty evidence remain separate authorities. Manufacturer/test tolerance and engineering acceptance pending. Source-only; no tests/imports/compilation/CI/runtime/GUI/save-reopen/numerical acceptance.
+
+
+2027-01-02 | #2022 latest baseline re-fetch | Current PR #2022 head `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; base/main `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`; compare 3,081 ahead / 0 behind; 493 changed files; PR open/Draft/not merged. This supersedes the 0a274 snapshot above. Mergeability and source integration are not engineering acceptance.
