@@ -170,6 +170,8 @@ class EngineeringReportPackageReadiness:
             raise ValueError("selected_document_count must be a non-negative integer.")
         if self.can_build != (self.status == "ready"):
             raise ValueError("Only ready report packages may be buildable.")
+        if self.can_build and self.issues:
+            raise ValueError("A buildable report package cannot contain readiness issues.")
         if self.project_id is not None and (not isinstance(self.project_id, str) or not self.project_id.strip()):
             raise ValueError("project_id must be a non-empty string or None.")
         if self.activation_generation is not None and (
