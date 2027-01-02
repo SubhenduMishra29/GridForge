@@ -1138,7 +1138,7 @@ class ControlInspector(QWidget):
                     self._signal_sources.addItem(f"Core {element.element_type}:{element.object_id}.{signal_name}")
                     self._signal_sources.item(self._signal_sources.count() - 1).setData(
                         Qt.ItemDataRole.UserRole,
-                        ("core", str(element.element_type).lower(), str(element.object_id), str(signal_name), (), (), ()),
+                        ("core", str(element.element_type).lower(), str(element.object_id), str(signal_name), (), (), (), None, None, None),
                     )
             for channel in self._application.read_measurement_channels():
                 if (
