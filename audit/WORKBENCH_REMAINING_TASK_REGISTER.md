@@ -5907,3 +5907,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - [x] Re-resolve exact IDs through Application on publication; source revision is package-eligible only when comparison is compatible and both source revisions equal the current project revision.
 - [x] Reuse the existing Study execution/archive lineage extraction in EngineeringReportPackage; no parallel lineage store.
 - **Disposition:** WB-145 remains PARTIAL for genuinely managed long-running progress/cancel where required, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation. Audit: `audit/WB-145_STUDY_COMPARISON_REPORT_CATALOG_LINEAGE_2027-01-02.md`. Source fetch-back only; no tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/archive mutation/keyboard/screen-reader/numerical/engineering checks.
+
+### 2027-01-02 — WB-145 engineering report print and PDF rendering
+- [x] Add one escaped, provenance-preserving Qt report renderer for immutable EngineeringReportDocument and compatible EngineeringReportPackage payloads.
+- [x] Add A4 multipage PDF rendering with document-driven pagination and the same rendering path for native print.
+- [x] Add accessible Reports PDF-export and Print actions; single-document rendering and multi-document package rendering are selected explicitly.
+- [x] Revalidate multi-document package readiness through Application before PDF/print; preserve historical source and activation provenance.
+- [x] Publish PDFs through same-directory staging, non-empty output check and atomic replacement; remove failed staged files.
+- [ ] Complete exact Protection Breaker-current/Zone/TCC package evidence presentation and source coverage where still absent.
+- [ ] Define managed progress/cancellation only for operations with a real cancellable task contract; do not simulate progress around synchronous operations.
+- [ ] PDF/print pagination, readability, printer, keyboard/screen-reader and report-reference parity acceptance — deferred until source programme completion.
+- **Disposition:** WB-145 remains PARTIAL. Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks.
