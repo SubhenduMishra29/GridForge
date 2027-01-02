@@ -5676,3 +5676,15 @@ This scope allocation does not mark any existing WB/A3 item complete or accepted
 - **Protection journey:** commissioned TCC snapshots → Protection Coordination save action → Application report builder → immutable report catalog → project package save → project load/activation restore → Reports catalog preview/export/package. Historical reports remain evidence snapshots and are never re-commissioned or rebound. Cross-discipline package requires one common historical activation/revision basis.
 - **Contribution scan:** WB-136 PR #2256 and typed Zone feeder-root PR #2258 remain separate open/unmerged contributions from Madhuri's fork; #2256 is relevant to future Protection Zone evidence completeness but is not silently merged in this report/persistence tranche. New WB-142 PRs #2273/#2274, A3.27 PR #2270 and Madhuri staging PR #2226 are also open/unmerged; WB-115 #2218 is test-only and no tests were run. Preserve their histories for the next contribution reconciliation pass.
 - **Status:** package serialization and historical report export source gaps CLOSED; project package save/load/activation restore source path already present and traced; end-to-end close/reopen and package round-trip acceptance PENDING because explicitly prohibited checks were not run. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks.
+
+
+### CAD-01 — Production DWG host activation readiness — 2027-01-02
+- [x] Preserve Panda's canonical `EngineeringPluginHost` composition, paired explicit host inputs, Drawing Manager handler binding and recovery propagation already present in #2022.
+- [x] Fail closed before plugin activation when the production SymbolRegistry is empty or contains any unreviewed definition.
+- [x] Add focused regression source for empty and unreviewed registry refusal; assert no plugin lifecycle slot remains active.
+- [ ] Supply the installed production ODA executable and externally governed reviewed SymbolRegistry.
+- [ ] Supply reviewed SLD/Control coordinate mappings and the revision-consistent production plan-builder factory, including explicit Control component symbol mappings.
+- [ ] Complete authorized test, startup, recovery, ODA conversion, save/reopen and independent CAD interoperability acceptance.
+- **Blender direction:** CAD-to-Panel Design is a downstream Blender 3D design/visualization integration; GridForge retains electrical identities and engineering authority. Define a governed, revision-bound exchange adapter before implementation.
+- **Audit:** `audit/CAD-01_PRODUCTION_DWG_HOST_READINESS_2027-01-02.md`.
+- **Verification:** source fetch-back only. Tests were added but not executed; no imports, compilation, CI, startup, Qt runtime, ODA, persistence, recovery or independent CAD interoperability checks were run.

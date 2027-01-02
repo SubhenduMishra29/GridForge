@@ -40,6 +40,25 @@ def compose_dwg_export_workflow(
     if not callable(plan_builder_factory):
         raise TypeError("plan_builder_factory must be callable")
 
+    # Host activation is a production boundary, not a deferred per-entity
+    # validation point. Reject empty or partially reviewed catalogues before
+    # acquiring the plugin lifecycle slot or constructing the ODA backend.
+    definitions = configuration.symbol_registry.definitions()
+    if not definitions:
+        raise ValueError(
+            "production DWG export requires a non-empty reviewed SymbolRegistry"
+        )
+    unreviewed = tuple(
+        f"{item.profile.value}:{item.symbol_id}@{item.definition_version}"
+        for item in definitions
+        if item.review_status != "reviewed"
+    )
+    if unreviewed:
+        raise ValueError(
+            "production DWG export cannot activate with unreviewed symbols: "
+            + ", ".join(unreviewed)
+        )
+
     plugin = DWGExportPlugin()
     host.activate(
         plugin,
