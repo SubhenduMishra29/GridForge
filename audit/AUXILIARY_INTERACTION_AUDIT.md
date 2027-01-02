@@ -384,3 +384,16 @@ Source findings recorded. No production source changed. No tests, imports, compi
 ### Pass-7 status
 
 Source findings recorded. No production source changed. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or accessibility checks were run.
+
+
+## Pass 8 — shared Study and Protection status feedback (2027-01-02)
+
+**Source corrections applied:**
+- Study Cases now exposes a persistent accessible execution-status label. Run submission and cancellation handler exceptions are contained; cancellation remains explicitly a request until StudyService reports its terminal state. Failed submission retains the selected case and does not enter a false running state.
+- Future failure and terminal state are reflected in persistent status. Archive comparison and result export failures use recoverable inline feedback; successful export reports its destination without a modal success interruption.
+- ProtectionStatusPanel now exposes accessible name/description and a status role. Visible failure text is actionable; technical exception details remain in the tooltip.
+- StatusPlugin transient status messages now use a documented 5-second default timeout, with duration_ms=0 reserved for intentionally persistent messages.
+
+**Still open:** status-message priority/ownership arbitration; instrumentation wiring export duplicate/raw modal feedback and accessible status announcement; Reports preview/generation/progress/cancel/export lifecycle; transient playback failure visibility and Messages routing; cross-workspace diagnostic navigation; keyboard-only and screen-reader acceptance.
+
+**Verification:** exact source fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI, keyboard or screen-reader checks were run.
