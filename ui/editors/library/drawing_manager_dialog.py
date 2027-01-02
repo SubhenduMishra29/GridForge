@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from plugins.dwg_export import DWGExportWorkflow
+from plugins.dwg_export.drawing_register_adapter import ApplicationDrawingRegisterAdapter
 from ui.core.qt import (
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -84,6 +87,11 @@ class DrawingManagerDialog(QDialog):
         actions = QHBoxLayout()
         self._export_button = QPushButton("New DWG Export…", self)
         self._export_button.setEnabled(callable(self._export_handler) and self._project_scope[0] is not None)
+        self._recover_button = QPushButton("Recover DWG Export…", self)
+        self._recover_button.setEnabled(self._project_scope[0] is not None)
+        self._recover_button.setToolTip(
+            "Inspect interrupted DWG publication journals and explicitly complete or roll back a verified export."
+        )
         if not callable(self._export_handler):
             self._export_button.setToolTip(
                 "DWG export is unavailable until the host supplies a configured workflow, "
@@ -93,7 +101,10 @@ class DrawingManagerDialog(QDialog):
         self._open_source_button = QPushButton("Open Source SLD", self)
         self._remove_button = QPushButton("Remove Record…", self)
         self._close_button = QPushButton("Close", self)
-        for button in (self._export_button, self._refresh_button, self._open_source_button, self._remove_button):
+        for button in (
+            self._export_button, self._recover_button, self._refresh_button,
+            self._open_source_button, self._remove_button,
+        ):
             actions.addWidget(button)
         actions.addStretch(1)
         actions.addWidget(self._close_button)
@@ -106,6 +117,7 @@ class DrawingManagerDialog(QDialog):
         self._search.textChanged.connect(self._populate)
         self._table.itemSelectionChanged.connect(self._show_selected_details)
         self._export_button.clicked.connect(self.start_export)
+        self._recover_button.clicked.connect(self.recover_exports)
         self._refresh_button.clicked.connect(self.refresh)
         self._open_source_button.clicked.connect(self.open_selected_source)
         self._remove_button.clicked.connect(self.remove_selected)
@@ -144,6 +156,7 @@ class DrawingManagerDialog(QDialog):
         self._open_source_button.setEnabled(False)
         self._remove_button.setEnabled(False)
         self._export_button.setEnabled(False)
+        self._recover_button.setEnabled(False)
         self._scope_label.setText("Project scope unavailable")
         self._status.setText(message)
 
@@ -171,6 +184,7 @@ class DrawingManagerDialog(QDialog):
             f"Drawing records: {len(snapshot.entries)}"
         )
         self._export_button.setEnabled(callable(self._export_handler))
+        self._recover_button.setEnabled(True)
         self._populate()
 
     def _populate(self, _query: str = "") -> None:
@@ -280,6 +294,91 @@ class DrawingManagerDialog(QDialog):
                 self.refresh()
         except Exception as exc:
             self._report_action_error("Could not start DWG export", exc)
+
+
+    def recover_exports(self) -> None:
+        """Inspect and explicitly reconcile verified DWG journals for this project."""
+        try:
+            snapshot = self._read_snapshot()
+            directory = QFileDialog.getExistingDirectory(
+                self, "Select DWG output folder containing recovery journals"
+            )
+            if not directory:
+                return
+            inspections = DWGExportWorkflow.inspect_recovery(directory)
+            if not inspections:
+                self._status.setText("No DWG export recovery journals were found in the selected folder.")
+                return
+            eligible = [
+                item for item in inspections
+                if item.project_id == snapshot.project_id and item.recoverable
+            ]
+            mismatched = [
+                item for item in inspections
+                if item.project_id != snapshot.project_id and item.state not in {"COMPLETE", "ROLLED_BACK"}
+            ]
+            blocked = [
+                item for item in inspections
+                if item.project_id == snapshot.project_id and not item.recoverable
+                and item.state not in {"COMPLETE", "ROLLED_BACK"}
+            ]
+            if not eligible:
+                detail = "; ".join(
+                    f"{item.journal_path.name}: {', '.join(item.issues) or item.state}"
+                    for item in inspections
+                )
+                self._status.setText(
+                    "No recoverable journals match the active project. " + detail
+                )
+                return
+
+            adapter = ApplicationDrawingRegisterAdapter(self._application)
+            commit, compensate = adapter.callbacks()
+            completed = 0
+            rolled_back = 0
+            skipped = 0
+            for item in eligible:
+                if self._current_project_scope() != self._project_scope:
+                    raise RuntimeError("The active project changed during DWG recovery; remaining journals were left untouched.")
+                file_summary = ", ".join(
+                    f"{file.drawing_type.upper()}={file.status}" for file in item.files
+                )
+                prompt = (
+                    f"Export: {item.export_id}\nState: {item.state}\n"
+                    f"Project: {item.project_id}\nFiles: {file_summary}\n\n"
+                    "Yes: complete publication and idempotently reconcile the Drawing Register.\n"
+                    "No: roll back only journal-matching artifacts and compensate an attempted register commit.\n"
+                    "Cancel: stop without changing this or any remaining journal."
+                )
+                answer = QMessageBox.question(
+                    self, "Reconcile DWG Export", prompt,
+                    QMessageBox.StandardButton.Yes
+                    | QMessageBox.StandardButton.No
+                    | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
+                )
+                if answer == QMessageBox.StandardButton.Cancel:
+                    skipped += 1
+                    break
+                action = "complete" if answer == QMessageBox.StandardButton.Yes else "rollback"
+                DWGExportWorkflow.recover_journal(
+                    item.journal_path,
+                    action=action,
+                    on_published=commit,
+                    on_publish_rollback=compensate,
+                )
+                if action == "complete":
+                    completed += 1
+                else:
+                    rolled_back += 1
+            self._status.setText(
+                f"DWG recovery finished: {completed} completed, {rolled_back} rolled back, "
+                f"{skipped} left untouched; {len(blocked)} same-project journal(s) require manual reconciliation; "
+                f"{len(mismatched)} other-project journal(s) were not opened."
+            )
+            self.refresh()
+        except Exception as exc:
+            self._report_action_error("DWG recovery stopped; journal evidence was retained", exc)
 
     def open_selected_source(self) -> None:
         record_id = self._selected_record_id()
