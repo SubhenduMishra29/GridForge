@@ -1390,3 +1390,12 @@ The live branch comparison for `balance/engineering-workbench-continuation-2026-
 - Audit: `audit/WB-142_TRANSFORMER_MONITORING_APPLICATION_INGRESS_2027-01-02.md`.
 
 - WB-142 follow-up: exact snapshot equipment identity must resolve to one active Core Transformer in the active Network before publication.
+
+
+## 2027-01-02 — WB-143 SLD reconnect source correction
+
+- `SelectTool._reconnect_snap()` now rejects explicit non-endpoint canvas hits (non-Bus equipment bodies, connections and wire segments) rather than allowing those hits to fall through to global nearest-object snapping. Only an empty-canvas hit may use general object snapping after exact terminal/Bus hit resolution.
+- Canonical Application reconnect commands, exact endpoint identities, project/activation/document fences and post-commit read-back are unchanged.
+- Contribution recheck: #2149–#2152 diagnostic/mirroring source and #2203 annotation profile/live/nameplate/density source are already present in current #2022; #2154 remains an evidence-only geometry audit, #2215 audit-only. No duplicate/stale source copied.
+- Status: **SOURCE CORRECTION IMPLEMENTED; SLD RECONNECT PARTIAL; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.** Full endpoint permutations, route preservation, history and save/reopen remain open.
+- Audit: `audit/WB-143_SLD_RECONNECT_EXACT_HIT_GUARD_2027-01-02.md`.
