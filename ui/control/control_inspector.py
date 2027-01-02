@@ -12,7 +12,7 @@ from typing import Any
 
 from ui.core.qt import (
     QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QPushButton,
-    QVBoxLayout, QWidget, Qt, QLineEdit, QScrollArea, QTabWidget, QFrame,
+    QVBoxLayout, QWidget, Qt, QLineEdit, QScrollArea, QTabWidget, QFrame, Signal,
 )
 from core.application.errors import ApplicationError
 from core.control.component_capabilities import control_component_capability
