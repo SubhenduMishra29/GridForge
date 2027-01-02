@@ -1313,3 +1313,13 @@ The authoritative #2022 continuation branch is `balance/engineering-workbench-co
 - **Electrical CAD / Panel Design / Administration — NOT IMPLEMENTED as complete workspaces:** keep distinct from current foundation; create bounded implementation tasks rather than marking complete.
 
 **New contribution delta:** #2260 (TCC device-family selector), #2264 (WB-137 rooted feeder reachability and Study-backed zone grading), and #2265 (WB-138 provider timing-band tolerance grading) remain unintegrated draft candidates. Do not count their claimed changes as canonical source until file-level reconciliation and fetch-back on #2022 is complete.
+
+
+## 2027-01-02 — Protection contribution source integration (WB-139)
+
+The #2022 continuation branch now contains selective source integration from #2260, #2264 and #2265:
+- TCC device-family selection for exact canonical relay/Breaker/Trip Unit/Fuse/Motor action-target associations; unsupported Recloser/Transformer remain fail-closed.
+- Rooted Protection Zone feeder reachability, deterministic conducting path and Study-bound ANSI 51/51N CTI grading; WB-136 Breaker duty and ANSI 67 evidence remain distinct.
+- Provider timing-band tolerance projection at exact Study scenario currents, conservative CTI with breaker clearing bounds, evidence provenance and explicit non-evaluable state where exact provider samples are unavailable.
+
+These are SOURCE-INTEGRATED, NOT ACCEPTED. Provider-family completeness, SLD↔TCC synchronization, reporting/persistence, GUI, save/reopen, numerical and engineer acceptance remain open. PRs #2260/#2264/#2265 remain open Draft; their unique source has been selectively integrated but the PRs have not been merged or closed. Source fetch-back only; no tests/imports/compilation/CI/runtime/GUI/numerical/engineering acceptance.
