@@ -1593,6 +1593,28 @@ class ReportsWorkspaceView(QWidget):
                     "COMPATIBLE — all four discipline reports share one project, activation "
                     "and engineering revision basis. The package is ready to build."
                 )
+                active_revision = getattr(self._application, "revision", None)
+                basis = package_readiness.revision_basis
+                revision_fields = (
+                    "model_revision", "topology_revision", "instrumentation_revision",
+                    "protection_equipment_revision", "protection_configuration_revision",
+                )
+                changed = tuple(
+                    name for name in revision_fields
+                    if active_revision is not None
+                    and basis is not None
+                    and basis.get(name) != getattr(active_revision, name, None)
+                )
+                if changed:
+                    labels = ", ".join(
+                        name.replace("_revision", "").replace("_", " ")
+                        for name in changed
+                    )
+                    guidance += (
+                        " Historical source warning: the compatible report set is stale relative "
+                        f"to the active project ({labels}). Packaging remains available and "
+                        "preserves the original common source revision; regenerate reports for current inputs."
+                    )
             else:
                 reasons = tuple(issue.message for issue in package_readiness.issues)
                 guidance = (
