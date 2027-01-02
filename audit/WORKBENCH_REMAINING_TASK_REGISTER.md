@@ -5634,3 +5634,15 @@ This scope allocation does not mark any existing WB/A3 item complete or accepted
 - Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
 - The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
 - TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — SAD V5 V2 source audit: foundational Study solver and cancellation paths (STD-002–STD-006)
+
+**Source findings (static only):**
+- `core/application/bootstrap.py` registers Power Flow, Short-Circuit, Transient Stability and Contingency handlers; Application composition registers Protection. This is one StudyService handler registry and one Application-owned scheduler, not separate per-study schedulers.
+- Power Flow prepares from the detached `StudyExecutionContext`, passes configured tolerance/max-iterations to `PowerFlowAnalysis.from_prepared()`, and passes a cancellation callback into Newton-Raphson.
+- Short-Circuit preparation consumes the detached topology snapshot and supports configured sequence/phase-domain inputs. However, bootstrap calls `ShortCircuitAnalysis.run()` with no cancellation callback; StudyService only checks the token before and after the synchronous solver call. Mark cooperative cancellation partial under STD-003/STD-006.
+- Contingency passes cancellation into its N-k case loop and each Power Flow solve. Existing generic source supports N-1/N-2/N-3 combination generation. V2 acceptance baseline is dependable N-1; broad/large N-2/N-3 campaigns remain V3 scope per SAD disposition.
+- Transient Stability uses a prepared initial Power Flow, versioned event-scenario manifest, detached dynamic system and DAE solver cancellation callback. This is the V2 electromechanical transient-stability foundation; full EMT remains V3.
+- **Register action:** refine existing STD-003, STD-005 and STD-006 rows. No new task IDs created. No solver code changed.
+- **Verification:** source fetch-back only. No tests/imports/compilation/CI/startup/runtime/GUI/numerical/cancellation-latency checks were run.
