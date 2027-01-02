@@ -309,7 +309,12 @@ def write_blender_exchange(
         raise ValueError("output_directory must be an existing directory")
 
     package_assets = destination / "assets"
+    if package_assets.is_symlink():
+        raise ValueError("The package assets directory must not be a symbolic link.")
     package_assets.mkdir(exist_ok=True)
+    package_assets = package_assets.resolve()
+    if destination not in package_assets.parents:
+        raise ValueError("The package assets directory must remain inside output_directory.")
     copied: list[Path] = []
     for asset in sorted(snapshot.geometry_assets, key=lambda value: value.asset_id):
         source = (source_root / asset.relative_path).resolve()
@@ -319,6 +324,8 @@ def write_blender_exchange(
         if digest != asset.sha256:
             raise ValueError(f"Geometry asset SHA-256 mismatch: {asset.asset_id}")
         target = package_assets / f"{asset.asset_id}.glb"
+        if target.is_symlink():
+            raise ValueError(f"Refusing to write through a symbolic-link geometry asset target: {asset.asset_id}")
         shutil.copyfile(source, target)
         copied.append(target)
 
@@ -328,6 +335,8 @@ def write_blender_exchange(
 
     manifest_path = destination / "gridforge_panel_exchange.json"
     temporary_manifest = manifest_path.with_suffix(".json.tmp")
+    if temporary_manifest.is_symlink():
+        raise ValueError("Refusing to write through a symbolic-link manifest staging path.")
     temporary_manifest.write_text(
         json.dumps(mapping, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
@@ -336,6 +345,8 @@ def write_blender_exchange(
 
     importer_path = destination / "import_gridforge_panel.py"
     temporary_importer = importer_path.with_suffix(".py.tmp")
+    if temporary_importer.is_symlink():
+        raise ValueError("Refusing to write through a symbolic-link importer staging path.")
     temporary_importer.write_text(_BLENDER_IMPORT_SCRIPT, encoding="utf-8")
     os.replace(temporary_importer, importer_path)
     return BlenderExchangePackage(manifest_path, importer_path, tuple(copied))
