@@ -4448,3 +4448,11 @@ All save/reopen, undo/redo, GUI, keyboard/screen-reader, numerical and engineer-
 - Journey status: **PARTIAL — atomic Application ingress SOURCE IMPLEMENTED; full profile/catalogue/source installation/adapter/channel lifecycle NOT IMPLEMENTED; ACCEPTANCE PENDING.** Boolean digital values remain unsupported by Core MeasurementChannel and are not coerced.
 
 - WB-142 follow-up: telemetry publication also requires the snapshot target to resolve to exactly one Core Transformer in the active project Network.
+
+
+## 2027-01-02 — SLD wire reconnect exact hit journey
+
+- When reconnecting a committed or draft Simple Wire, exact equipment/draft terminal hits and exact Bus attachment hits retain their dedicated typed snap resolvers.
+- An explicit hit on a non-endpoint equipment body, connection or wire segment now fails closed; it cannot fall through to nearest-object snapping and accidentally bind a nearby unrelated terminal. Empty-canvas hits may still use the general object snap path.
+- Existing Application reconnect command, project/activation/document fence, endpoint identity and committed read-back paths remain authoritative.
+- Journey status: **SOURCE CORRECTION IMPLEMENTED; END-TO-END ACCEPTANCE PENDING.** Test both source and target replacement across supported terminal/Bus endpoint permutations, stale/ambiguous/foreign targets, route preservation, undo/redo and save/reopen after authorization.
