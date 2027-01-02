@@ -26767,3 +26767,7 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - ControlSurfaceHost revalidates via Application, renders to same-directory temporary PDF, checks non-empty output and atomically replaces the destination. Failed staging files are removed; print cancellation is not reported as success.
 - Added Qt PDF/print types to the single UI Qt boundary. No engineering calculations, report mutation, evidence rebinding or package schema change.
 - Audit: `audit/WB-145_REPORT_PRINT_PDF_RENDERING_2027-01-02.md`. WB-145 remains PARTIAL for remaining Protection Breaker-current/Zone/TCC evidence presentation and any genuine managed progress/cancel contract. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/PDF/printer/numerical/accessibility/engineering checks.
+
+[2027-01-02] Startup source indentation correction — `main.py` line 3846
+- Corrected the unexpected extra indentation before the canonical `study_projection = StudyProjection(...)` composition statement, restoring it to the surrounding top-level application-composition block.
+- This addresses the reported `IndentationError` at line 3846. Source fetch-back only; no imports, compilation, startup or runtime checks were run.
