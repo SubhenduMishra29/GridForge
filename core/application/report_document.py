@@ -738,7 +738,10 @@ def build_protection_cycle_report(
                     )
                     commissioned = zone.get("commissioned", False)
                     if commissioned and (
-                        not directional_evidence
+                        not isinstance(zone.get("feeder_root_endpoint"), Mapping)
+                        or not zone.get("expected_ct_sequence_ids")
+                        or not zone.get("trip_target_ids")
+                        or not directional_evidence
                         or not directional_grading
                         or not breaker_duty
                         or missing_trip_targets
@@ -850,7 +853,7 @@ def build_protection_cycle_report(
         ),
         ReportSection(
             section_id="protection_zones_and_breaker_duty",
-            title="Protection zone configuration and Study-backed breaker-duty evidence",
+            title="Protection Zones, ANSI 67 operation and Study-backed Breaker interrupting-duty evidence",
             status=zone_section_status,
             diagnostics=zone_diagnostics + (
                 ("Zone configuration is a separately captured active-project snapshot, not part of the Protection execution cycle.",)
