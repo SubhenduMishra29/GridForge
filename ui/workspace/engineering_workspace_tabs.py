@@ -1518,9 +1518,42 @@ class ReportsWorkspaceView(QWidget):
             self._engineering_report_preview.setText("\n".join(lines))
             self._engineering_report_preview.setToolTip("\n".join(lines))
         elif len(selected) > 1:
+            revision_fields = (
+                "model_revision", "topology_revision", "instrumentation_revision",
+                "protection_equipment_revision", "protection_configuration_revision",
+            )
+            package_compatibility = {
+                (
+                    item.project_id,
+                    item.activation_generation,
+                    None if item.source_revision is None else tuple(
+                        getattr(item.source_revision, name) for name in revision_fields
+                    ),
+                )
+                for item in selected
+            }
+            all_disciplines_selected = {"sld", "control", "protection", "studies"}.issubset(
+                {item.discipline.strip().lower() for item in selected}
+            )
+            package_selection_compatible = (
+                all_disciplines_selected
+                and len(package_compatibility) == 1
+                and next(iter(package_compatibility))[2] is not None
+            )
+            if all_disciplines_selected and not package_selection_compatible:
+                selection_guidance = (
+                    "Package unavailable: selected reports span different project activations or "
+                    "engineering revisions. Generate the required discipline reports from one "
+                    "matching project activation and revision before packaging."
+                )
+            else:
+                selection_guidance = (
+                    "The package action requires SLD, Control, Protection and Studies reports "
+                    "with one matching project, activation and engineering revision."
+                )
             self._engineering_report_preview.setText(
-                f"{len(selected)} reports selected. Select one report for a detailed preview; "
-                "the package action requires compatible project, activation and engineering revisions."
+                f"{len(selected)} reports selected. Select one report for a detailed preview. "
+                + selection_guidance
             )
         else:
             self._engineering_report_preview.setText(
@@ -1532,9 +1565,28 @@ class ReportsWorkspaceView(QWidget):
         )
         selected_disciplines = {item.discipline.strip().lower() for item in selected}
         required_disciplines = {"sld", "control", "protection", "studies"}
+        revision_fields = (
+            "model_revision", "topology_revision", "instrumentation_revision",
+            "protection_equipment_revision", "protection_configuration_revision",
+        )
+        package_compatibility = {
+            (
+                item.project_id,
+                item.activation_generation,
+                None if item.source_revision is None else tuple(
+                    getattr(item.source_revision, name) for name in revision_fields
+                ),
+            )
+            for item in selected
+        }
+        package_selection_compatible = (
+            required_disciplines.issubset(selected_disciplines)
+            and len(package_compatibility) == 1
+            and next(iter(package_compatibility))[2] is not None
+        )
         self._engineering_report_package_button.setEnabled(
             callable(getattr(self, "_engineering_report_package_handler", None))
-            and required_disciplines.issubset(selected_disciplines)
+            and package_selection_compatible
         )
         self._engineering_report_generate_sld_button.setEnabled(
             callable(getattr(self, "_engineering_report_sld_builder", None))
