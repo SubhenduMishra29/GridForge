@@ -1,7 +1,7 @@
 """Application-owned transformer profile revision aggregate and commands."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Mapping
 from uuid import uuid4
 
@@ -103,8 +103,14 @@ class TransformerProfileCollection:
             binding.measurement_channel_id
             for item in records for binding in item.measurement_bindings
         ]
+        telemetry_point_ids = [
+            binding.telemetry_channel_id
+            for item in records for binding in item.measurement_bindings
+        ]
         if len(bound_channel_ids) != len(set(bound_channel_ids)):
             raise ValueError("A Core MeasurementChannel cannot be bound to more than one transformer telemetry point.")
+        if len(telemetry_point_ids) != len(set(telemetry_point_ids)):
+            raise ValueError("A transformer telemetry point cannot be bound more than once in the project.")
         if any(item.project_id != self.project_id or item.activation_generation != self.activation_generation for item in records):
             raise ValueError("Transformer profile record project or activation identity is stale.")
         history = tuple(self.revision_history)
