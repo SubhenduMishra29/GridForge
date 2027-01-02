@@ -188,8 +188,16 @@ class PanelDesignService:
                 raise ValueError(f"Panel Design {panel_id!r} must advance exactly one revision.")
             if old.lifecycle_status == "RETIRED":
                 raise ValueError(f"Retired Panel Design {panel_id!r} is immutable.")
-            if new.lifecycle_status not in {"DRAFT", "IN_REVIEW", "APPROVED", "RETIRED"}:
-                raise ValueError(f"Unsupported lifecycle state for Panel Design {panel_id!r}.")
+            allowed_transitions = {
+                "DRAFT": {"DRAFT", "IN_REVIEW", "RETIRED"},
+                "IN_REVIEW": {"DRAFT", "APPROVED", "RETIRED"},
+                "APPROVED": {"DRAFT", "RETIRED"},
+            }
+            if new.lifecycle_status not in allowed_transitions.get(old.lifecycle_status, set()):
+                raise ValueError(
+                    f"Invalid Panel Design lifecycle transition for {panel_id!r}: "
+                    f"{old.lifecycle_status} -> {new.lifecycle_status}."
+                )
         for panel_id, new in new_by_id.items():
             if panel_id not in old_by_id and (new.revision != 1 or new.lifecycle_status != "DRAFT"):
                 raise ValueError("New Panel Designs must start at revision 1 in DRAFT.")
