@@ -5358,3 +5358,51 @@ A3.8.14 source integration note: Application now publishes SLDPresentationChange
 - [ ] Complete trusted commissioning of the selected physical source/interface and prove only qualified/valid channels are offered to Control consumers.
 - [ ] Tests, save/reopen, project-switch, worker-thread refresh, accessibility and engineer acceptance remain pending.
 - **Scope correction:** do not report the existing A3.21/A3.22 read-only projection or event invalidation as missing implementation. Keep authoring and trusted commissioning as separate outstanding work.
+
+
+## 2027-01-02 — authoritative completion status and task re-baseline
+
+**Baseline:** canonical working branch is `balance/engineering-workbench-continuation-2026-12-25`; live compare to `main` is 3,081 ahead / 0 behind, merge base `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`. PR #2022 remains open/Draft/unmerged. This supersedes earlier 3,078-ahead register snapshots. Do not equate branch ancestry/mergeability with feature completion or acceptance.
+
+### Status key
+- **IMPLEMENTED** — source path exists and has been reconciled into #2022; acceptance may still be pending.
+- **PARTIAL** — substantial source foundation exists, but one or more required source paths, families, consumers or integrations remain absent.
+- **NOT IMPLEMENTED** — required source capability is not present in the canonical branch based on the current recorded audit.
+- **ACCEPTANCE PENDING** — tests, runtime, GUI, persistence round-trip, numerical, accessibility or engineering evidence not yet authorized/performed. This is independent of source status.
+
+### Requirements inventory
+
+| Workstream | IMPLEMENTED in source | PARTIAL — remaining source implementation | NOT IMPLEMENTED / major balance |
+|---|---|---|---|
+| Shared workbench / shell | Core shell, workspace composition, navigation, project/revision/save-state surfaces, diagnostics foundation, lifecycle ownership corrections, SH-12 disposal and owner-aware handler cleanup | Complete consistent interaction semantics across all workspaces; diagnostics routing/navigation and recovery; region sizing/visibility/maximize/restore consistency; cross-workspace selection and lifecycle edge cases | Complete audited auxiliary interaction coverage and any missing common keyboard/screen-reader semantics; final consolidated ergonomic foundation |
+| SLD | Canonical Core equipment/terminal/topology identities; SLD document/projection; placement/insertion and reconnect foundations; typed deletion/undo contracts; CT/PT/CVT and earth/neutral contract foundations; annotations and navigation foundations | All-family lifecycle and cross-workspace terminal availability; instrument-only RTD/Thermocouple projection without synthetic SLD nodes; terminal-anchor geometric coincidence; remaining insertion permutations and reconnect-from-either-end journeys; dependency-safe atomic operations and history coverage | Any missing end-to-end engineer journey discovered by SH-11/SLD closeout; acceptance of all insertion, routing, annotation, earth/neutral and project lifecycle paths |
+| Control / FBD | Core Control graph/commands; FBD document lifecycle; separate project-owned FBD layout aggregate; serialization excludes layout coordinates from engineering graph; clone/fork layout preservation source path | Exact cross-workspace sensor/MeasurementChannel consumer binding and qualified-channel selection; remaining SH-11 UI and navigation gaps; complete dependency invalidation and selection behavior | Any missing Control consumer-binding authoring path and end-to-end operator/engineer workflow not covered by existing commands |
+| Instrumentation | Canonical wiring and Core terminal identity; MeasurementChannel source/binding foundations; A3.21 read-only sensor/channel/route/consumer join; A3.22 dependency invalidation; typed RTD/Thermocouple deletion with reference guards; temperature commissioning record/provider and UI approval/revocation foundations | A3.20 engineer-facing Temperature MeasurementChannel and acquisition-profile authoring; trusted source/interface commissioning and qualified-channel gate; cross-workspace consumer projection completion; transformer monitoring provider lifecycle and profile/RTD commissioning persistence; physical sensor driver integration | Complete transformer monitoring provider registration/configuration and real source driver support; any missing instrument source/interface authoring controls |
+| Protection / IEC 61850 | Protection configuration foundations; TCC provider contracts/catalogue and current relay workflow; Zone configuration, revision invalidation, feeder-root/ordered CT, directional and Breaker-duty evidence foundations; WB-136 source tranche; transformer 87T association/readiness/approval foundations remain fail-closed where compensation is absent | TCC family selector/provider coverage and exact device-family action mapping; rooted feeder reachability and scenario-bound grading (WB-137 candidate #2264 not yet integrated); provider timing-band tolerance grading (WB-138 candidate #2265 not yet integrated); exact association freshness, SLD↔TCC synchronization and reporting/persistence integration | Validated manufacturer/provider coverage and complete IEC 61850 logical-node/data-object mapping, mapping lifecycle and end-to-end engineering workflow; transformer 87T numerical compensation/evaluation remains deliberately unavailable until supported evidence/contracts exist |
+| Studies / transient / reports | Study preparation/result foundations; WB-129 GGOV1 exact factory, PF equilibrium, unified DAE stage, accepted-step FSR feedback and rollback fencing; WB-131 topology snapshot propagation; Study Cases explicit empty-evidence states | Short-circuit exact Breaker current and Zone evidence reconciliation; TCC tolerance/report export and archive/comparison integration; transient/DAE focused verification and report lifecycle | Remaining transient study models and report/analysis functions identified by the studies matrix; no numerical/plant acceptance claim |
+| Electrical CAD / Panel Design / Administration | Existing shared foundation only; no completion claim | Audit existing partial capabilities and identify reusable drawing/project primitives | Full Electrical CAD drawing/editing and panel/cabinet 3D design workspaces; administration, roles/policies and project merge/sync end-to-end workflows |
+
+### Explicit source tasks to progress next
+
+1. **WB-139 — Protection contribution reconciliation:** compare #2260, #2264 and #2265 against current #2022; identify exact changed files, overlap, unique source, missing dependencies and register claims. Selectively integrate only source that is newer and compatible. Keep all three PRs open until disposition is evidenced.
+2. **WB-140 — Instrumentation authoring:** implement A3.20 atomic Temperature MeasurementChannel + acquisition-profile authoring, including exact source/interface, producer identity, signal/unit/time domain, freshness, coefficients, calibration, adapter and transactional rollback.
+3. **WB-141 — Cross-workspace signal projection:** finish canonical RTD/Thermocouple Core terminal availability and exact qualified MeasurementChannel consumer binding in Control/Protection without synthetic SLD equipment or duplicate terminal identities.
+4. **WB-142 — Transformer monitoring lifecycle:** register provider with host lifecycle; persist transformer profile and RTD commissioning configuration; add operator configuration and real driver boundary. Keep all source publication through Application MeasurementChannelService.
+5. **WB-143 — SLD closeout source gaps:** reconcile SH-11 matrix and SLD closeout; implement only evidenced missing insertion/reconnection/terminal projection/geometry/history paths. Preserve Core/Application/UI ownership.
+6. **WB-144 — Workbench interaction closeout:** reconcile auxiliary interaction audit, keyboard/accessibility and cross-workspace diagnostics/navigation; implement source gaps before acceptance.
+7. **WB-145 — Study/report integration:** complete authoritative Breaker-current/Zone evidence path, TCC tolerance persistence/report projection, archive/comparison and transient/report lifecycle gaps.
+8. **WB-146 — Product-scope expansion:** separate Electrical CAD, Panel Design and Administration implementation into bounded work packages after the shared workbench/SLD/Control/Protection/Studies foundations are source-complete.
+
+### Acceptance tasks — remain separate and blocked pending authorization
+
+- Save/close/reopen for SLD, FBD, Instrumentation, Protection, Studies, reports and project packages.
+- Undo/redo and transaction rollback for all engineering mutations, including project clone/fork and layout.
+- GUI interaction, resize/visibility/maximize/restore, zoom, selection, cross-highlighting and navigation.
+- Keyboard-only and screen-reader accessibility.
+- Numerical solver, Protection grading, TCC provider/tolerance, GGOV1 and transformer RTD/87T engineering validation.
+- Plugin isolation/security and worker-thread/project-switch lifecycle acceptance.
+- Engineer-journey walkthroughs and product acceptance.
+
+**Contribution status:** #2260, #2264 and #2265 are OPEN DRAFT contribution candidates, not integrated work. #2264/#2265 declare baseline `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; re-fetch and compare before integration. No PR is merged/closed by this register update.
+
+**Verification boundary:** source fetch-back and register reconciliation only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical, accessibility or engineering acceptance performed.
