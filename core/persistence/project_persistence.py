@@ -26,6 +26,11 @@ from core.analysis.dynamic_model_association import (
 )
 from core.application.project import ProjectContext
 from core.application.transformer_profiles import TransformerProfileCollection
+from core.model.panel_design import PanelDesign
+from .panel_design_serializer import (
+    serialize_panel_designs, deserialize_panel_designs,
+    validate_panel_design_equipment_references,
+)
 from core.application.configuration_review import ConfigurationReviewRecord
 from core.cad.drawing_register import DrawingRegister
 from core.measurement.project_instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
@@ -121,6 +126,7 @@ class LoadedProject:
     dynamic_component_models: tuple[DynamicComponentModelAssociation, ...] = ()
     tcc_configuration: TCCProjectConfiguration | None = None
     transformer_profiles: TransformerProfileCollection | None = None
+    panel_designs: tuple[PanelDesign, ...] = ()
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -441,6 +447,12 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted engineering report catalog: {exc}") from exc
 
+        try:
+            panel_designs = deserialize_panel_designs(project.get("panel_designs", []), project_id)
+            validate_panel_design_equipment_references(panel_designs, network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted Panel Designs: {exc}") from exc
+
         context = ProjectContext(project_id=project_id, name=name, path=package)
         self._validate_project_state(
             context, network, presentation, presentation_collection,
@@ -488,6 +500,7 @@ class ProjectPersistenceService:
             transformer_profiles=TransformerProfileCollection.from_mapping(
                 project["transformer_profiles"], project_id=project_id, activation_generation=1
             ),
+            panel_designs=panel_designs,
         )
 
     def duplicate_project(
@@ -650,6 +663,13 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"Unable to preserve FBD layout during project {mode}: {exc}"
             ) from exc
+        try:
+            duplicated_panel_designs = deserialize_panel_designs(
+                duplicated.get("panel_designs", []), new_project_id
+            )
+            validate_panel_design_equipment_references(duplicated_panel_designs, loaded.network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Unable to rebind Panel Designs during project {mode}: {exc}") from exc
         self._validate_canonical_project_data(duplicated)
 
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -702,7 +722,8 @@ class ProjectPersistenceService:
              project_history: ProjectHistoryRecord | None = None,
              project_history_archive: ProjectHistoryArchive | None = None,
              history_parent_revision_ids: tuple[str, ...] | None = None,
-             transformer_profiles: TransformerProfileCollection | None = None) -> ProjectHistoryArchive:
+             transformer_profiles: TransformerProfileCollection | None = None,
+             panel_designs: Sequence[PanelDesign] = ()) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -712,6 +733,11 @@ class ProjectPersistenceService:
             raise TypeError("context must be a ProjectContext.")
         if transformer_profiles is None:
             transformer_profiles = TransformerProfileCollection.empty(context.project_id, 1)
+        try:
+            canonical_panel_designs = serialize_panel_designs(panel_designs, context.project_id)
+            validate_panel_design_equipment_references(tuple(panel_designs), network)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid Panel Designs for persistence: {exc}") from exc
         if not isinstance(transformer_profiles, TransformerProfileCollection):
             raise TypeError("transformer_profiles must be a TransformerProfileCollection.")
         if transformer_profiles.project_id != context.project_id:
@@ -1026,6 +1052,7 @@ class ProjectPersistenceService:
             ],
             "tcc_configuration": tcc_configuration.to_dict(),
             "transformer_profiles": transformer_profiles.to_mapping(),
+            "panel_designs": canonical_panel_designs,
             "engineering_reports": [
                 item.to_dict() for item in sorted(engineering_report_documents, key=lambda item: item.to_json())
             ],
@@ -1859,7 +1886,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models", "dynamic_component_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "instrumentation", "transformer_profiles",
+            "instrumentation", "transformer_profiles", "panel_designs",
             "configuration_reviews", "acquisition_profiles", "sampling_filter_profiles",
             "ct_transient_models", "ct_commissioning_evidence", "breaker_timing_evidence", "tcc_configuration", "protection_runtime_state",
             "control_fbd_layout", "control_runtime_state", "engineering_reports", "drawing_register", "history", "history_archive",
@@ -1937,6 +1964,10 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("project_id must be a non-empty string.")
         if not isinstance(name, str) or not name.strip():
             raise ProjectPersistenceError("project name must be a non-empty string.")
+        try:
+            deserialize_panel_designs(project.get("panel_designs", []), project_id)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical Panel Designs: {exc}") from exc
         try:
             ProjectInstrumentationCollection.from_mapping(
                 project["instrumentation"], project_id=project_id
