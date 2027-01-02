@@ -430,3 +430,9 @@ Source findings recorded. No production source changed. No tests, imports, compi
 ## WB-147 — TCC tolerance report action (2027-01-02)
 - Application can publish a durable immutable TCC coordination report from an exact Protection Study-bound snapshot. Provider operating bands and source evidence are retained; absent bands remain explicitly not provided.
 - The TCC panel does not yet expose the explicit report-save action and the Application TCC calculation service is not composed on this branch; do not claim the engineer journey is complete. Keyboard/screen-reader and save/reopen acceptance remain pending.
+
+
+2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
+- Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
+- The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
+- TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
