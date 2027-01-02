@@ -110,10 +110,19 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
             "files are never overwritten.",
             self,
         )
+        self._status.setAccessibleName("Instrumentation schedule export status")
+        self._status.setAccessibleDescription(
+            "Persistent export outcome and recovery guidance. Technical failure details are available in the tooltip."
+        )
+        self._status.setProperty("statusRole", "instrumentation-export")
         self._status.setWordWrap(True)
         layout.addWidget(self._status)
         self._export_button = QPushButton("Export Engineering Schedules (CSV)", self)
         self._export_button.setObjectName("ExportInstrumentationWiringSchedules")
+        self._export_button.setAccessibleName("Export instrumentation engineering schedules")
+        self._export_button.setAccessibleDescription(
+            "Choose a destination and publish all validated CSV schedules and the completeness report without overwriting existing files."
+        )
         self._export_button.setEnabled(False)
         self._export_button.clicked.connect(self._export)
         layout.addWidget(self._export_button)
@@ -149,18 +158,16 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
                 raise TypeError("Application must return a mapping of CSV filenames to documents.")
             written = _write_new_documents(documents, Path(directory))
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(f"Schedule export failed: {type(exc).__name__}: {exc}")
-            QMessageBox.warning(self, "Engineering Schedule Export", self._status.text())
+            self._status.setText(
+                "Schedule export failed. No partial schedule set was retained; check the destination and review diagnostics before retrying."
+            )
+            self._status.setToolTip(f"{type(exc).__name__}: {exc}")
             return
 
         self._status.setText(
             f"Exported {len(written)} CSV files to {directory}: " + ", ".join(written)
         )
-        QMessageBox.information(
-            self,
-            "Engineering Schedule Export",
-            f"Exported {len(written)} CSV files to:\n{directory}",
-        )
+        self._status.setToolTip(f"Export destination: {directory}\nFiles: " + ", ".join(written))
 
 
 __all__ = ["InstrumentationWiringScheduleExportPanel"]
