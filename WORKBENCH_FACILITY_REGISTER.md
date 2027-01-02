@@ -1313,3 +1313,13 @@ The authoritative #2022 continuation branch is `balance/engineering-workbench-co
 - **Electrical CAD / Panel Design / Administration — NOT IMPLEMENTED as complete workspaces:** keep distinct from current foundation; create bounded implementation tasks rather than marking complete.
 
 **New contribution delta:** #2260 (TCC device-family selector), #2264 (WB-137 rooted feeder reachability and Study-backed zone grading), and #2265 (WB-138 provider timing-band tolerance grading) remain unintegrated draft candidates. Do not count their claimed changes as canonical source until file-level reconciliation and fetch-back on #2022 is complete.
+
+
+## WB-139 — TCC↔SLD selection synchronization (2027-01-02)
+- The Protection TCC function selector now exposes an explicit cross-canvas navigation action for the exact selected Protection function.
+- Navigation resolves the current function's configured action-target type and target ID. Supported trip-device targets select the exact SLD equipment identity and its associated Protection relay in the shared SelectionManager.
+- If no supported explicit trip-device association is present, the action uses only an exact shared relay/equipment identity. It does not infer identity from names, topology adjacency or fuzzy matching.
+- Existing SLD→TCC selection resolution remains in place through the same shared SelectionManager and the TCC panel's selection-change refresh path. No second selection registry or engineering identity is introduced.
+- This closes the source-level explicit TCC→SLD navigation gap only. Active-workspace rendering/selection behavior, multi-document edge cases, project-switch behavior and engineer GUI acceptance remain pending.
+
+**Verification:** source fetch-back only. No tests, imports, compilation, CI, startup, runtime, GUI or engineering acceptance performed.
