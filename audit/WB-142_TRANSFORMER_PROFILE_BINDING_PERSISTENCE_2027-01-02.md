@@ -32,3 +32,10 @@ This tranche extends the earlier Application-owned atomic telemetry ingress.
 ## Verification boundary
 
 Source fetch-back and static inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical, hardware, persistence round-trip or engineering acceptance checks were run.
+
+
+## Follow-up hardening — activation and save validation
+
+- Candidate project activation now revalidates every persisted transformer binding after the candidate physical instrumentation and MeasurementChannel services have been activated. A missing/ambiguous channel, stale Core identity, incompatible terminal/source, or missing/mismatched winding installation rejects activation inside the existing project-state compensation boundary.
+- Project save repeats the same binding validation against the exact active Network, MeasurementChannel service and ProjectInstrumentationCollection before writing the canonical package.
+- The profile collection enforces project-wide uniqueness for both telemetry point IDs and Core MeasurementChannel IDs. Profile replacement cannot silently retain bindings against a changed profile; bindings must be removed/revalidated first.
