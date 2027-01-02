@@ -281,8 +281,8 @@ class TransientResultViewWidget(QWidget):
             return
         try:
             self._publish_playback_frame(session.play())
-        except (RuntimeError, ValueError):
-            self._stop_playback_scheduler()
+        except Exception as exc:
+            self._report_playback_failure("start", exc)
             return
         self._playback_timer.start()
 
@@ -293,8 +293,8 @@ class TransientResultViewWidget(QWidget):
         self._stop_playback_scheduler()
         try:
             self._publish_playback_frame(session.pause())
-        except RuntimeError:
-            self._clear_playback()
+        except Exception as exc:
+            self._report_playback_failure("pause", exc)
 
     def _stop_transient(self) -> None:
         session = self._playback_session
@@ -303,8 +303,8 @@ class TransientResultViewWidget(QWidget):
             return
         try:
             self._publish_playback_frame(session.stop())
-        except RuntimeError:
-            self._clear_playback()
+        except Exception as exc:
+            self._report_playback_failure("stop", exc)
 
     def _step_transient(self, samples: int) -> None:
         session = self._playback_session
@@ -313,8 +313,8 @@ class TransientResultViewWidget(QWidget):
         self._stop_playback_scheduler()
         try:
             self._publish_playback_frame(session.step(samples))
-        except RuntimeError:
-            self._clear_playback()
+        except Exception as exc:
+            self._report_playback_failure("step", exc)
 
     def _seek_playback(self, sample_index: int) -> None:
         session = self._playback_session
@@ -322,8 +322,8 @@ class TransientResultViewWidget(QWidget):
             return
         try:
             self._publish_playback_frame(session.seek_sample(int(sample_index)))
-        except (RuntimeError, ValueError, IndexError):
-            self._clear_playback()
+        except Exception as exc:
+            self._report_playback_failure("seek", exc)
 
     def _change_playback_rate(self, _index: int) -> None:
         session = self._playback_session
@@ -332,8 +332,8 @@ class TransientResultViewWidget(QWidget):
         rate = self._rate.currentData()
         try:
             self._publish_playback_frame(session.set_rate(float(rate)))
-        except (RuntimeError, ValueError, TypeError):
-            self._clear_playback()
+        except Exception as exc:
+            self._report_playback_failure("change playback rate", exc)
 
     def _advance_playback(self) -> None:
         if self._dispose_requested:
@@ -345,10 +345,10 @@ class TransientResultViewWidget(QWidget):
             return
         try:
             frame = session.tick()
-        except RuntimeError:
-            self._clear_playback()
+            self._publish_playback_frame(frame)
+        except Exception as exc:
+            self._report_playback_failure("advance", exc)
             return
-        self._publish_playback_frame(frame)
         if frame.playback_state != "playing":
             self._stop_playback_scheduler()
 
@@ -376,6 +376,16 @@ class TransientResultViewWidget(QWidget):
         self._playback_time.setText("Playback unavailable")
         if self._playback_frame_handler is not None:
             self._playback_frame_handler(None)
+
+    def _report_playback_failure(self, action: str, exc: Exception) -> None:
+        """Stop a failed playback operation and retain actionable status evidence."""
+        self._clear_playback()
+        self._message.setText(
+            f"Transient playback could not {action}. The selected result remains available; inspect diagnostics and retry."
+        )
+        self._message.setToolTip(f"{type(exc).__name__}: {exc}")
+        self._playback_time.setText("Playback unavailable")
+        self._playback_time.setToolTip(f"{action}: {type(exc).__name__}: {exc}")
 
     def clear_result(self) -> None:
         """Detach the current result and stop all playback resources."""
