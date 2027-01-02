@@ -299,11 +299,11 @@ The 339-file PR #1696 foundation is now on main through reconciled PR #2021. The
 - [ ] SLD-05 Complete orthogonal/manual routing, route bends, endpoint anchors, route ownership and line/cable/wire/draft-wire distinctions.
 - [ ] SLD-06 Complete Bus-Bus and Bus-Breaker-Bus creation, open/closed breaker topology, endpoint incidence and rendered route.
 - [ ] SLD-07 Complete Line/Cable conversion/replacement, branch lead geometry, deletion dependencies and undo/reopen behavior.
-- [ ] SLD-08 Complete reconnect from either endpoint: select wire, choose source/target end, snap replacement endpoint, preview, commit/cancel and preserve unaffected route geometry.
-- [ ] SLD-09 Complete reconnect across supported endpoint permutations; fail closed on ambiguous/stale/foreign endpoints.
-- [ ] SLD-10 Complete atomic deletion of connected equipment with explicit dependency handling; preserve engineer-owned route geometry and handle orphans clearly.
-- [ ] SLD-11 Complete undo/redo for placement, connection, reconnect, insertion, deletion, route edits and grouped operations.
-- [ ] SLD-12 Complete save → close → reopen for equipment, topology, SLD symbols, terminal identities, transforms, route geometry, ownership and dirty state.
+- [x] SLD-08 **SOURCE IMPLEMENTED — ACCEPTANCE PENDING:** SelectTool supports unique wire selection, R-arm, S/source or T/target selection, Escape cancellation, exact endpoint snapping, transient preview and Application-command commit. The opposite endpoint and authored route are preserved; post-commit read-back is distinguished from command failure.
+- [x] SLD-09 **SOURCE IMPLEMENTED — ACCEPTANCE PENDING:** Committed and Draft Simple Wire reconnect use typed endpoint identities, project/document/activation-generation fencing, exact supported endpoint snaps and fail-closed ambiguous, stale, foreign or unsupported targets. See `audit/WB-143_SLD_RECONNECT_ROUTING_HISTORY_RECONCILIATION_2027-01-02.md`.
+- [x] SLD-10 **SOURCE IMPLEMENTED — ACCEPTANCE PENDING:** SLD-only node deletion requires all attached engineer-owned connections in the same Application batch; bootstrap preflight rejects omitted dependencies and Core-backed wires remain Core/Application-owned. See SLD-43 in `audit/SLD_CLOSEOUT_REGISTER.md`.
+- [x] SLD-11 **SOURCE IMPLEMENTED — ACCEPTANCE PENDING:** Reconnect and dependency-safe deletion use transactional inverses; SLD-43 follow-up records source/target reconnect and route restoration coverage, and insertion/route command history is present. Focused regression sources remain unexecuted.
+- [x] SLD-12 **SOURCE IMPLEMENTED — ACCEPTANCE PENDING:** Core Network and SLD presentation are separately persisted with endpoint identities, transforms, route mode/ownership/bends and collection state; dirty-baseline correction and package round-trip regression source are recorded in SLD-44. Runtime save/close/reopen acceptance remains pending.
 
 ### Instrumentation and conductor topology
 - [ ] SLD-13 Complete CT primary series insertion at first, middle and last feeder segments, including preview, commit, topology and route continuity.
