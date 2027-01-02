@@ -5718,3 +5718,13 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
 - The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
 - **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+
+## 2027-01-02 — WB-141 Control consumer invalidation source implementation
+
+- **Implemented:** Control Inspector now refreshes its engineering-signal source catalogue on Application events for Core element creation/update/removal, Network change/commit, MeasurementChannel change, acquisition profile/adapter change, temperature commissioning inventory change, physical instrumentation wiring change and project lifecycle transitions.
+- Refresh is queued through a Qt signal; the slot re-reads the current Application Control read model and MeasurementChannel read projections. It preserves a selected source only when its exact identity remains present and eligible. Stale or newly unqualified sources are withheld; changed Control component incarnation clears the stale selection.
+- `ControlWorkspace.dispose()` now releases exact Inspector event subscriptions, retaining failed cleanup operations for retry.
+- This supersedes the earlier WB-141 statement that consumer dependency invalidation/refresh had not been implemented for the Control source picker.
+- **WB-141 status:** PARTIAL — Control terminal provenance, explicit qualification gate and event-driven source-picker refresh are SOURCE IMPLEMENTED. Remaining: full temperature signal endpoint/physical route coverage, Protection composite-input lifecycle, project-switch/reopen, undo/redo and authorized GUI/keyboard/screen-reader/engineering acceptance.
+- Evidence: `ui/control/control_inspector.py`, `ui/control/control_workspace.py`, `audit/WB-141_CROSS_WORKSPACE_TEMPERATURE_TERMINAL_CONSUMER_BINDING_2027-01-02.md`.
+- Source fetch-back only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, numerical or engineering acceptance checks performed.
