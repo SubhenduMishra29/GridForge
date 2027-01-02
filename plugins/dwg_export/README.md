@@ -417,3 +417,19 @@ The project-scoped Drawing Manager exposes **Recover DWG Export…**. The engine
 For each eligible journal, the engineer explicitly chooses **complete** or **rollback**. Completion replays the idempotent Application Drawing Register commit callback when the journal requires it. Rollback replays exact Application compensation when a register commit was attempted, then removes only files whose regular-file type, size and SHA-256 still match the journal. The callbacks are supplied by the existing ApplicationDrawingRegisterAdapter; no UI-side register mutation or second persistence path is introduced.
 
 Recovery is scoped to the active project and the Application adapter's captured activation generation. If the active project changes during recovery, processing stops and remaining journals are left untouched. A stale source revision, unavailable register service, ambiguous journal, or callback failure remains fail-closed. This action is source-implemented; operational recovery and authorized acceptance remain pending.
+
+
+## Drawing Manager readiness report
+
+The existing Drawing Manager now exposes **DWG Readiness…** using the same
+non-mutating `inspect_dwg_host_readiness` function used by the production
+composition. It reports missing explicit configuration, ODA executable path,
+reviewed symbol definitions, host plan-builder, SLD/Control coordinate
+transforms and Control symbol mapping. It does not start ODA, execute a
+conversion, change project state or publish a Drawing Register record.
+
+This is a configuration-presence report only. A present executable path does
+not prove ODA launch/conversion, a reviewed catalogue does not prove complete
+equipment coverage, and a supplied Control mapping does not prove coverage of
+every active Control component. Exact export-request validation and independent
+CAD/Blender acceptance remain separate.
