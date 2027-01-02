@@ -1294,6 +1294,7 @@ def _build_application_impl(
             )
             return
         action_label = "Clone" if mode == "clone" else "Fork"
+        action_verb = "cloned" if mode == "clone" else "forked"
         default_path = str(
             Path(str(context.path)).with_name(
                 f"{Path(str(context.path)).stem} {action_label}.gridforge"
@@ -1320,7 +1321,7 @@ def _build_application_impl(
             _show_operation_failure(
                 window,
                 f"{action_label} Project Failed",
-                f"The project could not be {("cloned" if mode == "clone" else "forked")}. The active project and workspace were not changed.",
+                f"The project could not be {action_verb}. The active project and workspace were not changed.",
                 f"{type(exc).__name__}: {exc}",
             )
             return
