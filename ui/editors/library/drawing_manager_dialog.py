@@ -12,6 +12,7 @@ from plugins.dwg_export import DWGExportWorkflow
 from plugins.dwg_export.drawing_register_adapter import ApplicationDrawingRegisterAdapter
 from ui.core.qt import (
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -315,6 +316,11 @@ class DrawingManagerDialog(QDialog):
                 item for item in inspections
                 if item.project_id != snapshot.project_id and item.state not in {"COMPLETE", "ROLLED_BACK"}
             ]
+            blocked = [
+                item for item in inspections
+                if item.project_id == snapshot.project_id and not item.recoverable
+                and item.state not in {"COMPLETE", "ROLLED_BACK"}
+            ]
             if not eligible:
                 detail = "; ".join(
                     f"{item.journal_path.name}: {', '.join(item.issues) or item.state}"
@@ -366,7 +372,8 @@ class DrawingManagerDialog(QDialog):
                     rolled_back += 1
             self._status.setText(
                 f"DWG recovery finished: {completed} completed, {rolled_back} rolled back, "
-                f"{skipped} left untouched; {len(mismatched)} other-project journal(s) were not opened."
+                f"{skipped} left untouched; {len(blocked)} same-project journal(s) require manual reconciliation; "
+                f"{len(mismatched)} other-project journal(s) were not opened."
             )
             self.refresh()
         except Exception as exc:
