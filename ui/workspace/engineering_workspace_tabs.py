@@ -823,6 +823,20 @@ class ReportsWorkspaceView(QWidget):
                 self._catalog_search, self._catalog_source_filter, self._catalog_evidence_filter,
                 self._catalog_integrity_filter, self._catalog_export_button, self._catalog_table,
             ),
+            (
+                self._engineering_report_generate_sld_button,
+                self._engineering_report_generate_study_button,
+                self._engineering_report_export_button,
+                self._engineering_report_package_button,
+                self._engineering_report_pdf_button,
+                self._engineering_report_print_button,
+                self._engineering_report_open_source_button,
+                self._engineering_report_search,
+                self._engineering_report_discipline_filter,
+                self._engineering_report_source_filter,
+                self._engineering_report_table,
+                self._engineering_report_preview,
+            ),
         )
         for sequence in focus_sequences:
             focusable = [widget for widget in sequence if widget.focusPolicy() != Qt.FocusPolicy.NoFocus]
