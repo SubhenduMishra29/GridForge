@@ -26617,3 +26617,9 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 
 
 2027-01-02 | SAD V5 V2 source audit — Study Case persistence (STD-001) | Confirmed five typed Study Case authoring/execution families and one Application-owned StudyService scheduler. Identified a V2 lifecycle gap: Application stores StudyCaseDefinition objects only in in-memory `_study_cases`; ProjectLifecycleService.save_project captures network/presentation/Control/Protection/TCC/history and drawing-register snapshots but no Study Case snapshot; active case listing is activation-generation scoped; no delete operation was found in inspected Application/controller/panel paths. Record STD-001 as PARTIALLY IMPLEMENTED. Required: versioned Study Case persistence/restore via existing project lifecycle, stable identity/configuration/revision/fingerprint, dirty/revision and clone/fork semantics, scoped deletion, save/reopen acceptance. Do not duplicate StudyResultArchive. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/persistence acceptance; no code or PR state changed.
+
+
+2027-01-02 | WB-147 TCC tolerance evidence report persistence — source fetch-back correction
+- Exported `build_tcc_coordination_report` from the public `core.application` package alongside the other report builders.
+- The report document is published into the existing EngineeringReportDocument catalog, which is already part of project persistence; it uses discipline `protection`, so the existing Protection report package selection remains the intended inclusion path. Package rendering/serialization and save/reopen have not been exercised.
+- TCC calculation service composition and the explicit UI save action remain open. No tests/imports/compilation/CI/runtime/GUI/numerical/accessibility checks.
