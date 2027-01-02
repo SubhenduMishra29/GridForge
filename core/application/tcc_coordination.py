@@ -7,14 +7,14 @@ CT scaling, curve interpolation, persistence, or UI work.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Iterable
 from uuid import UUID
 
 from core.application.breaker_timing_commissioning import BreakerTimingEvidence
 from core.application.protection_study import ProtectionStudyResult
-from core.protection.coordination_grading import CoordinationGrade
+from core.protection.coordination_grading import CoordinationGrade, RelayOperatingTimeEnvelope
 from core.protection.tcc_provider_contract import TCCCharacteristicResult, TCCDeviceFamily
 
 
@@ -125,6 +125,107 @@ class TCCCoordinationSnapshot:
         object.__setattr__(self, "diagnostics", tuple(_text(item, "diagnostic") for item in self.diagnostics))
 
 
+def _provider_timing_envelope(
+    curve: TCCDeviceCurve,
+    current_a: float | None,
+) -> RelayOperatingTimeEnvelope | None:
+    """Resolve provider bounds only at the exact Study function-current sample."""
+    if curve.function_id is None or current_a is None:
+        return None
+    characteristic = curve.characteristic
+    for band in characteristic.operating_band:
+        if band.current_a == current_a:
+            references = characteristic.source_evidence_ids or (
+                f"{characteristic.provider_id}@{characteristic.provider_version}:"
+                f"{characteristic.characteristic_id}",
+            )
+            return RelayOperatingTimeEnvelope(
+                function_id=curve.function_id,
+                current_a=current_a,
+                minimum_time_s=band.minimum_time_s,
+                maximum_time_s=band.maximum_time_s,
+                evidence_reference="; ".join(references),
+            )
+    return None
+
+
+def _apply_provider_tolerance_evidence(
+    grades: tuple[CoordinationGrade, ...],
+    curves: tuple[TCCDeviceCurve, ...],
+) -> tuple[CoordinationGrade, ...]:
+    """Attach exact-current provider bounds without changing nominal Study grades."""
+    by_function = {
+        curve.function_id: curve
+        for curve in curves
+        if curve.function_id is not None
+    }
+    projected: list[CoordinationGrade] = []
+    for grade in grades:
+        if grade.tolerance_status != "NOT_ASSESSED":
+            projected.append(grade)
+            continue
+        if grade.downstream_breaker_clearing_time_max_s is None:
+            projected.append(grade)
+            continue
+        downstream_curve = by_function[grade.downstream_function_id]
+        upstream_curve = by_function[grade.upstream_function_id]
+        downstream = grade.downstream_timing_envelope or _provider_timing_envelope(
+            downstream_curve, grade.downstream_current_a
+        )
+        upstream = grade.upstream_timing_envelope or _provider_timing_envelope(
+            upstream_curve, grade.upstream_current_a
+        )
+        if downstream is None or upstream is None:
+            has_provider_band = bool(
+                downstream_curve.characteristic.operating_band
+                or upstream_curve.characteristic.operating_band
+            )
+            if has_provider_band:
+                projected.append(replace(
+                    grade,
+                    tolerance_status="TOLERANCE_NOT_EVALUABLE",
+                    tolerance_reason=(
+                        "Provider timing bands do not contain the exact Study function-current "
+                        "sample for both graded functions; interpolation is not permitted."
+                    ),
+                ))
+            else:
+                projected.append(grade)
+            continue
+        if (
+            downstream.current_a != grade.downstream_current_a
+            or upstream.current_a != grade.upstream_current_a
+        ):
+            projected.append(replace(
+                grade,
+                tolerance_status="TOLERANCE_NOT_EVALUABLE",
+                tolerance_reason="Provider timing-envelope current does not match the exact Study scenario current.",
+            ))
+            continue
+        available = (
+            upstream.minimum_time_s
+            - downstream.maximum_time_s
+            - grade.downstream_breaker_clearing_time_max_s
+        )
+        coordinated = available >= grade.required_cti_s
+        projected.append(replace(
+            grade,
+            tolerance_available_cti_s=available,
+            tolerance_status=(
+                "COORDINATED_WITH_TOLERANCE"
+                if coordinated else "NOT_COORDINATED_WITH_TOLERANCE"
+            ),
+            tolerance_reason=(
+                "Provider timing bounds and maximum breaker clearing time meet the required CTI."
+                if coordinated
+                else "Provider timing bounds and maximum breaker clearing time do not meet the required CTI."
+            ),
+            downstream_timing_envelope=downstream,
+            upstream_timing_envelope=upstream,
+        ))
+    return tuple(projected)
+
+
 class TCCCoordinationEngine:
     """Compose provider curves, Protection Study grades and breaker evidence."""
 
@@ -154,7 +255,10 @@ class TCCCoordinationEngine:
         grades = tuple(grade for report in reports for grade in report.grades)
         if not grades:
             raise ValueError("Protection Study has no completed coordination grades to project.")
-        curve_functions = {item.function_id for item in curve_items if item.function_id is not None}
+        curve_function_ids = [item.function_id for item in curve_items if item.function_id is not None]
+        if len(curve_function_ids) != len(set(curve_function_ids)):
+            raise ValueError("A Protection function may have only one provider characteristic.")
+        curve_functions = set(curve_function_ids)
         grade_functions = {
             function_id for grade in grades
             for function_id in (grade.downstream_function_id, grade.upstream_function_id)
@@ -165,6 +269,7 @@ class TCCCoordinationEngine:
                 "TCC projection is missing validated curves for graded Protection functions: "
                 + ", ".join(sorted(missing))
             )
+        grades = _apply_provider_tolerance_evidence(grades, curve_items)
         breaker_ids = {item.breaker_id for item in curve_items if item.breaker_id is not None}
         matching_evidence = tuple(
             item for item in evidence_items
