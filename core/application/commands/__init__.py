@@ -122,6 +122,8 @@ from .draft_commands import (
     UpdateDraftConnectionRouteCommand,
 )
 
+from .panel_design_commands import SET_PANEL_DESIGN_COLLECTION, SetPanelDesignCollectionCommand
+
 from .tcc_device_configuration_commands import (
     CREATE_TCC_DEVICE_CONFIGURATION, UPDATE_TCC_DEVICE_CONFIGURATION,
     COMMISSION_TCC_DEVICE_CONFIGURATION, REVOKE_TCC_DEVICE_CONFIGURATION,
