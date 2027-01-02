@@ -96,16 +96,53 @@ class PanelDesignService:
         self._designs = tuple(designs)
         return previous
 
+    @staticmethod
+    def _placement_bounds(placement):
+        from math import cos, radians, sin
+        angle = radians(placement.rotation_deg)
+        half_width = placement.width_mm / 2.0
+        half_height = placement.height_mm / 2.0
+        extent_x = abs(half_width * cos(angle)) + abs(half_height * sin(angle))
+        extent_y = abs(half_width * sin(angle)) + abs(half_height * cos(angle))
+        centre_x = placement.x_mm + half_width
+        centre_y = placement.y_mm + half_height
+        return (
+            centre_x - extent_x, centre_y - extent_y,
+            centre_x + extent_x, centre_y + extent_y,
+        )
+
     def _validate_equipment_references(
         self, project_id: str, designs: tuple[PanelDesign, ...]
     ) -> None:
+        placed_equipment: dict[tuple[str, str], str] = {}
         for design in designs:
             for reference in design.equipment_references:
+                identity = (reference.equipment_id, reference.equipment_incarnation_id)
+                previous_panel = placed_equipment.get(identity)
+                if previous_panel is not None and previous_panel != design.panel_id:
+                    raise ValueError(
+                        f"Core equipment incarnation {reference.equipment_id!r} is already placed "
+                        f"in Panel Design {previous_panel!r}; one physical instance cannot occupy two panels."
+                    )
+                placed_equipment[identity] = design.panel_id
                 if self._equipment_reference_validator(project_id, reference) is not True:
                     raise ValueError(
                         "Panel Design references an unknown or stale Core equipment incarnation: "
                         f"{reference.equipment_id!r}."
                     )
+            bounds = [
+                (placement.placement_id, self._placement_bounds(placement))
+                for placement in design.placements
+            ]
+            for index, (left_id, left) in enumerate(bounds):
+                for right_id, right in bounds[index + 1:]:
+                    overlap_x = min(left[2], right[2]) - max(left[0], right[0])
+                    overlap_y = min(left[3], right[3]) - max(left[1], right[1])
+                    if overlap_x > 1e-6 and overlap_y > 1e-6:
+                        raise ValueError(
+                            f"Panel Design {design.panel_id!r} placements {left_id!r} and "
+                            f"{right_id!r} overlap in the rotated front-elevation envelope."
+                        )
 
     def create_replace_command(
         self, replacement: tuple[PanelDesign, ...]
