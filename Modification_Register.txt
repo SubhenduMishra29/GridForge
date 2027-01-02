@@ -26741,3 +26741,12 @@ WB-127 — Transient component-stage composition boundary (2027-01-01)
 - No report calculation, evidence rebinding, package schema bump or parallel catalog/store introduced.
 - Audit: audit/WB-145_REPORT_PACKAGE_COMPATIBILITY_READINESS_2027-01-02.md. WB-145 remains PARTIAL for managed progress/cancel, archive/comparison lineage, print/PDF/pagination and remaining Breaker-current/Zone/TCC evidence integration.
 - Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance checks.
+
+
+[2027-01-02] WB-145 — Study result and comparison export lifecycle
+- Replaced Study result and comparison export modal success/failure notices with persistent Reports operation status. Cancellation is explicit and never reported as success.
+- Added concise user-facing feedback with technical exception detail kept separately for missing export service, invalid selection, unavailable execution, save-dialog failure, project activation change, staging/publication failure and successful destination.
+- Comparison export captures project ID and activation generation before file selection and revalidates after the dialog, after Application payload serialization and immediately before atomic publication.
+- Preserved Application-owned live/archive resolution, exact execution identities, same-directory staging, atomic replacement and failed-stage cleanup. No comparison values are recalculated in UI.
+- WB-145 remains PARTIAL for comparison report-catalog lineage, genuinely managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation.
+- Exact source fetch-back/static inspection only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering acceptance checks.
