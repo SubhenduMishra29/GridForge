@@ -33,6 +33,7 @@ from core.application.measurement_channel_qualification import is_instrument_bac
 from core.application.events import (
     AcquisitionAdapterChanged,
     AcquisitionProfileChanged,
+    ElementCreated,
     ElementRemoved,
     ElementUpdated,
     InstrumentationWiringChanged,
