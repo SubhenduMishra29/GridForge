@@ -98,7 +98,7 @@ class ShortCircuitPreparation:
         canonical_snapshot = self._validate_topology_snapshot(network, topology_snapshot)
         check_cancelled()
         captured_topology_revision = network.topology_revision
-        captured_model_signature = self._capture_network_model_signature(network)
+        captured_model_signature = self._capture_network_model_signature(network, check_cancelled=check_cancelled)
         self._topology_snapshot = canonical_snapshot
         try:
             normalized_type = FaultType.from_value(fault_type)
@@ -317,7 +317,7 @@ class ShortCircuitPreparation:
                         value = float(nominal_kv)
                         if math.isfinite(value) and value > 0.0:
                             voltage_bases[bus_id] = value
-                self._assert_network_unchanged(network, canonical_snapshot, captured_topology_revision, captured_model_signature)
+                self._assert_network_unchanged(network, canonical_snapshot, captured_topology_revision, captured_model_signature, check_cancelled=check_cancelled)
                 return ShortCircuitInput(
                     fault_type=normalized_type,
                     fault_bus_index=bus_index,
@@ -520,7 +520,14 @@ class ShortCircuitPreparation:
         return (type(value).__module__, type(value).__qualname__, repr(value))
 
     @classmethod
-    def _capture_network_model_signature(cls, network: Any) -> tuple[Any, ...]:
+    def _capture_network_model_signature(
+        cls,
+        network: Any,
+        *,
+        check_cancelled: Callable[[], None] | None = None,
+    ) -> tuple[Any, ...]:
+        check = check_cancelled or (lambda: None)
+        check()
         registry = getattr(network, "registry", None)
         objects = getattr(registry, "_objects", None)
         if not isinstance(objects, dict):
@@ -530,6 +537,7 @@ class ShortCircuitPreparation:
         excluded = {"owner", "_owner", "_network", "network", "registry", "_gridforge_network_token"}
         signatures = []
         for object_id, element in sorted(objects.items(), key=lambda item: str(item[0])):
+            check()
             attributes = getattr(element, "__dict__", None)
             if not isinstance(attributes, dict):
                 raise ValueError(
@@ -554,9 +562,15 @@ class ShortCircuitPreparation:
         captured: TopologySnapshot,
         captured_revision: int,
         captured_model_signature: tuple[Any, ...],
+        *,
+        check_cancelled: Callable[[], None] | None = None,
     ) -> None:
+        check = check_cancelled or (lambda: None)
+        check()
         cls._assert_topology_unchanged(network, captured, captured_revision)
-        if cls._capture_network_model_signature(network) != captured_model_signature:
+        check()
+        if cls._capture_network_model_signature(network, check_cancelled=check) != captured_model_signature:
+            check()
             raise RuntimeError(
                 "Network electrical model data changed during Short Circuit preparation; "
                 "discard the partial preparation and retry against a stable model revision."
