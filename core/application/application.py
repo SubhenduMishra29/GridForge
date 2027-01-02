@@ -1127,12 +1127,54 @@ class Application:
                     audit_integrity_diagnostics += (
                         f"Audit hash-chain verification unavailable: {type(exc).__name__}: {exc}",
                     )
+            protection_configuration_snapshot = None
+            protection_configuration_status = "unavailable"
+            protection_configuration_diagnostics: tuple[str, ...] = ()
+            configuration_service = getattr(self, "protection_configuration_service", None)
+            configuration = getattr(configuration_service, "configuration", None) if configuration_service is not None else None
+            if configuration is None:
+                protection_configuration_diagnostics = (
+                    "Active project Protection configuration service is not composed.",
+                )
+            else:
+                try:
+                    snapshot = configuration.create_snapshot(lifecycle.activation_generation)
+                    if (
+                        snapshot.project_id != context.project_id
+                        or snapshot.activation_generation != lifecycle.activation_generation
+                    ):
+                        raise RuntimeError("Protection configuration snapshot project/activation identity changed.")
+                    snapshot_payload = snapshot.to_dict()
+                    protection_configuration_snapshot = {
+                        "project_id": snapshot.project_id,
+                        "activation_generation": snapshot.activation_generation,
+                        "revision": snapshot.revision,
+                        "content_identity": snapshot.content_identity,
+                        "zones": snapshot_payload.get("zones", ()),
+                    }
+                    protection_configuration_status = (
+                        "available" if protection_configuration_snapshot["zones"] else "empty"
+                    )
+                except Exception as exc:
+                    protection_configuration_diagnostics = (
+                        f"Protection configuration snapshot failed: {type(exc).__name__}: {exc}",
+                    )
+            if (
+                self.project_lifecycle.context is not context
+                or self.project_lifecycle.activation_generation != lifecycle.activation_generation
+                or self.project_lifecycle.state != "ACTIVE"
+            ):
+                raise RuntimeError("Project activation changed while Protection report evidence was being captured.")
+
             return self.publish_engineering_report_document(
                 _build_protection_cycle_report(
                     execution_result,
                     audit_records=audit_records,
                     audit_integrity_status=audit_integrity_status,
                     audit_integrity_diagnostics=audit_integrity_diagnostics,
+                    protection_configuration_snapshot=protection_configuration_snapshot,
+                    protection_configuration_status=protection_configuration_status,
+                    protection_configuration_diagnostics=protection_configuration_diagnostics,
                 )
             )
 
