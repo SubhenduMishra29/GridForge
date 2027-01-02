@@ -4561,3 +4561,19 @@ The allocation does not replace the existing journey order or mark any journey a
 - **Protection journey:** commissioned TCC snapshots → Protection Coordination save action → Application report builder → immutable report catalog → project package save → project load/activation restore → Reports catalog preview/export/package. Historical reports remain evidence snapshots and are never re-commissioned or rebound. Cross-discipline package requires one common historical activation/revision basis.
 - **Contribution scan:** WB-136 PR #2256 and typed Zone feeder-root PR #2258 remain separate open/unmerged contributions from Madhuri's fork; #2256 is relevant to future Protection Zone evidence completeness but is not silently merged in this report/persistence tranche. New WB-142 PRs #2273/#2274, A3.27 PR #2270 and Madhuri staging PR #2226 are also open/unmerged; WB-115 #2218 is test-only and no tests were run. Preserve their histories for the next contribution reconciliation pass.
 - **Status:** package serialization and historical report export source gaps CLOSED; project package save/load/activation restore source path already present and traced; end-to-end close/reopen and package round-trip acceptance PENDING because explicitly prohibited checks were not run. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility checks.
+
+
+## 2027-01-02 — Physical engineering / CAD / Panel Design / BOQ journey disposition
+
+Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_BOQ_V2_V3_DISPOSITION.md`.
+
+| Journey | Source status | V2 target | V3 carry-forward / remaining evidence |
+|---|---|---|---|
+| Electrical CAD drawing lifecycle | PARTIAL — CAD-01/02/03 foundations present; full workspace/import/interoperability acceptance pending | Complete Drawing Register projection/workspace, multi-page authoring, bounded DXF import/underlay and export, revision/provenance, optional configured ODA DWG bridge | Broad bidirectional DWG fidelity, complex entities/xrefs and advanced CAD interoperability |
+| Panel Design / cubicle GA | NOT IMPLEMENTED as a complete journey | 2D GA/front elevation, typed panel/cubicle configuration, equipment-instance association, rule-driven clearance and Drawing Register linkage | Parametric 3D cubicles, compartments and 3D substation/room spatial placement |
+| Cable installation routing | NOT IMPLEMENTED as a plant-wide route journey; instrumentation wiring identities are a separate foundation | Explicit cable schedules and declared installed lengths for QTO; no route inferred from SLD geometry | 3D tray/trench/gantry graph, constrained routing, segment fill, bend/pull/segregation/thermal validation and route-derived lengths |
+| Engineering QTO / BOQ | NOT IMPLEMENTED as a complete workflow | Reproducible equipment/cable/termination quantity take-off from typed schedules and versioned rules | 3D route-derived material quantities, governed catalogues and tender/procurement package |
+
+**Critical boundary:** electrical cable length used in network impedance is not the physical installed route length. Drawing coordinates do not establish electrical topology. Panel layout, physical route, DrawingPlan and QTO are separate domain-owned projections joined by stable identities and revisioned Application contracts.
+
+Acceptance for each journey remains pending. Static source review only; no CAD interoperability, GUI, routing, numerical, standards or engineering acceptance performed.
