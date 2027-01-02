@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import json
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -84,11 +86,15 @@ class ProjectMergeSandboxDialog(QDialog):
         self._decisions: dict[str, ProjectMergeResolutionDecision] = {}
         self.setObjectName("ProjectMergeSandboxDialog")
         self.setWindowTitle("Project Merge — Conflict Sandbox")
+        self.setAccessibleName("Project merge conflict sandbox")
+        self.setAccessibleDescription("Review detached three-way merge conflicts and explicitly select the baseline or incoming value for each conflict. Generic blending is disabled; validate the resolved candidate before transactional activation.")
         self.setMinimumSize(760, 520)
 
         root = QVBoxLayout(self)
         self._summary = QLabel(self)
         self._summary.setObjectName("ProjectMergeSummary")
+        self._summary.setAccessibleName("Project merge summary")
+        self._summary.setAccessibleDescription("Shows project identity, independent changes and unresolved conflict count.")
         root.addWidget(self._summary)
         if comparison_widget is not None:
             comparison_widget.setParent(self)
@@ -97,22 +103,31 @@ class ProjectMergeSandboxDialog(QDialog):
         body = QHBoxLayout()
         self._conflict_list = QListWidget(self)
         self._conflict_list.setObjectName("ProjectMergeConflictList")
+        self._conflict_list.setAccessibleName("Project merge conflicts")
+        self._conflict_list.setAccessibleDescription("Select each conflict to inspect ancestor, baseline and incoming values and record an explicit source decision.")
         self._conflict_list.currentRowChanged.connect(self._show_conflict)
         body.addWidget(self._conflict_list, 1)
 
         self._details = QPlainTextEdit(self)
         self._details.setObjectName("ProjectMergeConflictDetails")
         self._details.setReadOnly(True)
+        self._details.setAccessibleName("Selected merge conflict details")
+        self._details.setAccessibleDescription("Read-only ancestor, baseline and incoming values for the selected conflict.")
         body.addWidget(self._details, 2)
         root.addLayout(body, 1)
 
         self._decision_status = QLabel(self)
         self._decision_status.setObjectName("ProjectMergeDecisionStatus")
+        self._decision_status.setAccessibleName("Merge decision status")
+        self._decision_status.setAccessibleDescription("Reports conflict decision completeness, validation and activation outcomes.")
+        self._decision_status.setProperty("role", "status")
         root.addWidget(self._decision_status)
 
         actions = QHBoxLayout()
         self._baseline_button = QPushButton("Retain Baseline", self)
         self._baseline_button.setObjectName("ProjectMergeRetainBaseline")
+        self._baseline_button.setAccessibleName("Retain baseline value for selected conflict")
+        self._baseline_button.setAccessibleDescription("Use the baseline revision value for the currently selected conflict.")
         self._baseline_button.clicked.connect(
             lambda _checked=False: self._choose(ProjectMergeResolutionChoice.BASELINE)
         )
@@ -120,6 +135,8 @@ class ProjectMergeSandboxDialog(QDialog):
 
         self._incoming_button = QPushButton("Accept Incoming", self)
         self._incoming_button.setObjectName("ProjectMergeAcceptIncoming")
+        self._incoming_button.setAccessibleName("Accept incoming value for selected conflict")
+        self._incoming_button.setAccessibleDescription("Use the incoming revision value for the currently selected conflict.")
         self._incoming_button.clicked.connect(
             lambda _checked=False: self._choose(ProjectMergeResolutionChoice.INCOMING)
         )
@@ -127,6 +144,8 @@ class ProjectMergeSandboxDialog(QDialog):
 
         self._blend_button = QPushButton("Blend Data Values", self)
         self._blend_button.setObjectName("ProjectMergeBlendValues")
+        self._blend_button.setAccessibleName("Blend merge values unavailable")
+        self._blend_button.setAccessibleDescription("Generic blending is disabled because electrical values require property-specific engineering rules.")
         self._blend_button.setEnabled(False)
         self._blend_button.setToolTip(
             "Generic blending is disabled. Electrical values require property-specific "
@@ -135,6 +154,8 @@ class ProjectMergeSandboxDialog(QDialog):
         actions.addWidget(self._blend_button)
         self._apply_button = QPushButton("Validate & Apply Merge", self)
         self._apply_button.setObjectName("ProjectMergeValidateAndApply")
+        self._apply_button.setAccessibleName("Validate and apply resolved project merge")
+        self._apply_button.setAccessibleDescription("Validate the complete detached merge candidate and activate it through the Application project lifecycle.")
         self._apply_button.setToolTip(
             "Validate the fully resolved detached candidate and activate it through the "
             "Application's transactional project lifecycle."
@@ -149,9 +170,30 @@ class ProjectMergeSandboxDialog(QDialog):
             QDialogButtonBox.StandardButton.Close,
             parent=self,
         )
+        close_buttons.setAccessibleName("Project merge sandbox actions")
+        close_buttons.setAccessibleDescription("Close the merge sandbox or validate and apply the fully resolved candidate.")
         close_buttons.rejected.connect(self.reject)
         actions.addWidget(close_buttons)
         root.addLayout(actions)
+        for button, name, description in (
+            (self._baseline_button, "Retain baseline conflict value", "Choose the baseline revision value for the selected conflict."),
+            (self._incoming_button, "Accept incoming conflict value", "Choose the incoming revision value for the selected conflict."),
+            (self._blend_button, "Generic blend unavailable", "Generic electrical value blending is disabled for engineering safety."),
+            (self._apply_button, "Validate and apply project merge", "Validate and transactionally activate the complete resolved candidate."),
+        ):
+            button.setAccessibleName(name)
+            button.setAccessibleDescription(description)
+        close_button = close_buttons.button(QDialogButtonBox.StandardButton.Close)
+        if close_button is not None:
+            close_button.setAccessibleName("Close project merge sandbox")
+            close_button.setAccessibleDescription("Close without applying the detached merge candidate.")
+        focus_order = (
+            self._conflict_list, self._details, self._baseline_button,
+            self._incoming_button, self._apply_button, close_button,
+        )
+        focus_order = tuple(control for control in focus_order if control is not None and control.isVisible())
+        for previous, current in zip(focus_order, focus_order[1:]):
+            QWidget.setTabOrder(previous, current)
 
         self._populate_conflicts()
 
@@ -240,9 +282,7 @@ class ProjectMergeSandboxDialog(QDialog):
             candidate = self.resolved_candidate()
             callback(candidate)
         except Exception as exc:
-            self._decision_status.setText(
-                f"Merge was not activated: {type(exc).__name__}: {exc}"
-            )
+            present_operation_failure(self._decision_status, "The resolved merge was not activated. The active project remains unchanged; review the candidate and retry.", exc)
             return
         self._decision_status.setText(
             "Validated merge activated. Save the project to persist the two-parent revision."
