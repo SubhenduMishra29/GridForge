@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from core.plugin_sdk import EngineeringPluginHost
@@ -9,6 +10,41 @@ from core.plugin_sdk import EngineeringPluginHost
 from .drawing_plan import DrawingPlan, SymbolProfile
 from .plugin import DWGExportConfiguration, DWGExportPlugin
 from .workflow import DWGExportWorkflow
+
+
+@dataclass(frozen=True, slots=True)
+class DWGHostReadiness:
+    """Non-mutating production readiness assessment for the DWG host inputs."""
+
+    ready: bool
+    blockers: tuple[str, ...]
+
+
+def inspect_dwg_host_readiness(
+    configuration: DWGExportConfiguration | None,
+    plan_builder_factory: object,
+) -> DWGHostReadiness:
+    """Report missing deployment inputs without activating plugins or probing ODA.
+
+    This is a deterministic configuration diagnostic only. It does not execute
+    the converter, certify symbol reviews, validate coordinate semantics, or
+    prove that a plan builder captures one consistent Application revision.
+    """
+    blockers: list[str] = []
+    if not isinstance(configuration, DWGExportConfiguration):
+        blockers.append("dwg.configuration.missing")
+    else:
+        executable = configuration.executable
+        if not __import__("pathlib").Path(executable).is_file():
+            blockers.append("dwg.oda.executable_not_found")
+        definitions = configuration.symbol_registry.definitions()
+        if not definitions:
+            blockers.append("dwg.symbol_registry.empty")
+        if any(item.review_status != "reviewed" for item in definitions):
+            blockers.append("dwg.symbol_registry.unreviewed_definitions")
+    if not callable(plan_builder_factory):
+        blockers.append("dwg.plan_builder_factory.missing")
+    return DWGHostReadiness(not blockers, tuple(blockers))
 
 
 PlanBuilderFactory = Callable[[Any], Callable[[str, SymbolProfile], DrawingPlan]]
@@ -65,4 +101,4 @@ def compose_dwg_export_workflow(
     return plugin, workflow
 
 
-__all__ = ["PlanBuilderFactory", "compose_dwg_export_workflow"]
+__all__ = ["DWGHostReadiness", "PlanBuilderFactory", "compose_dwg_export_workflow", "inspect_dwg_host_readiness"]
