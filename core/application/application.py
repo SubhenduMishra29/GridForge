@@ -92,7 +92,7 @@ from .events import (
     SLDPresentationChanged, TopologyChanged, ProtectionChanged, DrawingRegisterChanged,
     MeasurementChannelChanged, AcquisitionAdapterChanged, AcquisitionProfileChanged,
     CTTransientModelChanged, InstrumentationWiringChanged, TemperatureInstrumentInventoryChanged,
-    ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated,
+    ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated, StudyCaseDeleted,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
     JunctionCreated, JunctionRemoved,
 )
