@@ -1519,3 +1519,10 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 
 
 **WB-142 follow-up:** transformer bindings are revalidated at project activation and save against exact active Core/MeasurementChannel/physical-instrumentation authorities; project-wide binding identities are unique and incompatible profile replacement is blocked until bindings are removed/revalidated.
+
+
+## 2027-01-02 — A3.27 temperature commissioning append-command reconciliation
+
+- Restored `APPEND_TEMPERATURE_COMMISSIONING_RECORD` and its typed non-reversible `AppendTemperatureInstrumentCommissioningRecordCommand` in the canonical command module. This repairs the existing Application/TemperatureInstrumentService import and dispatch contract without moving authorization or inventory ownership out of the service.
+- The command carries the exact expected inventory, typed commissioning record, project ID and activation generation. The service continues to enforce Edit Mode, trusted organisational authorization, transaction rollback and append-only history.
+- Source implemented in #2022 commit `833e6577f29e739f625375efb3ca4c21374f0c5a`; acceptance remains pending. No tests/imports/compilation/CI/startup/runtime/GUI/accessibility/engineering checks.
