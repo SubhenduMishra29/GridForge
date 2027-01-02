@@ -11,6 +11,8 @@ mutates Core equipment or MeasurementChannel objects directly.
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 from typing import Any
 from threading import get_ident
 from weakref import ref
@@ -410,7 +412,7 @@ class CTSecondaryChannelEditor(QGroupBox):
                 self._channel_selector.clear()
             finally:
                 self._refreshing = False
-            self._status.setText(f"Measurement channels unavailable: {exc}")
+            present_operation_failure(self._status, "Measurement channels are unavailable. Refresh the project context and retry.", exc)
             self._set_enabled(False)
             return
 
@@ -562,7 +564,7 @@ class CTSecondaryChannelEditor(QGroupBox):
             if not getattr(result, "success", False):
                 raise ValueError(getattr(result, "message", None) or "Application rejected the channel command.")
         except (ExecutionError, KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(f"Channel change rejected: {exc}")
+            present_operation_failure(self._status, "The measurement-channel change was rejected. Review the channel identity and project context, then retry.", exc)
             return
         self._status.setText(success_message)
         self._refresh_channels()
@@ -572,7 +574,7 @@ class CTSecondaryChannelEditor(QGroupBox):
             definition = self._definition()
             command = CreateMeasurementChannelCommand(definition=definition)
         except (TypeError, ValueError, RuntimeError) as exc:
-            self._status.setText(f"Channel definition invalid: {exc}")
+            present_operation_failure(self._status, "The measurement-channel definition is invalid. Correct the highlighted engineering values and retry.", exc)
             return
         self._submit(command, f"Created {self._target_type.upper()} secondary channel {definition['channel_id']}.")
 
