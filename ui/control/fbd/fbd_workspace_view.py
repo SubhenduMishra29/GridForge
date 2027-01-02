@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import json
 from collections.abc import Mapping
 from typing import Any
@@ -412,7 +414,7 @@ class FBDWorkspaceView(QWidget):
             self._status.setText(str(getattr(result, "message", "FBD change committed.")))
             return True
         except Exception as exc:
-            self._status.setText(f"FBD change rejected: {exc}")
+            present_operation_failure(self._status, "The FBD change was rejected. Review the selected page and block configuration, then retry.", exc)
             return False
 
     def _add_page_clicked(self) -> None:
@@ -477,7 +479,7 @@ class FBDWorkspaceView(QWidget):
                 self._instance_name.clear()
                 self._block_configuration.setText("{}")
         except Exception as exc:
-            self._status.setText(f"Function block could not be created: {exc}")
+            present_operation_failure(self._status, "The function block could not be created. Correct its type and configuration and retry.", exc)
 
     def _remove_node_clicked(self) -> None:
         page = self._current_page()
@@ -543,7 +545,7 @@ class FBDWorkspaceView(QWidget):
                 page_id=page.page_id, node=updated.to_dict(), layout_position=(x, y)
             ))
         except Exception as exc:
-            self._status.setText(f"Function-block update rejected: {exc}")
+            present_operation_failure(self._status, "The function-block update was rejected. The current block remains selected for correction.", exc)
 
     def _refresh_node_choices(self) -> None:
         self._node_selector.blockSignals(True)
@@ -622,7 +624,7 @@ class FBDWorkspaceView(QWidget):
             )
             self._execute(ConnectFBDPorts(page_id=page.page_id, connection=connection.to_dict()))
         except Exception as exc:
-            self._status.setText(f"Connection rejected: {exc}")
+            present_operation_failure(self._status, "The FBD connection was rejected. Review the selected source and destination ports.", exc)
 
     def _disconnect_clicked(self) -> None:
         page = self._current_page()
@@ -680,7 +682,7 @@ class FBDWorkspaceView(QWidget):
                 self._variable_name.clear()
                 self._variable_initial.clear()
         except Exception as exc:
-            self._status.setText(f"Variable rejected: {exc}")
+            present_operation_failure(self._status, "The FBD variable was rejected. Correct its name, initial value and scope.", exc)
 
     def _remove_variable_clicked(self) -> None:
         row = self._variables.currentRow()
@@ -851,7 +853,7 @@ class FBDWorkspaceView(QWidget):
         try:
             self.project(self._application.read_control())
         except Exception as exc:
-            self._status.setText(f"FBD canvas refresh failed: {exc}")
+            present_operation_failure(self._status, "The FBD canvas could not refresh. Preserve the current selection and retry after reviewing the project context.", exc)
 
     def _page_changed(self, index: int) -> None:
         if 0 <= index < len(self._pages):
