@@ -1624,3 +1624,12 @@ No acceptance status promoted. Source fetch-back/static inspection only; no test
 - Comparison export is fenced to the exact active project/activation across file selection, Application serialization and final staged publication. Same-directory staging/atomic replacement and cleanup remain intact.
 - Application still owns exact live/archive resolution and comparison serialization; UI does not calculate comparison values.
 - **WB-145 remains PARTIAL:** comparison report-catalog lineage, managed long-running progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/save-reopen/keyboard/screen-reader/numerical/engineering checks.
+
+
+## 2027-01-02 — WB-145 historical Study archive comparison
+
+- Corrected StudyReadService so archived Study results are re-resolved under their exact persisted activation generation rather than being rejected when the active project has since reopened under a newer activation.
+- Live Study results remain current-activation fenced. Archive records remain project-scoped and require verified integrity before numeric comparison.
+- Comparison results retain same-activation flags, explicit cross-generation scope and provenance diagnostics; original archive identity is never rebound.
+- **WB-145 remains PARTIAL.** Comparison report-catalog lineage, managed progress/cancel, print/PDF/pagination and remaining Breaker-current/Zone/TCC package presentation remain open. Source fetch-back only; no tests/imports/compilation/CI/startup/runtime/GUI/archive mutation/save-reopen/numerical/accessibility checks.
+- Audit: `audit/WB-145_HISTORICAL_ARCHIVE_COMPARISON_SCOPE_2027-01-02.md`.
