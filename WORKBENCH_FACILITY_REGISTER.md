@@ -1303,3 +1303,8 @@ This addendum supersedes the stale #1696-era baseline and the earlier #2022 ance
 - Protection Zone commissioning requires every declared trip Breaker to be a conducting Breaker edge on the rooted path.
 - Added immutable ANSI 51/51N primary/backup CTI evidence and native Protection Zone authoring fields. Application commissioning binds each pair/scenario to the exact current Protection Study CoordinationGrade, verifies actual operating times, required/available CTI and project/activation/study/topology provenance, and requires full pair/scenario coverage.
 - ANSI 67 instantaneous directional phasor evidence and WB-136 Breaker pole-current/duty evidence remain separate authorities. Manufacturer/test timing-envelope tolerance and broader engineering acceptance remain pending. Source-only; no tests or runtime checks were run.
+
+
+## #2022 latest baseline re-fetch — 2027-01-02
+- Current PR #2022 head: `015ac20d7f4b7ab8d961bb0276220b9a47bc4da5`; base/main: `eaaf7ebec3283f9c7f8d8633e733e0985684ca0c`; compare 3,081 ahead / 0 behind; 493 changed files; PR open/Draft/not merged.
+- This supersedes the prior 0a274 snapshot. Source and engineering acceptance remain distinct; no tests or engineering acceptance are implied.
