@@ -1323,9 +1323,27 @@ class Application:
     def export_engineering_report_document(
         self, document: EngineeringReportDocument
     ) -> str:
-        """Export one catalog report after rechecking its active project generation."""
-        self.publish_engineering_report_document(document)
-        return document.to_json()
+        """Export an exact immutable catalog record, including historical activations."""
+        if not isinstance(document, EngineeringReportDocument):
+            raise TypeError("document must be an EngineeringReportDocument.")
+        with self._execution_lock:
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            if (
+                lifecycle is None
+                or context is None
+                or not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+            ):
+                raise RuntimeError("An active project is required to export an engineering report.")
+            if document.project_id != context.project_id:
+                raise RuntimeError("Engineering report belongs to a different project.")
+            identity = document.to_json()
+            if self._engineering_report_documents.get(identity) is not document:
+                raise RuntimeError("Only the exact immutable report snapshot in the active project's catalog can be exported.")
+            # Do not republish/rebind an older report to the current activation.
+            # Its original activation and source revision are evidence provenance.
+            return document.to_json()
 
     def build_engineering_report_package(
         self,
@@ -1349,15 +1367,20 @@ class Application:
             context = lifecycle.context
             if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
                 raise RuntimeError("An active project is required to build a report package.")
-            generation = lifecycle.activation_generation
             for document in documents:
-                if (
-                    document.project_id != context.project_id
-                    or document.activation_generation != generation
-                ):
+                if document.project_id != context.project_id:
                     raise RuntimeError(
-                        "Report package contains a stale or different project activation."
+                        "Report package contains a report from a different project."
                     )
+                identity = document.to_json()
+                if self._engineering_report_documents.get(identity) is not document:
+                    raise RuntimeError(
+                        "Report package can contain only exact immutable snapshots in the active project's catalog."
+                    )
+            # The package builder still requires all documents to share one
+            # activation generation and a compatible engineering revision basis.
+            # Historical reports are exportable after reopen without rebinding
+            # their original activation provenance to the current session.
             return _build_engineering_report_package(
                 tuple(documents),
                 title=title,
