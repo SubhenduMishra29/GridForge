@@ -583,7 +583,7 @@ def __getattr__(name: str) -> Any:
 
 
 __all__ = [
-    "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
+    "ApplicationEvent", "EngineeringReportPublished", "ElementCreated", "ElementRemoved", "ElementUpdated",
     "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "AcquisitionProfileChanged", "TemperatureInstrumentInventoryChanged", "InstrumentationWiringChanged", "DrawingRegisterChanged", "ProtectionChanged", "CTTransientModelChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
     "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
@@ -649,3 +649,33 @@ class NetworkCommitted(ApplicationEvent):
     """Semantic completion boundary for one aggregate DraftNetwork commit."""
     def __init__(self, *, metadata: Mapping[str, Any] | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
         super().__init__("network.committed", dict(metadata or {}), correlation_id=correlation_id, causation_id=causation_id)
+
+@dataclass(frozen=True)
+class EngineeringReportPublished(ApplicationEvent):
+    """Project-scoped semantic fact that an immutable report entered the catalog."""
+
+    def __init__(
+        self, *, discipline: str, project_id: str, activation_generation: int,
+        source_identity: str,
+    ) -> None:
+        if discipline not in {"sld", "control", "protection", "studies"}:
+            raise ValueError("Engineering report discipline is unsupported.")
+        for name, value in (("project_id", project_id), ("source_identity", source_identity)):
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be canonical non-empty text.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be a positive integer.")
+        super().__init__(
+            "engineering_report.published",
+            {
+                "discipline": discipline,
+                "project_id": project_id,
+                "activation_generation": activation_generation,
+                "source_identity": source_identity,
+            },
+        )
+
