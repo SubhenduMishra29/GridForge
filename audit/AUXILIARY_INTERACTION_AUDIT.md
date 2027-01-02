@@ -504,3 +504,17 @@ Source findings recorded. No production source changed. No tests, imports, compi
 - The broader AUX-UI-01 audit remains open for project/file-picker lifecycle and other interaction surfaces outside this WB-144 common-foundation closeout. WB-145 retains Studies/transient/Reports-specific source gaps; they are not represented as WB-144 blockers.
 
 Verification: GitHub source fetch-back and static source inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, keyboard, screen-reader, numerical or engineering acceptance checks were run.
+
+
+## Pass 12 — Scoped SLD diagnostics and navigation activation preflight (2027-01-02)
+
+**Source corrections applied:**
+- Controller-targeted SLD diagnostics now capture the active SLD document ID, project ID and activation generation at publication. MessagesPanel stores that complete provenance with the target and enables navigation only when the complete scope exists. Legacy/unscoped diagnostic rows remain visible but deliberately non-actionable.
+- Scoped SLD diagnostic navigation now enters the same project/activation-fenced DiagnosticNavigationRouter used by Control and Protection, then activates the exact originating document and resolves the exact current SLD target.
+- The shell workspace activation boundary now verifies that the requested workspace actually became active. A failed/no-op activation raises a recoverable navigation failure instead of allowing a hidden workspace target to be selected.
+- Corrected the inconsistent indentation at the shared-diagnostic composition boundary while touching the source, preserving the existing Control/Protection diagnostic sink and handlers.
+- Static source reconciliation confirms the shared Messages panel remains the common route for SLD, Control and Protection; discipline resolvers retain ownership of exact target identity and stale-target preflight.
+
+**Disposition:** WB-144 common workbench interaction source remains COMPLETE — ACCEPTANCE PENDING. This closes the last identified unscoped Controller-targeted SLD diagnostic path and strengthens the workspace-activation failure boundary. GUI, keyboard-only, screen-reader announcement/reading-order, focus restoration and integrated engineer-journey acceptance remain deferred until the complete source programme is finished.
+
+**Verification:** exact GitHub source fetch-back and static source inspection only. No tests, imports, compilation, lint/type checks, CI/workflows, startup, runtime, GUI, keyboard, screen-reader, numerical or engineering acceptance checks were run.
