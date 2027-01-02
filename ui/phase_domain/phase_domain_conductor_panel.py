@@ -1,6 +1,8 @@
 """Properties-inspector workflow for explicit phase-domain conductor authoring."""
 from __future__ import annotations
 
+from ui.core.feedback import present_operation_failure
+
 import math
 from dataclasses import replace
 from typing import Any
@@ -396,7 +398,7 @@ class PhaseDomainConductorPanel(QWidget):
                 "Core ownership and physical-inventory checks are repeated at commit."
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._node_status.setText(f"Candidate rejected: {exc}")
+            present_operation_failure(self._node_status, "The phase-domain node candidate was rejected. Correct its conductor and reference data.", exc)
 
     def create_node(self) -> None:
         try:
@@ -411,7 +413,7 @@ class PhaseDomainConductorPanel(QWidget):
                 self._source_reference.clear()
                 self.refresh()
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._node_status.setText(f"Creation rejected: {exc}")
+            present_operation_failure(self._node_status, "The phase-domain node could not be created. Review the selected project and node definition.", exc)
 
     def update_node(self) -> None:
         try:
@@ -433,7 +435,7 @@ class PhaseDomainConductorPanel(QWidget):
                 self._create_node_button.setEnabled(True)
                 self.refresh()
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._node_status.setText(f"Update rejected: {exc}")
+            present_operation_failure(self._node_status, "The phase-domain node update was rejected. Refresh the record and retry.", exc)
 
     def _build_connection(self) -> PhaseDomainConnection:
         if self._session is None:
@@ -471,7 +473,7 @@ class PhaseDomainConductorPanel(QWidget):
                 "Core node/connection and grounding checks are repeated at commit."
             )
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._segment_status.setText(f"Candidate rejected: {exc}")
+            present_operation_failure(self._segment_status, "The phase-domain connection candidate was rejected. Correct its endpoint and conductor data.", exc)
 
     def create_connection(self) -> None:
         try:
@@ -487,7 +489,7 @@ class PhaseDomainConductorPanel(QWidget):
                 self._connection_source.clear()
                 self.refresh()
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._segment_status.setText(f"Creation rejected: {exc}")
+            present_operation_failure(self._segment_status, "The phase-domain connection could not be created. Review endpoint identity and continuity.", exc)
 
     def update_connection(self) -> None:
         try:
@@ -509,7 +511,7 @@ class PhaseDomainConductorPanel(QWidget):
                 self._create_segment_button.setEnabled(True)
                 self.refresh()
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._segment_status.setText(f"Update rejected: {exc}")
+            present_operation_failure(self._segment_status, "The phase-domain connection update was rejected. Refresh the record and retry.", exc)
 
     def refresh(self) -> None:
         session = self._session
@@ -533,7 +535,7 @@ class PhaseDomainConductorPanel(QWidget):
             self._details.setText("Select a physical conductor node or segment.")
             self._edit_button.setEnabled(False)
             self._remove_button.setEnabled(False)
-            self._status.setText(f"Physical conductor graph unavailable: {exc}")
+            present_operation_failure(self._status, "The physical conductor graph is unavailable. Refresh the active project before editing.", exc)
             return
 
         selected = self._records.currentItem()
@@ -626,7 +628,7 @@ class PhaseDomainConductorPanel(QWidget):
             self._edit_button.setEnabled(True)
             self._remove_button.setEnabled(True)
         except (KeyError, RuntimeError, StopIteration, TypeError, ValueError) as exc:
-            self._details.setText(f"Selection is stale or unavailable: {exc}")
+            present_operation_failure(self._details, "The selected phase-domain record is stale or unavailable. Select a current record.", exc)
             self._edit_button.setEnabled(False)
             self._remove_button.setEnabled(False)
 
@@ -701,7 +703,7 @@ class PhaseDomainConductorPanel(QWidget):
                 self._create_segment_button.setEnabled(False)
                 self._tabs.setCurrentIndex(2)
         except (KeyError, StopIteration, TypeError, ValueError) as exc:
-            self._status.setText(f"Cannot load selected record for editing: {exc}")
+            present_operation_failure(self._status, "The selected phase-domain record could not be loaded for editing. Refresh and retry.", exc)
 
     def remove_selected(self) -> None:
         session = self._session
@@ -713,7 +715,7 @@ class PhaseDomainConductorPanel(QWidget):
             self._status.setText(result.message if result.success else f"Removal rejected: {result.message}")
             self.refresh()
         except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-            self._status.setText(f"Removal rejected: {exc}")
+            present_operation_failure(self._status, "The phase-domain record could not be removed. Review dependent connections and retry.", exc)
 
 
 __all__ = ["PhaseDomainConductorPanel"]
