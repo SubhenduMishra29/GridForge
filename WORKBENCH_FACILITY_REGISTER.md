@@ -1498,3 +1498,10 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - Zone evidence is scoped only when the evidence topology matches the Zone AND the Zone topology matches the Protection report source revision. Directional grading relationships are cross-referenced to actual primary and backup ANSI 67 operating evidence for the same scenario and direction. Mixed Study IDs, missing trip-target Breaker evidence, incomplete commissioned-zone evidence and stale topology make the report section PARTIAL and carry explicit reasons; no evidence is inferred or recalculated.
 - The existing section ID `protection_zones_and_breaker_duty` and report schema version are unchanged. The report now explicitly identifies Zone, ANSI 67 and Study-backed Breaker interrupting-duty content.
 - **Acceptance remains pending:** source fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/numerical/accessibility or engineering checks were run.
+
+## 2027-01-02 — WB-141 Control source-picker invalidation
+
+- Control Inspector now subscribes to Application source invalidation events covering Core element lifecycle, Network change/commit, MeasurementChannel, acquisition profile/adapter, temperature commissioning inventory, instrumentation wiring and project lifecycle.
+- The Inspector refreshes its source choices from current Application read models, preserves only exact still-eligible source selections and clears stale Control component incarnations. `ControlWorkspace.dispose()` releases the exact subscriptions with retryable cleanup.
+- Status: **SOURCE IMPLEMENTED — Control source-picker invalidation/refresh; WB-141 remains PARTIAL** for full route/endpoint coverage, Protection composite-input lifecycle and all acceptance evidence.
+- Static fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance.
