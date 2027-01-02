@@ -1648,6 +1648,7 @@ class ProtectionConfigurationService:
                         details={"zone_id": zone.zone_id, "project_id": active.project_id,
                                  "topology_revision": current_revision},
                     )
+                scenarios_by_id = {scenario.scenario_id: scenario for scenario in study.fault_scenarios}
                 # Bind inverse-time zone relationships to the actual,
                 # scenario-specific Protection Study CoordinationGrade. The
                 # ANSI 67 evidence above remains a separate instantaneous
