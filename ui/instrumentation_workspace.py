@@ -1004,6 +1004,10 @@ class InstrumentationWorkspace(QWidget):
         self._create_temperature_channel.setEnabled(False)
         self._author_sensor_selector.setEnabled(False)
         self._author_terminal_selector.setEnabled(False)
+        self._transformer_selector.setEnabled(False)
+        self._transformer_profile_button.setEnabled(False)
+        self._transformer_binding_button.setEnabled(False)
+        self._transformer_binding_remove_button.setEnabled(False)
         event_bus = getattr(self._application, "event_bus", None)
         unsubscribe = getattr(event_bus, "unsubscribe", None)
         failures: list[BaseException] = []
