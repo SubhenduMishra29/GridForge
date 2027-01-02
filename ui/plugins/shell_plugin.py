@@ -80,14 +80,19 @@ from typing import Any, Optional
 
 from ui.styling import resolve_style_tokens
 from ui.core.qt import (
+    QDialog,
+    QDialogButtonBox,
     QHBoxLayout,
     QLayout,
     QLabel,
+    QListWidget,
+    QListWidgetItem,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
+    Qt,
 )
 
 from ui.plugins.plugin_context import PluginContext
@@ -718,29 +723,75 @@ class ShellPlugin:
             QMessageBox.information(parent, "Project Search", f"No project element matches {query!r}.")
             return
 
-        # Search is read-only, but selecting the first canonical match is a
-        # real navigation action through the existing transient UI selection
-        # authority. The Application/Core model is not mutated.
+        selected = matches[0]
+        if len(matches) > 1:
+            dialog = QDialog(parent)
+            dialog.setWindowTitle("Choose Project Search Result")
+            dialog.setAccessibleName("Project search results")
+            dialog.setAccessibleDescription("More than one project element matches the search. Select the exact element to navigate to; no result is selected automatically.")
+            layout = QVBoxLayout(dialog)
+            instructions = QLabel(
+                f"{len(matches)} project elements match. Select one exact result to navigate.",
+                dialog,
+            )
+            instructions.setAccessibleName("Project search result instructions")
+            layout.addWidget(instructions)
+            result_list = QListWidget(dialog)
+            result_list.setAccessibleName("Matching project elements")
+            result_list.setAccessibleDescription("Select the exact equipment or object identity to navigate to in the SLD workspace.")
+            result_list.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            for element in matches:
+                item = QListWidgetItem(f"{element.object_id} — {element.element_type}")
+                item.setData(Qt.ItemDataRole.UserRole, element.object_id)
+                result_list.addItem(item)
+            layout.addWidget(result_list)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+                parent=dialog,
+            )
+            buttons.setAccessibleName("Project search result actions")
+            buttons.setAccessibleDescription("Navigate to the selected project element or cancel without changing the current selection.")
+            accept_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+            cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+            accept_button.setAccessibleName("Navigate to selected project element")
+            cancel_button.setAccessibleName("Cancel project search navigation")
+            accept_button.setEnabled(False)
+            result_list.currentItemChanged.connect(
+                lambda current, _previous: accept_button.setEnabled(current is not None)
+            )
+            result_list.itemActivated.connect(lambda _item: dialog.accept())
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            layout.addWidget(buttons)
+            QWidget.setTabOrder(result_list, accept_button)
+            QWidget.setTabOrder(accept_button, cancel_button)
+            result_list.setFocus()
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            item = result_list.currentItem()
+            object_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+            selected = next((element for element in matches if element.object_id == object_id), None)
+            if selected is None:
+                return
+
+        # Search is read-only. Navigation is an explicit choice for ambiguous
+        # results and uses the canonical transient selection authority.
         router = getattr(self._context, "action_router", None) if self._context is not None else None
         if callable(getattr(router, "dispatch", None)):
-            router.dispatch("view.sld_workspace")
+            if not router.dispatch("view.sld_workspace"):
+                QMessageBox.warning(parent, "Project Search", "The SLD workspace could not be activated. The current selection was not changed.")
+                return
         selection_manager = (
             self._context.metadata.get("selection_manager")
             if self._context is not None
             else None
         )
-        if callable(getattr(selection_manager, "select_single", None)):
-            selection_manager.select_single(
-                matches[0].object_id,
-                domain=getattr(selection_manager, "NODE", "node"),
-            )
-
-        lines = [f"{item.object_id} — {item.element_type}" for item in matches[:50]]
-        suffix = "" if len(matches) <= 50 else f"\\n…and {len(matches) - 50} more"
-        QMessageBox.information(
-            parent,
-            "Project Search",
-            "Selected: " + lines[0] + ("\\n\\n" + "\\n".join(lines[1:]) if len(lines) > 1 else ""),
+        if not callable(getattr(selection_manager, "select_single", None)):
+            QMessageBox.warning(parent, "Project Search", "The canonical SLD selection service is unavailable. The current selection was not changed.")
+            return
+        selection_manager.select_single(
+            selected.object_id,
+            domain=getattr(selection_manager, "NODE", "node"),
         )
 
     def _notification_text(self) -> str:
