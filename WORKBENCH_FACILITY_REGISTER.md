@@ -1505,3 +1505,14 @@ Reference: `docs/architecture/GRIDFORGE_PHYSICAL_ENGINEERING_CAD_PANEL_ROUTING_B
 - The Inspector refreshes its source choices from current Application read models, preserves only exact still-eligible source selections and clears stale Control component incarnations. `ControlWorkspace.dispose()` releases the exact subscriptions with retryable cleanup.
 - Status: **SOURCE IMPLEMENTED — Control source-picker invalidation/refresh; WB-141 remains PARTIAL** for full route/endpoint coverage, Protection composite-input lifecycle and all acceptance evidence.
 - Static fetch-back only. No tests/imports/compilation/CI/workflows/startup/runtime/GUI/keyboard/screen-reader/numerical/engineering acceptance.
+
+
+## 2027-01-02 — WB-142 to WB-146 implementation reconciliation
+
+- **Transformer monitoring:** profile serialization, Application profile/binding aggregate, project schema 15 migration/save/load, activation rollback/rebind, persisted exact MeasurementChannel bindings, profile-gated telemetry catalogue and Instrumentation workspace profile/binding authoring are SOURCE IMPLEMENTED. WB-142 remains PARTIAL for physical-source installation authoring/commissioning UI, transformer adapter-health projection, alarms/trends/reports, Boolean telemetry and acceptance. See `audit/WB-142_TRANSFORMER_PROFILE_BINDING_PERSISTENCE_2027-01-02.md`.
+- **SLD:** exact explicit-hit reconnect guard remains a bounded source correction. SLD insertion, terminal projection, route preservation, dependency-safe deletion/history and engineer journeys remain PARTIAL.
+- **Shared workbench:** prior Study/Protection/Instrumentation/transient feedback improvements remain source-present; diagnostic routing, message ownership/priority arbitration and accessibility/GUI acceptance remain open.
+- **Studies/Reports:** Reports preview, export feedback, package serialization and historical report export source paths are present. Study Case definitions already serialize/restore through the canonical project package; do not report that source path as missing. Archive/comparison, Study Case deletion/history, solver cancellation and full Reports presentation/acceptance remain open.
+- **CAD/Panel/QTO:** preserve canonical IDs: WB-146 is already the Protection Zone/Breaker-duty report work item. The user's requested physical-engineering scope remains under CAD-01/02/03, CAD-010 and BOQ-001. CAD Drawing Register foundations and instrumentation wiring schedules are reusable but do not constitute a complete CAD workspace, 2D Panel Design or engineering QTO. CAD-010 and BOQ-001 remain NOT IMPLEMENTED as complete journeys; acceptance pending.
+
+No acceptance status promoted. Source fetch-back/static inspection only; no tests/imports/compilation/CI/startup/runtime/GUI/numerical/hardware/accessibility/engineering checks.
