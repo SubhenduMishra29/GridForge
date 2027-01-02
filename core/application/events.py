@@ -56,6 +56,35 @@ class ApplicationEvent:
 
 
 @dataclass(frozen=True)
+class TransformerProfileChanged(ApplicationEvent):
+    """A project-scoped transformer monitoring profile was authored or removed."""
+
+    def __init__(
+        self, *, operation: str, transformer_id: str, profile_revision: int,
+        project_id: str, activation_generation: int,
+        correlation_id: UUID | None = None, causation_id: UUID | None = None,
+    ) -> None:
+        if operation not in {"put", "remove"}:
+            raise ValueError("Transformer profile operation must be put or remove.")
+        if not isinstance(transformer_id, str) or not transformer_id or transformer_id != transformer_id.strip():
+            raise ValueError("transformer_id must be canonical non-empty text.")
+        if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
+            raise ValueError("project_id must be canonical non-empty text.")
+        for name, value in (("profile_revision", profile_revision), ("activation_generation", activation_generation)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer.")
+        super().__init__(
+            "transformer.profile.changed",
+            {
+                "operation": operation, "transformer_id": transformer_id,
+                "profile_revision": profile_revision, "project_id": project_id,
+                "activation_generation": activation_generation,
+            },
+            correlation_id=correlation_id, causation_id=causation_id,
+        )
+
+
+@dataclass(frozen=True)
 class ElementCreated(ApplicationEvent):
     def __init__(self, *, element_id: str, element_type: str,
                  correlation_id: UUID | None = None,
