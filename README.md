@@ -19,7 +19,24 @@
 
 **Author:** Subhendu Mishra
 
-> **Documentation baseline: 2 November 2026.** This README describes the merged `main` baseline at commit `a9e07287c90667a7aae8bcc060e4e2d0cadf261e`. Open or draft pull requests are not represented as merged capabilities. Architectural implementation status is not a claim of runtime, numerical, commissioning, or production verification.
+> **Historical architecture baseline: 2 November 2026.** The architecture description below originated from the merged `main` baseline at commit `a9e07287c90667a7aae8bcc060e4e2d0cadf261e`. The active engineering continuation is tracked separately in PR #2022. Open or draft pull requests are not represented as accepted release capabilities. Architectural implementation status is not a claim of runtime, numerical, commissioning, or production verification.
+
+
+
+> **Active engineering continuation:** The ongoing integration and documentation work is being reconciled against the canonical workbench continuation PR [#2022](https://github.com/SubhenduMishra29/GridForge/pull/2022), not treated as a release from `main`. PR #2022 is an open Draft engineering baseline. Features described in architecture and audit records may be source-integrated without yet being runtime-accepted. Consult the operator manual and the verification boundary below before relying on a workflow.
+
+## Start here — operator and learning documentation
+
+- **[GridForge Operator's Manual](manual.md)** — installation, first launch, project handling, workspace orientation, equipment authoring, SLD connectivity, Control, Protection, TCC, Studies, troubleshooting and guided learning exercises.
+- **[V2 architecture and implementation boundaries](docs/architecture/GRIDFORGE_V2_ARCHITECTURE_2026-11-02.md)** — engineering ownership, persistence and extension rules.
+- **[Engineering workbench integration plan](ENGINEERING_WORKBENCH_INTEGRATION_PLAN.md)** — cross-workspace integration direction and acceptance concerns.
+- **[Engineer journey traceability register](Engineer_Journey_Functional_Traceability_Register.md)** — detailed journey coverage and outstanding evidence.
+
+### Documentation status and safe use
+
+The README explains the architecture and the operator manual explains intended operation. Neither is a substitute for verifying the current running build. A documented workflow is classified as one of: **source-described**, **source-integrated**, **runtime-verified**, or **engineering-accepted**. Do not infer a higher status from a lower one. Screenshots and exact click sequences must come from the actual application; unverified menu items and disabled commands must be labelled accordingly.
+
+The manual is maintained alongside integration work. When a command, menu, panel, editor, persistence path or engineering workflow changes, update the relevant procedure and its verification status in the same contribution.
 
 ## What is GridForge?
 

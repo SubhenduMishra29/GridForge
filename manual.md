@@ -2,7 +2,8 @@
 
 **Document status:** Working manual, first edition  
 **Audience:** First-time users, electrical engineers, technicians and project operators  
-**Repository baseline:** `SubhenduMishra29/GridForge`, branch `main` as inspected on 6 November 2026  
+**Documentation target:** Engineering continuation PR #2022, with changes staged through the Madhuri fork.  
+**Verification status:** Working operator and learning manual; source descriptions are not runtime acceptance.  
 **Purpose:** Explain how to operate GridForge without requiring programming knowledge.
 
 > **Important:** This is an operational guide, not a declaration that every engineering feature is complete or commissioned. The manual distinguishes functions visible in the current source from functions that still require end-to-end UI verification. Do not use an unsupported or unverified study result for equipment procurement, protection setting approval, switching instructions or plant operation.
@@ -21,7 +22,7 @@ Each procedure uses the following format:
 - **Check your work** — how to confirm the result.
 - **If something goes wrong** — safe recovery guidance.
 
-Names of buttons and panels are written exactly where they have been confirmed in the current application source. Where the visible menu wording or a workflow has not yet been verified in a running application, it is identified as **UI verification required** rather than guessed.
+Names of buttons and panels are written exactly where they have been confirmed in the current application source. Where the visible menu wording or a workflow has not yet been verified in a running application, it is identified as **UI verification required** rather than guessed. The workbench is undergoing broad integration; treat this manual as a living learning resource and verify command availability in the build being used.
 
 ## Contents
 
@@ -1360,3 +1361,185 @@ Each screenshot must:
 A tool or menu is not documented merely because its name appears in a table. A complete entry must explain purpose, prerequisites, activation, click/keyboard sequence, expected screen response, engineering effect, validation, cancellation/recovery and common mistakes.
 
 **This manual remains a working operator handbook until the verification register is completed against the actual running UI.**
+
+
+---
+
+# 28. Integrated workbench operation and learning path
+
+This chapter supplements the earlier operator procedures with a cross-discipline workflow. It is deliberately written so that a new learner can understand the purpose of each activity before attempting it. The exact controls available depend on the application build. If a menu item or action is disabled, absent or not yet verified in the running build, do not assume the operation is available; use the diagnostics and status information instead.
+
+## 28.1 Operating principles
+
+1. **Start with a project.** All engineering work must be associated with the intended active project. Confirm the project identity before editing.
+2. **Separate Edit Mode from Study Mode.** Edit Mode is the engineering authoring state in which supported base engineering data may be changed. Study Mode is for study workflows, result inspection and project navigation; it must not mutate base engineering data.
+3. **Distinguish the model from its drawing.** Equipment, terminals and electrical relationships are engineering data. SLD symbols, routes, labels and layout are presentation data. A line drawn on screen is not proof of electrical connectivity.
+4. **Use the Application workflow.** Make changes through supported commands and services. Do not edit project JSON or internal package files manually.
+5. **Check engineering validity.** A visually complete diagram may still contain unconnected terminals, invalid ratings, missing measurement sources or unsupported study conditions.
+6. **Save at milestones.** Save after project setup, network construction, equipment configuration and major study configuration changes. Reopen a copy when checking persistence.
+7. **Respect evidence status.** Missing, stale, unqualified or uncommissioned measurements must not be treated as valid protection or control inputs.
+
+## 28.2 Native menu-bar orientation
+
+The workbench menu structure is being consolidated around the following engineering sequence. This table explains the intended responsibility of each menu; it does not claim that every submenu or command is enabled in every build.
+
+| Menu | Intended use | Typical operator question |
+|---|---|---|
+| File | Project create/open/save/close, import/export where supported, recovery and print/report entry points | How do I manage the project file? |
+| Edit | Undo/redo and supported editing operations | How do I correct or repeat an edit? |
+| View | Canvas presentation, panels, zoom, layout and visibility | How do I arrange the work area? |
+| Project | Project information, structure, engineering settings and lifecycle | Which project and project-level settings am I working with? |
+| Default | Default profiles and reusable project/editor defaults where implemented | How do I set a starting configuration? |
+| Rev Control | Revision history, comparison and controlled revision operations | What changed between revisions? |
+| Library | Equipment, symbol and engineering data libraries | Which approved catalogue item should I use? |
+| Warehouse | Reusable project resources and managed engineering assets where implemented | Where are reusable resources maintained? |
+| Rules | Validation, engineering rules and rule configuration | Why is this model invalid or flagged? |
+| Real-Time | Live/streaming data and measurement monitoring where configured | Is the displayed measurement current and valid? |
+| Data-X | External data exchange and interoperability providers | Which supported exchange format/provider is available? |
+| Tools | Engineering utilities and discipline-specific tools | Which tool supports this task? |
+| Window | Workspace, editor, panel and window arrangement | How do I switch or restore my work area? |
+| Help | Manual, learning resources, diagnostics and application information | Where can I learn or get help? |
+
+**Operator rule:** A menu heading is not proof of an implemented command. Use only enabled actions whose purpose and preconditions are understood. Unsupported import/export or interoperability providers must remain unavailable rather than silently accepting or fabricating data.
+
+## 28.3 Workspace and mode selection
+
+GridForge brings multiple engineering disciplines into one project environment:
+
+- **SLD:** equipment placement, electrical network visualization, connectivity inspection and engineering annotations.
+- **Control:** control logic, function-block diagrams, signals, interlocks and control-related views.
+- **Protection:** relays, protection functions, measurement bindings, settings, coordination and evidence.
+- **Studies:** study case setup, supported solver execution, results, comparison and reporting.
+- **Instrumentation:** physical instruments, terminals, wiring, measurement channels, acquisition and commissioning information where exposed by the active build.
+
+Switching discipline changes the active editor and its tools, not the identity of the project. A selection or equipment reference should resolve to the same canonical engineering object when shown in another discipline.
+
+In Edit Mode, use supported authoring commands. In Study Mode, inspect and navigate without changing base engineering data. If an edit control remains active in Study Mode, treat that as a defect to report rather than as permission to alter the model.
+
+## 28.4 Guided first project exercise
+
+**Goal:** Learn the difference between a drawing and an electrical network.
+
+**Before you begin:** Use a new disposable training project. Do not use a live plant project for the first exercise.
+
+1. Create a project with a clear training name.
+2. Open the SLD workspace and identify the project tree, equipment catalogue, canvas and Properties/Inspector area.
+3. Add a supported bus and one supported source or load using the available equipment workflow.
+4. Enter only known nameplate and engineering values. Do not invent ratings to clear a validation warning.
+5. Inspect the equipment terminals and identify which terminals are intended to connect.
+6. Use the supported connection workflow to create the electrical relationship. Do not rely on visual proximity or a crossing line.
+7. Review validation messages and correct any supported, understood issue.
+8. Save the project, close it through the application workflow, reopen it and inspect the equipment and connection.
+
+**Learning check:** Explain, in your own words, why moving a symbol does not move a bus electrically, and why a visible line is not sufficient evidence of a valid network connection.
+
+## 28.5 Equipment data and instrument measurements
+
+For each item of equipment, distinguish:
+
+- Identity and equipment family.
+- Terminal identity and terminal role.
+- Nameplate ratings and engineering units.
+- Installation and ownership context where applicable.
+- Measurement source and channel identity.
+- Measurement units, quality, freshness and provenance.
+- Commissioning/calibration evidence and qualification state.
+
+CT ratios are expressed as primary/secondary current (A/A). PT/CVT ratios are expressed as primary/secondary voltage (V/V). Display scaling must not overwrite the underlying engineering basis. Legacy values with unknown units or ratings remain unqualified until they are recommissioned with confirmed evidence.
+
+Do not treat a temperature sensor, CT or PT as a valid protection/control measurement merely because it appears in a catalogue or is drawn on a diagram. The physical source, terminal association, wiring, channel mapping and required qualification must be present and valid.
+
+## 28.6 Protection and TCC learning workflow
+
+A protection workflow starts from a valid electrical model and measurement path:
+
+1. Identify the protected equipment and its physical relay.
+2. Identify the protection function and its exact configuration revision.
+3. Confirm the measurement source, CT/PT basis, units, quality and freshness.
+4. Review the applicable protection settings and supported function implementation.
+5. Open the TCC coordination view where available.
+6. Add or inspect the relevant device curves and operating bands.
+7. Check pickup/current bases, time dial or equivalent settings, manufacturer tolerance and breaker clearing-time evidence where provided.
+8. Review coordination margins and all warnings; do not interpret a missing curve as a passing coordination result.
+9. Preserve the study/configuration revision and evidence references.
+
+A TCC plot is an engineering visualization of configured device characteristics and evidence. It does not itself prove that a relay is commissioned, that field wiring is correct or that a breaker will operate as modelled.
+
+## 28.7 Study execution and result interpretation
+
+Before starting a study:
+
+- Confirm the active project and intended revision.
+- Confirm that required equipment data and network connectivity are complete.
+- Review study assumptions, operating conditions and selected method.
+- Check that required solver/provider capabilities are available.
+- Resolve validation errors and understand warnings.
+
+After execution:
+
+- Confirm whether the run completed, failed or reported unsupported conditions.
+- Inspect result provenance and source revision.
+- Review warnings, missing measurements and unsupported equipment coverage.
+- Compare results only when the study definitions and source revisions are compatible.
+- Archive results through the supported Application workflow.
+
+Never treat a partial or unsupported result as a complete engineering result. Numerical validation, runtime verification and engineering acceptance are separate evidence levels.
+
+## 28.8 Save, reopen and recovery discipline
+
+The project package is the canonical saved project unit. Do not manually edit `manifest.json` or `project.json` inside a `.gridforge` package. Use the application Save/Open/Close workflow and retain an untouched backup before attempting recovery.
+
+When a save or activation fails:
+
+1. Stop repeated save/open attempts if the error is recurring.
+2. Preserve the original project package and diagnostic output.
+3. Record the project revision and the operation that failed.
+4. Use only the supported recovery or export action; diagnostic recovery artifacts are not project files and must not be replayed as engineering state.
+5. Report the exact error and steps that led to it.
+
+Save/reopen, undo/redo and recovery must be verified for each supported data family. A successful serialization call alone does not establish that all services and UI projections restore correctly.
+
+## 28.9 Learning path for students and new engineers
+
+| Stage | Learning objective | Practice deliverable |
+|---|---|---|
+| 1. Orientation | Understand project, workspace, mode, menu and panel roles | Label the main workbench areas and explain Edit vs Study Mode |
+| 2. Electrical fundamentals | Understand equipment, terminals, ratings and connectivity | Build a small source–bus–load network with validated connections |
+| 3. SLD authoring | Separate semantic equipment from drawing geometry | Arrange and annotate a diagram without changing topology accidentally |
+| 4. Instrumentation | Understand CT/PT, sensors, channels, units and provenance | Trace one measurement from physical source to consuming function |
+| 5. Control | Understand signals, logic, function blocks and interlocks | Build or inspect a small control logic example using supported tools |
+| 6. Protection | Understand relay functions, settings and measurement inputs | Trace one protection function from input to decision and output mapping |
+| 7. Coordination | Understand time-current curves and breaker timing | Compare two supported device curves and explain coordination warnings |
+| 8. Studies | Understand assumptions, solver capability and result provenance | Run a supported study and document limitations and warnings |
+| 9. Revision and reporting | Understand revision history, archives and report lineage | Save a revision and produce a traceable report where supported |
+| 10. Engineering review | Understand verification and acceptance boundaries | Prepare a review checklist separating source, runtime and engineering evidence |
+
+## 28.10 Glossary additions
+
+| Term | Meaning |
+|---|---|
+| Canonical engineering object | The authoritative equipment, terminal, network or domain object owned by Core |
+| Projection | A UI/read-model representation derived from authoritative application/domain state |
+| Edit Mode | Authoring state in which supported base engineering data can be modified |
+| Study Mode | Study-oriented state that permits inspection/navigation but not base engineering mutation |
+| TCC | Time-Current Characteristic; a plot used to inspect protection-device operating behaviour |
+| MeasurementChannel | A typed, provenance-bearing measurement input exposed to consuming engineering functions |
+| Commissioning evidence | Records supporting that an instrument or configuration has been checked and qualified under defined rules |
+| Source-integrated | Code exists in the reviewed source baseline; this does not prove runtime operation |
+| Runtime-verified | The workflow has been exercised in the running application with recorded evidence |
+| Engineering-accepted | The workflow has passed the applicable engineering review and acceptance criteria |
+
+## 28.11 Documentation maintenance and release gate
+
+For each changed user-facing feature, update all applicable documentation in the same contribution:
+
+1. README feature summary and navigation links.
+2. Operator manual procedure, prerequisites, expected result and recovery guidance.
+3. Menu/toolbar/panel reference if the visible interaction changed.
+4. Screenshot only when captured from the actual running application.
+5. Known-limitations section and verification register.
+6. Learning exercise when the change affects a core engineer journey.
+
+Every procedure must state whether it is source-described, source-integrated, runtime-verified or engineering-accepted. Do not invent screenshots, shortcut keys, menu paths, button labels, default values or successful outcomes. Recheck the manual after menu IDs, command registrations, editor composition, persistence contracts or project lifecycle behaviour changes.
+
+**Manual status:** This is a working operator and learning manual. It is suitable for orientation and controlled training on verified workflows, but it is not a declaration that every described discipline is fully integrated or accepted in a running release.
