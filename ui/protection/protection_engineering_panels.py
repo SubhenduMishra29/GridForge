@@ -200,6 +200,13 @@ class ProtectionTCCPanel(QGroupBox):
         )
         self._configure_device_button.setEnabled(False)
         self._configure_device_button.clicked.connect(self._configure_selected_device_tcc)
+        self._device_family_selector = QComboBox(self)
+        self._device_family_selector.setObjectName("ProtectionTCCDeviceFamilySelector")
+        self._device_family_selector.setAccessibleName("TCC device family and equipment association")
+        self._device_family_selector.setAccessibleDescription(
+            "Choose an explicitly associated relay, breaker, trip unit, fuse or motor-protection identity for device-specific TCC configuration."
+        )
+        self._device_family_selector.currentIndexChanged.connect(self._refresh_device_configuration_choices)
         self._device_config_selector = QComboBox(self)
         self._device_config_selector.setObjectName("ProtectionTCCDeviceConfigurationSelector")
         self._device_config_selector.setAccessibleName("TCC configuration for selected Protection function")
@@ -296,6 +303,7 @@ class ProtectionTCCPanel(QGroupBox):
         layout.addWidget(self._summary)
         layout.addWidget(self._edit_selector)
         layout.addWidget(self._edit_button)
+        layout.addWidget(self._device_family_selector)
         layout.addWidget(self._configure_device_button)
         layout.addWidget(self._device_config_selector)
         layout.addWidget(self._device_config_status)
@@ -542,44 +550,54 @@ class ProtectionTCCPanel(QGroupBox):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh()
 
-    def _selected_device_tcc_identity(self, element_id: str) -> tuple[str, Any] | None:
-        """Resolve one exact TCC family/equipment pair from the Protection aggregate.
+    def _available_device_tcc_identities(self, element_id: str) -> tuple[tuple[str, Any], ...]:
+        """Resolve exact TCC family/equipment pairs from the Protection aggregate.
 
-        Relay identity is the default family association. Breaker, fuse and motor
-        families are selected only when the same Protection function carries the
-        matching explicit action-target identity and supported action. No SLD
-        selection, display label or equipment-neighbour inference is used.
+        Relay identity is always retained. Breaker/trip-unit, fuse and motor
+        families are added only when the same Protection function carries the
+        corresponding explicit action-target identity and supported action.
         """
         if not isinstance(element_id, str) or not element_id.strip():
-            return None
+            return ()
         relay_id = self._tcc_relay_by_element_id.get(element_id)
         if not isinstance(relay_id, str) or not relay_id.strip():
-            return None
+            return ()
         try:
             configurations = tuple(self._application.read_protection_function_configurations())
         except (AttributeError, RuntimeError, TypeError, ValueError):
-            return None
+            return ()
         matches = tuple(item for item in configurations if str(item.element_id) == element_id)
         if len(matches) != 1:
-            return None
+            return ()
         protection = matches[0]
         from core.protection.tcc_provider_contract import TCCDeviceFamily
+        identities = [(relay_id.strip(), TCCDeviceFamily.OVERCURRENT_RELAY)]
         target_type = _normalize_action_target_type(getattr(protection, "action_target_type", None))
         target_id = getattr(protection, "action_target_id", None)
         action_type = str(getattr(protection, "action_type", "") or "").strip().lower()
-        family_by_target = {
-            "breaker": (TCCDeviceFamily.BREAKER, frozenset({"trip", "open"})),
-            "fuse": (TCCDeviceFamily.FUSE, frozenset({"trip", "open", "blow"})),
-            "motor": (TCCDeviceFamily.MOTOR_PROTECTION, frozenset({"stop", "trip"})),
-        }
-        association = family_by_target.get(target_type)
-        if (
-            association is not None
-            and isinstance(target_id, str) and target_id.strip()
-            and action_type in association[1]
-        ):
-            return target_id.strip(), association[0]
-        return relay_id.strip(), TCCDeviceFamily.OVERCURRENT_RELAY
+        if not isinstance(target_id, str) or not target_id.strip():
+            return tuple(identities)
+        if target_type == "breaker" and action_type in {"trip", "open"}:
+            identities.extend((
+                (target_id.strip(), TCCDeviceFamily.BREAKER),
+                (target_id.strip(), TCCDeviceFamily.TRIP_UNIT),
+            ))
+        elif target_type == "fuse" and action_type in {"trip", "open", "blow"}:
+            identities.append((target_id.strip(), TCCDeviceFamily.FUSE))
+        elif target_type == "motor" and action_type in {"stop", "trip"}:
+            identities.append((target_id.strip(), TCCDeviceFamily.MOTOR_PROTECTION))
+        return tuple(identities)
+
+    def _selected_device_tcc_identity(self, element_id: str) -> tuple[str, Any] | None:
+        """Return the selected family identity only when it remains canonically associated."""
+        from core.protection.tcc_provider_contract import TCCDeviceFamily
+        identities = self._available_device_tcc_identities(element_id)
+        selected_family = self._device_family_selector.currentData()
+        if isinstance(selected_family, str):
+            for equipment_id, family in identities:
+                if family.value == selected_family:
+                    return equipment_id, family
+        return identities[0] if identities else None
 
     def _configure_selected_device_tcc(self) -> None:
         """Open a provider-schema-driven draft editor for the exact supported device association."""
@@ -653,6 +671,16 @@ class ProtectionTCCPanel(QGroupBox):
         from core.protection.tcc_device_configuration import TCCConfigurationStatus
 
         element_id = self._edit_selector.currentData()
+        identities = self._available_device_tcc_identities(element_id) if isinstance(element_id, str) else ()
+        self._device_family_selector.blockSignals(True)
+        previous_family = self._device_family_selector.currentData()
+        self._device_family_selector.clear()
+        for equipment_id, family in identities:
+            self._device_family_selector.addItem(f"{family.value} · {equipment_id}", family.value)
+        selected_index = self._device_family_selector.findData(previous_family)
+        self._device_family_selector.setCurrentIndex(selected_index if selected_index >= 0 else (0 if identities else -1))
+        self._device_family_selector.setEnabled(bool(identities))
+        self._device_family_selector.blockSignals(False)
         identity = self._selected_device_tcc_identity(element_id) if isinstance(element_id, str) else None
         equipment_id, device_family = identity if identity is not None else (None, None)
         self._device_configurations_by_id.clear()
