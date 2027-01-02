@@ -546,11 +546,19 @@ class ReportsWorkspaceView(QWidget):
         self._engineering_report_generate_sld_button = QPushButton(
             "Generate Current SLD Report", self._engineering_report_page
         )
+        self._engineering_report_generate_sld_button.setAccessibleName("Generate current SLD engineering report")
+        self._engineering_report_generate_sld_button.setAccessibleDescription(
+            "Create an immutable SLD report snapshot from the active project's current Application read model."
+        )
         self._engineering_report_generate_sld_button.clicked.connect(
             self._request_generate_sld_report
         )
         self._engineering_report_generate_study_button = QPushButton(
             "Generate Selected Study Report", self._engineering_report_page
+        )
+        self._engineering_report_generate_study_button.setAccessibleName("Generate report from selected Study execution")
+        self._engineering_report_generate_study_button.setAccessibleDescription(
+            "Generate an immutable report from the exact selected live or archived execution; does not rerun the Study."
         )
         self._engineering_report_generate_study_button.clicked.connect(
             self._request_generate_study_report
@@ -561,6 +569,10 @@ class ReportsWorkspaceView(QWidget):
             "Export Selected Report", self._engineering_report_page
         )
         self._engineering_report_export_button.setEnabled(False)
+        self._engineering_report_export_button.setAccessibleName("Export selected engineering report")
+        self._engineering_report_export_button.setAccessibleDescription(
+            "Export the selected immutable report as canonical JSON through the host export service."
+        )
         self._engineering_report_export_button.clicked.connect(
             self._request_engineering_report_export
         )
@@ -568,6 +580,10 @@ class ReportsWorkspaceView(QWidget):
             "Build Complete Four-Discipline Package", self._engineering_report_page
         )
         self._engineering_report_package_button.setEnabled(False)
+        self._engineering_report_package_button.setAccessibleName("Build complete four-discipline engineering evidence package")
+        self._engineering_report_package_button.setAccessibleDescription(
+            "Assemble compatible SLD, Control, Protection and Studies report snapshots; incompatible project, activation or engineering revisions are rejected."
+        )
         self._engineering_report_package_button.clicked.connect(
             self._request_engineering_report_package
         )
@@ -1325,6 +1341,7 @@ class ReportsWorkspaceView(QWidget):
         table.setRowCount(0)
         self._engineering_report_documents_by_row: dict[int, EngineeringReportDocument] = {}
         if not callable(reader):
+            self.set_engineering_report_status("Application engineering report catalog is not configured.")
             table.setRowCount(1)
             table.setItem(0, 0, QTableWidgetItem("Unavailable"))
             table.setItem(0, 1, QTableWidgetItem(
@@ -1335,6 +1352,10 @@ class ReportsWorkspaceView(QWidget):
         try:
             documents = tuple(reader())
         except Exception as exc:
+            self.set_engineering_report_status(
+                "Report catalog refresh failed. Previously selected report evidence is not represented as current.",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
             table.setRowCount(1)
             table.setItem(0, 0, QTableWidgetItem("Unavailable"))
             table.setItem(0, 1, QTableWidgetItem(
@@ -1376,6 +1397,9 @@ class ReportsWorkspaceView(QWidget):
         table.resizeColumnsToContents()
         self._apply_engineering_report_filters()
         self._update_engineering_report_actions()
+        self.set_engineering_report_status(
+            f"Engineering report catalog refreshed: {len(self._engineering_report_documents_by_row)} report(s) available."
+        )
 
     def _engineering_report_execution_reference(self, document: EngineeringReportDocument) -> tuple[str, str] | None:
         if document.discipline.strip().lower() != "studies":
